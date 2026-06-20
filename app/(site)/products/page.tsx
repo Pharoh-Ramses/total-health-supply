@@ -1,11 +1,21 @@
 import type { Metadata } from "next";
 
-import { ProductCard } from "@/components/product-card";
+import { CatalogActiveFilters } from "@/components/catalog/catalog-active-filters";
+import { CatalogFilters } from "@/components/catalog/catalog-filters";
+import { CatalogMobileFilters } from "@/components/catalog/catalog-mobile-filters";
+import { CatalogPagination } from "@/components/catalog/catalog-pagination";
+import { CatalogProductResults } from "@/components/catalog/catalog-product-results";
+import { CatalogSortSelect } from "@/components/catalog/catalog-sort-select";
+import { CatalogViewToggle } from "@/components/catalog/catalog-view-toggle";
+import { ProductSearch } from "@/components/product-search";
 import {
-  productsCountQuery,
-  productsPageQuery,
-} from "@/lib/sanity/queries";
-import type { ProductListItem } from "@/lib/sanity/types";
+  CATALOG_PAGE_SIZE,
+  hasActiveCatalogFilters,
+  parseCatalogParams,
+} from "@/lib/catalog-params";
+import { getCatalogPageData } from "@/lib/sanity/get-catalog-page";
+import { brandsQuery, categoriesQuery } from "@/lib/sanity/queries";
+import type { BrandItem, CategoryItem } from "@/lib/sanity/types";
 import { client } from "@/sanity/lib/client";
 
 export const dynamic = "force-dynamic";
@@ -15,80 +25,106 @@ export const metadata: Metadata = {
   description: "Browse the full Total Health Supply medical product catalog.",
 };
 
-const PAGE_SIZE = 48;
-
 type PageProps = {
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 export default async function ProductsPage({ searchParams }: PageProps) {
-  const { page: pageParam } = await searchParams;
-  const page = Math.max(1, Number(pageParam ?? 1) || 1);
-  const start = (page - 1) * PAGE_SIZE;
-  const end = start + PAGE_SIZE;
+  const rawParams = await searchParams;
+  const params = parseCatalogParams(rawParams);
 
-  const [products, total] = await Promise.all([
-    client.fetch<ProductListItem[]>(productsPageQuery, { start, end }),
-    client.fetch<number>(productsCountQuery),
+  const [categories, brands, catalog] = await Promise.all([
+    client.fetch<CategoryItem[]>(categoriesQuery),
+    client.fetch<BrandItem[]>(brandsQuery),
+    getCatalogPageData(params, CATALOG_PAGE_SIZE),
   ]);
 
-  const totalPages = Math.ceil(total / PAGE_SIZE);
+  const { products, total, totalPages } = catalog;
+  const activeFilterCount =
+    params.categories.length + params.brands.length + (params.stock ? 1 : 0);
+  const showingFrom = total === 0 ? 0 : (params.page - 1) * CATALOG_PAGE_SIZE + 1;
+  const showingTo = Math.min(params.page * CATALOG_PAGE_SIZE, total);
 
   return (
     <div className="mx-auto w-full max-w-7xl px-6 py-10">
-      <header className="mb-8 border-b border-border pb-6">
-        <h1 className="font-display text-3xl font-semibold text-ink">
-          Product catalog
-        </h1>
-        <p className="mt-2 text-ink-secondary">
-          {total.toLocaleString()} products · Page {page} of {totalPages}
-        </p>
+      <header className="border-b border-border pb-6">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h1 className="font-display text-3xl font-semibold text-ink">
+              Product catalog
+            </h1>
+            <p className="mt-2 text-ink-secondary">
+              {total.toLocaleString()} products across medical supply departments
+            </p>
+          </div>
+          <div className="w-full max-w-md">
+            <ProductSearch variant="header" />
+          </div>
+        </div>
       </header>
 
-      <div className="divide-y divide-border">
-        {products.map((product, index) => (
-          <ProductCard
-            key={product._id}
-            product={product}
-            layout="row"
-            priority={index < 6}
+      <div className="mt-8 flex flex-col gap-8 lg:flex-row lg:items-start">
+        <aside className="hidden w-64 shrink-0 lg:block">
+          <div className="sticky top-24 rounded-lg border border-border bg-bg p-5">
+            <CatalogFilters
+              params={params}
+              categories={categories}
+              brands={brands}
+            />
+          </div>
+        </aside>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-3">
+              <p className="font-display text-sm text-ink-secondary">
+                {total === 0
+                  ? "No matching products"
+                  : `Showing ${showingFrom.toLocaleString()}–${showingTo.toLocaleString()} of ${total.toLocaleString()}`}
+              </p>
+              <CatalogActiveFilters
+                params={params}
+                categories={categories}
+                brands={brands}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <CatalogMobileFilters
+                params={params}
+                categories={categories}
+                brands={brands}
+                activeFilterCount={activeFilterCount}
+              />
+              <CatalogViewToggle params={params} />
+              <CatalogSortSelect params={params} />
+            </div>
+          </div>
+
+          <CatalogProductResults products={products} view={params.view} />
+
+          {products.length === 0 && (
+            <div className="py-16 text-center">
+              <p className="font-display text-lg font-medium text-ink">
+                {hasActiveCatalogFilters(params)
+                  ? "No products match these filters"
+                  : "No products found"}
+              </p>
+              <p className="mt-2 text-sm text-ink-secondary">
+                {hasActiveCatalogFilters(params)
+                  ? "Try removing a filter or broadening your selection."
+                  : "Import may still be in progress."}
+              </p>
+            </div>
+          )}
+
+          <CatalogPagination
+            params={params}
+            page={params.page}
+            totalPages={totalPages}
           />
-        ))}
+        </div>
       </div>
-
-      {products.length === 0 && (
-        <p className="py-16 text-center text-ink-secondary">
-          No products found. Import may still be in progress.
-        </p>
-      )}
-
-      {totalPages > 1 && (
-        <nav
-          className="mt-10 flex items-center justify-center gap-2"
-          aria-label="Pagination"
-        >
-          {page > 1 && (
-            <PaginationLink page={page - 1} label="Previous" />
-          )}
-          <span className="px-3 font-display text-sm text-muted">
-            {page} / {totalPages}
-          </span>
-          {page < totalPages && (
-            <PaginationLink page={page + 1} label="Next" />
-          )}
-        </nav>
-      )}
     </div>
-  );
-}
-
-function PaginationLink({ page, label }: { page: number; label: string }) {
-  return (
-    <a
-      href={`/products?page=${page}`}
-      className="rounded-md border border-border px-4 py-2 font-display text-sm font-medium text-ink transition-colors hover:bg-surface"
-    >
-      {label}
-    </a>
   );
 }

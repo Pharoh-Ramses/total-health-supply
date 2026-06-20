@@ -186,6 +186,29 @@ export const categoriesQuery = defineQuery(/* groq */ `
   }[productCount > 0]
 `);
 
+export const brandsQuery = defineQuery(/* groq */ `
+  *[_type == "brand" && defined(slug.current)]
+  | order(title asc) {
+    _id,
+    title,
+    "slug": slug.current,
+    "productCount": count(*[
+      _type == "product" &&
+      status == "publish" &&
+      catalogVisibility in ["visible", "catalog", "search"] &&
+      brand._ref == ^._id
+    ])
+  }[productCount > 0]
+`);
+
+export const categoryIdsBySlugsQuery = defineQuery(/* groq */ `
+  *[_type == "productCategory" && slug.current in $slugs]{ _id }
+`);
+
+export const brandIdsBySlugsQuery = defineQuery(/* groq */ `
+  *[_type == "brand" && slug.current in $slugs]{ _id }
+`);
+
 export const productsByCategoryQuery = defineQuery(/* groq */ `
   *[
     _type == "product" &&

@@ -68,6 +68,13 @@ export type CategoryItem = {
   productCount: number;
 };
 
+export type BrandItem = {
+  _id: string;
+  title: string;
+  slug: string;
+  productCount: number;
+};
+
 export type SearchResult = ProductListItem & {
   _score?: number;
 };
