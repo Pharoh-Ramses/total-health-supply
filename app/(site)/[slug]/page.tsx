@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { LegalPageContent } from "@/components/legal-page-content";
 import { SolutionPage } from "@/components/solutions/solution-page";
+import { getLegalPage } from "@/lib/sanity/get-legal-page";
 import {
   getPracticeSolution,
   isKnownPracticeSolutionSlug,
@@ -19,6 +21,14 @@ export async function generateMetadata({
 }: PageProps): Promise<Metadata> {
   const { slug } = await params;
 
+  const legalPage = await getLegalPage(slug);
+  if (legalPage) {
+    return {
+      title: legalPage.seoTitle ?? legalPage.title,
+      description: legalPage.seoDescription ?? undefined,
+    };
+  }
+
   if (!isKnownPracticeSolutionSlug(slug)) {
     return { title: "Page not found" };
   }
@@ -32,8 +42,13 @@ export async function generateMetadata({
   };
 }
 
-export default async function PracticeSolutionRoute({ params }: PageProps) {
+export default async function SlugRoute({ params }: PageProps) {
   const { slug } = await params;
+
+  const legalPage = await getLegalPage(slug);
+  if (legalPage) {
+    return <LegalPageContent page={legalPage} />;
+  }
 
   if (!defaultPracticeSolutionSlugs.includes(slug)) {
     notFound();

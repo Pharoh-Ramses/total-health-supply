@@ -24,6 +24,7 @@ export interface WooExportVariation {
   sku: string;
   name: string;
   attributes: Array<{ name: string; option: string }>;
+  descriptionHtml?: string;
   price: number | null;
   regularPrice: number | null;
   salePrice: number | null;

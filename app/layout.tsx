@@ -22,6 +22,10 @@ export const metadata: Metadata = {
   },
   description:
     "Search and order medical supplies for clinics and care facilities. Fast SKU lookup across 68,000+ products.",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/apple-icon.svg", type: "image/svg+xml" }],
+  },
 };
 
 export default function RootLayout({

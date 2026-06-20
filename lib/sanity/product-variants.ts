@@ -1,5 +1,14 @@
 import type { ProductListItem, ProductVariation } from "@/lib/sanity/types";
+import { extractLabelFromHtml } from "@/lib/woocommerce/consolidate-products";
 import { formatPrice } from "@/lib/utils";
+
+function isSkuLikeLabel(label: string, sku: string | null | undefined): boolean {
+  if (!sku) {
+    return false;
+  }
+
+  return label.trim().toLowerCase() === sku.trim().toLowerCase();
+}
 
 export function isVariableProduct(
   product: Pick<ProductListItem, "productType" | "variationCount">,
@@ -54,11 +63,24 @@ export function getVariationOptionLabel(variation: ProductVariation): string {
     .filter(Boolean)
     .join(" · ");
 
-  if (attributeLabel) {
+  if (attributeLabel && !isSkuLikeLabel(attributeLabel, variation.sku)) {
     return attributeLabel;
   }
 
-  return variation.name || variation.sku || `Item ${variation.wooCommerceId}`;
+  const name = variation.name?.trim();
+  if (name && !isSkuLikeLabel(name, variation.sku)) {
+    return name;
+  }
+
+  const descriptionLabel = extractLabelFromHtml(
+    variation.descriptionHtml,
+    variation.sku,
+  );
+  if (descriptionLabel) {
+    return descriptionLabel;
+  }
+
+  return attributeLabel || name || variation.sku || `Item ${variation.wooCommerceId}`;
 }
 
 export function getPrimaryAttributeName(

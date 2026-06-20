@@ -1,6 +1,7 @@
 import { type SchemaTypeDefinition } from "sanity";
 import { brand } from "./brand";
 import { homepage } from "./homepage";
+import { legalPage } from "./legalPage";
 import { practiceSolution } from "./practiceSolution";
 import { dimensions } from "./objects/dimensions";
 import { heroPromo } from "./objects/heroPromo";
@@ -20,6 +21,7 @@ import { productCategory } from "./productCategory";
 export const schema: { types: SchemaTypeDefinition[] } = {
   types: [
     homepage,
+    legalPage,
     practiceSolution,
     product,
     productCategory,

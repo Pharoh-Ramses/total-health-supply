@@ -25,6 +25,7 @@ const variationFields = /* groq */ `
   wooCommerceId,
   sku,
   name,
+  descriptionHtml,
   attributes[] {
     name,
     option
@@ -258,6 +259,16 @@ export const productsByCategoryIdsQuery = defineQuery(/* groq */ `
   {
     ${productFields},
     "categoryIds": categories[]._ref
+  }
+`);
+
+export const legalPageBySlugQuery = defineQuery(/* groq */ `
+  *[_type == "legalPage" && slug.current == $slug][0] {
+    title,
+    "slug": slug.current,
+    bodyHtml,
+    "seoTitle": seo.metaTitle,
+    "seoDescription": seo.metaDescription
   }
 `);
 

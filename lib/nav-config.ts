@@ -85,7 +85,4 @@ export const primaryNav: NavItem[] = [
   { type: "link", label: "Cart", href: "/cart" },
 ];
 
-export const LOGO_URL =
-  "https://totalhealth.supply/wp-content/uploads/2023/03/total-health-supply-logo-1-150x104.png";
-
 export const LOGO_ALT = "Total Health Supply";

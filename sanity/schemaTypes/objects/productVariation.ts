@@ -15,6 +15,12 @@ export const productVariation = defineType({
     defineField({ name: "sku", type: "string", title: "SKU" }),
     defineField({ name: "name", type: "string", title: "Name" }),
     defineField({
+      name: "descriptionHtml",
+      type: "text",
+      title: "Description",
+      description: "Per-SKU description imported from WooCommerce.",
+    }),
+    defineField({
       name: "attributes",
       type: "array",
       title: "Attributes",

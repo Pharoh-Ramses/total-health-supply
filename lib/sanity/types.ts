@@ -12,6 +12,7 @@ export type ProductVariation = {
   wooCommerceId: number;
   sku: string | null;
   name: string | null;
+  descriptionHtml?: string | null;
   attributes: Array<{ name: string; option: string }>;
   price: number | null;
   regularPrice: number | null;

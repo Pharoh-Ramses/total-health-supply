@@ -25,6 +25,14 @@ export const structure: StructureResolver = (S) =>
             .title("Practice solution pages")
             .defaultOrdering([{ field: "sortOrder", direction: "asc" }]),
         ),
+      S.listItem()
+        .title("Legal pages")
+        .icon(DocumentsIcon)
+        .child(
+          S.documentTypeList("legalPage")
+            .title("Legal pages")
+            .defaultOrdering([{ field: "title", direction: "asc" }]),
+        ),
       S.divider(),
       S.listItem()
         .title("Products")

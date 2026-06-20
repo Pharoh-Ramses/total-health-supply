@@ -12,7 +12,9 @@
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "woo:fetch": "tsx scripts/fetch-woocommerce-products.ts",
-    "woo:import": "tsx scripts/import-woocommerce-to-sanity.ts"
+    "woo:import": "tsx scripts/import-woocommerce-to-sanity.ts",
+    "woo:patch-labels": "tsx scripts/patch-variation-labels.ts",
+    "legal:seed": "tsx scripts/seed-legal-pages.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.5.3",

@@ -199,6 +199,7 @@ function mapVariation(variation: WooExportVariation) {
     wooCommerceId: variation.wooCommerceId,
     sku: variation.sku || undefined,
     name: variation.name || undefined,
+    descriptionHtml: variation.descriptionHtml || undefined,
     attributes: variation.attributes.map((attribute, index) => ({
       _key: `attr-${variation.wooCommerceId}-${index}`,
       name: attribute.name,
