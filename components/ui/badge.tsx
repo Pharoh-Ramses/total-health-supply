@@ -1,4 +1,4 @@
-import type { StockStatus } from "@/lib/sanity/types";
+import type { StockStatus } from "@/lib/cms/types";
 
 type BadgeVariant = "default" | "success" | "warning" | "danger" | "neutral";
 

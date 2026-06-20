@@ -4,7 +4,7 @@ import { IndustryStrip } from "@/components/home/industry-strip";
 import { PartnersSection } from "@/components/home/partners-section";
 import { TestimonialsSection } from "@/components/home/testimonials-section";
 import { TrustSection } from "@/components/home/trust-section";
-import { getHomepageData } from "@/lib/sanity/get-homepage-data";
+import { getHomepageData } from "@/lib/cms/get-homepage-data";
 
 export const dynamic = "force-dynamic";
 

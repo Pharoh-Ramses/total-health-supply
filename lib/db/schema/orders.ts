@@ -55,7 +55,7 @@ export const orderItems = pgTable("order_items", {
   productId: uuid("product_id").references(() => products.id, {
     onDelete: "set null",
   }),
-  sanityProductId: text("sanity_product_id").notNull(),
+  cmsProductId: text("cms_product_id").notNull(),
   sku: text("sku").notNull(),
   productName: text("product_name").notNull(),
   quantity: integer("quantity").notNull(),

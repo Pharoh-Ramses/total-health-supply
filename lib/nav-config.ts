@@ -1,8 +1,7 @@
 import {
   defaultPracticeSolutionSlugs,
   getDefaultPracticeSolution,
-} from "@/lib/sanity/practice-solution-defaults";
-import { getPracticeSolutionNav } from "@/lib/sanity/get-practice-solution";
+} from "@/lib/cms/practice-solution-defaults";
 
 export type NavLink = {
   label: string;
@@ -29,37 +28,6 @@ function buildPracticeNavItems(): NavLink[] {
   });
 }
 
-export async function getPrimaryNav(): Promise<NavItem[]> {
-  const practicePages = await getPracticeSolutionNav();
-
-  return [
-    { type: "link", label: "Shop", href: "/products" },
-    {
-      type: "dropdown",
-      label: "Practices",
-      items: practicePages.map((page) => ({
-        label: page.title,
-        href: `/${page.slug}`,
-      })),
-    },
-    {
-      type: "dropdown",
-      label: "Account info",
-      href: "/account",
-      items: [
-        { label: "Sign up / Log in", href: "/sign-in" },
-        { label: "Public order guides", href: "/account" },
-        { label: "My order guide", href: "/account" },
-        { label: "Create order guide", href: "/account" },
-        { label: "Manage order guides", href: "/account" },
-        { label: "Credit program terms", href: "/account" },
-      ],
-    },
-    { type: "link", label: "Contact us", href: "/account" },
-    { type: "link", label: "Cart", href: "/cart" },
-  ];
-}
-
 /** Static fallback for client components that cannot await nav data. */
 export const primaryNav: NavItem[] = [
   { type: "link", label: "Shop", href: "/products" },
@@ -73,7 +41,7 @@ export const primaryNav: NavItem[] = [
     label: "Account info",
     href: "/account",
     items: [
-      { label: "Sign up / Log in", href: "/sign-in" },
+      { label: "Sign up / Log in", href: "[REDACTED]" },
       { label: "Public order guides", href: "/account" },
       { label: "My order guide", href: "/account" },
       { label: "Create order guide", href: "/account" },

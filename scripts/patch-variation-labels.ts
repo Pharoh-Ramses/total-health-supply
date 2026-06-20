@@ -1,10 +1,11 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { config } from "dotenv";
-import { createClient, type SanityClient } from "next-sanity";
+import { getPayload } from "payload";
 
 import { consolidateProducts } from "../lib/woocommerce/consolidate-products";
 import type { WooCommerceExport, WooExportVariation } from "../lib/woocommerce/export-types";
+import payloadConfig from "../payload.config";
 
 config({ path: ".env.local" });
 config({ path: ".env" });
@@ -63,14 +64,8 @@ async function resolveExportPath(explicitPath: string): Promise<string> {
   );
 }
 
-function productDocId(wooCommerceId: number): string {
-  return `product-woo-${wooCommerceId}`;
-}
-
 function mapWooImage(image: NonNullable<WooExportVariation["image"]>) {
   return {
-    _type: "wooImage" as const,
-    _key: `img-${image.wooCommerceId}`,
     wooCommerceId: image.wooCommerceId,
     sourceUrl: image.sourceUrl,
     alt: image.alt || undefined,
@@ -80,17 +75,11 @@ function mapWooImage(image: NonNullable<WooExportVariation["image"]>) {
 
 function mapVariation(variation: WooExportVariation) {
   return {
-    _type: "productVariation" as const,
-    _key: `var-${variation.wooCommerceId}`,
     wooCommerceId: variation.wooCommerceId,
     sku: variation.sku || undefined,
     name: variation.name || undefined,
     descriptionHtml: variation.descriptionHtml || undefined,
-    attributes: variation.attributes.map((attribute, index) => ({
-      _key: `attr-${variation.wooCommerceId}-${index}`,
-      name: attribute.name,
-      option: attribute.option,
-    })),
+    attributes: variation.attributes,
     price: variation.price ?? undefined,
     regularPrice: variation.regularPrice ?? undefined,
     salePrice: variation.salePrice ?? undefined,
@@ -103,87 +92,58 @@ function mapVariation(variation: WooExportVariation) {
   };
 }
 
-function createClientFromEnv(): SanityClient {
-  const projectId = process.env.NEXT_PUBLIC_SANITY_PROJECT_ID;
-  const dataset = process.env.NEXT_PUBLIC_SANITY_DATASET;
-  const token = process.env.SANITY_API_WRITE_TOKEN;
+async function main() {
+  const { exportPath, dryRun, limit } = parseArgs(process.argv.slice(2));
+  const resolvedPath = await resolveExportPath(exportPath);
+  const raw = await readFile(resolvedPath, "utf8");
+  const exportData = JSON.parse(raw) as WooCommerceExport;
+  const products = consolidateProducts(exportData.products).slice(
+    0,
+    limit ?? undefined,
+  );
 
-  if (!projectId || !dataset || !token) {
-    throw new Error(
-      "Missing NEXT_PUBLIC_SANITY_PROJECT_ID, NEXT_PUBLIC_SANITY_DATASET, or SANITY_API_WRITE_TOKEN.",
+  const payload = await getPayload({ config: payloadConfig });
+  console.log(`Patching variation labels for ${products.length} products...`);
+
+  for (const [index, batch] of chunk(products, BATCH_SIZE).entries()) {
+    for (const product of batch) {
+      const existing = await payload.find({
+        collection: "products",
+        where: { wooCommerceId: { equals: product.wooCommerceId } },
+        limit: 1,
+        depth: 0,
+        pagination: false,
+        select: { id: true },
+      });
+
+      const doc = existing.docs[0];
+      if (!doc) continue;
+
+      const variations = product.variations.map(mapVariation);
+      if (dryRun) continue;
+
+      await payload.update({
+        collection: "products",
+        id: doc.id,
+        data: { variations },
+      });
+    }
+
+    console.log(
+      `  Patched ${Math.min((index + 1) * BATCH_SIZE, products.length)}/${products.length}`,
     );
   }
 
-  return createClient({
-    projectId,
-    dataset,
-    apiVersion: "2024-01-01",
-    token,
-    useCdn: false,
-  });
+  console.log(dryRun ? "Dry run complete." : "Variation labels patched.");
+  process.exit(0);
 }
 
-async function main() {
-  const { exportPath: explicitPath, dryRun, limit } = parseArgs(process.argv.slice(2));
-  const exportPath = await resolveExportPath(explicitPath);
-  const raw = await readFile(exportPath, "utf8");
-  const data = JSON.parse(raw) as WooCommerceExport;
-  const { products } = consolidateProducts(data.products);
-  const variableProducts = products.filter(
-    (product) => product.productType === "variable" && product.variations.length > 0,
-  );
-  const targets = limit ? variableProducts.slice(0, limit) : variableProducts;
-
-  console.log(
-    `Patching ${targets.length} variable products from ${exportPath}${dryRun ? " (dry run)" : ""}...`,
-  );
-
-  if (dryRun) {
-    for (const [index, product] of targets.entries()) {
-      console.log(
-        `  [${index + 1}/${targets.length}] ${product.title} — ${product.variations.length} variations`,
-      );
-      for (const variation of product.variations.slice(0, 3)) {
-        console.log(`    · ${variation.name} (${variation.sku})`);
-      }
-      if (product.variations.length > 3) {
-        console.log(`    · …and ${product.variations.length - 3} more`);
-      }
-    }
-    console.log(`Done. Would patch ${targets.length} products.`);
-    return;
+function chunk<T>(items: T[], size: number): T[][] {
+  const batches: T[][] = [];
+  for (let index = 0; index < items.length; index += size) {
+    batches.push(items.slice(index, index + size));
   }
-
-  const client = createClientFromEnv();
-  let patched = 0;
-
-  for (let index = 0; index < targets.length; index += BATCH_SIZE) {
-    const batch = targets.slice(index, index + BATCH_SIZE);
-    let transaction = client.transaction();
-
-    for (const product of batch) {
-      transaction = transaction.patch(productDocId(product.wooCommerceId), (patch) =>
-        patch.set({
-          attributes: product.attributes.map((attribute, attributeIndex) => ({
-            _type: "productAttribute",
-            _key: `attr-${product.wooCommerceId}-${attributeIndex}`,
-            name: attribute.name,
-            slug: attribute.slug,
-            visible: attribute.visible,
-            usedForVariations: attribute.usedForVariations,
-            options: attribute.options,
-          })),
-          variations: product.variations.map(mapVariation),
-        }),
-      );
-      patched += 1;
-    }
-
-    await transaction.commit();
-    console.log(`  Patched ${Math.min(index + BATCH_SIZE, targets.length)}/${targets.length}`);
-  }
-
-  console.log(`Done. Patched ${patched} products.`);
+  return batches;
 }
 
 main().catch((error) => {

@@ -1,10 +1,12 @@
 import { config } from "dotenv";
-import { createClient } from "next-sanity";
+import { getPayload } from "payload";
+
+import payloadConfig from "../payload.config";
 
 config({ path: ".env.local" });
 config({ path: ".env" });
 
-const WP_SITE = process.env.WOO_SITE_URL ?? "https://totalhealth.supply";
+const WP_SITE = process.env.WOO_SITE_URL ?? "[REDACTED]";
 
 const LEGAL_PAGES = [
   {
@@ -25,6 +27,7 @@ type WordPressPage = {
   title: { rendered: string };
   content: { rendered: string };
   slug: string;
+};
 };
 
 function decodeEntities(value: string): string {
@@ -51,29 +54,9 @@ async function fetchWordPressPage(slug: string): Promise<WordPressPage | null> {
   return pages[0] ?? null;
 }
 
-function createClientFromEnv() {
-  const projectId = process.env.NEXT_PUBLIC_SANITY_PROJECT_ID;
-  const dataset = process.env.NEXT_PUBLIC_SANITY_DATASET;
-  const token = process.env.SANITY_API_WRITE_TOKEN;
-
-  if (!projectId || !dataset || !token) {
-    throw new Error(
-      "Missing NEXT_PUBLIC_SANITY_PROJECT_ID, NEXT_PUBLIC_SANITY_DATASET, or SANITY_API_WRITE_TOKEN.",
-    );
-  }
-
-  return createClient({
-    projectId,
-    dataset,
-    apiVersion: "2024-01-01",
-    token,
-    useCdn: false,
-  });
-}
-
 async function main() {
   const dryRun = process.argv.includes("--dry-run");
-  const client = createClientFromEnv();
+  const payload = await getPayload({ config: payloadConfig });
 
   for (const page of LEGAL_PAGES) {
     const wpPage = await fetchWordPressPage(page.wpSlug);
@@ -83,28 +66,46 @@ async function main() {
     }
 
     const title = decodeEntities(wpPage.title.rendered);
-    const document = {
-      _id: `legalPage-${page.slug}`,
-      _type: "legalPage" as const,
+    const data = {
       title,
-      slug: { _type: "slug" as const, current: page.slug },
+      slug: page.slug,
       bodyHtml: wpPage.content.rendered,
       seo: {
-        _type: "seo" as const,
         metaTitle: title,
       },
     };
 
-    console.log(`Seeding ${page.slug} (${title}, ${document.bodyHtml.length} chars)`);
+    console.log(`Seeding ${page.slug} (${title}, ${data.bodyHtml.length} chars)`);
 
     if (dryRun) {
       continue;
     }
 
-    await client.createOrReplace(document);
+    const existing = await payload.find({
+      collection: "legal-pages",
+      where: { slug: { equals: page.slug } },
+      limit: 1,
+      depth: 0,
+      pagination: false,
+      select: { id: true },
+    });
+
+    if (existing.docs[0]) {
+      await payload.update({
+        collection: "legal-pages",
+        id: existing.docs[0].id,
+        data,
+      });
+    } else {
+      await payload.create({
+        collection: "legal-pages",
+        data,
+      });
+    }
   }
 
   console.log(dryRun ? "Dry run complete." : "Legal pages seeded.");
+  process.exit(0);
 }
 
 main().catch((error) => {

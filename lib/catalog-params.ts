@@ -1,4 +1,4 @@
-import type { StockStatus } from "@/lib/sanity/types";
+import type { StockStatus } from "@/lib/cms/types";
 
 export const CATALOG_PAGE_SIZE = 48;
 

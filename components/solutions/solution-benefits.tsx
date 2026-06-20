@@ -1,4 +1,4 @@
-import type { SolutionBenefit } from "@/lib/sanity/practice-solution-types";
+import type { SolutionBenefit } from "@/lib/cms/practice-solution-types";
 
 type SolutionBenefitsProps = {
   headline: string;

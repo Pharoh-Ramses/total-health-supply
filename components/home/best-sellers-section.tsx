@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { ProductCommerceCard } from "@/components/product-commerce-card";
-import type { ProductListItem } from "@/lib/sanity/types";
+import type { ProductListItem } from "@/lib/cms/types";
 
 type BestSellersSectionProps = {
   products: ProductListItem[];

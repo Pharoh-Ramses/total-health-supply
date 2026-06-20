@@ -1,4 +1,4 @@
-import type { Testimonial } from "@/lib/sanity/homepage-types";
+import type { Testimonial } from "@/lib/cms/homepage-types";
 
 type TestimonialsSectionProps = {
   headline: string;

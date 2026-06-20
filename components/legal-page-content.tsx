@@ -1,4 +1,4 @@
-import type { LegalPage } from "@/lib/sanity/legal-page-types";
+import type { LegalPage } from "@/lib/cms/legal-page-types";
 
 export function LegalPageContent({ page }: { page: LegalPage }) {
   return (

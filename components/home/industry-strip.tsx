@@ -1,5 +1,5 @@
 import { IndustryIcon } from "@/components/home/industry-icons";
-import type { IndustrySegment } from "@/lib/sanity/homepage-types";
+import type { IndustrySegment } from "@/lib/cms/homepage-types";
 
 type IndustryStripProps = {
   segments: IndustrySegment[];

@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 
 import { ProductCommerceCard } from "@/components/product-commerce-card";
 import { ProductSearch } from "@/components/product-search";
-import type { SolutionProductCollection } from "@/lib/sanity/practice-solution-types";
-import type { SolutionProductListItem } from "@/lib/sanity/types";
+import type { SolutionProductCollection } from "@/lib/cms/practice-solution-types";
+import type { SolutionProductListItem } from "@/lib/cms/types";
 import { cn } from "@/lib/utils";
 
 type SolutionProductsProps = {

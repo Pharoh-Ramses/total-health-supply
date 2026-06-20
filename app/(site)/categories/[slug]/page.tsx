@@ -3,12 +3,11 @@ import { notFound } from "next/navigation";
 
 import { ProductCard } from "@/components/product-card";
 import {
-  categoryBySlugQuery,
-  categoryProductCountQuery,
-  productsByCategoryQuery,
-} from "@/lib/sanity/queries";
-import type { ProductListItem } from "@/lib/sanity/types";
-import { client } from "@/sanity/lib/client";
+  getCategoryBySlug,
+  getCategoryProductCount,
+  getProductsByCategory,
+} from "@/lib/cms/queries";
+import type { ProductListItem } from "@/lib/cms/types";
 
 export const dynamic = "force-dynamic";
 
@@ -21,10 +20,7 @@ type PageProps = {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const category = await client.fetch<{ title: string } | null>(
-    categoryBySlugQuery,
-    { slug },
-  );
+  const category = await getCategoryBySlug(slug);
   return {
     title: category?.title ?? "Category",
   };
@@ -34,27 +30,14 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
   const { slug } = await params;
   const { page: pageParam } = await searchParams;
   const page = Math.max(1, Number(pageParam ?? 1) || 1);
-  const start = (page - 1) * PAGE_SIZE;
-  const end = start + PAGE_SIZE;
 
-  const category = await client.fetch<{
-    _id: string;
-    title: string;
-    slug: string;
-    description: string | null;
-  } | null>(categoryBySlugQuery, { slug });
+  const category = await getCategoryBySlug(slug);
 
   if (!category) notFound();
 
   const [products, total] = await Promise.all([
-    client.fetch<ProductListItem[]>(productsByCategoryQuery, {
-      categoryId: category._id,
-      start,
-      end,
-    }),
-    client.fetch<number>(categoryProductCountQuery, {
-      categoryId: category._id,
-    }),
+    getProductsByCategory(category._id, page, PAGE_SIZE),
+    getCategoryProductCount(category._id),
   ]);
 
   const totalPages = Math.ceil(total / PAGE_SIZE);

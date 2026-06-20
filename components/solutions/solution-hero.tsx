@@ -1,6 +1,6 @@
 import Image from "next/image";
 
-import type { PracticeSolutionPage } from "@/lib/sanity/practice-solution-types";
+import type { PracticeSolutionPage } from "@/lib/cms/practice-solution-types";
 
 type SolutionHeroProps = Pick<
   PracticeSolutionPage,

@@ -1,4 +1,4 @@
-import type { IndustryIconKey } from "@/lib/sanity/homepage-types";
+import type { IndustryIconKey } from "@/lib/cms/homepage-types";
 
 const iconClass = "size-6 text-primary";
 

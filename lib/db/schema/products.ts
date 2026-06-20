@@ -8,7 +8,7 @@ import {
 
 export const products = pgTable("products", {
   id: uuid("id").defaultRandom().primaryKey(),
-  sanityProductId: text("sanity_product_id").notNull().unique(),
+  cmsProductId: text("cms_product_id").notNull().unique(),
   sku: text("sku").notNull().unique(),
   name: text("name").notNull(),
   active: boolean("active").notNull().default(true),
