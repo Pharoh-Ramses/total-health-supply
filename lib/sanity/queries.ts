@@ -10,11 +10,37 @@ const productFields = /* groq */ `
   onSale,
   stockStatus,
   productType,
+  "variationCount": count(variations),
+  "minVariationPrice": math::min(variations[].price),
+  "maxVariationPrice": math::max(variations[].price),
+  "primaryAttributeName": attributes[usedForVariations == true][0].name,
   "imageUrl": coalesce(
     images[0].image.asset->url,
     images[0].sourceUrl
   ),
   "imageAlt": coalesce(images[0].alt, images[0].name, title)
+`;
+
+const variationFields = /* groq */ `
+  wooCommerceId,
+  sku,
+  name,
+  attributes[] {
+    name,
+    option
+  },
+  price,
+  regularPrice,
+  salePrice,
+  onSale,
+  stockStatus,
+  manageStock,
+  stockQuantity,
+  "imageUrl": coalesce(
+    image.image.asset->url,
+    image.sourceUrl
+  ),
+  "imageAlt": coalesce(image.alt, image.name, name, sku)
 `;
 
 const productListProjection = /* groq */ `{${productFields}}`;
@@ -116,6 +142,20 @@ export const productBySlugQuery = defineQuery(/* groq */ `
     shortDescriptionHtml,
     descriptionHtml,
     tags,
+    "variationCount": count(variations),
+    "minVariationPrice": math::min(variations[].price),
+    "maxVariationPrice": math::max(variations[].price),
+    "primaryAttributeName": attributes[usedForVariations == true][0].name,
+    attributes[] {
+      name,
+      slug,
+      visible,
+      usedForVariations,
+      options
+    },
+    variations[] {
+      ${variationFields}
+    },
     "imageUrl": coalesce(
       images[0].image.asset->url,
       images[0].sourceUrl

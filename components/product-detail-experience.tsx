@@ -1,0 +1,318 @@
+"use client";
+
+import Image from "next/image";
+import { useMemo, useState } from "react";
+
+import { StockBadge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  getPrimaryAttributeName,
+  getVariationOptionLabel,
+  isVariableProduct,
+} from "@/lib/sanity/product-variants";
+import type { ProductDetail, ProductVariation } from "@/lib/sanity/types";
+import { formatPrice } from "@/lib/utils";
+
+type ProductDetailExperienceProps = {
+  product: ProductDetail;
+};
+
+function pickDefaultVariation(
+  variations: ProductVariation[],
+): ProductVariation | null {
+  if (variations.length === 0) {
+    return null;
+  }
+
+  const inStock = variations.find(
+    (variation) => variation.stockStatus !== "outofstock",
+  );
+
+  return inStock ?? variations[0] ?? null;
+}
+
+export function ProductDetailExperience({ product }: ProductDetailExperienceProps) {
+  const hasVariations = isVariableProduct(product);
+  const [selectedVariationId, setSelectedVariationId] = useState<number | null>(
+    () => pickDefaultVariation(product.variations)?.wooCommerceId ?? null,
+  );
+  const [quantity, setQuantity] = useState(1);
+  const [optionFilter, setOptionFilter] = useState("");
+
+  const selectedVariation = useMemo(() => {
+    if (!hasVariations) {
+      return null;
+    }
+
+    return (
+      product.variations.find(
+        (variation) => variation.wooCommerceId === selectedVariationId,
+      ) ?? pickDefaultVariation(product.variations)
+    );
+  }, [hasVariations, product.variations, selectedVariationId]);
+
+  const activePrice = selectedVariation?.price ?? product.price;
+  const activeRegularPrice =
+    selectedVariation?.regularPrice ?? product.regularPrice;
+  const activeOnSale = selectedVariation?.onSale ?? product.onSale;
+  const activeStockStatus =
+    selectedVariation?.stockStatus ?? product.stockStatus;
+  const activeSku = selectedVariation?.sku ?? product.sku;
+  const activeManageStock =
+    selectedVariation?.manageStock ?? product.manageStock;
+  const activeStockQuantity =
+    selectedVariation?.stockQuantity ?? product.stockQuantity;
+  const activeImageUrl = selectedVariation?.imageUrl ?? product.imageUrl;
+  const activeImageAlt =
+    selectedVariation?.imageAlt ?? product.imageAlt ?? product.title;
+
+  const attributeName = getPrimaryAttributeName(
+    product.primaryAttributeName,
+    product.variationCount ?? product.variations.length,
+  );
+
+  const filteredVariations = useMemo(() => {
+    const query = optionFilter.trim().toLowerCase();
+    if (!query) {
+      return product.variations;
+    }
+
+    return product.variations.filter((variation) => {
+      const label = getVariationOptionLabel(variation).toLowerCase();
+      const sku = variation.sku?.toLowerCase() ?? "";
+      return label.includes(query) || sku.includes(query);
+    });
+  }, [optionFilter, product.variations]);
+
+  const useCompactPicker = product.variations.length > 8;
+  const outOfStock = activeStockStatus === "outofstock";
+
+  return (
+    <div className="grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:gap-16">
+      <div className="relative aspect-square overflow-hidden rounded-lg border border-border bg-surface">
+        {activeImageUrl ? (
+          <Image
+            src={activeImageUrl}
+            alt={activeImageAlt}
+            fill
+            sizes="(max-width: 1024px) 100vw, 480px"
+            className="object-contain p-6"
+            priority
+          />
+        ) : (
+          <div className="flex size-full items-center justify-center font-display text-sm text-muted">
+            No image available
+          </div>
+        )}
+      </div>
+
+      <div>
+        <div className="flex flex-wrap items-start gap-3">
+          <StockBadge status={activeStockStatus} />
+          {activeOnSale && (
+            <span className="rounded-sm bg-danger-subtle px-2.5 py-0.5 font-display text-xs font-medium text-danger">
+              On sale
+            </span>
+          )}
+          {hasVariations && (
+            <span className="rounded-sm bg-surface px-2.5 py-0.5 font-display text-xs font-medium text-ink-secondary">
+              {(product.variationCount ?? product.variations.length).toLocaleString()}{" "}
+              options
+            </span>
+          )}
+        </div>
+
+        <h1 className="mt-4 font-display text-[clamp(1.75rem,3vw,2.25rem)] font-semibold leading-tight text-ink">
+          {product.title}
+        </h1>
+
+        {activeSku && (
+          <p className="mt-2 font-display text-sm text-muted">
+            SKU{" "}
+            <span className="font-medium text-ink-secondary">{activeSku}</span>
+          </p>
+        )}
+
+        <div className="mt-6 flex items-baseline gap-3">
+          <p className="font-display text-3xl font-semibold text-ink">
+            {formatPrice(activePrice)}
+          </p>
+          {activeOnSale && activeRegularPrice != null && (
+            <p className="font-display text-lg text-muted line-through">
+              {formatPrice(activeRegularPrice)}
+            </p>
+          )}
+        </div>
+
+        {hasVariations && (
+          <div className="mt-8 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <label
+                htmlFor="product-option"
+                className="font-display text-sm font-medium text-ink"
+              >
+                {attributeName}
+              </label>
+              <span className="font-display text-xs text-muted">
+                {product.variations.length.toLocaleString()} available
+              </span>
+            </div>
+
+            {useCompactPicker ? (
+              <div className="space-y-3">
+                <Input
+                  type="search"
+                  value={optionFilter}
+                  onChange={(event) => setOptionFilter(event.target.value)}
+                  placeholder={`Search ${attributeName.toLowerCase()} or SKU`}
+                  aria-label={`Filter ${attributeName.toLowerCase()} options`}
+                />
+                <select
+                  id="product-option"
+                  value={selectedVariation?.wooCommerceId ?? ""}
+                  onChange={(event) =>
+                    setSelectedVariationId(Number(event.target.value))
+                  }
+                  className="h-11 w-full rounded-md border border-border bg-bg px-4 font-display text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                >
+                  {filteredVariations.length === 0 ? (
+                    <option value="">No options match your search</option>
+                  ) : (
+                    filteredVariations.map((variation) => (
+                      <option
+                        key={variation.wooCommerceId}
+                        value={variation.wooCommerceId}
+                      >
+                        {getVariationOptionLabel(variation)}
+                        {variation.price != null
+                          ? ` · ${formatPrice(variation.price)}`
+                          : ""}
+                        {variation.stockStatus === "outofstock"
+                          ? " · Out of stock"
+                          : ""}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+            ) : (
+              <div
+                id="product-option"
+                role="radiogroup"
+                aria-label={attributeName}
+                className="flex flex-wrap gap-2"
+              >
+                {product.variations.map((variation) => {
+                  const selected =
+                    variation.wooCommerceId === selectedVariation?.wooCommerceId;
+                  const label = getVariationOptionLabel(variation);
+
+                  return (
+                    <button
+                      key={variation.wooCommerceId}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() =>
+                        setSelectedVariationId(variation.wooCommerceId)
+                      }
+                      className={[
+                        "rounded-md border px-3 py-2 font-display text-sm transition-colors",
+                        selected
+                          ? "border-primary bg-primary/5 text-ink"
+                          : "border-border text-ink-secondary hover:border-border-strong hover:text-ink",
+                        variation.stockStatus === "outofstock"
+                          ? "opacity-60"
+                          : "",
+                      ].join(" ")}
+                    >
+                      <span className="block font-medium">{label}</span>
+                      {variation.price != null && (
+                        <span className="mt-0.5 block text-xs text-muted">
+                          {formatPrice(variation.price)}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {product.shortDescriptionHtml && (
+          <div
+            className="prose-product mt-6 max-w-prose text-pretty text-ink-secondary"
+            dangerouslySetInnerHTML={{ __html: product.shortDescriptionHtml }}
+          />
+        )}
+
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          {!hasVariations && (
+            <>
+              <label className="sr-only" htmlFor="product-quantity">
+                Quantity
+              </label>
+              <Input
+                id="product-quantity"
+                type="number"
+                min={1}
+                max={999}
+                value={quantity}
+                onChange={(event) =>
+                  setQuantity(Math.max(1, Number(event.target.value) || 1))
+                }
+                inputSize="md"
+                className="w-20 text-center"
+                disabled={outOfStock}
+              />
+            </>
+          )}
+          <Button
+            size="lg"
+            disabled={outOfStock || (hasVariations && !selectedVariation)}
+          >
+            {outOfStock ? "Out of stock" : "Add to order"}
+          </Button>
+          <Button variant="secondary" size="lg">
+            Request quote
+          </Button>
+        </div>
+
+        <dl className="mt-10 grid gap-4 border-t border-border pt-8 sm:grid-cols-2">
+          {product.brand && (
+            <div>
+              <dt className="font-display text-xs font-medium text-muted">
+                Brand
+              </dt>
+              <dd className="mt-1 font-display text-sm text-ink">
+                {product.brand.title}
+              </dd>
+            </div>
+          )}
+          {product.weight && (
+            <div>
+              <dt className="font-display text-xs font-medium text-muted">
+                Weight
+              </dt>
+              <dd className="mt-1 font-display text-sm text-ink">
+                {product.weight}
+              </dd>
+            </div>
+          )}
+          {activeManageStock && activeStockQuantity != null && (
+            <div>
+              <dt className="font-display text-xs font-medium text-muted">
+                Available quantity
+              </dt>
+              <dd className="mt-1 font-display text-sm text-ink">
+                {activeStockQuantity.toLocaleString()}
+              </dd>
+            </div>
+          )}
+        </dl>
+      </div>
+    </div>
+  );
+}

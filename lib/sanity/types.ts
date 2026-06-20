@@ -1,5 +1,29 @@
 export type StockStatus = "instock" | "outofstock" | "onbackorder";
 
+export type ProductAttribute = {
+  name: string;
+  slug?: string | null;
+  visible?: boolean;
+  usedForVariations?: boolean;
+  options?: string[];
+};
+
+export type ProductVariation = {
+  wooCommerceId: number;
+  sku: string | null;
+  name: string | null;
+  attributes: Array<{ name: string; option: string }>;
+  price: number | null;
+  regularPrice: number | null;
+  salePrice: number | null;
+  onSale: boolean;
+  stockStatus: StockStatus;
+  manageStock: boolean;
+  stockQuantity: number | null;
+  imageUrl: string | null;
+  imageAlt: string | null;
+};
+
 export type ProductListItem = {
   _id: string;
   title: string;
@@ -10,6 +34,10 @@ export type ProductListItem = {
   onSale: boolean;
   stockStatus: StockStatus;
   productType?: string | null;
+  variationCount?: number | null;
+  minVariationPrice?: number | null;
+  maxVariationPrice?: number | null;
+  primaryAttributeName?: string | null;
   imageUrl: string | null;
   imageAlt: string | null;
 };
@@ -26,6 +54,8 @@ export type ProductDetail = ProductListItem & {
   stockQuantity: number | null;
   weight: string | null;
   tags: string[];
+  attributes: ProductAttribute[];
+  variations: ProductVariation[];
   categories: Array<{ _id: string; title: string; slug: string }>;
   brand: { _id: string; title: string } | null;
 };

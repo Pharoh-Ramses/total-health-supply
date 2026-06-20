@@ -4,11 +4,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 
+import { ProductVariantHint } from "@/components/product-variant-hint";
 import { StockBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatPrice } from "@/lib/utils";
+import {
+  formatListPrice,
+  formatVariationCountLabel,
+  isVariableProduct,
+} from "@/lib/sanity/product-variants";
 import type { ProductListItem } from "@/lib/sanity/types";
+import { formatPrice } from "@/lib/utils";
 
 type ProductCommerceCardProps = {
   product: ProductListItem;
@@ -20,9 +26,13 @@ export function ProductCommerceCard({
   priority = false,
 }: ProductCommerceCardProps) {
   const [quantity, setQuantity] = useState(1);
-  const isVariable = product.productType === "variable";
+  const isVariable = isVariableProduct(product);
   const outOfStock = product.stockStatus === "outofstock";
   const productHref = `/products/${product.slug}${quantity > 1 ? `?qty=${quantity}` : ""}`;
+  const optionLabel =
+    isVariable && product.variationCount
+      ? `Select ${formatVariationCountLabel(product.variationCount).toLowerCase()}`
+      : "Select options";
 
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-bg transition-[border-color,box-shadow] duration-[var(--duration-normal)] hover:border-border-strong hover:shadow-[var(--shadow-dropdown)]">
@@ -59,17 +69,18 @@ export function ProductCommerceCard({
           >
             {product.title}
           </Link>
-          {product.sku && (
+          {product.sku && !isVariable && (
             <p className="mt-1 font-display text-xs text-muted">
               SKU {product.sku}
             </p>
           )}
+          <ProductVariantHint product={product} className="mt-1" />
         </div>
 
         <div className="flex items-center justify-between gap-2">
           <div>
             <p className="font-display text-lg font-semibold text-ink">
-              {formatPrice(product.price)}
+              {formatListPrice(product)}
             </p>
             {product.onSale && product.regularPrice != null && (
               <p className="font-display text-xs text-muted line-through">
@@ -104,7 +115,7 @@ export function ProductCommerceCard({
           {isVariable ? (
             <Link href={`/products/${product.slug}`} className="flex-1">
               <Button variant="secondary" size="sm" className="w-full" type="button">
-                Select options
+                {optionLabel}
               </Button>
             </Link>
           ) : (

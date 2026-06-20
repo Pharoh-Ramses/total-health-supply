@@ -396,23 +396,20 @@ async function fetchDocumentIds(
   return ids;
 }
 
-async function clearDataset(
+const DELETE_ORDER: ImportType[] = ["product", "productCategory", "brand"];
+
+async function deleteIds(
   client: SanityClient,
-  types: ImportType[],
+  ids: string[],
+  label: string,
   dryRun: boolean,
 ): Promise<void> {
-  console.log(`Clearing Sanity documents for types: ${types.join(", ")}...`);
-  const ids = await fetchDocumentIds(client, types);
-
   if (ids.length === 0) {
-    console.log("  No documents to delete.");
     return;
   }
 
-  console.log(`  Found ${ids.length} documents to delete.`);
-
   if (dryRun) {
-    console.log(`[dry-run] Would delete ${ids.length} documents.`);
+    console.log(`[dry-run] Would delete ${ids.length} ${label} documents.`);
     return;
   }
 
@@ -425,8 +422,93 @@ async function clearDataset(
 
     const deleted = Math.min((index + 1) * DELETE_BATCH_SIZE, ids.length);
     if (deleted % 500 === 0 || deleted === ids.length) {
-      console.log(`  Deleted: ${deleted}/${ids.length}`);
+      console.log(`  Deleted ${label}: ${deleted}/${ids.length}`);
     }
+  }
+}
+
+async function clearProducts(client: SanityClient, dryRun: boolean): Promise<number> {
+  const ids = await fetchDocumentIds(client, ["product"]);
+  console.log(`  Found ${ids.length} products to delete.`);
+  await deleteIds(client, ids, "product", dryRun);
+  return ids.length;
+}
+
+async function clearBrands(client: SanityClient, dryRun: boolean): Promise<number> {
+  const ids = await fetchDocumentIds(client, ["brand"]);
+  console.log(`  Found ${ids.length} brands to delete.`);
+  await deleteIds(client, ids, "brand", dryRun);
+  return ids.length;
+}
+
+async function clearCategories(client: SanityClient, dryRun: boolean): Promise<number> {
+  let totalDeleted = 0;
+
+  while (true) {
+    const ids = await client.fetch<string[]>(
+      `*[_type == "productCategory" && count(*[_type == "productCategory" && parent._ref == ^._id]) == 0]._id`,
+    );
+
+    if (ids.length === 0) {
+      break;
+    }
+
+    if (totalDeleted === 0) {
+      const remaining = await client.fetch<number>(
+        `count(*[_type == "productCategory"])`,
+      );
+      console.log(`  Found ${remaining} categories to delete.`);
+    }
+
+    await deleteIds(client, ids, "productCategory", dryRun);
+    totalDeleted += ids.length;
+
+    if (dryRun) {
+      break;
+    }
+  }
+
+  return totalDeleted;
+}
+
+async function clearDataset(
+  client: SanityClient,
+  types: ImportType[],
+  dryRun: boolean,
+): Promise<void> {
+  const orderedTypes = DELETE_ORDER.filter((type) => types.includes(type));
+  console.log(`Clearing Sanity documents for types: ${orderedTypes.join(", ")}...`);
+
+  if (orderedTypes.length === 0) {
+    console.log("  No document types selected for deletion.");
+    return;
+  }
+
+  let total = 0;
+
+  for (const type of orderedTypes) {
+    if (type === "product") {
+      total += await clearProducts(client, dryRun);
+      continue;
+    }
+
+    if (type === "productCategory") {
+      total += await clearCategories(client, dryRun);
+      continue;
+    }
+
+    total += await clearBrands(client, dryRun);
+  }
+
+  if (total === 0) {
+    console.log("  No documents to delete.");
+    return;
+  }
+
+  if (dryRun) {
+    console.log(`[dry-run] Would delete ${total} documents total.`);
+  } else {
+    console.log(`  Cleared ${total} documents total.`);
   }
 }
 

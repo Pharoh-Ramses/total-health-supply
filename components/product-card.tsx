@@ -1,7 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
 
+import { ProductVariantHint } from "@/components/product-variant-hint";
 import { StockBadge } from "@/components/ui/badge";
+import {
+  formatListPrice,
+  isVariableProduct,
+} from "@/lib/sanity/product-variants";
 import { formatPrice } from "@/lib/utils";
 import type { ProductListItem } from "@/lib/sanity/types";
 
@@ -34,11 +39,12 @@ export function ProductCard({
           <h3 className="font-display text-sm font-semibold leading-snug text-ink group-hover:text-primary sm:text-base">
             {product.title}
           </h3>
-          {product.sku && (
+          {product.sku && !isVariableProduct(product) && (
             <p className="mt-0.5 font-display text-xs text-muted">
               SKU {product.sku}
             </p>
           )}
+          <ProductVariantHint product={product} className="mt-0.5" />
         </div>
         <div className="hidden sm:block">
           <StockBadge status={product.stockStatus} />
@@ -72,9 +78,10 @@ export function ProductCard({
         <h3 className="line-clamp-2 font-display text-sm font-semibold leading-snug text-ink group-hover:text-primary">
           {product.title}
         </h3>
-        {product.sku && (
+        {product.sku && !isVariableProduct(product) && (
           <p className="font-display text-xs text-muted">SKU {product.sku}</p>
         )}
+        <ProductVariantHint product={product} />
         <div className="mt-auto flex items-end justify-between gap-2 pt-1">
           <ProductPrice product={product} compact />
           <StockBadge status={product.stockStatus} />
@@ -99,7 +106,7 @@ function ProductPrice({
           compact ? "text-sm" : "text-base",
         ].join(" ")}
       >
-        {formatPrice(product.price)}
+        {formatListPrice(product)}
       </p>
       {product.onSale && product.regularPrice != null && (
         <p className="font-display text-xs text-muted line-through">
