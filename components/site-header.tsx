@@ -1,3 +1,5 @@
+"use client";
+
 import {
   Show,
   SignInButton,
@@ -6,22 +8,59 @@ import {
 } from "@clerk/nextjs";
 import Link from "next/link";
 
+import { ProductSearch } from "@/components/product-search";
+import { Button } from "@/components/ui/button";
+
 export function SiteHeader() {
   return (
-    <header className="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-black">
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-6">
-        <Link
-          href="/"
-          className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-50"
-        >
-          Total Health Supply
-        </Link>
+    <header className="sticky top-0 z-[var(--z-sticky)] border-b border-border bg-bg/95 backdrop-blur-sm">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-6 py-3 lg:flex-row lg:items-center lg:gap-8 lg:py-4">
+        <div className="flex items-center justify-between gap-4 lg:shrink-0">
+          <Link href="/" className="group flex items-baseline gap-2">
+            <span className="font-display text-lg font-semibold tracking-tight text-ink">
+              Total Health
+            </span>
+            <span className="font-display text-lg font-semibold tracking-tight text-primary">
+              Supply
+            </span>
+          </Link>
 
-        <nav className="flex items-center gap-3">
+          <nav className="flex items-center gap-2 lg:hidden">
+            <Show when="signed-in">
+              <UserButton />
+            </Show>
+            <Show when="signed-out">
+              <SignInButton mode="redirect">
+                <Button variant="ghost" size="sm">
+                  Sign in
+                </Button>
+              </SignInButton>
+            </Show>
+          </nav>
+        </div>
+
+        <div className="flex-1">
+          <ProductSearch variant="header" />
+        </div>
+
+        <nav className="hidden items-center gap-1 lg:flex">
+          <Link
+            href="/products"
+            className="rounded-md px-3 py-2 font-display text-sm font-medium text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
+          >
+            Catalog
+          </Link>
+          <Link
+            href="/categories"
+            className="rounded-md px-3 py-2 font-display text-sm font-medium text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
+          >
+            Categories
+          </Link>
+
           <Show when="signed-in">
             <Link
               href="/account"
-              className="text-sm text-zinc-600 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
+              className="rounded-md px-3 py-2 font-display text-sm font-medium text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
             >
               Account
             </Link>
@@ -30,20 +69,12 @@ export function SiteHeader() {
 
           <Show when="signed-out">
             <SignInButton mode="redirect">
-              <button
-                type="button"
-                className="rounded-full px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
-              >
+              <Button variant="ghost" size="sm">
                 Sign in
-              </button>
+              </Button>
             </SignInButton>
             <SignUpButton mode="redirect">
-              <button
-                type="button"
-                className="rounded-full bg-zinc-950 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
-              >
-                Sign up
-              </button>
+              <Button size="sm">Create account</Button>
             </SignUpButton>
           </Show>
         </nav>

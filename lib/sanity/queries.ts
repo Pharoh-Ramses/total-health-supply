@@ -1,0 +1,141 @@
+import { defineQuery } from "next-sanity";
+
+const productListProjection = /* groq */ `{
+  _id,
+  title,
+  "slug": slug.current,
+  sku,
+  price,
+  regularPrice,
+  onSale,
+  stockStatus,
+  "imageUrl": coalesce(
+    images[0].image.asset->url,
+    images[0].sourceUrl
+  ),
+  "imageAlt": coalesce(images[0].alt, images[0].name, title)
+}`;
+
+export const featuredProductsQuery = defineQuery(/* groq */ `
+  *[_type == "product" && status == "publish" && featured == true && catalogVisibility in ["visible", "catalog", "search"]]
+  | order(_updatedAt desc)[0...8]
+  ${productListProjection}
+`);
+
+export const productsPageQuery = defineQuery(/* groq */ `
+  *[_type == "product" && status == "publish" && catalogVisibility in ["visible", "catalog", "search"]]
+  | order(title asc)[$start...$end]
+  ${productListProjection}
+`);
+
+export const productsCountQuery = defineQuery(/* groq */ `
+  count(*[_type == "product" && status == "publish" && catalogVisibility in ["visible", "catalog", "search"]])
+`);
+
+export const productBySlugQuery = defineQuery(/* groq */ `
+  *[_type == "product" && slug.current == $slug && status == "publish"][0] {
+    _id,
+    title,
+    "slug": slug.current,
+    sku,
+    price,
+    regularPrice,
+    onSale,
+    stockStatus,
+    productType,
+    manageStock,
+    stockQuantity,
+    weight,
+    shortDescriptionHtml,
+    descriptionHtml,
+    tags,
+    "imageUrl": coalesce(
+      images[0].image.asset->url,
+      images[0].sourceUrl
+    ),
+    "imageAlt": coalesce(images[0].alt, images[0].name, title),
+    "categories": categories[]->{
+      _id,
+      title,
+      "slug": slug.current
+    },
+    "brand": brand->{ _id, title }
+  }
+`);
+
+export const categoriesQuery = defineQuery(/* groq */ `
+  *[_type == "productCategory" && defined(slug.current)]
+  | order(title asc) {
+    _id,
+    title,
+    "slug": slug.current,
+    "productCount": count(*[
+      _type == "product" &&
+      status == "publish" &&
+      catalogVisibility in ["visible", "catalog", "search"] &&
+      ^._id in categories[]._ref
+    ])
+  }[productCount > 0]
+`);
+
+export const productsByCategoryQuery = defineQuery(/* groq */ `
+  *[
+    _type == "product" &&
+    status == "publish" &&
+    catalogVisibility in ["visible", "catalog", "search"] &&
+    $categoryId in categories[]._ref
+  ]
+  | order(title asc)[$start...$end]
+  ${productListProjection}
+`);
+
+export const categoryBySlugQuery = defineQuery(/* groq */ `
+  *[_type == "productCategory" && slug.current == $slug][0] {
+    _id,
+    title,
+    "slug": slug.current,
+    description
+  }
+`);
+
+export const categoryProductCountQuery = defineQuery(/* groq */ `
+  count(*[
+    _type == "product" &&
+    status == "publish" &&
+    catalogVisibility in ["visible", "catalog", "search"] &&
+    $categoryId in categories[]._ref
+  ])
+`);
+
+/** Optimized prefix search — uses GROQ match with score for 68k catalog */
+export const searchProductsQuery = defineQuery(/* groq */ `
+  *[
+    _type == "product" &&
+    status == "publish" &&
+    catalogVisibility in ["visible", "catalog", "search"] &&
+    (
+      title match $term ||
+      sku match $term ||
+      $exactSku == sku
+    )
+  ]
+  | score(
+      boost(title match $term, 3),
+      boost(sku match $term, 5),
+      boost($exactSku == sku, 10)
+    )
+  | order(_score desc)
+  [0...$limit]
+  ${productListProjection}
+`);
+
+export const searchProductsByTagQuery = defineQuery(/* groq */ `
+  *[
+    _type == "product" &&
+    status == "publish" &&
+    catalogVisibility in ["visible", "catalog", "search"] &&
+    $tag in tags
+  ]
+  | order(title asc)[0...$limit]
+  ${productListProjection}
+`);

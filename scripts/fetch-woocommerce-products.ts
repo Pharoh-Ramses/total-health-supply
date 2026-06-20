@@ -8,6 +8,7 @@ import {
   fetchWooVariations,
   getWooSiteUrl,
 } from "../lib/woocommerce/client";
+import type { WooCommerceExport } from "../lib/woocommerce/export-types";
 import type { WooMetaData, WooProduct, WooVariation } from "../lib/woocommerce/types";
 
 config({ path: ".env.local" });
@@ -21,30 +22,6 @@ const OUTPUT_PATH = path.join(
 
 const FETCH_LIMIT = Number.parseInt(process.env.WOO_FETCH_LIMIT ?? "", 10);
 const SKIP_VARIATIONS = process.env.WOO_FETCH_SKIP_VARIATIONS === "false";
-
-interface SanityReadyExport {
-  exportedAt: string;
-  siteUrl: string;
-  totals: {
-    products: number;
-    categories: number;
-    brands: number;
-    variations: number;
-  };
-  categories: Array<{
-    wooCommerceId: number;
-    title: string;
-    slug: string;
-    parentWooCommerceId: number | null;
-    description: string;
-  }>;
-  brands: Array<{
-    wooCommerceId: number;
-    title: string;
-    slug: string;
-  }>;
-  products: ReturnType<typeof mapProduct>[];
-}
 
 function parsePrice(value: string): number | null {
   if (!value) {
@@ -185,7 +162,7 @@ async function main() {
     }
   }
 
-  const exportData: SanityReadyExport = {
+  const exportData: WooCommerceExport = {
     exportedAt: new Date().toISOString(),
     siteUrl: getWooSiteUrl(),
     totals: {

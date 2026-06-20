@@ -11,7 +11,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
-    "woo:fetch": "tsx scripts/fetch-woocommerce-products.ts"
+    "woo:fetch": "tsx scripts/fetch-woocommerce-products.ts",
+    "woo:import": "tsx scripts/import-woocommerce-to-sanity.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.5.3",
