@@ -262,6 +262,16 @@ export const product = defineType({
       group: "migration",
       readOnly: true,
     }),
+    defineField({
+      name: "mergedWooCommerceIds",
+      type: "array",
+      title: "Merged WooCommerce IDs",
+      group: "migration",
+      description:
+        "WooCommerce product IDs consolidated into this document (for redirects and auditing).",
+      of: [defineArrayMember({ type: "number" })],
+      readOnly: true,
+    }),
   ],
   preview: {
     select: {
