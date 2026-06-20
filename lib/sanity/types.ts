@@ -9,6 +9,7 @@ export type ProductListItem = {
   regularPrice: number | null;
   onSale: boolean;
   stockStatus: StockStatus;
+  productType?: string | null;
   imageUrl: string | null;
   imageAlt: string | null;
 };

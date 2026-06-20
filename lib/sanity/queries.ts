@@ -1,6 +1,6 @@
 import { defineQuery } from "next-sanity";
 
-const productListProjection = /* groq */ `{
+const productFields = /* groq */ `
   _id,
   title,
   "slug": slug.current,
@@ -9,17 +9,84 @@ const productListProjection = /* groq */ `{
   regularPrice,
   onSale,
   stockStatus,
+  productType,
   "imageUrl": coalesce(
     images[0].image.asset->url,
     images[0].sourceUrl
   ),
   "imageAlt": coalesce(images[0].alt, images[0].name, title)
-}`;
+`;
+
+const productListProjection = /* groq */ `{${productFields}}`;
 
 export const featuredProductsQuery = defineQuery(/* groq */ `
   *[_type == "product" && status == "publish" && featured == true && catalogVisibility in ["visible", "catalog", "search"]]
   | order(_updatedAt desc)[0...8]
   ${productListProjection}
+`);
+
+export const bestSellerFallbackQuery = defineQuery(/* groq */ `
+  *[_type == "product" && status == "publish" && featured == true && catalogVisibility in ["visible", "catalog", "search"]]
+  | order(_updatedAt desc)[0...8]
+  ${productListProjection}
+`);
+
+export const brandsCountQuery = defineQuery(/* groq */ `
+  count(*[_type == "brand"])
+`);
+
+export const homepageQuery = defineQuery(/* groq */ `
+  *[_type == "homepage" && _id == "homepage"][0] {
+    heroHeadline,
+    heroDescription,
+    heroPromo {
+      enabled,
+      eyebrow,
+      headline,
+      description,
+      ctaLabel,
+      ctaHref,
+      "imageUrl": coalesce(
+        image.asset->url,
+        product->images[0].image.asset->url,
+        product->images[0].sourceUrl
+      ),
+      "imageAlt": coalesce(
+        image.alt,
+        product->images[0].alt,
+        product->title,
+        headline
+      ),
+      "product": product->{${productFields}}
+    },
+    industrySegments[] {
+      title,
+      iconKey
+    },
+    trustHeadline,
+    "trustImageUrl": trustImage.asset->url,
+    "trustImageAlt": coalesce(trustImage.alt, "Total Health Supply warehouse"),
+    trustStats[] {
+      value,
+      label,
+      useLiveProductCount,
+      useLiveBrandCount
+    },
+    "bestSellers": bestSellers[]->{${productFields}},
+    testimonialsHeadline,
+    testimonials[] {
+      quote,
+      author,
+      role,
+      organization
+    },
+    partnersHeadline,
+    partners[] {
+      name,
+      "logoUrl": logo.asset->url,
+      url
+    }
+  }
 `);
 
 export const productsPageQuery = defineQuery(/* groq */ `

@@ -1,10 +1,17 @@
 import type { StructureResolver } from "sanity/structure";
-import { PackageIcon, TagIcon, UsersIcon } from "@sanity/icons";
+import { HomeIcon, PackageIcon, TagIcon, UsersIcon } from "@sanity/icons";
 
 export const structure: StructureResolver = (S) =>
   S.list()
     .title("Content")
     .items([
+      S.listItem()
+        .title("Homepage")
+        .icon(HomeIcon)
+        .child(
+          S.document().schemaType("homepage").documentId("homepage"),
+        ),
+      S.divider(),
       S.listItem()
         .title("Products")
         .icon(PackageIcon)

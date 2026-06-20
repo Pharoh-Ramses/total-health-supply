@@ -1,0 +1,126 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useState } from "react";
+
+import { StockBadge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { formatPrice } from "@/lib/utils";
+import type { ProductListItem } from "@/lib/sanity/types";
+
+type ProductCommerceCardProps = {
+  product: ProductListItem;
+  priority?: boolean;
+};
+
+export function ProductCommerceCard({
+  product,
+  priority = false,
+}: ProductCommerceCardProps) {
+  const [quantity, setQuantity] = useState(1);
+  const isVariable = product.productType === "variable";
+  const outOfStock = product.stockStatus === "outofstock";
+  const productHref = `/products/${product.slug}${quantity > 1 ? `?qty=${quantity}` : ""}`;
+
+  return (
+    <article className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-bg transition-[border-color,box-shadow] duration-[var(--duration-normal)] hover:border-border-strong hover:shadow-[var(--shadow-dropdown)]">
+      <Link
+        href={`/products/${product.slug}`}
+        className="relative block aspect-square bg-surface"
+      >
+        {product.imageUrl ? (
+          <Image
+            src={product.imageUrl}
+            alt={product.imageAlt ?? product.title}
+            fill
+            sizes="(max-width: 640px) 50vw, 280px"
+            priority={priority}
+            className="object-contain p-4"
+          />
+        ) : (
+          <div className="flex size-full items-center justify-center font-display text-xs text-muted">
+            No image
+          </div>
+        )}
+        {product.onSale && (
+          <span className="absolute left-3 top-3 rounded-sm bg-danger px-2 py-0.5 font-display text-xs font-medium text-bg">
+            Sale
+          </span>
+        )}
+      </Link>
+
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        <div>
+          <Link
+            href={`/products/${product.slug}`}
+            className="line-clamp-2 font-display text-sm font-semibold leading-snug text-ink hover:text-primary"
+          >
+            {product.title}
+          </Link>
+          {product.sku && (
+            <p className="mt-1 font-display text-xs text-muted">
+              SKU {product.sku}
+            </p>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="font-display text-lg font-semibold text-ink">
+              {formatPrice(product.price)}
+            </p>
+            {product.onSale && product.regularPrice != null && (
+              <p className="font-display text-xs text-muted line-through">
+                {formatPrice(product.regularPrice)}
+              </p>
+            )}
+          </div>
+          <StockBadge status={product.stockStatus} />
+        </div>
+
+        <div className="mt-auto flex items-center gap-2 pt-1">
+          {!isVariable && (
+            <label className="sr-only" htmlFor={`qty-${product._id}`}>
+              Quantity for {product.title}
+            </label>
+          )}
+          {!isVariable && (
+            <Input
+              id={`qty-${product._id}`}
+              type="number"
+              min={1}
+              max={999}
+              value={quantity}
+              onChange={(event) =>
+                setQuantity(Math.max(1, Number(event.target.value) || 1))
+              }
+              inputSize="sm"
+              className="w-16 text-center"
+              disabled={outOfStock}
+            />
+          )}
+          {isVariable ? (
+            <Link href={`/products/${product.slug}`} className="flex-1">
+              <Button variant="secondary" size="sm" className="w-full" type="button">
+                Select options
+              </Button>
+            </Link>
+          ) : (
+            <Link href={productHref} className="flex-1">
+              <Button
+                size="sm"
+                className="w-full"
+                type="button"
+                disabled={outOfStock}
+              >
+                {outOfStock ? "Out of stock" : "Add to order"}
+              </Button>
+            </Link>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
