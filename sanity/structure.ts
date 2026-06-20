@@ -1,5 +1,11 @@
 import type { StructureResolver } from "sanity/structure";
-import { HomeIcon, PackageIcon, TagIcon, UsersIcon } from "@sanity/icons";
+import {
+  DocumentsIcon,
+  HomeIcon,
+  PackageIcon,
+  TagIcon,
+  UsersIcon,
+} from "@sanity/icons";
 
 export const structure: StructureResolver = (S) =>
   S.list()
@@ -10,6 +16,14 @@ export const structure: StructureResolver = (S) =>
         .icon(HomeIcon)
         .child(
           S.document().schemaType("homepage").documentId("homepage"),
+        ),
+      S.listItem()
+        .title("Practice solutions")
+        .icon(DocumentsIcon)
+        .child(
+          S.documentTypeList("practiceSolution")
+            .title("Practice solution pages")
+            .defaultOrdering([{ field: "sortOrder", direction: "asc" }]),
         ),
       S.divider(),
       S.listItem()

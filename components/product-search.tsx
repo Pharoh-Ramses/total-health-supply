@@ -139,7 +139,11 @@ export function ProductSearch({
             autoFocus={autoFocus}
             autoComplete="off"
             inputSize={variant === "hero" ? "lg" : "md"}
-            placeholder="Search by product name or SKU…"
+            placeholder={
+              variant === "header"
+                ? "Search totalhealth.supply"
+                : "Search by product name or SKU…"
+            }
             className={[
               "pl-10",
               variant === "hero" ? "shadow-[var(--shadow-dropdown)]" : "",

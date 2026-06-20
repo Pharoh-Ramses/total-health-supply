@@ -206,3 +206,70 @@ export const searchProductsByTagQuery = defineQuery(/* groq */ `
   | order(title asc)[0...$limit]
   ${productListProjection}
 `);
+
+export const productsByCategoryIdsQuery = defineQuery(/* groq */ `
+  *[
+    _type == "product" &&
+    status == "publish" &&
+    catalogVisibility in ["visible", "catalog", "search"] &&
+    count(categories[@._ref in $categoryIds]) > 0
+  ]
+  | order(title asc)[0...48]
+  {
+    ${productFields},
+    "categoryIds": categories[]._ref
+  }
+`);
+
+export const practiceSolutionSlugsQuery = defineQuery(/* groq */ `
+  *[_type == "practiceSolution" && defined(slug.current)].slug.current
+`);
+
+export const practiceSolutionBySlugQuery = defineQuery(/* groq */ `
+  *[_type == "practiceSolution" && slug.current == $slug][0] {
+    title,
+    "slug": slug.current,
+    eyebrow,
+    headline,
+    description,
+    benefitsHeadline,
+    benefits[] {
+      title,
+      description
+    },
+    productsHeadline,
+    "heroImageUrl": heroImage.asset->url,
+    "heroImageAlt": coalesce(heroImage.alt, title),
+    productCollections[] {
+      _key,
+      title,
+      "categoryId": category._ref,
+      "categorySlug": category->slug.current,
+      "products": products[]->{
+        ${productFields},
+        "categoryIds": categories[]._ref
+      }
+    },
+    "featuredProducts": featuredProducts[]->{
+      ${productFields},
+      "categoryIds": categories[]._ref
+    },
+    testimonialsHeadline,
+    testimonials[] {
+      quote,
+      author,
+      role,
+      organization
+    },
+    "seoTitle": seo.title,
+    "seoDescription": seo.description
+  }
+`);
+
+export const practiceSolutionNavQuery = defineQuery(/* groq */ `
+  *[_type == "practiceSolution" && defined(slug.current)]
+  | order(sortOrder asc, title asc) {
+    title,
+    "slug": slug.current
+  }
+`);
