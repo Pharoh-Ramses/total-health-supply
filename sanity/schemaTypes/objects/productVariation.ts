@@ -74,6 +74,12 @@ export const productVariation = defineType({
       type: "wooImage",
       title: "Variation image",
     }),
+    defineField({
+      name: "legacyPermalink",
+      type: "url",
+      title: "Legacy permalink",
+      description: "Original WooCommerce URL for this variation (redirects).",
+    }),
   ],
   preview: {
     select: {

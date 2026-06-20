@@ -32,6 +32,7 @@ export interface WooExportVariation {
   manageStock: boolean;
   stockQuantity: number | null;
   image: WooExportImage | null;
+  legacyPermalink?: string;
 }
 
 export interface WooExportProduct {

@@ -3,6 +3,10 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { config } from "dotenv";
 import { createClient, type SanityClient } from "next-sanity";
+import {
+  consolidateProducts,
+  type ConsolidatedProduct,
+} from "../lib/woocommerce/consolidate-products";
 import type {
   WooCommerceExport,
   WooExportCategory,
@@ -23,12 +27,23 @@ const DEFAULT_EXPORT_PATHS = [
 const CATEGORY_BATCH_SIZE = 100;
 const BRAND_BATCH_SIZE = 100;
 const PRODUCT_BATCH_SIZE = 50;
+const DELETE_BATCH_SIZE = 100;
+const IMPORT_TYPES = ["product", "productCategory", "brand"] as const;
 
 type ImportStep = "categories" | "brands" | "products" | "all";
+type ImportType = (typeof IMPORT_TYPES)[number];
+
+interface SanityImportDocument {
+  _id: string;
+  _type: string;
+  [key: string]: unknown;
+}
 
 interface CliOptions {
   exportPath: string;
   dryRun: boolean;
+  clear: boolean;
+  consolidate: boolean;
   limit: number | null;
   offset: number;
   step: ImportStep;
@@ -37,6 +52,8 @@ interface CliOptions {
 function parseArgs(argv: string[]): CliOptions {
   let exportPath = "";
   let dryRun = false;
+  let clear = false;
+  let consolidate = true;
   let limit: number | null = null;
   let offset = 0;
   let step: ImportStep = "all";
@@ -46,6 +63,16 @@ function parseArgs(argv: string[]): CliOptions {
 
     if (arg === "--dry-run") {
       dryRun = true;
+      continue;
+    }
+
+    if (arg === "--clear") {
+      clear = true;
+      continue;
+    }
+
+    if (arg === "--no-consolidate") {
+      consolidate = false;
       continue;
     }
 
@@ -88,7 +115,7 @@ function parseArgs(argv: string[]): CliOptions {
     }
   }
 
-  return { exportPath, dryRun, limit, offset, step };
+  return { exportPath, dryRun, clear, consolidate, limit, offset, step };
 }
 
 function getEnv(name: string): string {
@@ -99,8 +126,21 @@ function getEnv(name: string): string {
   return value;
 }
 
-async function resolveSanityToken(dryRun: boolean): Promise<string | undefined> {
-  if (dryRun) {
+function typesForStep(step: ImportStep): ImportType[] {
+  if (step === "categories") {
+    return ["productCategory"];
+  }
+  if (step === "brands") {
+    return ["brand"];
+  }
+  if (step === "products") {
+    return ["product"];
+  }
+  return [...IMPORT_TYPES];
+}
+
+async function resolveSanityToken(dryRun: boolean, clear: boolean): Promise<string | undefined> {
+  if (dryRun && !clear) {
     return undefined;
   }
 
@@ -111,10 +151,10 @@ async function resolveSanityToken(dryRun: boolean): Promise<string | undefined> 
   try {
     const configPath = path.join(homedir(), ".config", "sanity", "config.json");
     const raw = await readFile(configPath, "utf8");
-    const config = JSON.parse(raw) as { authToken?: string };
-    if (config.authToken) {
+    const parsed = JSON.parse(raw) as { authToken?: string };
+    if (parsed.authToken) {
       console.log("Using Sanity CLI auth token from ~/.config/sanity/config.json");
-      return config.authToken;
+      return parsed.authToken;
     }
   } catch {
     // Fall through to explicit error below.
@@ -172,13 +212,14 @@ function mapVariation(variation: WooExportVariation) {
     manageStock: variation.manageStock,
     stockQuantity: variation.stockQuantity ?? undefined,
     image: variation.image ? mapWooImage(variation.image) : undefined,
+    legacyPermalink: variation.legacyPermalink || undefined,
   };
 }
 
-function mapCategory(category: WooExportCategory, includeParent: boolean) {
+function mapCategory(category: WooExportCategory, includeParent: boolean): SanityImportDocument {
   return {
     _id: categoryDocId(category.wooCommerceId),
-    _type: "productCategory" as const,
+    _type: "productCategory",
     wooCommerceId: category.wooCommerceId,
     title: category.title,
     slug: slugField(category.slug),
@@ -186,29 +227,29 @@ function mapCategory(category: WooExportCategory, includeParent: boolean) {
     parent:
       includeParent && category.parentWooCommerceId
         ? {
-            _type: "reference" as const,
+            _type: "reference",
             _ref: categoryDocId(category.parentWooCommerceId),
           }
         : undefined,
   };
 }
 
-function mapBrand(brand: WooExportBrand) {
+function mapBrand(brand: WooExportBrand): SanityImportDocument {
   return {
     _id: brandDocId(brand.wooCommerceId),
-    _type: "brand" as const,
+    _type: "brand",
     wooCommerceId: brand.wooCommerceId,
     title: brand.title,
     slug: slugField(brand.slug),
   };
 }
 
-function mapProduct(product: WooExportProduct, importedAt: string) {
+function mapProduct(product: ConsolidatedProduct, importedAt: string): SanityImportDocument {
   const primaryBrand = product.brands[0];
 
   return {
     _id: productDocId(product.wooCommerceId),
-    _type: "product" as const,
+    _type: "product",
     wooCommerceId: product.wooCommerceId,
     title: product.title,
     slug: slugField(product.slug),
@@ -225,7 +266,7 @@ function mapProduct(product: WooExportProduct, importedAt: string) {
     salePrice: product.salePrice ?? undefined,
     onSale: product.onSale,
     attributes: product.attributes.map((attribute, index) => ({
-      _type: "productAttribute" as const,
+      _type: "productAttribute",
       _key: `attr-${product.wooCommerceId}-${index}`,
       name: attribute.name,
       slug: attribute.slug,
@@ -241,28 +282,32 @@ function mapProduct(product: WooExportProduct, importedAt: string) {
     dimensions:
       product.dimensions.length || product.dimensions.width || product.dimensions.height
         ? {
-            _type: "dimensions" as const,
+            _type: "dimensions",
             length: product.dimensions.length || undefined,
             width: product.dimensions.width || undefined,
             height: product.dimensions.height || undefined,
           }
         : undefined,
     categories: product.categories.map((category) => ({
-      _type: "reference" as const,
+      _type: "reference",
       _ref: categoryDocId(category.wooCommerceId),
       _key: `cat-${category.wooCommerceId}`,
     })),
     brand: primaryBrand
       ? {
-          _type: "reference" as const,
+          _type: "reference",
           _ref: brandDocId(primaryBrand.wooCommerceId),
         }
       : undefined,
     tags: product.tags.length > 0 ? product.tags : undefined,
     customerSpecificPricing: product.customerSpecificPricing || undefined,
     legacyPermalink: product.legacyPermalink || undefined,
+    mergedWooCommerceIds:
+      product.mergedWooCommerceIds.length > 1
+        ? product.mergedWooCommerceIds
+        : undefined,
     seo: {
-      _type: "seo" as const,
+      _type: "seo",
       metaTitle: product.seo.metaTitle,
       metaDescription: product.seo.metaDescription || undefined,
       focusKeyword: product.seo.focusKeyword || undefined,
@@ -306,7 +351,7 @@ async function loadExport(exportPath: string): Promise<WooCommerceExport> {
 
 async function commitBatch(
   client: SanityClient,
-  docs: Array<Record<string, unknown>>,
+  docs: SanityImportDocument[],
   label: string,
   dryRun: boolean,
 ): Promise<void> {
@@ -325,6 +370,64 @@ async function commitBatch(
   }
 
   await transaction.commit();
+}
+
+async function fetchDocumentIds(
+  client: SanityClient,
+  types: ImportType[],
+): Promise<string[]> {
+  const ids: string[] = [];
+  let lastId = "";
+
+  while (true) {
+    const batch = await client.fetch<string[]>(
+      `*[_type in $types && _id > $lastId] | order(_id asc) [0...500]._id`,
+      { types, lastId },
+    );
+
+    if (batch.length === 0) {
+      break;
+    }
+
+    ids.push(...batch);
+    lastId = batch[batch.length - 1]!;
+  }
+
+  return ids;
+}
+
+async function clearDataset(
+  client: SanityClient,
+  types: ImportType[],
+  dryRun: boolean,
+): Promise<void> {
+  console.log(`Clearing Sanity documents for types: ${types.join(", ")}...`);
+  const ids = await fetchDocumentIds(client, types);
+
+  if (ids.length === 0) {
+    console.log("  No documents to delete.");
+    return;
+  }
+
+  console.log(`  Found ${ids.length} documents to delete.`);
+
+  if (dryRun) {
+    console.log(`[dry-run] Would delete ${ids.length} documents.`);
+    return;
+  }
+
+  for (const [index, batch] of chunk(ids, DELETE_BATCH_SIZE).entries()) {
+    let transaction = client.transaction();
+    for (const id of batch) {
+      transaction = transaction.delete(id);
+    }
+    await transaction.commit();
+
+    const deleted = Math.min((index + 1) * DELETE_BATCH_SIZE, ids.length);
+    if (deleted % 500 === 0 || deleted === ids.length) {
+      console.log(`  Deleted: ${deleted}/${ids.length}`);
+    }
+  }
 }
 
 async function importCategories(
@@ -374,10 +477,41 @@ async function importProducts(
   client: SanityClient,
   products: WooExportProduct[],
   importedAt: string,
+  consolidate: boolean,
   dryRun: boolean,
 ): Promise<void> {
-  const docs = products.map((product) => mapProduct(product, importedAt));
-  console.log(`Importing ${products.length} products...`);
+  const prepared = consolidate
+    ? consolidateProducts(products)
+    : {
+        products: products.map((product) => ({
+          ...product,
+          mergedWooCommerceIds: [product.wooCommerceId],
+        })),
+        stats: {
+          inputProducts: products.length,
+          outputProducts: products.length,
+          mergedGroups: 0,
+          mergedMembers: 0,
+          passthroughVariable: products.filter(
+            (product) => product.productType === "variable" && product.variations.length > 0,
+          ).length,
+          passthroughSimple: products.length,
+        },
+      };
+
+  if (consolidate) {
+    console.log(
+      `Consolidation: ${prepared.stats.inputProducts} Woo products -> ${prepared.stats.outputProducts} Sanity products`,
+    );
+    console.log(
+      `  Merged ${prepared.stats.mergedGroups} groups (${prepared.stats.mergedMembers} members), ` +
+        `${prepared.stats.passthroughSimple} simple kept, ` +
+        `${prepared.stats.passthroughVariable} Woo variable kept`,
+    );
+  }
+
+  const docs = prepared.products.map((product) => mapProduct(product, importedAt));
+  console.log(`Importing ${docs.length} products...`);
 
   for (const [index, batch] of chunk(docs, PRODUCT_BATCH_SIZE).entries()) {
     await commitBatch(client, batch, "product", dryRun);
@@ -409,14 +543,18 @@ async function main() {
   }
 
   if (options.dryRun) {
-    console.log("Dry run enabled — no documents will be written.");
+    console.log("Dry run enabled — import writes are skipped.");
+  }
+
+  if (options.clear) {
+    console.log("Clear enabled — existing imported documents will be deleted first.");
   }
 
   const projectId = getEnv("NEXT_PUBLIC_SANITY_PROJECT_ID");
   const dataset = getEnv("NEXT_PUBLIC_SANITY_DATASET");
   const apiVersion = process.env.NEXT_PUBLIC_SANITY_API_VERSION ?? "2026-06-18";
 
-  const token = await resolveSanityToken(options.dryRun);
+  const token = await resolveSanityToken(options.dryRun, options.clear);
 
   const client = createClient({
     projectId,
@@ -430,6 +568,10 @@ async function main() {
   const shouldImportBrands = options.step === "all" || options.step === "brands";
   const shouldImportProducts = options.step === "all" || options.step === "products";
 
+  if (options.clear) {
+    await clearDataset(client, typesForStep(options.step), options.dryRun);
+  }
+
   if (shouldImportCategories) {
     await importCategories(client, exportData.categories, options.dryRun);
   }
@@ -439,7 +581,13 @@ async function main() {
   }
 
   if (shouldImportProducts) {
-    await importProducts(client, productSlice, importedAt, options.dryRun);
+    await importProducts(
+      client,
+      productSlice,
+      importedAt,
+      options.consolidate,
+      options.dryRun,
+    );
   }
 
   console.log("Import complete.");

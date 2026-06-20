@@ -9,11 +9,21 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: "https",
-        hostname: "**.totalhealthsupply.com",
+        hostname: "totalhealth.supply",
+        pathname: "/wp-content/uploads/**",
+      },
+      {
+        protocol: "https",
+        hostname: "www.totalhealth.supply",
+        pathname: "/wp-content/uploads/**",
       },
       {
         protocol: "https",
         hostname: "totalhealthsupply.com",
+      },
+      {
+        protocol: "https",
+        hostname: "**.totalhealthsupply.com",
       },
     ],
   },
