@@ -7,6 +7,7 @@ import { getPayload, type Payload } from "payload";
 import payloadConfig from "../payload.config";
 import { defaultHomepageContent } from "../lib/payload/homepage-defaults";
 import { defaultPracticeSolutions } from "../lib/payload/practice-solution-defaults";
+import { resetPayloadSchema } from "./reset-payload-schema";
 
 loadEnv({ path: ".env.local", quiet: true });
 loadEnv({ path: ".env", quiet: true });
@@ -135,6 +136,10 @@ async function seedPracticeSolutions(payload: Payload) {
 }
 
 async function main() {
+  if (process.argv.includes("--fresh")) {
+    await resetPayloadSchema();
+  }
+
   const payload = await getPayload({ config: payloadConfig });
 
   await seedHomepage(payload);
@@ -146,6 +151,18 @@ async function main() {
 }
 
 main().catch((error) => {
+  if (
+    error &&
+    typeof error === "object" &&
+    "payloadInitError" in error &&
+    error.payloadInitError
+  ) {
+    console.error(
+      "\nPayload could not sync its schema. The database has stale payload_* tables from a partial migration.",
+    );
+    console.error("Run: bun run payload:seed:fresh\n");
+  }
+
   console.error(error);
   process.exit(1);
 });

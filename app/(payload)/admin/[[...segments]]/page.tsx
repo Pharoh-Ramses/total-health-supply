@@ -1,4 +1,4 @@
-import configPromise from "@payload-config";
+import config from "@payload-config";
 import { generatePageMetadata, RootPage } from "@payloadcms/next/views";
 
 import { importMap } from "../importMap.js";
@@ -11,11 +11,11 @@ type PageProps = {
 export const runtime = "nodejs";
 
 export const generateMetadata = ({ params, searchParams }: PageProps) =>
-  generatePageMetadata({ config: configPromise, params, searchParams });
+  generatePageMetadata({ config, params, searchParams });
 
 export default function PayloadAdminPage({ params, searchParams }: PageProps) {
   return RootPage({
-    config: configPromise,
+    config,
     importMap,
     params,
     searchParams,
