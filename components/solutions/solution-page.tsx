@@ -2,7 +2,7 @@ import { TestimonialsSection } from "@/components/home/testimonials-section";
 import { SolutionBenefits } from "@/components/solutions/solution-benefits";
 import { SolutionHero } from "@/components/solutions/solution-hero";
 import { SolutionProducts } from "@/components/solutions/solution-products";
-import type { PracticeSolutionPage } from "@/lib/sanity/practice-solution-types";
+import type { PracticeSolutionPage } from "@/lib/payload/practice-solution-types";
 
 export function SolutionPage({ page }: { page: PracticeSolutionPage }) {
   return (

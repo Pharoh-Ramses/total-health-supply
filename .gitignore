@@ -23,6 +23,9 @@
 # woo import data
 /data/
 
+# Payload local uploads
+/media/
+
 # misc
 .DS_Store
 *.pem

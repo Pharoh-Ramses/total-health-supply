@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { categoriesQuery } from "@/lib/sanity/queries";
-import type { CategoryItem } from "@/lib/sanity/types";
-import { client } from "@/sanity/lib/client";
+import { getCategoriesWithProductCounts } from "@/lib/payload/queries";
+import type { CategoryItem } from "@/lib/payload/types";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function CategoriesPage() {
-  const categories = await client.fetch<CategoryItem[]>(categoriesQuery);
+  const categories: CategoryItem[] = await getCategoriesWithProductCounts();
 
   return (
     <div className="mx-auto w-full max-w-7xl px-6 py-10">

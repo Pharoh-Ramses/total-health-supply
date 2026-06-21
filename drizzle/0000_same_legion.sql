@@ -4,13 +4,13 @@ CREATE TYPE "public"."membership_status" AS ENUM('active', 'trialing', 'past_due
 CREATE TYPE "public"."order_status" AS ENUM('pending_payment', 'paid', 'processing', 'partially_shipped', 'shipped', 'delivered', 'cancelled', 'refunded');--> statement-breakpoint
 CREATE TABLE "products" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"sanity_product_id" text NOT NULL,
+	"payload_product_id" text NOT NULL,
 	"sku" text NOT NULL,
 	"name" text NOT NULL,
 	"active" boolean DEFAULT true NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "products_sanity_product_id_unique" UNIQUE("sanity_product_id"),
+	CONSTRAINT "products_payload_product_id_unique" UNIQUE("payload_product_id"),
 	CONSTRAINT "products_sku_unique" UNIQUE("sku")
 );
 --> statement-breakpoint
@@ -53,7 +53,7 @@ CREATE TABLE "order_items" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"order_id" uuid NOT NULL,
 	"product_id" uuid,
-	"sanity_product_id" text NOT NULL,
+	"payload_product_id" text NOT NULL,
 	"sku" text NOT NULL,
 	"product_name" text NOT NULL,
 	"quantity" integer NOT NULL,

@@ -7,9 +7,10 @@ import { HeaderNav } from "@/components/header-nav";
 import { MobileNav } from "@/components/mobile-nav";
 import { ProductSearch } from "@/components/product-search";
 import { SiteLogo } from "@/components/site-logo";
+import type { NavItem } from "@/lib/nav-config";
 import { primaryNav } from "@/lib/nav-config";
 
-export function SiteHeader() {
+export function SiteHeader({ items = primaryNav }: { items?: NavItem[] }) {
   return (
     <header className="sticky top-0 z-[var(--z-sticky)] bg-bg/95 backdrop-blur-sm">
       <AccountStatusBar />
@@ -23,7 +24,7 @@ export function SiteHeader() {
               className="hidden flex-1 items-center lg:flex"
               aria-label="Primary"
             >
-              <HeaderNav items={primaryNav} />
+              <HeaderNav items={items} />
             </nav>
 
             <div className="hidden min-w-[14rem] flex-1 max-w-sm lg:block xl:max-w-md">
@@ -34,7 +35,7 @@ export function SiteHeader() {
               <div className="hidden lg:block">
                 <UserButton />
               </div>
-              <MobileNav />
+              <MobileNav items={items} />
             </div>
           </div>
         </div>

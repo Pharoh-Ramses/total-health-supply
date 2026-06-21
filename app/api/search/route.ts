@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 
-import { client } from "@/sanity/lib/client";
-import { searchProductsQuery } from "@/lib/sanity/queries";
-import type { SearchResult } from "@/lib/sanity/types";
+import { searchProducts } from "@/lib/payload/queries";
+
+export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -16,16 +16,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ results: [], query: q });
   }
 
-  const term = `${q}*`;
-  const exactSku = q.toUpperCase();
-
-  const results = await client.fetch<SearchResult[]>(
-    searchProductsQuery,
-    { term, exactSku, limit },
-    {
-      next: { revalidate: 60, tags: ["search"] },
-    },
-  );
+  const results = await searchProducts(q, limit);
 
   return NextResponse.json(
     { results, query: q },

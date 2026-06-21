@@ -1,0 +1,62 @@
+import { config as loadEnv } from "dotenv";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { postgresAdapter } from "@payloadcms/db-postgres";
+import sharp from "sharp";
+import { buildConfig } from "payload";
+
+import { Brands } from "./collections/Brands";
+import { LegalPages } from "./collections/LegalPages";
+import { Media } from "./collections/Media";
+import { PracticeSolutions } from "./collections/PracticeSolutions";
+import { ProductCategories } from "./collections/ProductCategories";
+import { Products } from "./collections/Products";
+import { Users } from "./collections/Users";
+import { Homepage } from "./globals/Homepage";
+
+loadEnv({ path: ".env.local", quiet: true });
+loadEnv({ path: ".env", quiet: true });
+
+const filename = fileURLToPath(import.meta.url);
+const dirname = path.dirname(filename);
+
+export default buildConfig({
+  admin: {
+    user: Users.slug,
+    importMap: {
+      baseDir: dirname,
+      importMapFile: path.resolve(dirname, "app/(payload)/admin/importMap.js"),
+    },
+    meta: {
+      titleSuffix: " - Total Health Supply CMS",
+    },
+  },
+  collections: [
+    Users,
+    Media,
+    ProductCategories,
+    Brands,
+    Products,
+    PracticeSolutions,
+    LegalPages,
+  ],
+  globals: [Homepage],
+  secret: process.env.PAYLOAD_SECRET ?? "dev-payload-secret-change-me",
+  serverURL: process.env.PAYLOAD_PUBLIC_SERVER_URL,
+  routes: {
+    admin: "/admin",
+    api: "/api/payload",
+  },
+  db: postgresAdapter({
+    idType: "uuid",
+    pool: {
+      connectionString: process.env.DATABASE_URL,
+    },
+    push: process.env.NODE_ENV !== "production",
+  }),
+  sharp,
+  typescript: {
+    outputFile: path.resolve(dirname, "payload-types.ts"),
+  },
+});

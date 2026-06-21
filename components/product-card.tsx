@@ -6,9 +6,9 @@ import { StockBadge } from "@/components/ui/badge";
 import {
   formatListPrice,
   isVariableProduct,
-} from "@/lib/sanity/product-variants";
+} from "@/lib/payload/product-variants";
 import { formatPrice } from "@/lib/utils";
-import type { ProductListItem } from "@/lib/sanity/types";
+import type { ProductListItem } from "@/lib/payload/types";
 
 type ProductCardProps = {
   product: ProductListItem;

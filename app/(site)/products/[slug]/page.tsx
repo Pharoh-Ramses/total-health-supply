@@ -3,10 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ProductDetailExperience } from "@/components/product-detail-experience";
-import { productBySlugQuery } from "@/lib/sanity/queries";
-import type { ProductDetail } from "@/lib/sanity/types";
+import { getProductBySlug } from "@/lib/payload/queries";
 import { stripHtml } from "@/lib/utils";
-import { client } from "@/sanity/lib/client";
 
 export const dynamic = "force-dynamic";
 
@@ -16,9 +14,7 @@ type PageProps = {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const product = await client.fetch<ProductDetail | null>(productBySlugQuery, {
-    slug,
-  });
+  const product = await getProductBySlug(slug);
 
   if (!product) return { title: "Product not found" };
 
@@ -30,9 +26,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function ProductPage({ params }: PageProps) {
   const { slug } = await params;
-  const product = await client.fetch<ProductDetail | null>(productBySlugQuery, {
-    slug,
-  });
+  const product = await getProductBySlug(slug);
 
   if (!product) notFound();
 

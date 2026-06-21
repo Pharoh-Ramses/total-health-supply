@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { Input } from "@/components/ui/input";
 import { formatPrice } from "@/lib/utils";
-import type { SearchResult } from "@/lib/sanity/types";
+import type { SearchResult } from "@/lib/payload/types";
 
 type ProductSearchProps = {
   variant?: "header" | "hero";

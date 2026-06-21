@@ -7,9 +7,9 @@ import { useEffect, useRef, useState } from "react";
 import { HeaderNav } from "@/components/header-nav";
 import { ProductSearch } from "@/components/product-search";
 import { Button } from "@/components/ui/button";
-import { primaryNav } from "@/lib/nav-config";
+import type { NavItem } from "@/lib/nav-config";
 
-export function MobileNav() {
+export function MobileNav({ items }: { items: NavItem[] }) {
   const [open, setOpen] = useState(false);
   const { user } = useUser();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -54,7 +54,7 @@ export function MobileNav() {
 
           <div className="max-h-[min(70dvh,32rem)] overflow-y-auto p-3">
             <HeaderNav
-              items={primaryNav}
+              items={items}
               orientation="vertical"
               onNavigate={() => setOpen(false)}
             />

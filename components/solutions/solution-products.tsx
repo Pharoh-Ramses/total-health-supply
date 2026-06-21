@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 
 import { ProductCommerceCard } from "@/components/product-commerce-card";
 import { ProductSearch } from "@/components/product-search";
-import type { SolutionProductCollection } from "@/lib/sanity/practice-solution-types";
-import type { SolutionProductListItem } from "@/lib/sanity/types";
+import type { SolutionProductCollection } from "@/lib/payload/practice-solution-types";
+import type { SolutionProductListItem } from "@/lib/payload/types";
 import { cn } from "@/lib/utils";
 
 type SolutionProductsProps = {
@@ -94,7 +94,7 @@ export function SolutionProducts({
             </p>
             <p className="mt-2 text-sm text-ink-secondary">
               Link categories or featured products to this solution page in
-              Sanity Studio to populate this section.
+              Payload CMS to populate this section.
             </p>
           </div>
         )}

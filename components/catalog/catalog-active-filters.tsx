@@ -6,8 +6,8 @@ import {
   toggleCatalogSlug,
   type CatalogParams,
 } from "@/lib/catalog-params";
-import type { BrandItem, CategoryItem } from "@/lib/sanity/types";
-import type { StockStatus } from "@/lib/sanity/types";
+import type { BrandItem, CategoryItem } from "@/lib/payload/types";
+import type { StockStatus } from "@/lib/payload/types";
 
 const STOCK_LABELS: Record<StockStatus, string> = {
   instock: "In stock",

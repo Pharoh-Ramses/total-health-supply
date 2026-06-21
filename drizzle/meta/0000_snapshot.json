@@ -15,8 +15,8 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "sanity_product_id": {
-          "name": "sanity_product_id",
+        "payload_product_id": {
+          "name": "payload_product_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -59,11 +59,11 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "products_sanity_product_id_unique": {
-          "name": "products_sanity_product_id_unique",
+        "products_payload_product_id_unique": {
+          "name": "products_payload_product_id_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "sanity_product_id"
+            "payload_product_id"
           ]
         },
         "products_sku_unique": {
@@ -342,8 +342,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "sanity_product_id": {
-          "name": "sanity_product_id",
+        "payload_product_id": {
+          "name": "payload_product_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true

@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { CatalogFilters } from "@/components/catalog/catalog-filters";
 import { Button } from "@/components/ui/button";
 import type { CatalogParams } from "@/lib/catalog-params";
-import type { BrandItem, CategoryItem } from "@/lib/sanity/types";
+import type { BrandItem, CategoryItem } from "@/lib/payload/types";
 
 type CatalogMobileFiltersProps = {
   params: CatalogParams;

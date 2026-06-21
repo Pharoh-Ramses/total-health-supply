@@ -1,8 +1,8 @@
 import {
   formatVariationCountLabel,
   isVariableProduct,
-} from "@/lib/sanity/product-variants";
-import type { ProductListItem } from "@/lib/sanity/types";
+} from "@/lib/payload/product-variants";
+import type { ProductListItem } from "@/lib/payload/types";
 
 export function ProductVariantHint({
   product,

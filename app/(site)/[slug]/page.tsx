@@ -3,12 +3,12 @@ import { notFound } from "next/navigation";
 
 import { LegalPageContent } from "@/components/legal-page-content";
 import { SolutionPage } from "@/components/solutions/solution-page";
-import { getLegalPage } from "@/lib/sanity/get-legal-page";
+import { getLegalPage } from "@/lib/payload/get-legal-page";
 import {
   getPracticeSolution,
   isKnownPracticeSolutionSlug,
-} from "@/lib/sanity/get-practice-solution";
-import { defaultPracticeSolutionSlugs } from "@/lib/sanity/practice-solution-defaults";
+} from "@/lib/payload/get-practice-solution";
+import { defaultPracticeSolutionSlugs } from "@/lib/payload/practice-solution-defaults";
 
 export const dynamic = "force-dynamic";
 

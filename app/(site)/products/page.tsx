@@ -13,10 +13,11 @@ import {
   hasActiveCatalogFilters,
   parseCatalogParams,
 } from "@/lib/catalog-params";
-import { getCatalogPageData } from "@/lib/sanity/get-catalog-page";
-import { brandsQuery, categoriesQuery } from "@/lib/sanity/queries";
-import type { BrandItem, CategoryItem } from "@/lib/sanity/types";
-import { client } from "@/sanity/lib/client";
+import { getCatalogPageData } from "@/lib/payload/get-catalog-page";
+import {
+  getBrandsWithProductCounts,
+  getCategoriesWithProductCounts,
+} from "@/lib/payload/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -34,8 +35,8 @@ export default async function ProductsPage({ searchParams }: PageProps) {
   const params = parseCatalogParams(rawParams);
 
   const [categories, brands, catalog] = await Promise.all([
-    client.fetch<CategoryItem[]>(categoriesQuery),
-    client.fetch<BrandItem[]>(brandsQuery),
+    getCategoriesWithProductCounts(),
+    getBrandsWithProductCounts(),
     getCatalogPageData(params, CATALOG_PAGE_SIZE),
   ]);
 

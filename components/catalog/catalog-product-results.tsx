@@ -1,6 +1,6 @@
 import { ProductCard } from "@/components/product-card";
 import type { CatalogView } from "@/lib/catalog-params";
-import type { ProductListItem } from "@/lib/sanity/types";
+import type { ProductListItem } from "@/lib/payload/types";
 
 type CatalogProductResultsProps = {
   products: ProductListItem[];

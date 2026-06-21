@@ -1,0 +1,29 @@
+import type { CollectionConfig } from "payload";
+
+import { authenticated } from "./access";
+
+export const Users: CollectionConfig = {
+  slug: "users",
+  dbName: "payload_users",
+  admin: {
+    useAsTitle: "email",
+    group: "Admin",
+  },
+  auth: true,
+  access: {
+    create: async ({ req }) => {
+      if (req.user) return true;
+
+      const { totalDocs } = await req.payload.count({
+        collection: "users",
+        overrideAccess: true,
+      });
+
+      return totalDocs === 0;
+    },
+    read: authenticated,
+    update: authenticated,
+    delete: authenticated,
+  },
+  fields: [],
+};

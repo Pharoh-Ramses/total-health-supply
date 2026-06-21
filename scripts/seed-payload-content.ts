@@ -1,0 +1,151 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
+import { config as loadEnv } from "dotenv";
+import { getPayload, type Payload } from "payload";
+
+import payloadConfig from "../payload.config";
+import { defaultHomepageContent } from "../lib/payload/homepage-defaults";
+import { defaultPracticeSolutions } from "../lib/payload/practice-solution-defaults";
+
+loadEnv({ path: ".env.local", quiet: true });
+loadEnv({ path: ".env", quiet: true });
+
+const LEGAL_PAGE_SLUGS = [
+  "privacy-policy",
+  "fulfillment-policy-page",
+  "credit-program-terms-and-conditions",
+] as const;
+
+type SluggedCollection = "legal-pages" | "practice-solutions";
+
+async function upsertBySlug(
+  payload: Payload,
+  collection: SluggedCollection,
+  slug: string,
+  data: Record<string, unknown>,
+): Promise<string> {
+  const existing = await payload.find({
+    collection,
+    depth: 0,
+    limit: 1,
+    overrideAccess: true,
+    where: { slug: { equals: slug } },
+  });
+  const doc = existing.docs[0] as { id?: number | string } | undefined;
+
+  if (doc?.id != null) {
+    const updated = await payload.update({
+      collection,
+      id: doc.id,
+      data,
+      overrideAccess: true,
+    });
+    return String(updated.id);
+  }
+
+  const created = await payload.create({
+    collection,
+    data,
+    overrideAccess: true,
+  });
+  return String(created.id);
+}
+
+async function seedHomepage(payload: Payload) {
+  const defaults = defaultHomepageContent;
+
+  await payload.updateGlobal({
+    slug: "homepage",
+    overrideAccess: true,
+    data: {
+      heroHeadline: defaults.heroHeadline,
+      heroDescription: defaults.heroDescription,
+      heroPromo: {
+        enabled: defaults.heroPromo.enabled,
+        eyebrow: defaults.heroPromo.eyebrow,
+        headline: defaults.heroPromo.headline,
+        description: defaults.heroPromo.description,
+        ctaLabel: defaults.heroPromo.ctaLabel,
+        ctaHref: defaults.heroPromo.ctaHref,
+      },
+      industrySegments: defaults.industrySegments,
+      trustHeadline: defaults.trustHeadline,
+      trustStats: defaults.trustStats,
+      bestSellers: [],
+      testimonialsHeadline: defaults.testimonialsHeadline,
+      testimonials: defaults.testimonials,
+      partnersHeadline: defaults.partnersHeadline,
+      partners: defaults.partners,
+    },
+  });
+
+  console.log("Seeded homepage global.");
+}
+
+async function seedLegalPages(payload: Payload) {
+  for (const slug of LEGAL_PAGE_SLUGS) {
+    const basePath = path.join(process.cwd(), "content", "legal", slug);
+    const [metaRaw, bodyHtml] = await Promise.all([
+      readFile(`${basePath}.meta.json`, "utf8"),
+      readFile(`${basePath}.html`, "utf8"),
+    ]);
+    const meta = JSON.parse(metaRaw) as { title: string; slug: string };
+
+    await upsertBySlug(payload, "legal-pages", slug, {
+      title: meta.title,
+      slug: meta.slug,
+      bodyHtml,
+      seo: {
+        metaTitle: meta.title,
+      },
+    });
+
+    console.log(`Seeded legal page: ${slug}`);
+  }
+}
+
+async function seedPracticeSolutions(payload: Payload) {
+  for (const [index, page] of defaultPracticeSolutions.entries()) {
+    await upsertBySlug(payload, "practice-solutions", page.slug, {
+      title: page.title,
+      slug: page.slug,
+      eyebrow: page.eyebrow,
+      headline: page.headline,
+      description: page.description,
+      benefitsHeadline: page.benefitsHeadline,
+      benefits: page.benefits,
+      productsHeadline: page.productsHeadline,
+      productCollections: page.productCollections.map((collection) => ({
+        key: collection._key,
+        title: collection.title,
+      })),
+      featuredProducts: [],
+      testimonialsHeadline: page.testimonialsHeadline,
+      testimonials: page.testimonials,
+      seo: {
+        metaTitle: page.seoTitle ?? page.title,
+        metaDescription: page.seoDescription,
+      },
+      sortOrder: index,
+    });
+
+    console.log(`Seeded practice solution: ${page.slug}`);
+  }
+}
+
+async function main() {
+  const payload = await getPayload({ config: payloadConfig });
+
+  await seedHomepage(payload);
+  await seedLegalPages(payload);
+  await seedPracticeSolutions(payload);
+
+  await payload.destroy();
+  console.log("Payload content seed complete.");
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

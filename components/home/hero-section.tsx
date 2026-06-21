@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { ProductSearch } from "@/components/product-search";
-import type { HomepageContent } from "@/lib/sanity/homepage-types";
+import type { HomepageContent } from "@/lib/payload/homepage-types";
 
 type HeroSectionProps = {
   content: Pick<

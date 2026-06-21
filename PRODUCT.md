@@ -10,7 +10,7 @@ Healthcare procurement staff, clinic administrators, and facility buyers orderin
 
 ## Product Purpose
 
-Total Health Supply is a B2B/B2C medical supply ecommerce storefront backed by Sanity CMS (~68k products migrated from WooCommerce). Success means a buyer can search by SKU or product name and reach the correct item in seconds, with clear pricing, stock status, and category navigation. The site must feel trustworthy and operationally precise — not flashy, not cluttered.
+Total Health Supply is a B2B/B2C medical supply ecommerce storefront backed by Payload CMS (~68k products migrated from WooCommerce). Success means a buyer can search by SKU or product name and reach the correct item in seconds, with clear pricing, stock status, and category navigation. The site must feel trustworthy and operationally precise — not flashy, not cluttered.
 
 ## Brand Personality
 

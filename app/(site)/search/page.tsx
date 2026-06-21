@@ -3,9 +3,8 @@ import Link from "next/link";
 
 import { ProductCard } from "@/components/product-card";
 import { ProductSearch } from "@/components/product-search";
-import { searchProductsQuery } from "@/lib/sanity/queries";
-import type { SearchResult } from "@/lib/sanity/types";
-import { client } from "@/sanity/lib/client";
+import { searchProducts } from "@/lib/payload/queries";
+import type { SearchResult } from "@/lib/payload/types";
 
 export const dynamic = "force-dynamic";
 
@@ -25,11 +24,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
   let results: SearchResult[] = [];
 
   if (query.length >= 2) {
-    results = await client.fetch<SearchResult[]>(searchProductsQuery, {
-      term: `${query}*`,
-      exactSku: query.toUpperCase(),
-      limit: 48,
-    });
+    results = await searchProducts(query, 48);
   }
 
   return (

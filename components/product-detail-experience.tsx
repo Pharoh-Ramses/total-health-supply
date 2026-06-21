@@ -10,8 +10,8 @@ import {
   getPrimaryAttributeName,
   getVariationOptionLabel,
   isVariableProduct,
-} from "@/lib/sanity/product-variants";
-import type { ProductDetail, ProductVariation } from "@/lib/sanity/types";
+} from "@/lib/payload/product-variants";
+import type { ProductDetail, ProductVariation } from "@/lib/payload/types";
 import { formatPrice } from "@/lib/utils";
 
 type ProductDetailExperienceProps = {

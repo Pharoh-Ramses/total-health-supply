@@ -11,8 +11,8 @@ import {
 import type { WooCommerceExport } from "../lib/woocommerce/export-types";
 import type { WooMetaData, WooProduct, WooVariation } from "../lib/woocommerce/types";
 
-config({ path: ".env.local" });
-config({ path: ".env" });
+config({ path: ".env.local", quiet: true });
+config({ path: ".env", quiet: true });
 
 const OUTPUT_PATH = path.join(
   process.cwd(),
