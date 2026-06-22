@@ -25,5 +25,17 @@ export const Media: CollectionConfig = {
       type: "text",
       label: "Alt text",
     },
+    {
+      name: "wooCommerceId",
+      type: "number",
+      label: "WooCommerce image ID",
+      index: true,
+    },
+    {
+      name: "sourceUrl",
+      type: "text",
+      label: "Original source URL",
+      index: true,
+    },
   ],
 };

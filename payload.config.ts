@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { postgresAdapter } from "@payloadcms/db-postgres";
+import { s3Storage } from "@payloadcms/storage-s3";
 import sharp from "sharp";
 import { buildConfig } from "payload";
 
@@ -20,6 +21,13 @@ loadEnv({ path: ".env", quiet: true });
 
 const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
+
+const s3Bucket =
+  process.env.S3_BUCKET ??
+  process.env.S3_BUCKET_NAME ??
+  process.env.PAYLOAD_S3_BUCKET ??
+  process.env.TIGRIS_BUCKET ??
+  process.env.AWS_BUCKET_NAME;
 
 export default buildConfig({
   admin: {
@@ -42,6 +50,30 @@ export default buildConfig({
     LegalPages,
   ],
   globals: [Homepage],
+  plugins: [
+    ...(s3Bucket
+      ? [
+          s3Storage({
+            collections: {
+              media: true,
+            },
+            bucket: s3Bucket,
+            config: {
+              credentials:
+                process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY
+                  ? {
+                      accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+                      secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+                    }
+                  : undefined,
+              endpoint: process.env.AWS_ENDPOINT_URL_S3,
+              forcePathStyle: true,
+              region: process.env.AWS_REGION ?? "auto",
+            },
+          }),
+        ]
+      : []),
+  ],
   secret: process.env.PAYLOAD_SECRET ?? "dev-payload-secret-change-me",
   serverURL: process.env.PAYLOAD_PUBLIC_SERVER_URL,
   routes: {

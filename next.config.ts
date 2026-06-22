@@ -1,6 +1,10 @@
 import { withPayload } from "@payloadcms/next/withPayload";
 import type { NextConfig } from "next";
 
+const s3EndpointHostname = process.env.AWS_ENDPOINT_URL_S3
+  ? new URL(process.env.AWS_ENDPOINT_URL_S3).hostname
+  : null;
+
 const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
@@ -26,6 +30,22 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "**.totalhealthsupply.com",
       },
+      {
+        protocol: "https",
+        hostname: "*.storage.dev",
+      },
+      {
+        protocol: "https",
+        hostname: "*.tigris.dev",
+      },
+      ...(s3EndpointHostname
+        ? [
+            {
+              protocol: "https" as const,
+              hostname: s3EndpointHostname,
+            },
+          ]
+        : []),
     ],
   },
 };

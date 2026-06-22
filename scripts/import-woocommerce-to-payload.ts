@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 
 import { config as loadEnv } from "dotenv";
@@ -32,7 +33,9 @@ type Options = {
   step: Step;
 };
 
-type CollectionSlug = "brands" | "product-categories" | "products";
+type CollectionSlug = "brands" | "media" | "product-categories" | "products";
+
+type MediaIdByImageKey = Map<string, string>;
 
 const DEFAULT_EXPORT_PATH = path.join(
   process.cwd(),
@@ -96,18 +99,31 @@ function toRows<T>(values: T[] | undefined): Array<{ value: T }> {
   return (values ?? []).map((value) => ({ value }));
 }
 
-function mapImage(image: WooExportImage | null | undefined) {
+function imageKey(image: WooExportImage): string {
+  return image.wooCommerceId > 0
+    ? `woo:${image.wooCommerceId}`
+    : `url:${image.sourceUrl}`;
+}
+
+function mapImage(
+  image: WooExportImage | null | undefined,
+  mediaIdsByImageKey: MediaIdByImageKey,
+) {
   if (!image) return undefined;
 
   return {
     wooCommerceId: image.wooCommerceId,
+    image: mediaIdsByImageKey.get(imageKey(image)),
     sourceUrl: image.sourceUrl,
     alt: image.alt,
     name: image.name,
   };
 }
 
-function mapVariation(variation: WooExportVariation) {
+function mapVariation(
+  variation: WooExportVariation,
+  mediaIdsByImageKey: MediaIdByImageKey,
+) {
   return {
     wooCommerceId: variation.wooCommerceId,
     sku: variation.sku,
@@ -124,9 +140,20 @@ function mapVariation(variation: WooExportVariation) {
     stockStatus: variation.stockStatus,
     manageStock: variation.manageStock,
     stockQuantity: variation.stockQuantity,
-    image: mapImage(variation.image),
+    image: mapImage(variation.image, mediaIdsByImageKey),
     legacyPermalink: variation.legacyPermalink,
   };
+}
+
+function normalizeSlug(value: string | undefined, fallback: string): string {
+  const normalized = (value || fallback)
+    .toLowerCase()
+    .replace(/&/g, "and")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 180);
+
+  return normalized || fallback;
 }
 
 function mapProduct(
@@ -134,11 +161,12 @@ function mapProduct(
   categoryIdsByWooId: Map<number, string>,
   brandIdsByWooId: Map<number, string>,
   importedAt: string,
+  mediaIdsByImageKey: MediaIdByImageKey,
 ) {
   return {
     wooCommerceId: product.wooCommerceId,
     title: product.title,
-    slug: product.slug,
+    slug: normalizeSlug(product.slug, `product-${product.wooCommerceId}`),
     sku: product.sku,
     productType: product.productType,
     status: product.status,
@@ -146,12 +174,16 @@ function mapProduct(
     catalogVisibility: product.catalogVisibility,
     shortDescriptionHtml: product.shortDescriptionHtml,
     descriptionHtml: product.descriptionHtml,
-    images: product.images.map(mapImage).filter(Boolean),
+    images: product.images
+      .map((image) => mapImage(image, mediaIdsByImageKey))
+      .filter(Boolean),
     price: product.price,
     regularPrice: product.regularPrice,
     salePrice: product.salePrice,
     onSale: product.onSale,
-    variations: product.variations.map(mapVariation),
+    variations: product.variations.map((variation) =>
+      mapVariation(variation, mediaIdsByImageKey),
+    ),
     attributes: product.attributes.map((attribute) => ({
       name: attribute.name,
       slug: attribute.slug,
@@ -343,6 +375,161 @@ async function getExistingIdMap(
   );
 }
 
+function getImageFilename(image: WooExportImage, contentType?: string | null): string {
+  const fromUrl = path.basename(new URL(image.sourceUrl).pathname);
+  const base = image.name || fromUrl || `woocommerce-image-${image.wooCommerceId}`;
+  const safeBase = base.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
+  const ext = path.extname(safeBase);
+
+  if (ext) return safeBase;
+  if (contentType === "image/png") return `${safeBase}.png`;
+  if (contentType === "image/gif") return `${safeBase}.gif`;
+  if (contentType === "image/webp") return `${safeBase}.webp`;
+  return `${safeBase}.jpg`;
+}
+
+async function findExistingMediaId(
+  payload: Payload,
+  image: WooExportImage,
+): Promise<string | null> {
+  const where =
+    image.wooCommerceId > 0
+      ? { wooCommerceId: { equals: image.wooCommerceId } }
+      : { sourceUrl: { equals: image.sourceUrl } };
+
+  const result = await payload.find({
+    collection: "media",
+    depth: 0,
+    limit: 1,
+    overrideAccess: true,
+    where,
+  });
+
+  const doc = result.docs[0] as { id?: number | string } | undefined;
+  return doc?.id == null ? null : String(doc.id);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchWithRetries(url: string, retries = 3): Promise<Response | null> {
+  for (let attempt = 1; attempt <= retries; attempt += 1) {
+    try {
+      const response = await fetch(url);
+      if (response.ok || response.status < 500) return response;
+      console.warn(`Image download failed (${response.status}), attempt ${attempt}/${retries}: ${url}`);
+    } catch (error) {
+      console.warn(`Image download error, attempt ${attempt}/${retries}: ${url}`, error);
+    }
+
+    if (attempt < retries) {
+      await sleep(1000 * attempt);
+    }
+  }
+
+  return null;
+}
+
+async function uploadWooImage(
+  payload: Payload,
+  image: WooExportImage,
+  dryRun: boolean,
+): Promise<string | undefined> {
+  const existingId = await findExistingMediaId(payload, image);
+  if (existingId) return existingId;
+
+  if (dryRun) return `dry-run-media-${image.wooCommerceId || image.sourceUrl}`;
+
+  const response = await fetchWithRetries(image.sourceUrl);
+  if (!response) {
+    console.warn(`Skipping image after repeated download failures: ${image.sourceUrl}`);
+    return undefined;
+  }
+
+  if (!response.ok) {
+    console.warn(`Image download failed (${response.status}): ${image.sourceUrl}`);
+    return undefined;
+  }
+
+  const contentType = response.headers.get("content-type");
+  if (contentType && !contentType.startsWith("image/")) {
+    console.warn(`Skipping non-image response (${contentType}): ${image.sourceUrl}`);
+    return undefined;
+  }
+
+  let bytes: Buffer;
+  try {
+    bytes = Buffer.from(await response.arrayBuffer());
+  } catch (error) {
+    console.warn(`Skipping image after response read failure: ${image.sourceUrl}`, error);
+    return undefined;
+  }
+  const tempDir = path.join(os.tmpdir(), "woo-payload-images");
+  await mkdir(tempDir, { recursive: true });
+  const filePath = path.join(tempDir, getImageFilename(image, contentType));
+
+  await writeFile(filePath, bytes);
+
+  try {
+    const created = await payload.create({
+      collection: "media",
+      data: {
+        alt: image.alt,
+        wooCommerceId: image.wooCommerceId,
+        sourceUrl: image.sourceUrl,
+      },
+      filePath,
+      overrideAccess: true,
+    });
+
+    return String(created.id);
+  } finally {
+    await rm(filePath, { force: true });
+  }
+}
+
+function collectImages(products: ConsolidatedProduct[]): WooExportImage[] {
+  const byKey = new Map<string, WooExportImage>();
+
+  for (const product of products) {
+    for (const image of product.images) {
+      byKey.set(imageKey(image), image);
+    }
+    for (const variation of product.variations) {
+      if (variation.image) byKey.set(imageKey(variation.image), variation.image);
+    }
+  }
+
+  return [...byKey.values()];
+}
+
+async function importProductImages(
+  payload: Payload,
+  products: ConsolidatedProduct[],
+  dryRun: boolean,
+): Promise<MediaIdByImageKey> {
+  const idsByImageKey = new Map<string, string>();
+  const images = collectImages(products);
+
+  console.log(`${dryRun ? "Would import" : "Importing"} ${images.length} product images...`);
+
+  for (const [index, image] of images.entries()) {
+    try {
+      const id = await uploadWooImage(payload, image, dryRun);
+      if (id) idsByImageKey.set(imageKey(image), id);
+    } catch (error) {
+      console.warn(`Skipping image after import failure: ${image.sourceUrl}`, error);
+    }
+
+    if ((index + 1) % 50 === 0 || index + 1 === images.length) {
+      console.log(`Images ${index + 1}/${images.length}`);
+    }
+  }
+
+  return idsByImageKey;
+}
+
 async function importProducts(
   payload: Payload,
   products: WooExportProduct[],
@@ -357,14 +544,38 @@ async function importProducts(
     `Consolidation: ${prepared.stats.inputProducts} Woo products -> ${prepared.stats.outputProducts} Payload products`,
   );
 
+  const mediaIdsByImageKey = await importProductImages(
+    payload,
+    prepared.products,
+    dryRun,
+  );
+
   for (const [index, product] of prepared.products.entries()) {
-    await upsertByWooCommerceId(
-      payload,
-      "products",
-      product.wooCommerceId,
-      mapProduct(product, categoryIdsByWooId, brandIdsByWooId, importedAt),
-      dryRun,
-    );
+    try {
+      await upsertByWooCommerceId(
+        payload,
+        "products",
+        product.wooCommerceId,
+        mapProduct(
+          product,
+          categoryIdsByWooId,
+          brandIdsByWooId,
+          importedAt,
+          mediaIdsByImageKey,
+        ),
+        dryRun,
+      );
+    } catch (error) {
+      const details = error instanceof Error ? error.message : String(error);
+      const validationData =
+        typeof error === "object" && error != null && "data" in error
+          ? JSON.stringify((error as { data?: unknown }).data)
+          : undefined;
+      console.warn(
+        `Skipping product ${product.wooCommerceId} (${product.title}) with slug "${product.slug}": ${details}`,
+      );
+      if (validationData) console.warn(validationData);
+    }
 
     if ((index + 1) % 100 === 0 || index + 1 === prepared.products.length) {
       console.log(`Products ${index + 1}/${prepared.products.length}`);

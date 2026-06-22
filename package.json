@@ -23,6 +23,7 @@
     "@clerk/nextjs": "^7.5.3",
     "@payloadcms/db-postgres": "^3.85.1",
     "@payloadcms/next": "^3.85.1",
+    "@payloadcms/storage-s3": "^3.85.1",
     "drizzle-kit": "0.31.7",
     "drizzle-orm": "0.45.2",
     "next": "16.2.9",
