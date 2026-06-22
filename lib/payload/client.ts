@@ -1,6 +1,9 @@
 import configPromise from "@payload-config";
-import { getPayload } from "payload";
+import { getPayload, type Payload } from "payload";
+
+let payloadClientPromise: Promise<Payload> | null = null;
 
 export async function getPayloadClient() {
-  return getPayload({ config: configPromise });
+  payloadClientPromise ??= getPayload({ config: configPromise });
+  return payloadClientPromise;
 }

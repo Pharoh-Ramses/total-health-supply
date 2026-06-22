@@ -1,7 +1,6 @@
 import type { CatalogParams } from "@/lib/catalog-params";
 import {
-  fetchFilteredProductsCount,
-  fetchFilteredProductsPage,
+  fetchFilteredProductsResult,
   type CatalogFilterIds,
 } from "@/lib/payload/catalog-queries";
 import {
@@ -35,10 +34,12 @@ export async function getCatalogPageData(
   const start = (params.page - 1) * pageSize;
   const end = start + pageSize;
 
-  const [products, total] = await Promise.all([
-    fetchFilteredProductsPage(filterIds, params.sort, start, end),
-    fetchFilteredProductsCount(filterIds),
-  ]);
+  const { products, total } = await fetchFilteredProductsResult(
+    filterIds,
+    params.sort,
+    start,
+    end,
+  );
 
   return {
     products,

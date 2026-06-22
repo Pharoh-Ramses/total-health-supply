@@ -1,4 +1,5 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -30,6 +31,9 @@ type Options = {
   dryRun: boolean;
   file: string;
   limit?: number;
+  resetState: boolean;
+  resume: boolean;
+  stateFile?: string;
   step: Step;
 };
 
@@ -37,10 +41,36 @@ type CollectionSlug = "brands" | "media" | "product-categories" | "products";
 
 type MediaIdByImageKey = Map<string, string>;
 
+type ImportState = {
+  version: 1;
+  exportKey: string;
+  exportFile: string;
+  exportedAt: string;
+  siteUrl: string;
+  totals: WooCommerceExport["totals"];
+  updatedAt: string;
+  images: Record<string, string>;
+  products: Record<string, string>;
+};
+
+type ImportStateManager = {
+  enabled: boolean;
+  file: string;
+  hydrateExistingImages: boolean;
+  hydrateExistingProducts: boolean;
+  state: ImportState;
+  unsavedChanges: number;
+};
+
 const DEFAULT_EXPORT_PATH = path.join(
   process.cwd(),
   "data",
   "woocommerce-export.json",
+);
+const DEFAULT_STATE_DIR = path.join(
+  process.cwd(),
+  "data",
+  ".woocommerce-import-state",
 );
 
 function parseOptions(): Options {
@@ -48,6 +78,8 @@ function parseOptions(): Options {
     clear: false,
     dryRun: false,
     file: DEFAULT_EXPORT_PATH,
+    resetState: false,
+    resume: true,
     step: "all",
   };
 
@@ -59,6 +91,12 @@ function parseOptions(): Options {
       options.clear = true;
     } else if (arg === "--dry-run") {
       options.dryRun = true;
+    } else if (arg === "--no-resume") {
+      options.resume = false;
+    } else if (arg === "--reset-state") {
+      options.resetState = true;
+    } else if (arg === "--state-file") {
+      options.stateFile = path.resolve(args[++index] ?? "");
     } else if (arg === "--file") {
       options.file = path.resolve(args[++index] ?? options.file);
     } else if (arg === "--limit") {
@@ -93,6 +131,190 @@ async function readExport(file: string, limit?: number): Promise<WooCommerceExpo
   }
 
   return data;
+}
+
+function createExportKey(exportData: WooCommerceExport, file: string): string {
+  return createHash("sha256")
+    .update(
+      JSON.stringify({
+        exportedAt: exportData.exportedAt,
+        file: path.resolve(file),
+        siteUrl: exportData.siteUrl,
+        totals: exportData.totals,
+      }),
+    )
+    .digest("hex")
+    .slice(0, 16);
+}
+
+function createEmptyImportState(
+  exportData: WooCommerceExport,
+  file: string,
+  exportKey: string,
+): ImportState {
+  return {
+    version: 1,
+    exportKey,
+    exportFile: path.resolve(file),
+    exportedAt: exportData.exportedAt,
+    siteUrl: exportData.siteUrl,
+    totals: exportData.totals,
+    updatedAt: new Date().toISOString(),
+    images: {},
+    products: {},
+  };
+}
+
+function getStateFile(options: Options, exportKey: string): string {
+  return (
+    options.stateFile ?? path.join(DEFAULT_STATE_DIR, `${exportKey}.json`)
+  );
+}
+
+function normalizeLoadedState(
+  value: Partial<ImportState>,
+  fallback: ImportState,
+): ImportState {
+  const images =
+    value.images && typeof value.images === "object" && !Array.isArray(value.images)
+      ? value.images
+      : {};
+  const products =
+    value.products &&
+    typeof value.products === "object" &&
+    !Array.isArray(value.products)
+      ? value.products
+      : {};
+
+  return {
+    ...fallback,
+    ...value,
+    version: 1,
+    images,
+    products,
+  };
+}
+
+async function loadImportState(
+  options: Options,
+  exportData: WooCommerceExport,
+): Promise<ImportStateManager> {
+  const exportKey = createExportKey(exportData, options.file);
+  const file = getStateFile(options, exportKey);
+  const emptyState = createEmptyImportState(exportData, options.file, exportKey);
+
+  const disabledState: ImportStateManager = {
+    enabled: false,
+    file,
+    hydrateExistingImages: false,
+    hydrateExistingProducts: false,
+    state: emptyState,
+    unsavedChanges: 0,
+  };
+
+  if (!options.resume || options.dryRun) {
+    console.log("Resume state disabled.");
+    return disabledState;
+  }
+
+  if (options.clear || options.resetState) {
+    await rm(file, { force: true });
+    console.log(`Starting with fresh resume state: ${file}`);
+    return {
+      ...disabledState,
+      enabled: true,
+    };
+  }
+
+  try {
+    const raw = await readFile(file, "utf8");
+    const parsed = JSON.parse(raw) as Partial<ImportState>;
+
+    if (parsed.version === 1 && parsed.exportKey === exportKey) {
+      const state = normalizeLoadedState(parsed, emptyState);
+      console.log(
+        `Loaded resume state: ${file} (${Object.keys(state.images).length} images, ${Object.keys(state.products).length} products)`,
+      );
+      return {
+        enabled: true,
+        file,
+        hydrateExistingImages: true,
+        hydrateExistingProducts: true,
+        state,
+        unsavedChanges: 0,
+      };
+    }
+
+    console.warn(`Ignoring stale resume state for a different export: ${file}`);
+  } catch (error) {
+    const code =
+      typeof error === "object" && error != null && "code" in error
+        ? (error as { code?: string }).code
+        : undefined;
+
+    if (code !== "ENOENT") {
+      console.warn(`Could not read resume state, starting fresh: ${file}`, error);
+    }
+  }
+
+  console.log(`No resume state found; starting resumable import: ${file}`);
+  return {
+    enabled: true,
+    file,
+    hydrateExistingImages: true,
+    hydrateExistingProducts: true,
+    state: emptyState,
+    unsavedChanges: 0,
+  };
+}
+
+async function saveImportState(
+  manager: ImportStateManager,
+  force = false,
+): Promise<void> {
+  if (!manager.enabled) return;
+  if (!force && manager.unsavedChanges === 0) return;
+
+  manager.state.updatedAt = new Date().toISOString();
+  await mkdir(path.dirname(manager.file), { recursive: true });
+
+  const tempFile = `${manager.file}.${process.pid}.tmp`;
+  await writeFile(tempFile, `${JSON.stringify(manager.state, null, 2)}\n`, "utf8");
+  await rename(tempFile, manager.file);
+  manager.unsavedChanges = 0;
+}
+
+async function markImageImported(
+  manager: ImportStateManager,
+  key: string,
+  id: string,
+): Promise<void> {
+  if (!manager.enabled || manager.state.images[key] === id) return;
+
+  manager.state.images[key] = id;
+  manager.unsavedChanges += 1;
+
+  if (manager.unsavedChanges >= 25) {
+    await saveImportState(manager);
+  }
+}
+
+async function markProductImported(
+  manager: ImportStateManager,
+  wooCommerceId: number,
+  id: string,
+): Promise<void> {
+  if (!manager.enabled) return;
+
+  const key = String(wooCommerceId);
+  if (manager.state.products[key] === id) return;
+
+  manager.state.products[key] = id;
+  manager.unsavedChanges += 1;
+
+  if (manager.unsavedChanges >= 100) {
+    await saveImportState(manager);
+  }
 }
 
 function toRows<T>(values: T[] | undefined): Array<{ value: T }> {
@@ -409,6 +631,178 @@ async function findExistingMediaId(
   return doc?.id == null ? null : String(doc.id);
 }
 
+async function getExistingMediaIdsByImageKey(
+  payload: Payload,
+): Promise<MediaIdByImageKey> {
+  const result = await payload.find({
+    collection: "media",
+    depth: 0,
+    limit: 100000,
+    overrideAccess: true,
+    pagination: false,
+  });
+
+  const idsByImageKey = new Map<string, string>();
+
+  for (const doc of result.docs) {
+    const record = doc as {
+      id?: number | string;
+      sourceUrl?: string;
+      wooCommerceId?: number;
+    };
+
+    if (record.id == null) continue;
+
+    const id = String(record.id);
+    if (typeof record.wooCommerceId === "number" && record.wooCommerceId > 0) {
+      idsByImageKey.set(`woo:${record.wooCommerceId}`, id);
+    }
+    if (typeof record.sourceUrl === "string" && record.sourceUrl.length > 0) {
+      idsByImageKey.set(`url:${record.sourceUrl}`, id);
+    }
+  }
+
+  return idsByImageKey;
+}
+
+async function hydrateImageStateFromPayload(
+  payload: Payload,
+  images: WooExportImage[],
+  stateManager: ImportStateManager,
+): Promise<void> {
+  if (!stateManager.enabled || !stateManager.hydrateExistingImages) return;
+
+  const missingStateImages = images.filter(
+    (image) => !stateManager.state.images[imageKey(image)],
+  );
+  if (missingStateImages.length === 0) return;
+
+  console.log(
+    `Checking Payload media for ${missingStateImages.length} images not in resume state...`,
+  );
+
+  const existingIdsByImageKey = await getExistingMediaIdsByImageKey(payload);
+  let hydrated = 0;
+
+  for (const image of missingStateImages) {
+    const key = imageKey(image);
+    const id = existingIdsByImageKey.get(key) ?? existingIdsByImageKey.get(`url:${image.sourceUrl}`);
+
+    if (id) {
+      stateManager.state.images[key] = id;
+      hydrated += 1;
+    }
+  }
+
+  if (hydrated > 0) {
+    stateManager.unsavedChanges += hydrated;
+    await saveImportState(stateManager, true);
+    console.log(`Hydrated ${hydrated} images from existing Payload media.`);
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function imageRowHasMedia(value: Record<string, unknown>): boolean {
+  const media = value.image;
+  return (
+    typeof media === "string" ||
+    typeof media === "number" ||
+    (isRecord(media) && media.id != null)
+  );
+}
+
+function imageRowHasImportSource(value: Record<string, unknown>): boolean {
+  return (
+    (typeof value.sourceUrl === "string" && value.sourceUrl.length > 0) ||
+    (typeof value.wooCommerceId === "number" && value.wooCommerceId > 0)
+  );
+}
+
+function existingProductHasMissingMedia(doc: unknown): boolean {
+  if (!isRecord(doc)) return false;
+
+  const images = Array.isArray(doc.images) ? doc.images : [];
+  for (const image of images) {
+    if (isRecord(image) && imageRowHasImportSource(image) && !imageRowHasMedia(image)) {
+      return true;
+    }
+  }
+
+  const variations = Array.isArray(doc.variations) ? doc.variations : [];
+  for (const variation of variations) {
+    if (!isRecord(variation) || !isRecord(variation.image)) continue;
+
+    if (
+      imageRowHasImportSource(variation.image) &&
+      !imageRowHasMedia(variation.image)
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+async function getExistingProductIdsByWooId(
+  payload: Payload,
+): Promise<Map<number, string>> {
+  const result = await payload.find({
+    collection: "products",
+    depth: 0,
+    limit: 100000,
+    overrideAccess: true,
+    pagination: false,
+  });
+
+  return new Map(
+    result.docs.flatMap((doc) => {
+      const record = doc as { id?: number | string; wooCommerceId?: number };
+      return record.id != null &&
+        record.wooCommerceId != null &&
+        !existingProductHasMissingMedia(doc)
+        ? [[record.wooCommerceId, String(record.id)] as const]
+        : [];
+    }),
+  );
+}
+
+async function hydrateProductStateFromPayload(
+  payload: Payload,
+  products: ConsolidatedProduct[],
+  stateManager: ImportStateManager,
+): Promise<void> {
+  if (!stateManager.enabled || !stateManager.hydrateExistingProducts) return;
+
+  const missingStateProducts = products.filter(
+    (product) => !stateManager.state.products[String(product.wooCommerceId)],
+  );
+  if (missingStateProducts.length === 0) return;
+
+  console.log(
+    `Checking Payload products for ${missingStateProducts.length} products not in resume state...`,
+  );
+
+  const existingIdsByWooId = await getExistingProductIdsByWooId(payload);
+  let hydrated = 0;
+
+  for (const product of missingStateProducts) {
+    const id = existingIdsByWooId.get(product.wooCommerceId);
+    if (id) {
+      stateManager.state.products[String(product.wooCommerceId)] = id;
+      hydrated += 1;
+    }
+  }
+
+  if (hydrated > 0) {
+    stateManager.unsavedChanges += hydrated;
+    await saveImportState(stateManager, true);
+    console.log(`Hydrated ${hydrated} products from existing Payload products.`);
+  }
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -508,18 +902,39 @@ async function importProductImages(
   payload: Payload,
   products: ConsolidatedProduct[],
   dryRun: boolean,
+  stateManager: ImportStateManager,
 ): Promise<MediaIdByImageKey> {
   const idsByImageKey = new Map<string, string>();
   const images = collectImages(products);
 
-  console.log(`${dryRun ? "Would import" : "Importing"} ${images.length} product images...`);
+  await hydrateImageStateFromPayload(payload, images, stateManager);
+
+  const resumedImages = stateManager.enabled
+    ? images.filter((image) => stateManager.state.images[imageKey(image)]).length
+    : 0;
+
+  console.log(
+    `${dryRun ? "Would import" : "Importing"} ${images.length} product images${
+      resumedImages > 0 ? ` (${resumedImages} already complete)` : ""
+    }...`,
+  );
 
   for (const [index, image] of images.entries()) {
-    try {
-      const id = await uploadWooImage(payload, image, dryRun);
-      if (id) idsByImageKey.set(imageKey(image), id);
-    } catch (error) {
-      console.warn(`Skipping image after import failure: ${image.sourceUrl}`, error);
+    const key = imageKey(image);
+    const resumedId = stateManager.enabled ? stateManager.state.images[key] : undefined;
+
+    if (resumedId) {
+      idsByImageKey.set(key, resumedId);
+    } else {
+      try {
+        const id = await uploadWooImage(payload, image, dryRun);
+        if (id) {
+          idsByImageKey.set(key, id);
+          await markImageImported(stateManager, key, id);
+        }
+      } catch (error) {
+        console.warn(`Skipping image after import failure: ${image.sourceUrl}`, error);
+      }
     }
 
     if ((index + 1) % 50 === 0 || index + 1 === images.length) {
@@ -527,7 +942,35 @@ async function importProductImages(
     }
   }
 
+  await saveImportState(stateManager, true);
   return idsByImageKey;
+}
+
+function countMissingMediaImages(
+  product: ConsolidatedProduct,
+  mediaIdsByImageKey: MediaIdByImageKey,
+): number {
+  const seen = new Set<string>();
+  let missing = 0;
+
+  const checkImage = (image: WooExportImage | null | undefined) => {
+    if (!image) return;
+
+    const key = imageKey(image);
+    if (seen.has(key)) return;
+
+    seen.add(key);
+    if (!mediaIdsByImageKey.has(key)) missing += 1;
+  };
+
+  for (const image of product.images) {
+    checkImage(image);
+  }
+  for (const variation of product.variations) {
+    checkImage(variation.image);
+  }
+
+  return missing;
 }
 
 async function importProducts(
@@ -536,6 +979,7 @@ async function importProducts(
   categoryIdsByWooId: Map<number, string>,
   brandIdsByWooId: Map<number, string>,
   dryRun: boolean,
+  stateManager: ImportStateManager,
 ): Promise<void> {
   const importedAt = new Date().toISOString();
   const prepared = consolidateProducts(products);
@@ -548,44 +992,77 @@ async function importProducts(
     payload,
     prepared.products,
     dryRun,
+    stateManager,
   );
 
+  await hydrateProductStateFromPayload(payload, prepared.products, stateManager);
+
+  const resumedProducts = stateManager.enabled
+    ? prepared.products.filter(
+        (product) => stateManager.state.products[String(product.wooCommerceId)],
+      ).length
+    : 0;
+  if (resumedProducts > 0) {
+    console.log(
+      `Resume state has ${resumedProducts}/${prepared.products.length} products already complete.`,
+    );
+  }
+
   for (const [index, product] of prepared.products.entries()) {
-    try {
-      await upsertByWooCommerceId(
-        payload,
-        "products",
-        product.wooCommerceId,
-        mapProduct(
-          product,
-          categoryIdsByWooId,
-          brandIdsByWooId,
-          importedAt,
-          mediaIdsByImageKey,
-        ),
-        dryRun,
-      );
-    } catch (error) {
-      const details = error instanceof Error ? error.message : String(error);
-      const validationData =
-        typeof error === "object" && error != null && "data" in error
-          ? JSON.stringify((error as { data?: unknown }).data)
-          : undefined;
-      console.warn(
-        `Skipping product ${product.wooCommerceId} (${product.title}) with slug "${product.slug}": ${details}`,
-      );
-      if (validationData) console.warn(validationData);
+    const productStateKey = String(product.wooCommerceId);
+    const resumedProductId = stateManager.enabled
+      ? stateManager.state.products[productStateKey]
+      : undefined;
+
+    if (!resumedProductId) {
+      try {
+        const missingImageCount = countMissingMediaImages(product, mediaIdsByImageKey);
+        const productId = await upsertByWooCommerceId(
+          payload,
+          "products",
+          product.wooCommerceId,
+          mapProduct(
+            product,
+            categoryIdsByWooId,
+            brandIdsByWooId,
+            importedAt,
+            mediaIdsByImageKey,
+          ),
+          dryRun,
+        );
+
+        if (missingImageCount === 0) {
+          await markProductImported(stateManager, product.wooCommerceId, productId);
+        } else {
+          console.warn(
+            `Product ${product.wooCommerceId} (${product.title}) imported but not marked complete because ${missingImageCount} image(s) are missing media.`,
+          );
+        }
+      } catch (error) {
+        const details = error instanceof Error ? error.message : String(error);
+        const validationData =
+          typeof error === "object" && error != null && "data" in error
+            ? JSON.stringify((error as { data?: unknown }).data)
+            : undefined;
+        console.warn(
+          `Skipping product ${product.wooCommerceId} (${product.title}) with slug "${product.slug}": ${details}`,
+        );
+        if (validationData) console.warn(validationData);
+      }
     }
 
     if ((index + 1) % 100 === 0 || index + 1 === prepared.products.length) {
       console.log(`Products ${index + 1}/${prepared.products.length}`);
     }
   }
+
+  await saveImportState(stateManager, true);
 }
 
 async function main() {
   const options = parseOptions();
   const exportData = await readExport(options.file, options.limit);
+  const stateManager = await loadImportState(options, exportData);
   const payload = await getPayload({ config: payloadConfig });
 
   console.log(
@@ -630,6 +1107,7 @@ async function main() {
       categoryIdsByWooId,
       brandIdsByWooId,
       options.dryRun,
+      stateManager,
     );
   }
 

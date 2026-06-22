@@ -4,7 +4,7 @@ import Link from "next/link";
 import { getCategoriesWithProductCounts } from "@/lib/payload/queries";
 import type { CategoryItem } from "@/lib/payload/types";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: "Categories",

@@ -1,3 +1,4 @@
+import { cachePayloadQuery } from "@/lib/payload/cache";
 import { defaultHomepageContent } from "@/lib/payload/homepage-defaults";
 import type {
   HomepageContent,
@@ -136,11 +137,12 @@ function mapProductRelationships(value: unknown): ProductListItem[] {
   return value.map(mapProductRelationship).filter(Boolean) as ProductListItem[];
 }
 
-export async function getHomepageData(): Promise<{
-  content: HomepageContent;
-  stats: HomepageStats;
-}> {
-  const payload = await getPayloadClient();
+export const getHomepageData = cachePayloadQuery(
+  async (): Promise<{
+    content: HomepageContent;
+    stats: HomepageStats;
+  }> => {
+    const payload = await getPayloadClient();
 
   const [cms, productCount, brandCount, fallbackBestSellers] = await Promise.all([
     payload.findGlobal({ slug: "homepage", depth: 2 }),
@@ -219,5 +221,11 @@ export async function getHomepageData(): Promise<{
     partners: partners.length ? partners : defaults.partners,
   };
 
-  return { content, stats };
-}
+    return { content, stats };
+  },
+  ["homepage-data"],
+  {
+    revalidate: 3600,
+    tags: ["payload", "homepage", "products", "brands"],
+  },
+);

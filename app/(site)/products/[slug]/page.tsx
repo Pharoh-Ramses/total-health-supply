@@ -6,7 +6,7 @@ import { ProductDetailExperience } from "@/components/product-detail-experience"
 import { getProductBySlug } from "@/lib/payload/queries";
 import { stripHtml } from "@/lib/utils";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 type PageProps = {
   params: Promise<{ slug: string }>;

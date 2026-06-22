@@ -1,3 +1,4 @@
+import { cachePayloadQuery } from "@/lib/payload/cache";
 import {
   getDefaultPracticeSolution,
   defaultPracticeSolutionSlugs,
@@ -280,33 +281,43 @@ function getDefaultPracticeSolutionNav(): Array<{ title: string; slug: string }>
   });
 }
 
-export async function getPracticeSolutionNav(): Promise<
-  Array<{ title: string; slug: string }>
-> {
-  try {
-    const payload = await getPayloadClient();
-    const result = await payload.find({
-      collection: "practice-solutions",
-      depth: 0,
-      limit: 100,
-      pagination: false,
-      sort: ["sortOrder", "title"],
-      where: { slug: { exists: true } },
-    });
+export const getPracticeSolutionNav = cachePayloadQuery(
+  async (): Promise<Array<{ title: string; slug: string }>> => {
+    try {
+      const payload = await getPayloadClient();
+      const result = await payload.find({
+        collection: "practice-solutions",
+        depth: 0,
+        limit: 100,
+        overrideAccess: true,
+        pagination: false,
+        select: {
+          title: true,
+          slug: true,
+        },
+        sort: ["sortOrder", "title"],
+        where: { slug: { exists: true } },
+      });
 
-    const cmsNav = result.docs.filter(isRecord).flatMap((doc) => {
-      const title = asString(doc.title);
-      const slug = asString(doc.slug);
-      return title && slug ? [{ title, slug }] : [];
-    });
+      const cmsNav = result.docs.filter(isRecord).flatMap((doc) => {
+        const title = asString(doc.title);
+        const slug = asString(doc.slug);
+        return title && slug ? [{ title, slug }] : [];
+      });
 
-    if (cmsNav.length > 0) return cmsNav;
-  } catch {
-    // Payload tables may not exist before the first migration/seed in greenfield environments.
-  }
+      if (cmsNav.length > 0) return cmsNav;
+    } catch {
+      // Payload tables may not exist before the first migration/seed in greenfield environments.
+    }
 
-  return getDefaultPracticeSolutionNav();
-}
+    return getDefaultPracticeSolutionNav();
+  },
+  ["practice-solution-nav"],
+  {
+    revalidate: 3600,
+    tags: ["payload", "practice-solutions"],
+  },
+);
 
 export function isKnownPracticeSolutionSlug(slug: string): boolean {
   return defaultPracticeSolutionSlugs.includes(slug);

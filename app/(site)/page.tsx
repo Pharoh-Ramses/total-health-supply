@@ -6,7 +6,7 @@ import { TestimonialsSection } from "@/components/home/testimonials-section";
 import { TrustSection } from "@/components/home/trust-section";
 import { getHomepageData } from "@/lib/payload/get-homepage-data";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export default async function HomePage() {
   const { content, stats } = await getHomepageData();
