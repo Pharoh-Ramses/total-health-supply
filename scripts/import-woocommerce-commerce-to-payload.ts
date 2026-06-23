@@ -64,6 +64,10 @@ type ProductIdMaps = {
   byWooId: Map<number, string>;
 };
 
+type QueryablePool = {
+  query: (query: string, values?: unknown[]) => Promise<unknown>;
+};
+
 function parsePositiveInteger(value: string | undefined): number | undefined {
   const parsed = Number.parseInt(value ?? "", 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
@@ -159,6 +163,16 @@ function shouldSyncCustomerStats(step: Step): boolean {
 
 function asDate(value: string | null | undefined): string | undefined {
   return value ?? undefined;
+}
+
+function getQueryablePool(payload: Payload): QueryablePool {
+  const pool = (payload.db as { pool?: QueryablePool }).pool;
+
+  if (!pool) {
+    throw new Error("Customer stats sync requires the Postgres database pool.");
+  }
+
+  return pool;
 }
 
 function asRelationship(value: string | undefined): string | undefined {
@@ -780,55 +794,48 @@ async function syncCustomerOrderStats(
   dryRun: boolean,
 ): Promise<void> {
   const statsByCustomerId = buildCustomerOrderStats(orders, customers);
-  const result = await payload.find({
-    collection: "customers",
-    depth: 0,
-    limit: 100000,
-    overrideAccess: true,
-    pagination: false,
-  });
 
-  let updatedCount = 0;
+  console.log(
+    `${dryRun ? "Would reset" : "Resetting"} customer order stats to zero...`,
+  );
 
-  for (const [index, customer] of result.docs.entries()) {
-    const record = customer as {
-      id?: number | string;
-      ordersCount?: number | null;
-      totalSpent?: number | null;
-    };
-    if (record.id == null) continue;
+  const statsEntries = Array.from(statsByCustomerId.entries());
 
-    const customerId = String(record.id);
-    const stats = statsByCustomerId.get(customerId) ?? getInitialCustomerOrderStats();
-    const totalSpent = roundCurrency(stats.totalSpent);
+  if (!dryRun) {
+    const pool = getQueryablePool(payload);
 
-    if (record.ordersCount === stats.ordersCount && record.totalSpent === totalSpent) {
-      continue;
-    }
+    await pool.query(
+      "UPDATE payload_customers SET orders_count = 0, total_spent = 0, updated_at = NOW()",
+    );
 
-    updatedCount += 1;
-
-    if (!dryRun) {
-      await payload.update({
-        collection: "customers",
-        id: customerId,
-        data: {
-          ordersCount: stats.ordersCount,
-          totalSpent,
-        },
-        overrideAccess: true,
+    for (let index = 0; index < statsEntries.length; index += 500) {
+      const batch = statsEntries.slice(index, index + 500);
+      const values: unknown[] = [];
+      const placeholders = batch.map(([customerId, stats], batchIndex) => {
+        const offset = batchIndex * 3;
+        values.push(customerId, stats.ordersCount, roundCurrency(stats.totalSpent));
+        return `($${offset + 1}::text, $${offset + 2}::numeric, $${offset + 3}::numeric)`;
       });
-    }
 
-    if ((index + 1) % 100 === 0 || index + 1 === result.docs.length) {
+      await pool.query(
+        `WITH stats(id, orders_count, total_spent) AS (VALUES ${placeholders.join(", ")})
+         UPDATE payload_customers AS customers
+         SET orders_count = stats.orders_count,
+             total_spent = stats.total_spent,
+             updated_at = NOW()
+         FROM stats
+         WHERE customers.id::text = stats.id`,
+        values,
+      );
+
       console.log(
-        `${dryRun ? "Would sync" : "Synced"} customer stats ${index + 1}/${result.docs.length}`,
+        `Synced customer stats ${Math.min(index + batch.length, statsEntries.length)}/${statsEntries.length}`,
       );
     }
   }
 
   console.log(
-    `${dryRun ? "Would update" : "Updated"} order stats for ${updatedCount} customers.`,
+    `${dryRun ? "Would update" : "Updated"} order stats for ${statsEntries.length} customers with paid orders.`,
   );
 }
 
@@ -931,7 +938,11 @@ async function main() {
   console.log(options.dryRun ? "Dry run complete." : "Commerce import complete.");
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+main()
+  .then(() => {
+    process.exit(0);
+  })
+  .catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
