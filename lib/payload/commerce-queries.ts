@@ -1,0 +1,238 @@
+import type { Where } from "payload";
+
+import type { Customer, Member, Order, Purchase } from "@/payload-types";
+
+import { getPayloadClient } from "./client";
+import {
+  mapPortalMembership,
+  mapPortalOrderDetail,
+  mapPortalOrderSummary,
+  mapPortalPurchase,
+} from "./commerce-mappers";
+import type {
+  PortalMembership,
+  PortalOrderDetail,
+  PortalOrderSummary,
+  PortalPurchase,
+} from "./commerce-types";
+import { getRelationId } from "./mappers";
+
+const ORDER_LIST_DEPTH = 1;
+const ORDER_DETAIL_DEPTH = 2;
+const PURCHASE_DEPTH = 2;
+
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+function customerOrderWhere(customerId: string, email: string): Where {
+  return {
+    or: [
+      { customer: { equals: customerId } },
+      { customerEmail: { equals: email } },
+    ],
+  };
+}
+
+export async function getCustomerByEmail(
+  email: string,
+): Promise<Customer | null> {
+  const normalized = normalizeEmail(email);
+  if (!normalized) {
+    return null;
+  }
+
+  const payload = await getPayloadClient();
+  const result = await payload.find({
+    collection: "customers",
+    depth: 0,
+    limit: 1,
+    overrideAccess: true,
+    where: { email: { equals: normalized } },
+  });
+
+  return (result.docs[0] as Customer | undefined) ?? null;
+}
+
+export async function getCustomerByClerkUserId(
+  clerkUserId: string,
+): Promise<Customer | null> {
+  if (!clerkUserId) {
+    return null;
+  }
+
+  const payload = await getPayloadClient();
+  const result = await payload.find({
+    collection: "customers",
+    depth: 0,
+    limit: 1,
+    overrideAccess: true,
+    where: { clerkUserId: { equals: clerkUserId } },
+  });
+
+  return (result.docs[0] as Customer | undefined) ?? null;
+}
+
+export async function getOrdersForCustomer(
+  customerId: string,
+  email: string,
+  options: { page?: number; limit?: number } = {},
+): Promise<{ orders: PortalOrderSummary[]; total: number; page: number; totalPages: number }> {
+  const page = options.page ?? 1;
+  const limit = options.limit ?? 10;
+  const payload = await getPayloadClient();
+
+  const result = await payload.find({
+    collection: "orders",
+    depth: ORDER_LIST_DEPTH,
+    limit,
+    overrideAccess: true,
+    page,
+    sort: "-dateCreated",
+    where: customerOrderWhere(customerId, normalizeEmail(email)),
+  });
+
+  return {
+    orders: (result.docs as Order[]).map(mapPortalOrderSummary),
+    total: result.totalDocs,
+    page: result.page ?? page,
+    totalPages: result.totalPages,
+  };
+}
+
+export async function getRecentOrdersForCustomer(
+  customerId: string,
+  email: string,
+  limit = 5,
+): Promise<PortalOrderSummary[]> {
+  const { orders } = await getOrdersForCustomer(customerId, email, {
+    limit,
+    page: 1,
+  });
+  return orders;
+}
+
+export async function getOrderForCustomer(
+  orderId: string,
+  customerId: string,
+  email: string,
+): Promise<PortalOrderDetail | null> {
+  const payload = await getPayloadClient();
+  const order = await payload.findByID({
+    collection: "orders",
+    depth: ORDER_DETAIL_DEPTH,
+    id: orderId,
+    overrideAccess: true,
+  });
+
+  if (!order) {
+    return null;
+  }
+
+  const orderCustomerId = getRelationId((order as Order).customer);
+  const orderEmail = normalizeEmail((order as Order).customerEmail ?? "");
+  const normalizedEmail = normalizeEmail(email);
+
+  if (orderCustomerId !== customerId && orderEmail !== normalizedEmail) {
+    return null;
+  }
+
+  return mapPortalOrderDetail(order as Order);
+}
+
+export async function getPurchasesForCustomer(
+  customerId: string,
+  email: string,
+  options: { page?: number; limit?: number } = {},
+): Promise<{ purchases: PortalPurchase[]; total: number; page: number; totalPages: number }> {
+  const page = options.page ?? 1;
+  const limit = options.limit ?? 12;
+  const payload = await getPayloadClient();
+  const normalizedEmail = normalizeEmail(email);
+
+  const result = await payload.find({
+    collection: "purchases",
+    depth: PURCHASE_DEPTH,
+    limit,
+    overrideAccess: true,
+    page,
+    sort: "-datePurchased",
+    where: {
+      or: [
+        { customer: { equals: customerId } },
+        { customerEmail: { equals: normalizedEmail } },
+      ],
+    },
+  });
+
+  return {
+    purchases: (result.docs as Purchase[]).map(mapPortalPurchase),
+    total: result.totalDocs,
+    page: result.page ?? page,
+    totalPages: result.totalPages,
+  };
+}
+
+export async function getRecentPurchasesForCustomer(
+  customerId: string,
+  email: string,
+  limit = 8,
+): Promise<PortalPurchase[]> {
+  const { purchases } = await getPurchasesForCustomer(customerId, email, {
+    limit,
+    page: 1,
+  });
+  return purchases;
+}
+
+export async function getMembershipsForCustomer(
+  customerId: string,
+): Promise<PortalMembership[]> {
+  const payload = await getPayloadClient();
+  const result = await payload.find({
+    collection: "members",
+    depth: 1,
+    limit: 20,
+    overrideAccess: true,
+    sort: "-startDate",
+    where: { customer: { equals: customerId } },
+  });
+
+  return (result.docs as Member[]).map(mapPortalMembership);
+}
+
+export async function getPurchaseForCustomer(
+  purchaseId: string,
+  customerId: string,
+  email: string,
+): Promise<PortalPurchase | null> {
+  const payload = await getPayloadClient();
+  const purchase = await payload.findByID({
+    collection: "purchases",
+    depth: PURCHASE_DEPTH,
+    id: purchaseId,
+    overrideAccess: true,
+  });
+
+  if (!purchase) {
+    return null;
+  }
+
+  const purchaseCustomerId = getRelationId((purchase as Purchase).customer);
+  const purchaseEmail = normalizeEmail((purchase as Purchase).customerEmail ?? "");
+  const normalizedEmail = normalizeEmail(email);
+
+  if (purchaseCustomerId !== customerId && purchaseEmail !== normalizedEmail) {
+    return null;
+  }
+
+  return mapPortalPurchase(purchase as Purchase);
+}
+
+export async function getOrderDetailForReorder(
+  orderId: string,
+  customerId: string,
+  email: string,
+): Promise<PortalOrderDetail | null> {
+  return getOrderForCustomer(orderId, customerId, email);
+}

@@ -16,6 +16,10 @@ export function AccountStatusBar() {
               {user?.fullName ?? user?.primaryEmailAddress?.emailAddress}
             </span>
             <span className="mx-2 text-muted">·</span>
+            <Link href="/account/orders" className="font-medium text-primary hover:underline">
+              Orders
+            </Link>
+            <span className="mx-2 text-muted">·</span>
             <Link href="/account" className="font-medium text-primary hover:underline">
               Account
             </Link>
