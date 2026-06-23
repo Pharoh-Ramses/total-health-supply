@@ -29,7 +29,16 @@ const DEFAULT_EXPORT_PATH = path.join(
   "woocommerce-commerce-export.json",
 );
 
-type Step = "all" | "users" | "orders" | "plans" | "members" | "purchases";
+type Step =
+  | "all"
+  | "users"
+  | "orders"
+  | "plans"
+  | "members"
+  | "purchases"
+  | "customer-stats";
+
+const CUSTOMER_STATS_ORDER_STATUSES = new Set(["completed", "processing"]);
 
 type Options = {
   clear: boolean;
@@ -84,12 +93,20 @@ function parseOptions(): Options {
       const step = args[++index] as Step | undefined;
       if (
         step &&
-        ["all", "users", "orders", "plans", "members", "purchases"].includes(step)
+        [
+          "all",
+          "users",
+          "orders",
+          "plans",
+          "members",
+          "purchases",
+          "customer-stats",
+        ].includes(step)
       ) {
         options.step = step;
       } else {
         throw new Error(
-          "--step must be one of all, users, orders, plans, members, purchases",
+          "--step must be one of all, users, orders, plans, members, purchases, customer-stats",
         );
       }
     } else {
@@ -134,6 +151,10 @@ async function readExport(
 
 function shouldRun(step: Step, target: Exclude<Step, "all">): boolean {
   return step === "all" || step === target;
+}
+
+function shouldSyncCustomerStats(step: Step): boolean {
+  return step === "all" || step === "orders" || step === "customer-stats";
 }
 
 function asDate(value: string | null | undefined): string | undefined {
@@ -714,6 +735,103 @@ async function importPurchases(
   }
 }
 
+type CustomerOrderStats = {
+  ordersCount: number;
+  totalSpent: number;
+};
+
+function getInitialCustomerOrderStats(): CustomerOrderStats {
+  return { ordersCount: 0, totalSpent: 0 };
+}
+
+function roundCurrency(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+function buildCustomerOrderStats(
+  orders: WooExportOrder[],
+  customers: CustomerIdMaps,
+): Map<string, CustomerOrderStats> {
+  const statsByCustomerId = new Map<string, CustomerOrderStats>();
+
+  for (const order of orders) {
+    if (!CUSTOMER_STATS_ORDER_STATUSES.has(order.status)) continue;
+
+    const customerId = findCustomerId(
+      customers,
+      order.customerWooCommerceId,
+      order.customerEmail,
+    );
+    if (!customerId) continue;
+
+    const stats = statsByCustomerId.get(customerId) ?? getInitialCustomerOrderStats();
+    stats.ordersCount += 1;
+    stats.totalSpent = roundCurrency(stats.totalSpent + (order.total ?? 0));
+    statsByCustomerId.set(customerId, stats);
+  }
+
+  return statsByCustomerId;
+}
+
+async function syncCustomerOrderStats(
+  payload: Payload,
+  orders: WooExportOrder[],
+  customers: CustomerIdMaps,
+  dryRun: boolean,
+): Promise<void> {
+  const statsByCustomerId = buildCustomerOrderStats(orders, customers);
+  const result = await payload.find({
+    collection: "customers",
+    depth: 0,
+    limit: 100000,
+    overrideAccess: true,
+    pagination: false,
+  });
+
+  let updatedCount = 0;
+
+  for (const [index, customer] of result.docs.entries()) {
+    const record = customer as {
+      id?: number | string;
+      ordersCount?: number | null;
+      totalSpent?: number | null;
+    };
+    if (record.id == null) continue;
+
+    const customerId = String(record.id);
+    const stats = statsByCustomerId.get(customerId) ?? getInitialCustomerOrderStats();
+    const totalSpent = roundCurrency(stats.totalSpent);
+
+    if (record.ordersCount === stats.ordersCount && record.totalSpent === totalSpent) {
+      continue;
+    }
+
+    updatedCount += 1;
+
+    if (!dryRun) {
+      await payload.update({
+        collection: "customers",
+        id: customerId,
+        data: {
+          ordersCount: stats.ordersCount,
+          totalSpent,
+        },
+        overrideAccess: true,
+      });
+    }
+
+    if ((index + 1) % 100 === 0 || index + 1 === result.docs.length) {
+      console.log(
+        `${dryRun ? "Would sync" : "Synced"} customer stats ${index + 1}/${result.docs.length}`,
+      );
+    }
+  }
+
+  console.log(
+    `${dryRun ? "Would update" : "Updated"} order stats for ${updatedCount} customers.`,
+  );
+}
+
 async function main() {
   const options = parseOptions();
   const exportData = await readExport(options.file, options.limit);
@@ -775,6 +893,15 @@ async function main() {
     );
   } else {
     orderIdsByWooId = await getExistingIdMapByNumberField(payload, "orders");
+  }
+
+  if (shouldSyncCustomerStats(options.step)) {
+    await syncCustomerOrderStats(
+      payload,
+      exportData.orders,
+      customers,
+      options.dryRun,
+    );
   }
 
   if (shouldRun(options.step, "members")) {

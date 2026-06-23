@@ -1,0 +1,194 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { AccountShell } from "@/components/account/account-shell";
+import { OrderStatusBadge } from "@/components/account/order-status-badge";
+import { ReorderLineItemButton } from "@/components/account/reorder-line-item-button";
+import { ReorderButton } from "@/components/account/reorder-button";
+import { getCustomerSession } from "@/lib/commerce/customer-session";
+import {
+  formatAddress,
+  formatOrderDate,
+} from "@/lib/commerce/format";
+import { getOrderForCustomer } from "@/lib/payload/commerce-queries";
+import { formatPrice } from "@/lib/utils";
+
+type OrderDetailPageProps = {
+  params: Promise<{ id: string }>;
+};
+
+export async function generateMetadata({
+  params,
+}: OrderDetailPageProps): Promise<Metadata> {
+  const { id } = await params;
+  return {
+    title: `Order ${id.slice(0, 8)}`,
+  };
+}
+
+export default async function OrderDetailPage({ params }: OrderDetailPageProps) {
+  const { id } = await params;
+  const session = await getCustomerSession();
+
+  if (!session.matched) {
+    notFound();
+  }
+
+  const order = await getOrderForCustomer(
+    id,
+    session.customer.id,
+    session.email,
+  );
+
+  if (!order) {
+    notFound();
+  }
+
+  const reorderableCount = order.lineItems.filter((line) => line.canReorder).length;
+  const billingLines = formatAddress(order.billing);
+  const shippingLines = formatAddress(order.shipping);
+
+  return (
+    <AccountShell
+      title={`Order ${order.orderNumber ?? order.id.slice(0, 8)}`}
+      description={`Placed ${formatOrderDate(order.dateCreated)}`}
+    >
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <OrderStatusBadge status={order.status} />
+        {reorderableCount > 0 ? (
+          <ReorderButton
+            kind="order"
+            id={order.id}
+            label="Reorder all available items"
+            size="md"
+          />
+        ) : null}
+        <Link
+          href="/account/orders"
+          className="font-display text-sm font-medium text-primary hover:underline"
+        >
+          Back to orders
+        </Link>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <section className="overflow-hidden rounded-lg border border-border">
+          <div className="border-b border-border bg-surface px-5 py-3">
+            <h2 className="font-display text-sm font-semibold text-ink">Items</h2>
+          </div>
+          <ul className="divide-y divide-border">
+            {order.lineItems.map((line) => (
+              <li
+                key={line.id}
+                className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-start sm:justify-between"
+              >
+                <div className="min-w-0">
+                  {line.productSlug ? (
+                    <Link
+                      href={`/products/${line.productSlug}`}
+                      className="font-display text-sm font-semibold text-ink hover:text-primary"
+                    >
+                      {line.name}
+                    </Link>
+                  ) : (
+                    <p className="font-display text-sm font-semibold text-ink">
+                      {line.name}
+                    </p>
+                  )}
+                  {line.sku ? (
+                    <p className="mt-1 font-display text-xs text-muted">
+                      SKU {line.sku}
+                    </p>
+                  ) : null}
+                  <p className="mt-2 font-display text-xs text-muted">
+                    Qty {line.quantity}
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
+                  <p className="font-display text-sm font-semibold text-ink">
+                    {formatPrice(line.total ?? line.price)}
+                  </p>
+                  {line.canReorder ? (
+                    <ReorderLineItemButton line={line} />
+                  ) : line.productSlug ? (
+                    <Link
+                      href={`/products/${line.productSlug}`}
+                      className="font-display text-xs font-medium text-primary hover:underline"
+                    >
+                      View product
+                    </Link>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <aside className="space-y-4">
+          <section className="rounded-lg border border-border bg-bg p-5">
+            <h2 className="font-display text-sm font-semibold text-ink">Summary</h2>
+            <dl className="mt-4 space-y-2 font-display text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-secondary">Subtotal</dt>
+                <dd className="text-ink">{formatPrice(order.subtotal)}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-secondary">Shipping</dt>
+                <dd className="text-ink">{formatPrice(order.shippingTotal)}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-secondary">Tax</dt>
+                <dd className="text-ink">{formatPrice(order.totalTax)}</dd>
+              </div>
+              <div className="flex justify-between gap-3 border-t border-border pt-2 font-semibold">
+                <dt className="text-ink">Total</dt>
+                <dd className="text-ink">{formatPrice(order.total)}</dd>
+              </div>
+            </dl>
+            {order.paymentMethodTitle ? (
+              <p className="mt-4 font-display text-xs text-muted">
+                Paid via {order.paymentMethodTitle}
+              </p>
+            ) : null}
+          </section>
+
+          {shippingLines.length > 0 ? (
+            <section className="rounded-lg border border-border bg-bg p-5">
+              <h2 className="font-display text-sm font-semibold text-ink">
+                Shipping address
+              </h2>
+              <address className="mt-3 space-y-1 not-italic font-display text-sm text-ink-secondary">
+                {shippingLines.map((line) => (
+                  <div key={line}>{line}</div>
+                ))}
+              </address>
+            </section>
+          ) : null}
+
+          {billingLines.length > 0 ? (
+            <section className="rounded-lg border border-border bg-bg p-5">
+              <h2 className="font-display text-sm font-semibold text-ink">
+                Billing address
+              </h2>
+              <address className="mt-3 space-y-1 not-italic font-display text-sm text-ink-secondary">
+                {billingLines.map((line) => (
+                  <div key={line}>{line}</div>
+                ))}
+              </address>
+            </section>
+          ) : null}
+
+          {order.customerNote ? (
+            <section className="rounded-lg border border-border bg-bg p-5">
+              <h2 className="font-display text-sm font-semibold text-ink">
+                Order note
+              </h2>
+              <p className="mt-3 text-sm text-ink-secondary">{order.customerNote}</p>
+            </section>
+          ) : null}
+        </aside>
+      </div>
+    </AccountShell>
+  );
+}

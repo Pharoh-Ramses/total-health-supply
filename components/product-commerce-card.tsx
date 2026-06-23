@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 
+import { AddToCartButton } from "@/components/cart/add-to-cart-button";
 import { ProductVariantHint } from "@/components/product-variant-hint";
 import { StockBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,6 @@ export function ProductCommerceCard({
   const [quantity, setQuantity] = useState(1);
   const isVariable = isVariableProduct(product);
   const outOfStock = product.stockStatus === "outofstock";
-  const productHref = `/products/${product.slug}${quantity > 1 ? `?qty=${quantity}` : ""}`;
   const optionLabel =
     isVariable && product.variationCount
       ? `Select ${formatVariationCountLabel(product.variationCount).toLowerCase()}`
@@ -119,16 +119,18 @@ export function ProductCommerceCard({
               </Button>
             </Link>
           ) : (
-            <Link href={productHref} className="flex-1">
-              <Button
-                size="sm"
-                className="w-full"
-                type="button"
-                disabled={outOfStock}
-              >
-                {outOfStock ? "Out of stock" : "Add to order"}
-              </Button>
-            </Link>
+            <AddToCartButton
+              productId={product._id}
+              slug={product.slug}
+              title={product.title}
+              sku={product.sku}
+              quantity={quantity}
+              disabled={outOfStock}
+              size="sm"
+              className="flex-1"
+            >
+              {outOfStock ? "Out of stock" : "Add to cart"}
+            </AddToCartButton>
           )}
         </div>
       </div>

@@ -1,0 +1,120 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useTransition } from "react";
+
+import {
+  clearCartAction,
+  removeCartItemAction,
+  updateCartItemQuantityAction,
+} from "@/app/actions/cart";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import type { CartItem } from "@/lib/cart/types";
+
+type CartLineItemRowProps = {
+  item: CartItem;
+};
+
+export function CartLineItemRow({ item }: CartLineItemRowProps) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+
+  return (
+    <li className="flex flex-col gap-4 border-b border-border px-5 py-4 last:border-b-0 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <Link
+          href={`/products/${item.slug}`}
+          className="font-display text-sm font-semibold text-ink hover:text-primary"
+        >
+          {item.title}
+        </Link>
+        {item.sku ? (
+          <p className="mt-1 font-display text-xs text-muted">SKU {item.sku}</p>
+        ) : null}
+      </div>
+
+      <div className="flex items-center gap-3">
+        <label className="sr-only" htmlFor={`cart-qty-${item.key}`}>
+          Quantity for {item.title}
+        </label>
+        <Input
+          id={`cart-qty-${item.key}`}
+          type="number"
+          min={1}
+          max={999}
+          inputSize="sm"
+          className="w-20 text-center"
+          defaultValue={item.quantity}
+          disabled={isPending}
+          onBlur={(event) => {
+            const nextQuantity = Math.max(1, Number(event.target.value) || 1);
+            if (nextQuantity === item.quantity) {
+              return;
+            }
+
+            startTransition(async () => {
+              await updateCartItemQuantityAction(item.key, nextQuantity);
+              router.refresh();
+            });
+          }}
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={isPending}
+          onClick={() => {
+            startTransition(async () => {
+              await removeCartItemAction(item.key);
+              router.refresh();
+            });
+          }}
+        >
+          Remove
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+type CartActionsProps = {
+  itemCount: number;
+};
+
+export function CartActions({ itemCount }: CartActionsProps) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+
+  if (itemCount === 0) {
+    return null;
+  }
+
+  return (
+    <div className="flex flex-wrap gap-3">
+      <Link
+        href="/products"
+        className="inline-flex h-11 items-center justify-center rounded-md border border-border bg-surface px-5 font-display text-sm font-medium text-ink transition-colors hover:bg-surface-raised"
+      >
+        Continue shopping
+      </Link>
+      <Button
+        type="button"
+        variant="secondary"
+        disabled={isPending}
+        onClick={() => {
+          startTransition(async () => {
+            await clearCartAction();
+            router.refresh();
+          });
+        }}
+      >
+        Clear cart
+      </Button>
+      <span className="inline-flex h-11 cursor-not-allowed items-center justify-center rounded-md bg-primary/60 px-5 font-display text-sm font-medium text-bg">
+        Checkout coming soon
+      </span>
+    </div>
+  );
+}

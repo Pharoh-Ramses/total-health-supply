@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useMemo, useState } from "react";
 
+import { AddToCartButton } from "@/components/cart/add-to-cart-button";
 import { StockBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -269,12 +270,18 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
               />
             </>
           )}
-          <Button
-            size="lg"
+          <AddToCartButton
+            productId={product._id}
+            slug={product.slug}
+            title={product.title}
+            sku={activeSku}
+            variationWooCommerceId={selectedVariation?.wooCommerceId ?? null}
+            quantity={quantity}
             disabled={outOfStock || (hasVariations && !selectedVariation)}
+            size="lg"
           >
-            {outOfStock ? "Out of stock" : "Add to order"}
-          </Button>
+            {outOfStock ? "Out of stock" : "Add to cart"}
+          </AddToCartButton>
           <Button variant="secondary" size="lg">
             Request quote
           </Button>
