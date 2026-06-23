@@ -20,6 +20,7 @@ import { Products } from "./collections/Products";
 import { Purchases } from "./collections/Purchases";
 import { Users } from "./collections/Users";
 import { Homepage } from "./globals/Homepage";
+import { getPayloadEmailAdapter } from "./lib/payload/email";
 
 loadEnv({ path: ".env.local", quiet: true });
 loadEnv({ path: ".env", quiet: true });
@@ -39,6 +40,7 @@ const configuredS3Bucket = [
 
 const isS3StorageEnabled = Boolean(configuredS3Bucket);
 const s3Bucket = configuredS3Bucket ?? "payload-import-map-placeholder";
+const emailAdapter = getPayloadEmailAdapter();
 
 export default buildConfig({
   admin: {
@@ -66,6 +68,7 @@ export default buildConfig({
     LegalPages,
   ],
   globals: [Homepage],
+  ...(emailAdapter ? { email: emailAdapter } : {}),
   plugins: [
     s3Storage({
       collections: {
