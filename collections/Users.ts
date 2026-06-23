@@ -8,6 +8,9 @@ export const Users: CollectionConfig = {
   admin: {
     useAsTitle: "email",
     group: "Admin",
+    description:
+      "CMS admin accounts. Invite new editors by email — they set their own password via the invitation link.",
+    defaultColumns: ["email", "joinedAt"],
   },
   auth: true,
   access: {

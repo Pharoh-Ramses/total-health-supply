@@ -8,6 +8,13 @@ const defaultFromAddress =
 const defaultFromName =
   process.env.PAYLOAD_EMAIL_FROM_NAME?.trim() || "Total Health Supply";
 
+export function getPayloadEmailFrom() {
+  return {
+    address: defaultFromAddress,
+    name: defaultFromName,
+  };
+}
+
 function getSendGridTransportOptions() {
   const apiKey = process.env.SENDGRID_API_KEY?.trim();
   if (!apiKey) {
