@@ -1,5 +1,6 @@
-import { getAuthUser } from "@/lib/auth";
-import { getCustomerByEmail } from "@/lib/payload/commerce-queries";
+import { getAuthUser, getAuthUserId } from "@/lib/auth";
+import { linkCustomerToClerkUser } from "@/lib/commerce/link-customer";
+import { getCustomerByClerkUserId } from "@/lib/payload/commerce-queries";
 import type { PortalCustomer } from "@/lib/payload/commerce-types";
 import { mapPortalCustomer } from "@/lib/payload/commerce-mappers";
 
@@ -7,30 +8,37 @@ export type CustomerSession =
   | {
       matched: true;
       email: string;
+      clerkUserId: string;
       customer: PortalCustomer;
     }
   | {
       matched: false;
       email: string | null;
+      clerkUserId: string | null;
     };
 
 export async function getCustomerSession(): Promise<CustomerSession> {
-  const user = await getAuthUser();
+  const [user, clerkUserId] = await Promise.all([getAuthUser(), getAuthUserId()]);
   const email = user?.primaryEmailAddress?.emailAddress?.trim().toLowerCase() ?? null;
 
-  if (!email) {
-    return { matched: false, email: null };
+  if (!clerkUserId) {
+    return { matched: false, email, clerkUserId: null };
   }
 
-  const customer = await getCustomerByEmail(email);
+  let customer = await getCustomerByClerkUserId(clerkUserId);
 
   if (!customer) {
-    return { matched: false, email };
+    customer = await linkCustomerToClerkUser({ clerkUserId, email });
+  }
+
+  if (!customer) {
+    return { matched: false, email, clerkUserId };
   }
 
   return {
     matched: true,
-    email,
+    email: customer.email ?? email ?? "",
+    clerkUserId,
     customer: mapPortalCustomer(customer),
   };
 }

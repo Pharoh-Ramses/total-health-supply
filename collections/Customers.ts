@@ -52,6 +52,7 @@ export const Customers: CollectionConfig = {
     defaultColumns: [
       "email",
       "displayName",
+      "clerkUserId",
       "wooCommerceId",
       "ordersCount",
       "totalSpent",
@@ -72,6 +73,16 @@ export const Customers: CollectionConfig = {
       unique: true,
       index: true,
       required: true,
+    },
+    {
+      name: "clerkUserId",
+      type: "text",
+      label: "Clerk user ID",
+      unique: true,
+      index: true,
+      admin: {
+        description: "Linked storefront account from Clerk authentication.",
+      },
     },
     {
       name: "email",

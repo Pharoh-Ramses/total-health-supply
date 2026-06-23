@@ -54,6 +54,25 @@ export async function getCustomerByEmail(
   return (result.docs[0] as Customer | undefined) ?? null;
 }
 
+export async function getCustomerByClerkUserId(
+  clerkUserId: string,
+): Promise<Customer | null> {
+  if (!clerkUserId) {
+    return null;
+  }
+
+  const payload = await getPayloadClient();
+  const result = await payload.find({
+    collection: "customers",
+    depth: 0,
+    limit: 1,
+    overrideAccess: true,
+    where: { clerkUserId: { equals: clerkUserId } },
+  });
+
+  return (result.docs[0] as Customer | undefined) ?? null;
+}
+
 export async function getOrdersForCustomer(
   customerId: string,
   email: string,

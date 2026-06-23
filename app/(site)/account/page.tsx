@@ -97,6 +97,12 @@ export default async function AccountOverviewPage() {
                 Quickly reorder items from your purchase history.
               </p>
             </div>
+            <Link
+              href="/account/buy-again"
+              className="font-display text-sm font-medium text-primary hover:underline"
+            >
+              View all
+            </Link>
           </div>
           <BuyAgainList purchases={purchases} />
         </section>

@@ -332,6 +332,10 @@ export interface Product {
 export interface Customer {
   id: string;
   wooCommerceId: number;
+  /**
+   * Linked storefront account from Clerk authentication.
+   */
+  clerkUserId?: string | null;
   email?: string | null;
   username?: string | null;
   firstName?: string | null;
@@ -1109,6 +1113,7 @@ export interface ProductsSelect<T extends boolean = true> {
  */
 export interface CustomersSelect<T extends boolean = true> {
   wooCommerceId?: T;
+  clerkUserId?: T;
   email?: T;
   username?: T;
   firstName?: T;

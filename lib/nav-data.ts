@@ -22,6 +22,8 @@ export async function getPrimaryNav(): Promise<NavItem[]> {
         { label: "Sign up / Log in", href: "/sign-in" },
         { label: "Account overview", href: "/account" },
         { label: "Order history", href: "/account/orders" },
+        { label: "Buy again", href: "/account/buy-again" },
+        { label: "Addresses", href: "/account/addresses" },
         { label: "Profile & security", href: "/account/settings" },
       ],
     },
