@@ -8,11 +8,16 @@ import sharp from "sharp";
 import { buildConfig } from "payload";
 
 import { Brands } from "./collections/Brands";
+import { Customers } from "./collections/Customers";
 import { LegalPages } from "./collections/LegalPages";
 import { Media } from "./collections/Media";
+import { Members } from "./collections/Members";
+import { MembershipPlans } from "./collections/MembershipPlans";
+import { Orders } from "./collections/Orders";
 import { PracticeSolutions } from "./collections/PracticeSolutions";
 import { ProductCategories } from "./collections/ProductCategories";
 import { Products } from "./collections/Products";
+import { Purchases } from "./collections/Purchases";
 import { Users } from "./collections/Users";
 import { Homepage } from "./globals/Homepage";
 
@@ -52,6 +57,11 @@ export default buildConfig({
     ProductCategories,
     Brands,
     Products,
+    Customers,
+    Orders,
+    MembershipPlans,
+    Members,
+    Purchases,
     PracticeSolutions,
     LegalPages,
   ],

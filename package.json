@@ -16,6 +16,8 @@
     "payload:reset": "tsx scripts/reset-payload-schema.ts",
     "woo:fetch": "tsx scripts/fetch-woocommerce-products.ts",
     "woo:import": "tsx scripts/import-woocommerce-to-payload.ts",
+    "woo:fetch-commerce": "tsx scripts/fetch-woocommerce-commerce.ts",
+    "woo:import-commerce": "tsx scripts/import-woocommerce-commerce-to-payload.ts",
     "payload:seed": "tsx scripts/seed-payload-content.ts",
     "payload:seed:fresh": "tsx scripts/seed-payload-content.ts --fresh"
   },

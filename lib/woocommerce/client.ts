@@ -1,6 +1,26 @@
-import type { WooCategory, WooProduct, WooVariation } from "./types";
+import type {
+  WooCategory,
+  WooCustomer,
+  WooMembership,
+  WooMembershipPlan,
+  WooOrder,
+  WooProduct,
+  WooVariation,
+} from "./types";
 
 const DEFAULT_PER_PAGE = 100;
+
+export class WooCommerceApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly path: string,
+    readonly responseBody: string,
+  ) {
+    super(message);
+    this.name = "WooCommerceApiError";
+  }
+}
 
 function getRequiredEnv(name: string): string {
   const value = process.env[name];
@@ -53,8 +73,11 @@ async function wooFetch<T>(
       return wooFetch<T>(path, params, attempt + 1);
     }
 
-    throw new Error(
+    throw new WooCommerceApiError(
       `WooCommerce API error ${response.status} for ${path}: ${body.slice(0, 300)}`,
+      response.status,
+      path,
+      body,
     );
   }
 
@@ -131,6 +154,66 @@ export async function fetchWooProducts(limit?: number): Promise<WooProduct[]> {
     "products",
     { per_page: DEFAULT_PER_PAGE, status: "any" },
     "products",
+    limit,
+  );
+}
+
+export async function fetchWooCustomers(
+  limit?: number,
+  role = "all",
+): Promise<WooCustomer[]> {
+  return fetchAllPages<WooCustomer>(
+    "customers",
+    {
+      per_page: DEFAULT_PER_PAGE,
+      orderby: "registered_date",
+      order: "asc",
+      role,
+    },
+    "customers",
+    limit,
+  );
+}
+
+export async function fetchWooOrders(options: {
+  after?: string;
+  before?: string;
+  limit?: number;
+  status?: string;
+} = {}): Promise<WooOrder[]> {
+  const params: Record<string, string | number> = {
+    per_page: DEFAULT_PER_PAGE,
+    status: options.status ?? "any",
+    orderby: "date",
+    order: "asc",
+  };
+
+  if (options.after) params.after = options.after;
+  if (options.before) params.before = options.before;
+
+  return fetchAllPages<WooOrder>("orders", params, "orders", options.limit);
+}
+
+export async function fetchWooMembershipPlans(
+  limit?: number,
+  path = "memberships/plans",
+): Promise<WooMembershipPlan[]> {
+  return fetchAllPages<WooMembershipPlan>(
+    path,
+    { per_page: DEFAULT_PER_PAGE },
+    "membership plans",
+    limit,
+  );
+}
+
+export async function fetchWooMemberships(
+  limit?: number,
+  path = "memberships/members",
+): Promise<WooMembership[]> {
+  return fetchAllPages<WooMembership>(
+    path,
+    { per_page: DEFAULT_PER_PAGE },
+    "memberships",
     limit,
   );
 }

@@ -72,6 +72,11 @@ export interface Config {
     'product-categories': ProductCategory;
     brands: Brand;
     products: Product;
+    customers: Customer;
+    orders: Order;
+    'membership-plans': MembershipPlan;
+    members: Member;
+    purchases: Purchase;
     'practice-solutions': PracticeSolution;
     'legal-pages': LegalPage;
     'payload-kv': PayloadKv;
@@ -86,6 +91,11 @@ export interface Config {
     'product-categories': ProductCategoriesSelect<false> | ProductCategoriesSelect<true>;
     brands: BrandsSelect<false> | BrandsSelect<true>;
     products: ProductsSelect<false> | ProductsSelect<true>;
+    customers: CustomersSelect<false> | CustomersSelect<true>;
+    orders: OrdersSelect<false> | OrdersSelect<true>;
+    'membership-plans': MembershipPlansSelect<false> | MembershipPlansSelect<true>;
+    members: MembersSelect<false> | MembersSelect<true>;
+    purchases: PurchasesSelect<false> | PurchasesSelect<true>;
     'practice-solutions': PracticeSolutionsSelect<false> | PracticeSolutionsSelect<true>;
     'legal-pages': LegalPagesSelect<false> | LegalPagesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -317,6 +327,419 @@ export interface Product {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customers".
+ */
+export interface Customer {
+  id: string;
+  wooCommerceId: number;
+  email?: string | null;
+  username?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  displayName?: string | null;
+  role?: string | null;
+  dateCreated?: string | null;
+  dateModified?: string | null;
+  isPayingCustomer?: boolean | null;
+  ordersCount?: number | null;
+  totalSpent?: number | null;
+  billing?: {
+    firstName?: string | null;
+    lastName?: string | null;
+    company?: string | null;
+    address1?: string | null;
+    address2?: string | null;
+    city?: string | null;
+    state?: string | null;
+    postcode?: string | null;
+    country?: string | null;
+    email?: string | null;
+    phone?: string | null;
+  };
+  shipping?: {
+    firstName?: string | null;
+    lastName?: string | null;
+    company?: string | null;
+    address1?: string | null;
+    address2?: string | null;
+    city?: string | null;
+    state?: string | null;
+    postcode?: string | null;
+    country?: string | null;
+    email?: string | null;
+    phone?: string | null;
+  };
+  avatarUrl?: string | null;
+  metaData?:
+    | {
+        key: string;
+        value?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  importedAt?: string | null;
+  lastSyncedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders".
+ */
+export interface Order {
+  id: string;
+  wooCommerceId: number;
+  orderNumber?: string | null;
+  orderKey?: string | null;
+  createdVia?: string | null;
+  status: string;
+  currency?: string | null;
+  version?: string | null;
+  pricesIncludeTax?: boolean | null;
+  customer?: (string | null) | Customer;
+  customerWooCommerceId?: number | null;
+  customerEmail?: string | null;
+  dateCreated?: string | null;
+  dateModified?: string | null;
+  datePaid?: string | null;
+  dateCompleted?: string | null;
+  discountTotal?: number | null;
+  discountTax?: number | null;
+  shippingTotal?: number | null;
+  shippingTax?: number | null;
+  cartTax?: number | null;
+  total?: number | null;
+  totalTax?: number | null;
+  customerIpAddress?: string | null;
+  customerUserAgent?: string | null;
+  customerNote?: string | null;
+  paymentMethod?: string | null;
+  paymentMethodTitle?: string | null;
+  transactionId?: string | null;
+  billing?: {
+    firstName?: string | null;
+    lastName?: string | null;
+    company?: string | null;
+    address1?: string | null;
+    address2?: string | null;
+    city?: string | null;
+    state?: string | null;
+    postcode?: string | null;
+    country?: string | null;
+    email?: string | null;
+    phone?: string | null;
+  };
+  shipping?: {
+    firstName?: string | null;
+    lastName?: string | null;
+    company?: string | null;
+    address1?: string | null;
+    address2?: string | null;
+    city?: string | null;
+    state?: string | null;
+    postcode?: string | null;
+    country?: string | null;
+    email?: string | null;
+    phone?: string | null;
+  };
+  lineItems?:
+    | {
+        wooCommerceLineItemId: number;
+        product?: (string | null) | Product;
+        productWooCommerceId?: number | null;
+        variationWooCommerceId?: number | null;
+        name: string;
+        sku?: string | null;
+        quantity: number;
+        subtotal?: number | null;
+        subtotalTax?: number | null;
+        total?: number | null;
+        totalTax?: number | null;
+        price?: number | null;
+        taxClass?: string | null;
+        metaData?:
+          | {
+              key: string;
+              value?:
+                | {
+                    [k: string]: unknown;
+                  }
+                | unknown[]
+                | string
+                | number
+                | boolean
+                | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  taxLines?:
+    | {
+        wooCommerceId?: number | null;
+        rateCode?: string | null;
+        rateWooCommerceId?: number | null;
+        label?: string | null;
+        compound?: boolean | null;
+        taxTotal?: number | null;
+        shippingTaxTotal?: number | null;
+        metaData?:
+          | {
+              key: string;
+              value?:
+                | {
+                    [k: string]: unknown;
+                  }
+                | unknown[]
+                | string
+                | number
+                | boolean
+                | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  shippingLines?:
+    | {
+        wooCommerceId?: number | null;
+        methodTitle?: string | null;
+        methodId?: string | null;
+        instanceId?: string | null;
+        total?: number | null;
+        totalTax?: number | null;
+        metaData?:
+          | {
+              key: string;
+              value?:
+                | {
+                    [k: string]: unknown;
+                  }
+                | unknown[]
+                | string
+                | number
+                | boolean
+                | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  feeLines?:
+    | {
+        wooCommerceId?: number | null;
+        name?: string | null;
+        taxClass?: string | null;
+        taxStatus?: string | null;
+        total?: number | null;
+        totalTax?: number | null;
+        metaData?:
+          | {
+              key: string;
+              value?:
+                | {
+                    [k: string]: unknown;
+                  }
+                | unknown[]
+                | string
+                | number
+                | boolean
+                | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  couponLines?:
+    | {
+        wooCommerceId?: number | null;
+        code?: string | null;
+        discount?: number | null;
+        discountTax?: number | null;
+        metaData?:
+          | {
+              key: string;
+              value?:
+                | {
+                    [k: string]: unknown;
+                  }
+                | unknown[]
+                | string
+                | number
+                | boolean
+                | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  refunds?:
+    | {
+        wooCommerceId?: number | null;
+        reason?: string | null;
+        total?: number | null;
+        id?: string | null;
+      }[]
+    | null;
+  metaData?:
+    | {
+        key: string;
+        value?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  importedAt?: string | null;
+  lastSyncedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "membership-plans".
+ */
+export interface MembershipPlan {
+  id: string;
+  wooCommerceId: number;
+  name: string;
+  slug?: string | null;
+  status?: string | null;
+  accessMethod?: string | null;
+  metaData?:
+    | {
+        key: string;
+        value?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  rawData?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  importedAt?: string | null;
+  lastSyncedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "members".
+ */
+export interface Member {
+  id: string;
+  wooCommerceId: number;
+  customer?: (string | null) | Customer;
+  customerWooCommerceId?: number | null;
+  userWooCommerceId?: number | null;
+  plan?: (string | null) | MembershipPlan;
+  planWooCommerceId?: number | null;
+  planName?: string | null;
+  status?: string | null;
+  order?: (string | null) | Order;
+  orderWooCommerceId?: number | null;
+  product?: (string | null) | Product;
+  productWooCommerceId?: number | null;
+  dateCreated?: string | null;
+  dateModified?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  pausedDate?: string | null;
+  cancelledDate?: string | null;
+  metaData?:
+    | {
+        key: string;
+        value?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  rawData?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  importedAt?: string | null;
+  lastSyncedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "purchases".
+ */
+export interface Purchase {
+  id: string;
+  purchaseKey: string;
+  order?: (string | null) | Order;
+  orderWooCommerceId: number;
+  orderNumber?: string | null;
+  lineItemWooCommerceId: number;
+  customer?: (string | null) | Customer;
+  customerWooCommerceId?: number | null;
+  customerEmail?: string | null;
+  product?: (string | null) | Product;
+  productWooCommerceId?: number | null;
+  variationWooCommerceId?: number | null;
+  name: string;
+  sku?: string | null;
+  quantity: number;
+  subtotal?: number | null;
+  total?: number | null;
+  totalTax?: number | null;
+  price?: number | null;
+  datePurchased?: string | null;
+  orderStatus?: string | null;
+  importedAt?: string | null;
+  lastSyncedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "practice-solutions".
  */
 export interface PracticeSolution {
@@ -426,6 +849,26 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'products';
         value: string | Product;
+      } | null)
+    | ({
+        relationTo: 'customers';
+        value: string | Customer;
+      } | null)
+    | ({
+        relationTo: 'orders';
+        value: string | Order;
+      } | null)
+    | ({
+        relationTo: 'membership-plans';
+        value: string | MembershipPlan;
+      } | null)
+    | ({
+        relationTo: 'members';
+        value: string | Member;
+      } | null)
+    | ({
+        relationTo: 'purchases';
+        value: string | Purchase;
       } | null)
     | ({
         relationTo: 'practice-solutions';
@@ -657,6 +1100,334 @@ export interface ProductsSelect<T extends boolean = true> {
         value?: T;
         id?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customers_select".
+ */
+export interface CustomersSelect<T extends boolean = true> {
+  wooCommerceId?: T;
+  email?: T;
+  username?: T;
+  firstName?: T;
+  lastName?: T;
+  displayName?: T;
+  role?: T;
+  dateCreated?: T;
+  dateModified?: T;
+  isPayingCustomer?: T;
+  ordersCount?: T;
+  totalSpent?: T;
+  billing?:
+    | T
+    | {
+        firstName?: T;
+        lastName?: T;
+        company?: T;
+        address1?: T;
+        address2?: T;
+        city?: T;
+        state?: T;
+        postcode?: T;
+        country?: T;
+        email?: T;
+        phone?: T;
+      };
+  shipping?:
+    | T
+    | {
+        firstName?: T;
+        lastName?: T;
+        company?: T;
+        address1?: T;
+        address2?: T;
+        city?: T;
+        state?: T;
+        postcode?: T;
+        country?: T;
+        email?: T;
+        phone?: T;
+      };
+  avatarUrl?: T;
+  metaData?:
+    | T
+    | {
+        key?: T;
+        value?: T;
+        id?: T;
+      };
+  importedAt?: T;
+  lastSyncedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders_select".
+ */
+export interface OrdersSelect<T extends boolean = true> {
+  wooCommerceId?: T;
+  orderNumber?: T;
+  orderKey?: T;
+  createdVia?: T;
+  status?: T;
+  currency?: T;
+  version?: T;
+  pricesIncludeTax?: T;
+  customer?: T;
+  customerWooCommerceId?: T;
+  customerEmail?: T;
+  dateCreated?: T;
+  dateModified?: T;
+  datePaid?: T;
+  dateCompleted?: T;
+  discountTotal?: T;
+  discountTax?: T;
+  shippingTotal?: T;
+  shippingTax?: T;
+  cartTax?: T;
+  total?: T;
+  totalTax?: T;
+  customerIpAddress?: T;
+  customerUserAgent?: T;
+  customerNote?: T;
+  paymentMethod?: T;
+  paymentMethodTitle?: T;
+  transactionId?: T;
+  billing?:
+    | T
+    | {
+        firstName?: T;
+        lastName?: T;
+        company?: T;
+        address1?: T;
+        address2?: T;
+        city?: T;
+        state?: T;
+        postcode?: T;
+        country?: T;
+        email?: T;
+        phone?: T;
+      };
+  shipping?:
+    | T
+    | {
+        firstName?: T;
+        lastName?: T;
+        company?: T;
+        address1?: T;
+        address2?: T;
+        city?: T;
+        state?: T;
+        postcode?: T;
+        country?: T;
+        email?: T;
+        phone?: T;
+      };
+  lineItems?:
+    | T
+    | {
+        wooCommerceLineItemId?: T;
+        product?: T;
+        productWooCommerceId?: T;
+        variationWooCommerceId?: T;
+        name?: T;
+        sku?: T;
+        quantity?: T;
+        subtotal?: T;
+        subtotalTax?: T;
+        total?: T;
+        totalTax?: T;
+        price?: T;
+        taxClass?: T;
+        metaData?:
+          | T
+          | {
+              key?: T;
+              value?: T;
+              id?: T;
+            };
+        id?: T;
+      };
+  taxLines?:
+    | T
+    | {
+        wooCommerceId?: T;
+        rateCode?: T;
+        rateWooCommerceId?: T;
+        label?: T;
+        compound?: T;
+        taxTotal?: T;
+        shippingTaxTotal?: T;
+        metaData?:
+          | T
+          | {
+              key?: T;
+              value?: T;
+              id?: T;
+            };
+        id?: T;
+      };
+  shippingLines?:
+    | T
+    | {
+        wooCommerceId?: T;
+        methodTitle?: T;
+        methodId?: T;
+        instanceId?: T;
+        total?: T;
+        totalTax?: T;
+        metaData?:
+          | T
+          | {
+              key?: T;
+              value?: T;
+              id?: T;
+            };
+        id?: T;
+      };
+  feeLines?:
+    | T
+    | {
+        wooCommerceId?: T;
+        name?: T;
+        taxClass?: T;
+        taxStatus?: T;
+        total?: T;
+        totalTax?: T;
+        metaData?:
+          | T
+          | {
+              key?: T;
+              value?: T;
+              id?: T;
+            };
+        id?: T;
+      };
+  couponLines?:
+    | T
+    | {
+        wooCommerceId?: T;
+        code?: T;
+        discount?: T;
+        discountTax?: T;
+        metaData?:
+          | T
+          | {
+              key?: T;
+              value?: T;
+              id?: T;
+            };
+        id?: T;
+      };
+  refunds?:
+    | T
+    | {
+        wooCommerceId?: T;
+        reason?: T;
+        total?: T;
+        id?: T;
+      };
+  metaData?:
+    | T
+    | {
+        key?: T;
+        value?: T;
+        id?: T;
+      };
+  importedAt?: T;
+  lastSyncedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "membership-plans_select".
+ */
+export interface MembershipPlansSelect<T extends boolean = true> {
+  wooCommerceId?: T;
+  name?: T;
+  slug?: T;
+  status?: T;
+  accessMethod?: T;
+  metaData?:
+    | T
+    | {
+        key?: T;
+        value?: T;
+        id?: T;
+      };
+  rawData?: T;
+  importedAt?: T;
+  lastSyncedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "members_select".
+ */
+export interface MembersSelect<T extends boolean = true> {
+  wooCommerceId?: T;
+  customer?: T;
+  customerWooCommerceId?: T;
+  userWooCommerceId?: T;
+  plan?: T;
+  planWooCommerceId?: T;
+  planName?: T;
+  status?: T;
+  order?: T;
+  orderWooCommerceId?: T;
+  product?: T;
+  productWooCommerceId?: T;
+  dateCreated?: T;
+  dateModified?: T;
+  startDate?: T;
+  endDate?: T;
+  pausedDate?: T;
+  cancelledDate?: T;
+  metaData?:
+    | T
+    | {
+        key?: T;
+        value?: T;
+        id?: T;
+      };
+  rawData?: T;
+  importedAt?: T;
+  lastSyncedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "purchases_select".
+ */
+export interface PurchasesSelect<T extends boolean = true> {
+  purchaseKey?: T;
+  order?: T;
+  orderWooCommerceId?: T;
+  orderNumber?: T;
+  lineItemWooCommerceId?: T;
+  customer?: T;
+  customerWooCommerceId?: T;
+  customerEmail?: T;
+  product?: T;
+  productWooCommerceId?: T;
+  variationWooCommerceId?: T;
+  name?: T;
+  sku?: T;
+  quantity?: T;
+  subtotal?: T;
+  total?: T;
+  totalTax?: T;
+  price?: T;
+  datePurchased?: T;
+  orderStatus?: T;
+  importedAt?: T;
+  lastSyncedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }
