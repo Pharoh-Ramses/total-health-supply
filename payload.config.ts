@@ -22,12 +22,18 @@ loadEnv({ path: ".env", quiet: true });
 const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
 
-const s3Bucket =
-  process.env.S3_BUCKET ??
-  process.env.S3_BUCKET_NAME ??
-  process.env.PAYLOAD_S3_BUCKET ??
-  process.env.TIGRIS_BUCKET ??
-  process.env.AWS_BUCKET_NAME;
+const configuredS3Bucket = [
+  process.env.S3_BUCKET,
+  process.env.S3_BUCKET_NAME,
+  process.env.PAYLOAD_S3_BUCKET,
+  process.env.TIGRIS_BUCKET,
+  process.env.AWS_BUCKET_NAME,
+]
+  .map((value) => value?.trim())
+  .find((value): value is string => Boolean(value));
+
+const isS3StorageEnabled = Boolean(configuredS3Bucket);
+const s3Bucket = configuredS3Bucket ?? "payload-import-map-placeholder";
 
 export default buildConfig({
   admin: {
@@ -51,28 +57,25 @@ export default buildConfig({
   ],
   globals: [Homepage],
   plugins: [
-    ...(s3Bucket
-      ? [
-          s3Storage({
-            collections: {
-              media: true,
-            },
-            bucket: s3Bucket,
-            config: {
-              credentials:
-                process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY
-                  ? {
-                      accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-                      secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
-                    }
-                  : undefined,
-              endpoint: process.env.AWS_ENDPOINT_URL_S3,
-              forcePathStyle: true,
-              region: process.env.AWS_REGION ?? "auto",
-            },
-          }),
-        ]
-      : []),
+    s3Storage({
+      collections: {
+        media: true,
+      },
+      bucket: s3Bucket,
+      enabled: isS3StorageEnabled,
+      config: {
+        credentials:
+          process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY
+            ? {
+                accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+                secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+              }
+            : undefined,
+        endpoint: process.env.AWS_ENDPOINT_URL_S3,
+        forcePathStyle: true,
+        region: process.env.AWS_REGION ?? "auto",
+      },
+    }),
   ],
   secret: process.env.PAYLOAD_SECRET ?? "dev-payload-secret-change-me",
   serverURL: process.env.PAYLOAD_PUBLIC_SERVER_URL,
