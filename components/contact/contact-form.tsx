@@ -158,19 +158,6 @@ function renderField(
           />
         </Field>
       );
-    case "number":
-      return (
-        <Field label={label} htmlFor={fieldId}>
-          <Input
-            id={fieldId}
-            name={field.name}
-            type="number"
-            defaultValue={field.defaultValue ?? undefined}
-            required={required}
-            disabled={disabled}
-          />
-        </Field>
-      );
     default:
       return (
         <Field label={label} htmlFor={fieldId}>
