@@ -3,12 +3,14 @@
 import { Show, SignInButton, SignOutButton, useUser } from "@clerk/nextjs";
 import Link from "next/link";
 
+import { ThemeToggle } from "@/components/theme-toggle";
+
 export function AccountStatusBar() {
   const { user } = useUser();
 
   return (
     <div className="border-b border-border bg-surface/80">
-      <div className="mx-auto flex w-full max-w-7xl items-center justify-end px-6 py-2">
+      <div className="mx-auto flex w-full max-w-7xl items-center justify-end gap-3 px-6 py-2">
         <Show when="signed-in">
           <p className="font-display text-xs text-ink-secondary sm:text-sm">
             You are logged in as{" "}
@@ -48,6 +50,8 @@ export function AccountStatusBar() {
             </Link>
           </p>
         </Show>
+
+        <ThemeToggle />
       </div>
     </div>
   );

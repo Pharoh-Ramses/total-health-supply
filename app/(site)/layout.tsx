@@ -4,6 +4,7 @@ import { Bricolage_Grotesque, Literata } from "next/font/google";
 
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { ThemeProvider } from "@/components/theme-provider";
 import { getCart, getCartItemCount } from "@/lib/cart/store";
 import { getPrimaryNav } from "@/lib/nav-data";
 
@@ -46,13 +47,16 @@ export default async function SiteLayout({
     <html
       lang="en"
       className={`${bricolage.variable} ${literata.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col">
-        <ClerkProvider>
-          <SiteHeader items={navItems} cartItemCount={cartItemCount} />
-          <main className="flex flex-1 flex-col">{children}</main>
-          <SiteFooter />
-        </ClerkProvider>
+        <ThemeProvider>
+          <ClerkProvider>
+            <SiteHeader items={navItems} cartItemCount={cartItemCount} />
+            <main className="flex flex-1 flex-col">{children}</main>
+            <SiteFooter />
+          </ClerkProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

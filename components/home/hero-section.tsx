@@ -49,7 +49,7 @@ export function HeroSection({ content }: HeroSectionProps) {
         </div>
 
         {heroPromo.enabled && (
-          <div className="relative overflow-hidden rounded-lg border border-border bg-[oklch(0.18_0.03_230)] text-bg lg:min-h-[360px]">
+          <div className="relative overflow-hidden rounded-lg border border-border bg-ink text-bg lg:min-h-[360px]">
             {promoImage && (
               <Image
                 src={promoImage}

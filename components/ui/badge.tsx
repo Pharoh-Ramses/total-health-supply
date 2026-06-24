@@ -10,8 +10,8 @@ type BadgeProps = {
 
 const variantClasses: Record<BadgeVariant, string> = {
   default: "bg-primary-subtle text-primary",
-  success: "bg-accent-subtle text-[oklch(0.35_0.10_162)]",
-  warning: "bg-[oklch(0.95_0.05_85)] text-[oklch(0.45_0.12_85)]",
+  success: "bg-accent-subtle text-success-ink",
+  warning: "bg-warning-bg text-warning-ink",
   danger: "bg-danger-subtle text-danger",
   neutral: "bg-surface text-ink-secondary border border-border",
 };
