@@ -27,7 +27,7 @@ export async function getPrimaryNav(): Promise<NavItem[]> {
         { label: "Profile & security", href: "/account/settings" },
       ],
     },
-    { type: "link", label: "Contact us", href: "/account" },
+    { type: "link", label: "Contact us", href: "/contact" },
     { type: "link", label: "Cart", href: "/cart" },
   ];
 }

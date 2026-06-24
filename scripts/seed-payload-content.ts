@@ -6,6 +6,7 @@ import { getPayload, type Payload } from "payload";
 
 import payloadConfig from "../payload.config";
 import { defaultHomepageContent } from "../lib/payload/homepage-defaults";
+import { defaultContactForm } from "../lib/payload/contact-form-defaults";
 import { defaultPracticeSolutions } from "../lib/payload/practice-solution-defaults";
 import { resetPayloadSchema } from "./reset-payload-schema";
 
@@ -106,6 +107,36 @@ async function seedLegalPages(payload: Payload) {
   }
 }
 
+async function seedContactForm(payload: Payload) {
+  const existing = await payload.find({
+    collection: "forms",
+    depth: 0,
+    limit: 1,
+    overrideAccess: true,
+    where: { slug: { equals: defaultContactForm.slug } },
+  });
+
+  const doc = existing.docs[0] as { id?: number | string } | undefined;
+
+  if (doc?.id != null) {
+    await payload.update({
+      collection: "forms",
+      id: doc.id,
+      data: defaultContactForm,
+      overrideAccess: true,
+    });
+    console.log("Updated contact form.");
+    return;
+  }
+
+  await payload.create({
+    collection: "forms",
+    data: defaultContactForm,
+    overrideAccess: true,
+  });
+  console.log("Seeded contact form.");
+}
+
 async function seedPracticeSolutions(payload: Payload) {
   for (const [index, page] of defaultPracticeSolutions.entries()) {
     await upsertBySlug(payload, "practice-solutions", page.slug, {
@@ -144,6 +175,7 @@ async function main() {
 
   await seedHomepage(payload);
   await seedLegalPages(payload);
+  await seedContactForm(payload);
   await seedPracticeSolutions(payload);
 
   await payload.destroy();

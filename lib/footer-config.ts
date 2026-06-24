@@ -28,6 +28,7 @@ export const footerSolutionLinks: FooterLink[] = [
 ];
 
 export const footerAccountLinks: FooterLink[] = [
+  { label: "Contact Us", href: "/contact" },
   { label: "Member Login", href: "/sign-in" },
   { label: "My Order Guide", href: "/account" },
   { label: "Credit Application" },
