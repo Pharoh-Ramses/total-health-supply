@@ -7,6 +7,7 @@ const s3EndpointHostname = process.env.AWS_ENDPOINT_URL_S3
 
 const nextConfig: NextConfig = {
   images: {
+    qualities: [75],
     remotePatterns: [
       {
         protocol: "https",

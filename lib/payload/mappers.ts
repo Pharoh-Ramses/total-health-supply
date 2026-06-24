@@ -66,6 +66,9 @@ export function getRelationId(value: unknown): string | null {
 export function getMediaUrl(value: unknown): string | null {
   if (!isRecord(value)) return null;
 
+  const sourceUrl = asString(value.sourceUrl);
+  if (sourceUrl) return sourceUrl;
+
   const url = asString(value.url);
   if (url) return url;
 
@@ -84,7 +87,7 @@ function mapUploadImage(value: unknown): { imageAlt: string | null; imageUrl: st
   const media = value.image;
 
   return {
-    imageUrl: getMediaUrl(media) ?? asString(value.sourceUrl),
+    imageUrl: asString(value.sourceUrl) ?? getMediaUrl(media),
     imageAlt:
       asString(value.alt) ?? getMediaAlt(media) ?? asString(value.name),
   };
