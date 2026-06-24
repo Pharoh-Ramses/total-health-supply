@@ -2,6 +2,8 @@ import type { CollectionConfig } from "payload";
 
 import { authenticated } from "./access";
 
+const hiddenPasswordPlaceholder = "placeholder-replaced-server-side";
+
 export const Users: CollectionConfig = {
   slug: "users",
   dbName: "payload_users",
@@ -27,6 +29,21 @@ export const Users: CollectionConfig = {
     read: authenticated,
     update: authenticated,
     delete: authenticated,
+  },
+  hooks: {
+    beforeValidate: [
+      ({ data, operation }) => {
+        if (operation !== "create" || !data) return data;
+
+        if (data.password !== hiddenPasswordPlaceholder) return data;
+
+        const inviteData = { ...data };
+        delete inviteData.password;
+        delete inviteData["confirm-password"];
+
+        return inviteData;
+      },
+    ],
   },
   fields: [],
 };
