@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { postgresAdapter } from "@payloadcms/db-postgres";
+import { lexicalEditor } from "@payloadcms/richtext-lexical";
 import { s3Storage } from "@payloadcms/storage-s3";
 import sharp from "sharp";
 import { buildConfig } from "payload";
@@ -20,6 +21,7 @@ import { Products } from "./collections/Products";
 import { Purchases } from "./collections/Purchases";
 import { Users } from "./collections/Users";
 import { Homepage } from "./globals/Homepage";
+import { contactFormBuilderPlugin } from "./lib/payload/form-builder";
 import { getPayloadEmailAdapter } from "./lib/payload/email";
 import { getInvitationsPlugin } from "./lib/payload/invitations";
 
@@ -45,6 +47,7 @@ const emailAdapter = getPayloadEmailAdapter();
 const invitationsPlugin = getInvitationsPlugin();
 
 export default buildConfig({
+  editor: lexicalEditor(),
   admin: {
     user: Users.slug,
     importMap: {
@@ -72,6 +75,7 @@ export default buildConfig({
   globals: [Homepage],
   email: emailAdapter,
   plugins: [
+    contactFormBuilderPlugin,
     invitationsPlugin,
     s3Storage({
       collections: {
