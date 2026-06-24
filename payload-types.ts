@@ -142,11 +142,16 @@ export interface UserAuthOperations {
   };
 }
 /**
+ * CMS admin accounts. Invite new editors by email — they set their own password via the invitation link.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
 export interface User {
   id: string;
+  joinedAt?: string | null;
+  _verificationFlow?: string | null;
+  _invitationFlow?: string | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -154,6 +159,8 @@ export interface User {
   resetPasswordExpiration?: string | null;
   salt?: string | null;
   hash?: string | null;
+  _verified?: boolean | null;
+  _verificationToken?: string | null;
   loginAttempts?: number | null;
   lockUntil?: string | null;
   sessions?:
@@ -929,6 +936,9 @@ export interface PayloadMigration {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  joinedAt?: T;
+  _verificationFlow?: T;
+  _invitationFlow?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -936,6 +946,8 @@ export interface UsersSelect<T extends boolean = true> {
   resetPasswordExpiration?: T;
   salt?: T;
   hash?: T;
+  _verified?: T;
+  _verificationToken?: T;
   loginAttempts?: T;
   lockUntil?: T;
   sessions?:

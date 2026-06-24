@@ -1,4 +1,5 @@
 import { nodemailerAdapter } from "@payloadcms/email-nodemailer";
+import type { EmailAdapter } from "payload";
 
 const defaultFromAddress =
   process.env.PAYLOAD_EMAIL_FROM_ADDRESS?.trim() ||
@@ -13,6 +14,19 @@ export function getPayloadEmailFrom() {
     address: defaultFromAddress,
     name: defaultFromName,
   };
+}
+
+function getMissingProductionEmailAdapter(): EmailAdapter {
+  return () => ({
+    defaultFromAddress,
+    defaultFromName,
+    name: "missing-sendgrid",
+    sendEmail: async () => {
+      throw new Error(
+        "SENDGRID_API_KEY is not set. Payload email delivery is disabled.",
+      );
+    },
+  });
 }
 
 function getSendGridTransportOptions() {
@@ -49,7 +63,7 @@ export function getPayloadEmailAdapter() {
     console.warn(
       "[payload] SENDGRID_API_KEY is not set. Payload auth emails (password reset, etc.) will not send.",
     );
-    return undefined;
+    return getMissingProductionEmailAdapter();
   }
 
   return nodemailerAdapter({

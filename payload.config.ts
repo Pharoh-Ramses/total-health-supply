@@ -70,9 +70,9 @@ export default buildConfig({
     LegalPages,
   ],
   globals: [Homepage],
-  ...(emailAdapter ? { email: emailAdapter } : {}),
+  email: emailAdapter,
   plugins: [
-    ...(emailAdapter ? [invitationsPlugin] : []),
+    invitationsPlugin,
     s3Storage({
       collections: {
         media: true,
