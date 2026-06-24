@@ -4,6 +4,7 @@ import { Bricolage_Grotesque, Literata } from "next/font/google";
 
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { getCart, getCartItemCount } from "@/lib/cart/store";
 import { getPrimaryNav } from "@/lib/nav-data";
 
 import "../globals.css";
@@ -38,7 +39,8 @@ export default async function SiteLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const navItems = await getPrimaryNav();
+  const [navItems, cart] = await Promise.all([getPrimaryNav(), getCart()]);
+  const cartItemCount = getCartItemCount(cart);
 
   return (
     <html
@@ -47,7 +49,7 @@ export default async function SiteLayout({
     >
       <body className="flex min-h-full flex-col">
         <ClerkProvider>
-          <SiteHeader items={navItems} />
+          <SiteHeader items={navItems} cartItemCount={cartItemCount} />
           <main className="flex flex-1 flex-col">{children}</main>
           <SiteFooter />
         </ClerkProvider>
