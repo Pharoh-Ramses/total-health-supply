@@ -112,9 +112,12 @@ export function CartActions({ itemCount }: CartActionsProps) {
       >
         Clear cart
       </Button>
-      <span className="inline-flex h-11 cursor-not-allowed items-center justify-center rounded-md bg-primary/60 px-5 font-display text-sm font-medium text-bg">
-        Checkout coming soon
-      </span>
+      <Link
+        href="/checkout"
+        className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 font-display text-sm font-medium text-bg transition-colors hover:bg-primary-hover"
+      >
+        Checkout
+      </Link>
     </div>
   );
 }

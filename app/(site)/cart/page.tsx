@@ -21,7 +21,7 @@ export default async function CartPage() {
         <h1 className="font-display text-3xl font-semibold text-ink">Your cart</h1>
         <p className="mt-2 text-sm text-ink-secondary">
           {itemCount > 0
-            ? `${itemCount} ${itemCount === 1 ? "item" : "items"} ready to order. Checkout is coming soon.`
+            ? `${itemCount} ${itemCount === 1 ? "item" : "items"} ready to order.`
             : "Your cart is empty. Browse the catalog or reorder from your account."}
         </p>
       </header>
