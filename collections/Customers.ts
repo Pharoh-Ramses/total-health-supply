@@ -72,7 +72,10 @@ export const Customers: CollectionConfig = {
       label: "WooCommerce customer/user ID",
       unique: true,
       index: true,
-      required: true,
+      admin: {
+        description:
+          "Set for WooCommerce imports. Leave empty for customers created from Square checkout.",
+      },
     },
     {
       name: "clerkUserId",

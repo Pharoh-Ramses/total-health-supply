@@ -66,7 +66,9 @@ function mapLineItem(line: NonNullable<Order["lineItems"]>[number]): PortalOrder
   const variationWooCommerceId = line.variationWooCommerceId ?? null;
 
   return {
-    id: line.id ?? `${line.wooCommerceLineItemId}`,
+    id: line.id ?? (line.wooCommerceLineItemId != null
+      ? `${line.wooCommerceLineItemId}`
+      : line.name),
     name: line.name,
     sku: line.sku ?? null,
     quantity: line.quantity,

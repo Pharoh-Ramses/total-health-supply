@@ -342,7 +342,10 @@ export interface Product {
  */
 export interface Customer {
   id: string;
-  wooCommerceId: number;
+  /**
+   * Set for WooCommerce imports. Leave empty for customers created from Square checkout.
+   */
+  wooCommerceId?: number | null;
   /**
    * Linked storefront account from Clerk authentication.
    */
@@ -411,7 +414,14 @@ export interface Customer {
  */
 export interface Order {
   id: string;
-  wooCommerceId: number;
+  /**
+   * Set for WooCommerce imports. Leave empty for Square/native orders.
+   */
+  wooCommerceId?: number | null;
+  /**
+   * Square Payments API id for checkout orders.
+   */
+  squarePaymentId?: string | null;
   orderNumber?: string | null;
   orderKey?: string | null;
   createdVia?: string | null;
@@ -467,7 +477,7 @@ export interface Order {
   };
   lineItems?:
     | {
-        wooCommerceLineItemId: number;
+        wooCommerceLineItemId?: number | null;
         product?: (string | null) | Product;
         productWooCommerceId?: number | null;
         variationWooCommerceId?: number | null;
@@ -730,9 +740,9 @@ export interface Purchase {
   id: string;
   purchaseKey: string;
   order?: (string | null) | Order;
-  orderWooCommerceId: number;
+  orderWooCommerceId?: number | null;
   orderNumber?: string | null;
-  lineItemWooCommerceId: number;
+  lineItemWooCommerceId?: number | null;
   customer?: (string | null) | Customer;
   customerWooCommerceId?: number | null;
   customerEmail?: string | null;
@@ -1375,6 +1385,7 @@ export interface CustomersSelect<T extends boolean = true> {
  */
 export interface OrdersSelect<T extends boolean = true> {
   wooCommerceId?: T;
+  squarePaymentId?: T;
   orderNumber?: T;
   orderKey?: T;
   createdVia?: T;

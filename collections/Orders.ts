@@ -36,7 +36,19 @@ export const Orders: CollectionConfig = {
       label: "WooCommerce order ID",
       unique: true,
       index: true,
-      required: true,
+      admin: {
+        description: "Set for WooCommerce imports. Leave empty for Square/native orders.",
+      },
+    },
+    {
+      name: "squarePaymentId",
+      type: "text",
+      label: "Square payment ID",
+      unique: true,
+      index: true,
+      admin: {
+        description: "Square Payments API id for checkout orders.",
+      },
     },
     {
       name: "orderNumber",
@@ -119,7 +131,6 @@ export const Orders: CollectionConfig = {
           name: "wooCommerceLineItemId",
           type: "number",
           label: "WooCommerce line item ID",
-          required: true,
         },
         {
           name: "product",
