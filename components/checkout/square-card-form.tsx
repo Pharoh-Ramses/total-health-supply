@@ -139,12 +139,20 @@ export function SquareCardForm({
           body: JSON.stringify({
             sourceId: tokenResult.token,
             idempotencyKey: crypto.randomUUID(),
+            billing: {
+              givenName: billing.givenName.trim(),
+              familyName: billing.familyName.trim(),
+              email: billing.email.trim(),
+              postalCode: billing.postalCode.trim(),
+            },
           }),
         });
 
         const payload = (await response.json()) as {
           ok?: boolean;
           paymentId?: string;
+          orderId?: string;
+          orderNumber?: string;
           error?: string;
         };
 
@@ -152,9 +160,17 @@ export function SquareCardForm({
           throw new Error(payload.error || "Payment failed.");
         }
 
-        router.push(
-          `/checkout/success?paymentId=${encodeURIComponent(payload.paymentId)}`,
-        );
+        const successParams = new URLSearchParams({
+          paymentId: payload.paymentId,
+        });
+        if (payload.orderId) {
+          successParams.set("orderId", payload.orderId);
+        }
+        if (payload.orderNumber) {
+          successParams.set("orderNumber", payload.orderNumber);
+        }
+
+        router.push(`/checkout/success?${successParams.toString()}`);
         router.refresh();
       } catch (payError) {
         const message =

@@ -1,9 +1,15 @@
 import * as migration_20260624_000000_add_payload_user_invitation_fields from "./20260624_000000_add_payload_user_invitation_fields";
+import * as migration_20260731_000000_square_order_persistence from "./20260731_000000_square_order_persistence";
 
 export const migrations = [
   {
     up: migration_20260624_000000_add_payload_user_invitation_fields.up,
     down: migration_20260624_000000_add_payload_user_invitation_fields.down,
     name: "20260624_000000_add_payload_user_invitation_fields",
+  },
+  {
+    up: migration_20260731_000000_square_order_persistence.up,
+    down: migration_20260731_000000_square_order_persistence.down,
+    name: "20260731_000000_square_order_persistence",
   },
 ];

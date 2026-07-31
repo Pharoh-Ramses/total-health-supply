@@ -24,6 +24,7 @@ import { Homepage } from "./globals/Homepage";
 import { contactFormBuilderPlugin } from "./lib/payload/form-builder";
 import { getPayloadEmailAdapter } from "./lib/payload/email";
 import { getInvitationsPlugin } from "./lib/payload/invitations";
+import { migrations } from "./migrations";
 
 loadEnv({ path: ".env.local", quiet: true });
 loadEnv({ path: ".env", quiet: true });
@@ -113,6 +114,7 @@ export default buildConfig({
       connectionString: process.env.DATABASE_URL,
     },
     push: process.env.NODE_ENV !== "production",
+    prodMigrations: migrations,
   }),
   sharp,
   typescript: {

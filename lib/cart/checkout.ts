@@ -10,6 +10,7 @@ export type CheckoutLineItem = {
   slug: string;
   title: string;
   sku: string | null;
+  variationWooCommerceId: number | null;
   quantity: number;
   unitPrice: number;
   unitPriceCents: number;
@@ -97,6 +98,7 @@ export async function getCheckoutSummary(cart: Cart): Promise<CheckoutSummary> {
       slug: item.slug,
       title: item.title,
       sku: item.sku,
+      variationWooCommerceId: item.variationWooCommerceId,
       quantity: item.quantity,
       unitPrice,
       unitPriceCents,

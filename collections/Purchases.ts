@@ -40,7 +40,6 @@ export const Purchases: CollectionConfig = {
       type: "number",
       label: "WooCommerce order ID",
       index: true,
-      required: true,
     },
     { name: "orderNumber", type: "text", label: "Order number", index: true },
     {
@@ -48,7 +47,6 @@ export const Purchases: CollectionConfig = {
       type: "number",
       label: "WooCommerce line item ID",
       index: true,
-      required: true,
     },
     {
       name: "customer",

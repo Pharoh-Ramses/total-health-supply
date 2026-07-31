@@ -70,8 +70,8 @@ export default async function CheckoutPage() {
           Checkout
         </h1>
         <p className="mt-2 text-sm text-ink-secondary">
-          Card payment proof of concept. Orders are not written to Payload yet —
-          this only creates a Square payment.
+          Pay by card with Square. Successful payments are saved to your account
+          order history.
         </p>
       </header>
 

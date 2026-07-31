@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { SquareError } from "square";
 
-import { getAuthUserId } from "@/lib/auth";
+import { getAuthUser, getAuthUserId } from "@/lib/auth";
 import { getCheckoutSummary } from "@/lib/cart/checkout";
 import { clearCart, getCart } from "@/lib/cart/store";
+import { recordSquareOrder } from "@/lib/commerce/record-square-order";
 import { getSquareClient } from "@/lib/square/client";
 import { getSquareServerConfig } from "@/lib/square/config";
 import { formatMoneyFromCents } from "@/lib/square/money";
@@ -13,6 +14,12 @@ export const runtime = "nodejs";
 type PaymentBody = {
   sourceId?: unknown;
   idempotencyKey?: unknown;
+  billing?: {
+    givenName?: unknown;
+    familyName?: unknown;
+    email?: unknown;
+    postalCode?: unknown;
+  };
 };
 
 function readString(value: unknown): string | null {
@@ -20,7 +27,7 @@ function readString(value: unknown): string | null {
 }
 
 export async function POST(request: Request) {
-  const userId = await getAuthUserId();
+  const [userId, user] = await Promise.all([getAuthUserId(), getAuthUser()]);
   if (!userId) {
     return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   }
@@ -45,6 +52,15 @@ export async function POST(request: Request) {
 
   const sourceId = readString(body.sourceId);
   const idempotencyKey = readString(body.idempotencyKey);
+  const billing = {
+    givenName: readString(body.billing?.givenName),
+    familyName: readString(body.billing?.familyName),
+    email:
+      readString(body.billing?.email) ||
+      user?.primaryEmailAddress?.emailAddress ||
+      null,
+    postalCode: readString(body.billing?.postalCode),
+  };
 
   if (!sourceId || !idempotencyKey) {
     return NextResponse.json(
@@ -91,8 +107,9 @@ export async function POST(request: Request) {
         amount: BigInt(summary.subtotalCents),
         currency: "USD",
       },
-      note: "Total Health Supply checkout POC",
+      note: "Total Health Supply checkout",
       referenceId: userId.slice(0, 40),
+      buyerEmailAddress: billing.email ?? undefined,
     });
 
     const payment = response.payment;
@@ -103,11 +120,41 @@ export async function POST(request: Request) {
       );
     }
 
+    let recorded;
+    try {
+      recorded = await recordSquareOrder({
+        clerkUserId: userId,
+        paymentId: payment.id,
+        paymentStatus: payment.status ?? null,
+        amountCents: summary.subtotalCents,
+        summary,
+        billing,
+        receiptUrl: payment.receiptUrl ?? null,
+        environment: config.environment,
+      });
+    } catch (recordError) {
+      const message =
+        recordError instanceof Error
+          ? recordError.message
+          : "Payment succeeded but the order could not be saved.";
+
+      return NextResponse.json(
+        {
+          error: message,
+          paymentId: payment.id,
+          amount: formatMoneyFromCents(summary.subtotalCents),
+        },
+        { status: 500 },
+      );
+    }
+
     await clearCart();
 
     return NextResponse.json({
       ok: true,
       paymentId: payment.id,
+      orderId: recorded.orderId,
+      orderNumber: recorded.orderNumber,
       status: payment.status ?? null,
       receiptUrl: payment.receiptUrl ?? null,
       amount: formatMoneyFromCents(summary.subtotalCents),
