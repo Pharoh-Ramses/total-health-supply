@@ -1,15 +1,37 @@
-import type { CollectionConfig, Field } from "payload";
+import type { ArrayField, CollectionConfig } from "payload";
 
 import { authenticated } from "./access";
 import { addressFields, metaDataFields } from "./Customers";
 
-const moneyFields: Field[] = [
-  { name: "subtotal", type: "number" },
-  { name: "subtotalTax", type: "number", label: "Subtotal tax" },
-  { name: "total", type: "number" },
-  { name: "totalTax", type: "number", label: "Total tax" },
-  { name: "price", type: "number" },
-];
+/** Keep Woo meta in the DB/API, but never mount JSON array editors in admin. */
+function hiddenMetaDataArray(label = "WooCommerce metadata"): ArrayField {
+  return {
+    name: "metaData",
+    type: "array",
+    label,
+    admin: {
+      hidden: true,
+      disableListColumn: true,
+      disableListFilter: true,
+    },
+    fields: metaDataFields(),
+  };
+}
+
+function collapsedArray(
+  field: Omit<ArrayField, "type"> & { type?: "array" },
+): ArrayField {
+  return {
+    ...field,
+    type: "array",
+    admin: {
+      initCollapsed: true,
+      isSortable: false,
+      disableListColumn: true,
+      ...field.admin,
+    },
+  };
+}
 
 export const Orders: CollectionConfig = {
   slug: "orders",
@@ -20,8 +42,17 @@ export const Orders: CollectionConfig = {
   },
   admin: {
     useAsTitle: "orderNumber",
-    defaultColumns: ["orderNumber", "status", "customerEmail", "total", "dateCreated"],
+    defaultColumns: [
+      "orderNumber",
+      "status",
+      "customerEmail",
+      "total",
+      "paymentMethodTitle",
+      "dateCreated",
+    ],
     group: "Commerce",
+    description:
+      "Storefront order records. Heavy WooCommerce import metadata is hidden in admin to keep edit views usable.",
   },
   access: {
     read: authenticated,
@@ -31,237 +62,593 @@ export const Orders: CollectionConfig = {
   },
   fields: [
     {
-      name: "wooCommerceId",
-      type: "number",
-      label: "WooCommerce order ID",
-      unique: true,
-      index: true,
-      admin: {
-        description: "Set for WooCommerce imports. Leave empty for Square/native orders.",
-      },
-    },
-    {
-      name: "squarePaymentId",
-      type: "text",
-      label: "Square payment ID",
-      unique: true,
-      index: true,
-      admin: {
-        description: "Square Payments API id for checkout orders.",
-      },
-    },
-    {
-      name: "orderNumber",
-      type: "text",
-      label: "Order number",
-      index: true,
-    },
-    { name: "orderKey", type: "text", label: "Order key" },
-    { name: "createdVia", type: "text", label: "Created via" },
-    {
-      name: "status",
-      type: "text",
-      required: true,
-      index: true,
-    },
-    { name: "currency", type: "text" },
-    { name: "version", type: "text" },
-    {
-      name: "pricesIncludeTax",
-      type: "checkbox",
-      label: "Prices include tax",
-      defaultValue: false,
-    },
-    {
-      name: "customer",
-      type: "relationship",
-      relationTo: "customers",
-      index: true,
-    },
-    {
-      name: "customerWooCommerceId",
-      type: "number",
-      label: "WooCommerce customer/user ID",
-      index: true,
-    },
-    {
-      name: "customerEmail",
-      type: "email",
-      label: "Customer email",
-      index: true,
-    },
-    { name: "dateCreated", type: "date", label: "Date created", index: true },
-    { name: "dateModified", type: "date", label: "Date modified" },
-    { name: "datePaid", type: "date", label: "Date paid" },
-    { name: "dateCompleted", type: "date", label: "Date completed" },
-    { name: "discountTotal", type: "number", label: "Discount total" },
-    { name: "discountTax", type: "number", label: "Discount tax" },
-    { name: "shippingTotal", type: "number", label: "Shipping total" },
-    { name: "shippingTax", type: "number", label: "Shipping tax" },
-    { name: "cartTax", type: "number", label: "Cart tax" },
-    { name: "total", type: "number", index: true },
-    { name: "totalTax", type: "number", label: "Total tax" },
-    { name: "customerIpAddress", type: "text", label: "Customer IP address" },
-    { name: "customerUserAgent", type: "text", label: "Customer user agent" },
-    {
-      name: "customerNote",
-      type: "textarea",
-      label: "Customer note",
-      admin: { rows: 3 },
-    },
-    { name: "paymentMethod", type: "text", label: "Payment method" },
-    { name: "paymentMethodTitle", type: "text", label: "Payment method title" },
-    { name: "transactionId", type: "text", label: "Transaction ID" },
-    {
-      name: "billing",
-      type: "group",
-      fields: addressFields(),
-    },
-    {
-      name: "shipping",
-      type: "group",
-      fields: addressFields(),
-    },
-    {
-      name: "lineItems",
-      type: "array",
-      label: "Line items",
-      fields: [
+      type: "tabs",
+      tabs: [
         {
-          name: "wooCommerceLineItemId",
-          type: "number",
-          label: "WooCommerce line item ID",
+          label: "Overview",
+          fields: [
+            {
+              type: "row",
+              fields: [
+                {
+                  name: "orderNumber",
+                  type: "text",
+                  label: "Order number",
+                  index: true,
+                  admin: { width: "33%" },
+                },
+                {
+                  name: "status",
+                  type: "text",
+                  required: true,
+                  index: true,
+                  admin: { width: "33%" },
+                },
+                {
+                  name: "currency",
+                  type: "text",
+                  admin: { width: "33%" },
+                },
+              ],
+            },
+            {
+              type: "row",
+              fields: [
+                {
+                  name: "customer",
+                  type: "relationship",
+                  relationTo: "customers",
+                  index: true,
+                  admin: { width: "50%" },
+                },
+                {
+                  name: "customerEmail",
+                  type: "email",
+                  label: "Customer email",
+                  index: true,
+                  admin: { width: "50%" },
+                },
+              ],
+            },
+            {
+              type: "row",
+              fields: [
+                {
+                  name: "total",
+                  type: "number",
+                  index: true,
+                  admin: { width: "25%" },
+                },
+                {
+                  name: "totalTax",
+                  type: "number",
+                  label: "Total tax",
+                  admin: { width: "25%" },
+                },
+                {
+                  name: "shippingTotal",
+                  type: "number",
+                  label: "Shipping total",
+                  admin: { width: "25%" },
+                },
+                {
+                  name: "discountTotal",
+                  type: "number",
+                  label: "Discount total",
+                  admin: { width: "25%" },
+                },
+              ],
+            },
+            {
+              type: "row",
+              fields: [
+                {
+                  name: "paymentMethodTitle",
+                  type: "text",
+                  label: "Payment method",
+                  admin: { width: "33%" },
+                },
+                {
+                  name: "transactionId",
+                  type: "text",
+                  label: "Transaction ID",
+                  admin: { width: "33%" },
+                },
+                {
+                  name: "squarePaymentId",
+                  type: "text",
+                  label: "Square payment ID",
+                  unique: true,
+                  index: true,
+                  admin: {
+                    width: "33%",
+                    description: "Square Payments API id for checkout orders.",
+                  },
+                },
+              ],
+            },
+            {
+              type: "row",
+              fields: [
+                {
+                  name: "dateCreated",
+                  type: "date",
+                  label: "Date created",
+                  index: true,
+                  admin: { width: "25%", date: { displayFormat: "MMM d, yyyy h:mm a" } },
+                },
+                {
+                  name: "datePaid",
+                  type: "date",
+                  label: "Date paid",
+                  admin: { width: "25%", date: { displayFormat: "MMM d, yyyy h:mm a" } },
+                },
+                {
+                  name: "dateCompleted",
+                  type: "date",
+                  label: "Date completed",
+                  admin: { width: "25%", date: { displayFormat: "MMM d, yyyy h:mm a" } },
+                },
+                {
+                  name: "dateModified",
+                  type: "date",
+                  label: "Date modified",
+                  admin: { width: "25%", date: { displayFormat: "MMM d, yyyy h:mm a" } },
+                },
+              ],
+            },
+            {
+              name: "customerNote",
+              type: "textarea",
+              label: "Customer note",
+              admin: { rows: 3 },
+            },
+            {
+              name: "createdVia",
+              type: "text",
+              label: "Created via",
+              admin: { position: "sidebar" },
+            },
+            {
+              name: "paymentMethod",
+              type: "text",
+              label: "Payment method code",
+              admin: { position: "sidebar" },
+            },
+            {
+              name: "importedAt",
+              type: "date",
+              label: "Imported at",
+              admin: { position: "sidebar", readOnly: true },
+            },
+            {
+              name: "lastSyncedAt",
+              type: "date",
+              label: "Last synced at",
+              admin: { position: "sidebar", readOnly: true },
+            },
+          ],
         },
         {
-          name: "product",
-          type: "relationship",
-          relationTo: "products",
+          label: "Line items",
+          fields: [
+            collapsedArray({
+              name: "lineItems",
+              label: "Line items",
+              labels: {
+                singular: "Line item",
+                plural: "Line items",
+              },
+              admin: {
+                initCollapsed: true,
+                isSortable: false,
+                description:
+                  "Rows start collapsed. Woo line-item metadata is stored but hidden here.",
+              },
+              fields: [
+                {
+                  name: "name",
+                  type: "text",
+                  required: true,
+                },
+                {
+                  type: "row",
+                  fields: [
+                    {
+                      name: "sku",
+                      type: "text",
+                      label: "SKU",
+                      index: true,
+                      admin: { width: "40%" },
+                    },
+                    {
+                      name: "quantity",
+                      type: "number",
+                      required: true,
+                      admin: { width: "20%" },
+                    },
+                    {
+                      name: "price",
+                      type: "number",
+                      admin: { width: "20%" },
+                    },
+                    {
+                      name: "total",
+                      type: "number",
+                      admin: { width: "20%" },
+                    },
+                  ],
+                },
+                {
+                  name: "product",
+                  type: "relationship",
+                  relationTo: "products",
+                  admin: {
+                    allowCreate: false,
+                    allowEdit: false,
+                    appearance: "select",
+                    description: "Linked catalog product (optional).",
+                  },
+                },
+                {
+                  type: "collapsible",
+                  label: "Line details",
+                  admin: { initCollapsed: true },
+                  fields: [
+                    {
+                      type: "row",
+                      fields: [
+                        {
+                          name: "subtotal",
+                          type: "number",
+                          admin: { width: "50%" },
+                        },
+                        {
+                          name: "subtotalTax",
+                          type: "number",
+                          label: "Subtotal tax",
+                          admin: { width: "50%" },
+                        },
+                      ],
+                    },
+                    {
+                      type: "row",
+                      fields: [
+                        {
+                          name: "totalTax",
+                          type: "number",
+                          label: "Total tax",
+                          admin: { width: "50%" },
+                        },
+                        {
+                          name: "taxClass",
+                          type: "text",
+                          label: "Tax class",
+                          admin: { width: "50%" },
+                        },
+                      ],
+                    },
+                    {
+                      type: "row",
+                      fields: [
+                        {
+                          name: "wooCommerceLineItemId",
+                          type: "number",
+                          label: "WooCommerce line item ID",
+                          admin: { width: "33%", readOnly: true },
+                        },
+                        {
+                          name: "productWooCommerceId",
+                          type: "number",
+                          label: "WooCommerce product ID",
+                          index: true,
+                          admin: { width: "33%", readOnly: true },
+                        },
+                        {
+                          name: "variationWooCommerceId",
+                          type: "number",
+                          label: "WooCommerce variation ID",
+                          admin: { width: "33%", readOnly: true },
+                        },
+                      ],
+                    },
+                  ],
+                },
+                hiddenMetaDataArray(),
+              ],
+            }),
+          ],
         },
         {
-          name: "productWooCommerceId",
-          type: "number",
-          label: "WooCommerce product ID",
-          index: true,
+          label: "Addresses",
+          fields: [
+            {
+              name: "billing",
+              type: "group",
+              admin: { hideGutter: true },
+              fields: addressFields(),
+            },
+            {
+              name: "shipping",
+              type: "group",
+              admin: { hideGutter: true },
+              fields: addressFields(),
+            },
+          ],
         },
         {
-          name: "variationWooCommerceId",
-          type: "number",
-          label: "WooCommerce variation ID",
+          label: "Fulfillment",
+          fields: [
+            {
+              type: "row",
+              fields: [
+                {
+                  name: "shippingTax",
+                  type: "number",
+                  label: "Shipping tax",
+                  admin: { width: "33%" },
+                },
+                {
+                  name: "discountTax",
+                  type: "number",
+                  label: "Discount tax",
+                  admin: { width: "33%" },
+                },
+                {
+                  name: "cartTax",
+                  type: "number",
+                  label: "Cart tax",
+                  admin: { width: "33%" },
+                },
+              ],
+            },
+            collapsedArray({
+              name: "shippingLines",
+              label: "Shipping lines",
+              labels: { singular: "Shipping line", plural: "Shipping lines" },
+              fields: [
+                { name: "methodTitle", type: "text", label: "Method title" },
+                {
+                  type: "row",
+                  fields: [
+                    {
+                      name: "methodId",
+                      type: "text",
+                      label: "Method ID",
+                      admin: { width: "50%" },
+                    },
+                    {
+                      name: "total",
+                      type: "number",
+                      admin: { width: "25%" },
+                    },
+                    {
+                      name: "totalTax",
+                      type: "number",
+                      label: "Total tax",
+                      admin: { width: "25%" },
+                    },
+                  ],
+                },
+                {
+                  name: "wooCommerceId",
+                  type: "number",
+                  label: "WooCommerce ID",
+                  admin: { readOnly: true },
+                },
+                {
+                  name: "instanceId",
+                  type: "text",
+                  label: "Instance ID",
+                  admin: { readOnly: true },
+                },
+                hiddenMetaDataArray(),
+              ],
+            }),
+            collapsedArray({
+              name: "taxLines",
+              label: "Tax lines",
+              labels: { singular: "Tax line", plural: "Tax lines" },
+              fields: [
+                { name: "label", type: "text" },
+                {
+                  type: "row",
+                  fields: [
+                    {
+                      name: "taxTotal",
+                      type: "number",
+                      label: "Tax total",
+                      admin: { width: "50%" },
+                    },
+                    {
+                      name: "shippingTaxTotal",
+                      type: "number",
+                      label: "Shipping tax total",
+                      admin: { width: "50%" },
+                    },
+                  ],
+                },
+                {
+                  name: "rateCode",
+                  type: "text",
+                  label: "Rate code",
+                  admin: { readOnly: true },
+                },
+                {
+                  name: "wooCommerceId",
+                  type: "number",
+                  label: "WooCommerce ID",
+                  admin: { readOnly: true },
+                },
+                {
+                  name: "rateWooCommerceId",
+                  type: "number",
+                  label: "Rate WooCommerce ID",
+                  admin: { readOnly: true },
+                },
+                {
+                  name: "compound",
+                  type: "checkbox",
+                  defaultValue: false,
+                },
+                hiddenMetaDataArray(),
+              ],
+            }),
+            collapsedArray({
+              name: "feeLines",
+              label: "Fee lines",
+              labels: { singular: "Fee line", plural: "Fee lines" },
+              fields: [
+                { name: "name", type: "text" },
+                {
+                  type: "row",
+                  fields: [
+                    { name: "total", type: "number", admin: { width: "50%" } },
+                    {
+                      name: "totalTax",
+                      type: "number",
+                      label: "Total tax",
+                      admin: { width: "50%" },
+                    },
+                  ],
+                },
+                {
+                  name: "wooCommerceId",
+                  type: "number",
+                  label: "WooCommerce ID",
+                  admin: { readOnly: true },
+                },
+                {
+                  name: "taxClass",
+                  type: "text",
+                  label: "Tax class",
+                  admin: { readOnly: true },
+                },
+                {
+                  name: "taxStatus",
+                  type: "text",
+                  label: "Tax status",
+                  admin: { readOnly: true },
+                },
+                hiddenMetaDataArray(),
+              ],
+            }),
+            collapsedArray({
+              name: "couponLines",
+              label: "Coupon lines",
+              labels: { singular: "Coupon", plural: "Coupons" },
+              fields: [
+                { name: "code", type: "text" },
+                {
+                  type: "row",
+                  fields: [
+                    {
+                      name: "discount",
+                      type: "number",
+                      admin: { width: "50%" },
+                    },
+                    {
+                      name: "discountTax",
+                      type: "number",
+                      label: "Discount tax",
+                      admin: { width: "50%" },
+                    },
+                  ],
+                },
+                {
+                  name: "wooCommerceId",
+                  type: "number",
+                  label: "WooCommerce ID",
+                  admin: { readOnly: true },
+                },
+                hiddenMetaDataArray(),
+              ],
+            }),
+            collapsedArray({
+              name: "refunds",
+              label: "Refunds",
+              labels: { singular: "Refund", plural: "Refunds" },
+              fields: [
+                { name: "reason", type: "text" },
+                { name: "total", type: "number" },
+                {
+                  name: "wooCommerceId",
+                  type: "number",
+                  label: "WooCommerce refund ID",
+                  admin: { readOnly: true },
+                },
+              ],
+            }),
+          ],
         },
-        { name: "name", type: "text", required: true },
-        { name: "sku", type: "text", label: "SKU", index: true },
-        { name: "quantity", type: "number", required: true },
-        ...moneyFields,
-        { name: "taxClass", type: "text", label: "Tax class" },
         {
-          name: "metaData",
-          type: "array",
-          label: "WooCommerce metadata",
-          fields: metaDataFields(),
+          label: "Legacy import",
+          description:
+            "WooCommerce IDs and sync fields. Raw plugin metadata stays in the database but is hidden from this form.",
+          fields: [
+            {
+              type: "row",
+              fields: [
+                {
+                  name: "wooCommerceId",
+                  type: "number",
+                  label: "WooCommerce order ID",
+                  unique: true,
+                  index: true,
+                  admin: {
+                    width: "50%",
+                    description:
+                      "Set for WooCommerce imports. Leave empty for Square/native orders.",
+                  },
+                },
+                {
+                  name: "customerWooCommerceId",
+                  type: "number",
+                  label: "WooCommerce customer/user ID",
+                  index: true,
+                  admin: { width: "50%", readOnly: true },
+                },
+              ],
+            },
+            {
+              type: "row",
+              fields: [
+                {
+                  name: "orderKey",
+                  type: "text",
+                  label: "Order key",
+                  admin: { width: "50%", readOnly: true },
+                },
+                {
+                  name: "version",
+                  type: "text",
+                  admin: { width: "25%", readOnly: true },
+                },
+                {
+                  name: "pricesIncludeTax",
+                  type: "checkbox",
+                  label: "Prices include tax",
+                  defaultValue: false,
+                  admin: { width: "25%" },
+                },
+              ],
+            },
+            {
+              name: "customerIpAddress",
+              type: "text",
+              label: "Customer IP address",
+              admin: { readOnly: true },
+            },
+            {
+              name: "customerUserAgent",
+              type: "textarea",
+              label: "Customer user agent",
+              admin: { readOnly: true, rows: 2 },
+            },
+            hiddenMetaDataArray("Order metadata (hidden)"),
+          ],
         },
       ],
-    },
-    {
-      name: "taxLines",
-      type: "array",
-      label: "Tax lines",
-      fields: [
-        { name: "wooCommerceId", type: "number", label: "WooCommerce ID" },
-        { name: "rateCode", type: "text", label: "Rate code" },
-        { name: "rateWooCommerceId", type: "number", label: "Rate WooCommerce ID" },
-        { name: "label", type: "text" },
-        { name: "compound", type: "checkbox", defaultValue: false },
-        { name: "taxTotal", type: "number", label: "Tax total" },
-        { name: "shippingTaxTotal", type: "number", label: "Shipping tax total" },
-        {
-          name: "metaData",
-          type: "array",
-          label: "WooCommerce metadata",
-          fields: metaDataFields(),
-        },
-      ],
-    },
-    {
-      name: "shippingLines",
-      type: "array",
-      label: "Shipping lines",
-      fields: [
-        { name: "wooCommerceId", type: "number", label: "WooCommerce ID" },
-        { name: "methodTitle", type: "text", label: "Method title" },
-        { name: "methodId", type: "text", label: "Method ID" },
-        { name: "instanceId", type: "text", label: "Instance ID" },
-        { name: "total", type: "number" },
-        { name: "totalTax", type: "number", label: "Total tax" },
-        {
-          name: "metaData",
-          type: "array",
-          label: "WooCommerce metadata",
-          fields: metaDataFields(),
-        },
-      ],
-    },
-    {
-      name: "feeLines",
-      type: "array",
-      label: "Fee lines",
-      fields: [
-        { name: "wooCommerceId", type: "number", label: "WooCommerce ID" },
-        { name: "name", type: "text" },
-        { name: "taxClass", type: "text", label: "Tax class" },
-        { name: "taxStatus", type: "text", label: "Tax status" },
-        { name: "total", type: "number" },
-        { name: "totalTax", type: "number", label: "Total tax" },
-        {
-          name: "metaData",
-          type: "array",
-          label: "WooCommerce metadata",
-          fields: metaDataFields(),
-        },
-      ],
-    },
-    {
-      name: "couponLines",
-      type: "array",
-      label: "Coupon lines",
-      fields: [
-        { name: "wooCommerceId", type: "number", label: "WooCommerce ID" },
-        { name: "code", type: "text" },
-        { name: "discount", type: "number" },
-        { name: "discountTax", type: "number", label: "Discount tax" },
-        {
-          name: "metaData",
-          type: "array",
-          label: "WooCommerce metadata",
-          fields: metaDataFields(),
-        },
-      ],
-    },
-    {
-      name: "refunds",
-      type: "array",
-      fields: [
-        { name: "wooCommerceId", type: "number", label: "WooCommerce refund ID" },
-        { name: "reason", type: "text" },
-        { name: "total", type: "number" },
-      ],
-    },
-    {
-      name: "metaData",
-      type: "array",
-      label: "WooCommerce metadata",
-      fields: metaDataFields(),
-    },
-    {
-      name: "importedAt",
-      type: "date",
-      label: "Imported at",
-      admin: { readOnly: true },
-    },
-    {
-      name: "lastSyncedAt",
-      type: "date",
-      label: "Last synced at",
-      admin: { readOnly: true },
     },
   ],
 };
