@@ -19,17 +19,24 @@ type PageProps = {
   searchParams: Promise<{ page?: string }>;
 };
 
-function categoryDescription(
+function categoryMetaDescription(
   title: string,
+  metaDescription: string | null | undefined,
   description: string | null,
 ): string {
+  if (metaDescription?.trim()) {
+    return metaDescription.trim();
+  }
   if (description?.trim()) {
     return truncate(description.trim(), META_DESCRIPTION_MAX);
   }
   return `Browse ${title} medical supplies for clinics and care facilities. Clear pricing and stock status from Total Health Supply.`;
 }
 
-export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+  searchParams,
+}: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const { page: pageParam } = await searchParams;
   const page = Math.max(1, Number(pageParam ?? 1) || 1);
@@ -45,7 +52,11 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
 
   return buildPageMetadata({
     title: category.title,
-    description: categoryDescription(category.title, category.description),
+    description: categoryMetaDescription(
+      category.title,
+      category.metaDescription,
+      category.description,
+    ),
     path: `/categories/${category.slug}`,
     noIndex: page !== 1,
   });
@@ -74,7 +85,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
           {category.title}
         </h1>
         {category.description && (
-          <p className="mt-2 max-w-2xl text-pretty text-ink-secondary">
+          <p className="mt-3 max-w-3xl whitespace-pre-line text-pretty text-base leading-relaxed text-ink-secondary">
             {category.description}
           </p>
         )}

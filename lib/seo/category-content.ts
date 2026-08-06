@@ -1,0 +1,143 @@
+/**
+ * Curated SEO copy for high-traffic product categories.
+ * Overlay at query/page time when the CMS description is empty — no DB seed required.
+ */
+
+export type CategorySeoContent = {
+  /** Page intro (roughly 150–300 words). */
+  intro: string;
+  /** Meta description (~150–160 characters preferred). */
+  metaDescription: string;
+};
+
+/**
+ * Keyed by category slug as stored in WooCommerce / Payload (`product-categories.slug`).
+ */
+export const CATEGORY_SEO_CONTENT: Record<string, CategorySeoContent> = {
+  "wound-care": {
+    intro:
+      "Wound care supplies for clinics, hospitals, long-term care, home health, and outpatient centers that manage acute and chronic wounds every day. This department covers traditional and advanced dressings, gauze, bandages, wraps, wound cleansers, and related products used from first dressing change through ongoing management. Browse foam, hydrocolloid, alginate, hydrogel, film, and super-absorbent options alongside cohesive wraps and standard gauze for protocol-driven care. Facilities rely on these SKUs for pressure injuries, surgical sites, traumatic wounds, diabetic ulcers, and routine ambulatory dressing changes. Purchasing and materials management teams can filter by product type and brand to match formulary standards, reduce product variation, and keep unit stock aligned with nursing protocols. Clear pricing and stock status on each item support standing orders and multi-site replenishment without calling multiple distributors. Order the sizes, sterility levels, and pack quantities your floors and clinics actually use so wound carts stay complete through high census and home-care volume. Total Health Supply lists SKUs with transparent pricing so wound care coordinators and materials managers can compare options, build unit stock lists, and reorder without leaving the catalog. Start with your highest-turn dressings and expand into specialty lines as protocols require.",
+    metaDescription:
+      "Wound care supplies for clinics and facilities: dressings, gauze, bandages, cleansers, and advanced wound products with clear pricing and stock.",
+  },
+  "or-surgery": {
+    intro:
+      "OR and surgery supplies for perioperative teams, ambulatory surgery centers, hospital surgical services, and procedure suites that need reliable case support. Find procedure packs, drapes, instruments, electrosurgery accessories, sterile disposables, and related OR consumables used from room setup through recovery. This department groups the items circulating nurses, scrub techs, and materials managers restock most often so preference cards stay accurate and substitutions stay rare. Compare pack configurations and single-use supplies when standardizing service lines or onboarding new surgeons. Pricing and availability help plan par levels for high-volume specialties without overstocking low-turn packs. Use category filters to narrow by procedure type, pack style, or brand when building standing orders for your OR suite, PACU, and pre-op areas. Keep core surgical consumables visible in one catalog so last-minute case adds and emergency trauma volume do not depend on fragmented vendor lists. Total Health Supply surfaces OR consumables with pricing and availability so surgical services and materials management can plan case carts and standing orders from one place. Review your highest-volume packs first, then fill specialty procedure gaps as service lines grow.",
+    metaDescription:
+      "OR and surgery supplies for ASCs and hospitals: procedure packs, drapes, instruments, and perioperative consumables with transparent stock status.",
+  },
+  "nursing-supplies-patient-care": {
+    intro:
+      "Nursing supplies and patient care products for med-surg units, long-term care, clinics, home health, and outpatient nursing services. This department includes everyday bedside and exam-room items—disposables, hygiene products, patient care accessories, and related consumables that keep shifts running. Central supply, nurse managers, and purchasing coordinators use these SKUs for unit stock, admission kits, crash-cart support, and routine replenishment across wings and clinics. Browse by subcategory to align purchases with care pathways, infection-control standards, and state survey expectations. Clear pricing and stock status support efficient reordering for multi-site organizations that need consistent product mixes. Stock the patient care essentials your staff reaches for every shift without over-ordering low-turn specialty items. Whether you manage a single clinic or a multi-facility network, consolidate nursing supply orders so bedside readiness does not depend on last-minute local runs. Total Health Supply keeps nursing and patient care SKUs visible with stock status so unit managers can replenish before bins empty. Build a core list of daily-use items, then add specialty care products as patient mix and protocols evolve.",
+    metaDescription:
+      "Nursing supplies and patient care products for clinics, hospitals, and long-term care—bedside essentials with transparent pricing and stock.",
+  },
+  diagnostics: {
+    intro:
+      "Diagnostic supplies and testing products for physician offices, clinics, hospital departments, and outpatient labs that run screening and clinical evaluation every day. Shop point-of-care testing materials, diagnostic instruments and accessories, reagents, collection-related consumables, and related items used in common clinical workflows. This category helps practices maintain consistent inventory for high-frequency tests without splitting orders across specialty catalogs. Match SKUs to your analyzers, CLIA-waived workflows, and physician preferences when protocols require specific brands or formats. Review pack sizes and brand options for tests that drive monthly usage so standing orders stay calibrated. Stock indicators reduce stockouts on time-sensitive diagnostics clinicians depend on during patient visits. Materials management and lab leads can use one department view to coordinate office-based testing, rapid screens, and supporting disposables for multi-provider groups. Total Health Supply shows diagnostic SKUs with clear pricing so practice managers and lab leads can maintain testing inventory without surprise stockouts. Prioritize the tests you run every day, then add lower-volume specialty diagnostics as panels expand.",
+    metaDescription:
+      "Diagnostic and testing supplies for clinics and labs: POC materials, instruments, reagents, and related consumables with live stock status.",
+  },
+  "lab-supplies": {
+    intro:
+      "Lab supplies for clinical laboratories, physician office labs, outpatient testing sites, and hospital core labs. Source collection supplies, tubes, swabs, lab consumables, filtration products, cold-storage related items, and other materials used in specimen handling and analysis. Laboratory managers can consolidate routine restocking into one catalog view with SKU-level pricing and stock status. Align purchases with your test menu, analyzer requirements, quality programs, and courier workflows so critical disposables are not the bottleneck. Pack quantities support both high-throughput hospital labs and smaller office settings that order less frequently. Check availability before placing multi-line orders so collection kits, tubes, and related consumables can ship together when possible. Standardizing lab supply brands where validated reduces training friction and unexpected method changes across multi-site laboratory networks. Total Health Supply consolidates lab consumables with inventory visibility so laboratory leadership can plan orders around analyzer menus and courier schedules. Lock in your core collection and tube lists first, then layer specialty consumables as methods change.",
+    metaDescription:
+      "Clinical lab supplies for physician office and hospital labs: collection materials, tubes, swabs, consumables, and related products in stock.",
+  },
+  "needles-syringes": {
+    intro:
+      "Needles and syringes for medication administration, vaccination programs, procedures, irrigation, and clinical draw workflows across ambulatory care, hospitals, long-term care, and specialty practices. This category includes common gauges, lengths, and syringe volumes used in everyday injection and procedural trays. Purchasing teams can standardize preferred configurations while keeping alternate sizes available for procedure variation and patient needs. Compatible accessories and related injection supplies appear nearby in the catalog for complete tray builds and med-room restocks. Review pack counts against monthly utilization to control cost without compromising readiness for clinics and employee health programs. Confirm stock status for high-volume vaccine and injection seasons before campaigns start. Clear SKU titles and pricing help multi-site systems keep injection inventory consistent from primary care through procedural departments. Total Health Supply provides needles and syringes with pack-level pricing so clinical and employee health programs can forecast injection volume accurately. Standardize primary gauges and volumes, then keep secondary sizes available for procedure exceptions.",
+    metaDescription:
+      "Needles and syringes for clinics and facilities—standard gauges, volumes, and pack sizes with clear pricing and inventory availability.",
+  },
+  "gloves-2": {
+    intro:
+      "Medical gloves for exam rooms, procedures, surgery, environmental services, and facility-wide infection prevention programs. Browse exam and surgical glove options across materials and sizes used by clinical staff, techs, and support teams. Consistent glove inventory is essential for PPE compliance, patient contact, and isolation protocols. Compare brands and pack configurations for exam gloves that turn over quickly on every unit and clinic floor. Specialty and surgical gloves support procedure-specific requirements when standard exam gloves are not appropriate. Track sizing mix from XS through XL against staff needs to reduce waste from overstocked sizes and shortages of high-demand fits. Use stock status to replenish before PPE bins run low across multi-department facilities. Standardizing glove SKUs where clinically acceptable simplifies training, receiving, and cross-coverage between campuses. Total Health Supply stocks exam and surgical gloves with size and pack detail so PPE programs stay ready across departments. Set par levels by size mix for each unit, and review burn rates after census spikes or isolation surges.",
+    metaDescription:
+      "Exam and surgical gloves for clinical and facility use. Shop sizes and pack options with transparent pricing and real-time stock availability.",
+  },
+  pharmacy: {
+    intro:
+      "Pharmacy-related products and medication support supplies for clinics, facility med rooms, and licensed pharmacy settings. This department groups pharmacy supply items used in medication storage, preparation support, delivery workflows, and related clinical operations. Work with your formulary, P&T guidance, and compliance requirements when selecting SKUs for stock. Facility pharmacies and nursing units can restock commonly consumed packaging, delivery-related products, and supporting pharmacy supplies from a single catalog view. Pricing visibility supports budget planning for high-use pharmacy lines across multi-site organizations. Always follow applicable regulations and facility policy for controlled products and prescription-only items—this category is a purchasing aid, not a substitute for licensed pharmacy judgment. Coordinate reorders with inventory turns so med-room shelves stay ready without excess expired stock. Total Health Supply lists pharmacy-related supplies with SKU clarity so med-room and pharmacy purchasing stay coordinated. Align reorders with inventory turns and regulatory constraints, and document preferred products for multi-site consistency.",
+    metaDescription:
+      "Pharmacy supplies for clinics and facilities—medication-related products and support items with clear SKUs, pricing, and stock status.",
+  },
+  anesthesia: {
+    intro:
+      "Anesthesia supplies for OR, PACU, procedural suites, endoscopy, and ambulatory surgery centers. Find airway and circuit-related consumables, masks, filters, and accessories used by anesthesia providers and perioperative nursing teams. Standardizing these items helps reduce case delays caused by missing disposables and last-minute substitutions. Materials management can align par levels with surgical volume, block schedules, and service-line mix. Browse general and regional anesthesia-related products as your case types require, from routine outpatient lists to more complex hospital schedules. Review pack sizes for high-turnover circuit and airway products so restock cycles stay predictable. Availability indicators support add-on cases without guessing warehouse stock. Keep core anesthesia consumables visible to both OR leadership and purchasing so preference-card changes translate into accurate inventory. Total Health Supply keeps anesthesia consumables available with stock indicators so OR leadership can protect case starts. Establish pars for circuits, masks, and airway disposables that match your daily case volume and add-on patterns.",
+    metaDescription:
+      "Anesthesia supplies for OR and procedural care: circuits, masks, airway consumables, and related products for ASCs and hospital suites.",
+  },
+  apparel: {
+    intro:
+      "Medical apparel and protective garments for clinical staff, patients, and procedural environments across clinics, hospitals, and outpatient centers. Source gowns, coats, protective apparel, and related wearables used for infection control, patient dignity, and everyday clinical dress standards. Facilities teams and practice managers use this department when equipping new sites, refreshing worn stock, or aligning multi-location apparel policies. Compare sizes and pack options for items your departments issue most often so orientation kits and linen programs stay complete. Consistent apparel inventory supports isolation readiness and procedure coverage without emergency orders. Check stock before seasonal hiring, residency onboarding, or volume spikes that increase burn rates. Clear product detail helps receiving and central supply put the right sizes on the right units the first time. Total Health Supply offers clinical apparel with sizing and pack options so facilities can equip staff and patients consistently. Set standard kits for new hires and procedure areas, then replenish based on actual issue rates rather than guesswork.",
+    metaDescription:
+      "Medical apparel and protective garments for staff and patients—gowns, coats, and clinical wear with pricing and stock visibility.",
+  },
+  respiratory: {
+    intro:
+      "Respiratory care supplies for hospitals, clinics, home care agencies, and pulmonary service lines. Browse oxygen therapy accessories, aerosol therapy products, HMEs and filters, and related consumables used in airway support and ventilation workflows. Respiratory therapy departments can restock high-use disposables alongside durable accessories in one place instead of juggling specialty vendors. Match products to your device inventory and patient population—from acute care and step-down units to outpatient pulmonary clinics and home oxygen programs. Pack sizes help balance cost with the burn rate of circuits, masks, and related items. Use stock status to protect continuity of care for patients who depend on consistent respiratory supplies. Coordinate standing orders with RT leadership so formulary changes and device upgrades are reflected in what purchasing actually reorders. Total Health Supply catalogs respiratory products with availability so RT departments and home care programs can protect continuity of care. Align standing orders with device fleets and seasonal volume, and review stock before peak respiratory illness periods.",
+    metaDescription:
+      "Respiratory care supplies: oxygen and aerosol therapy accessories, filters, and related products for clinical and home care programs.",
+  },
+  "durable-medical-equipment-dme": {
+    intro:
+      "Durable medical equipment (DME) and related products for clinics, care facilities, discharge planning, and home medical equipment programs. This category includes equipment and accessories commonly ordered for mobility, safety, bath support, and longer-term patient needs. Work with clinical, therapy, and billing teams to select items that fit care plans and documentation requirements in your setting. Facilities and HME providers can use SKU-level detail to replace aging assets, maintain loaner pools, and equip patient rooms consistently. Compare configurations before ordering capital-adjacent items so receiving, assembly, and patient education go smoothly. Availability notes help coordinate multi-item deliveries for discharge or room setups. Whether you support inpatient discharges or community-based care, keep core DME categories ordered through a catalog that shows real stock instead of outdated price lists. Total Health Supply presents DME SKUs with pricing and stock so discharge planners and HME programs can equip patients without delay. Maintain core mobility and safety items at known pars, and expand specialty equipment as referral patterns change.",
+    metaDescription:
+      "Durable medical equipment and accessories for clinics, facilities, and HME programs—equipment SKUs with clear pricing and stock status.",
+  },
+  "therapy-rehabilitation": {
+    intro:
+      "Therapy and rehabilitation supplies for physical therapy, occupational therapy, and rehab departments in hospitals, outpatient clinics, and long-term care. Find products used in exercise programs, mobility training, soft-goods support, and recovery protocols across ortho, neuro, and general rehab caseloads. Therapy managers can restock clinic-used consumables and common rehab tools without splitting orders across specialty catalogs. Align purchases with patient volume and therapist preference lists so treatment sessions are not delayed by missing supplies. Clear product titles and pricing support multi-clinic systems that standardize equipment lists and home-exercise kit contents. Monitor stock on high-turnover therapy items—especially wraps, supports, and disposable accessories—so walk-in and post-op volume stays covered. Coordinate with materials management when expanding gym space or opening satellite clinics so opening inventories match the plan of care mix. Total Health Supply supports therapy departments with rehab products that show price and stock clearly. Build clinic standards for high-use supports and consumables, then adjust inventory when caseload mix shifts across ortho and neuro programs.",
+    metaDescription:
+      "Therapy and rehabilitation supplies for PT/OT clinics and facility rehab programs—products for mobility, recovery, and clinical exercise.",
+  },
+  "central-sterile": {
+    intro:
+      "Central sterile and sterile processing supplies for CSSD, OR support, and procedure areas that keep instrument trays turning. Source products used in instrument processing, packaging workflows, sterile storage support, and related infection-prevention steps. Sterile processing departments depend on reliable consumables—wraps, indicators, and processing supplies—to avoid bottlenecks that cascade into case delays. Standardize brands where your IFUs and sterilizer validation allow to simplify training, competency, and inventory counts. Pack quantities support high-volume hospital CSSD as well as smaller ambulatory centers with tighter storage. Confirm stock on critical processing consumables before peak surgical schedules and vendor changeovers. Purchasing and SPD leadership can use this category to keep reprocessing workflows supplied without emergency courier runs that drive cost and risk. Total Health Supply supplies sterile processing consumables with stock visibility so CSSD can keep trays moving. Protect inventory of wraps and indicators first, then refine brand standards with validation and OR leadership input.",
+    metaDescription:
+      "Central sterile processing supplies for CSSD and OR support—consumables for instrument processing, sterile workflow, and facility reprocessing.",
+  },
+  "equipment-furnishings": {
+    intro:
+      "Medical equipment and furnishings for exam rooms, clinics, procedure spaces, and care facilities. Browse carts, exam room furniture, and equipment-related products that outfit clinical environments for daily patient flow. Facilities teams and practice managers use this department when opening new rooms, refreshing outdated assets, or standardizing multi-site layouts. Review product details for intended use and configuration before ordering larger items so delivery and install plans stay accurate. Combine furniture and equipment lines in one order when equipping a suite end-to-end—from provider stations to patient seating and storage. Stock and pricing information help capital and operating budgets stay aligned during renovations or expansions. Keep high-use carts and room essentials visible for ongoing replacement cycles, not only greenfield builds. Total Health Supply lists clinical furniture and equipment with transparent pricing for facility projects and replacements. Plan room standards once, order consistently across sites, and replace high-wear carts and seating before failures disrupt clinics.",
+    metaDescription:
+      "Clinic and facility equipment and furnishings: exam room furniture, carts, and related products with transparent pricing and availability.",
+  },
+  "environmental-services-evs": {
+    intro:
+      "Environmental services (EVS) supplies for hospitals, clinics, and long-term care facilities that must maintain clean, safe environments every shift. Products in this department support housekeeping and infection-prevention teams with consumables used on floors, rooms, and high-touch areas. EVS directors can consolidate facility cleaning supplies under a single ordering channel with SKU-level stock checks instead of fragmented janitorial accounts. Match products to your cleaning protocols, isolation procedures, waste handling, and floor-care programs. High-turn paper, waste, and cleaning-related items benefit from predictable reorder quantities and multi-site standardization. Use this category to keep EVS closets stocked without emergency runs that disrupt clinical operations. Coordinate with infection prevention when protocols change so purchasing reflects the chemicals and disposables your staff are trained to use. Total Health Supply helps EVS teams stock cleaning and facility supplies with clear availability. Standardize high-turn consumables across campuses, and sync product changes with infection prevention training and SDS documentation.",
+    metaDescription:
+      "Environmental services supplies for healthcare facilities—housekeeping and infection-prevention products with clear pricing and stock status.",
+  },
+  "urology-ostomy": {
+    intro:
+      "Urology and ostomy supplies for clinics, hospitals, home care, and long-term care programs. Find catheters, drainage products, ostomy systems, and related accessories used in continence care, post-surgical recovery, and ongoing community support. Continuity of brand, size, and system components is critical for patient comfort—use the catalog to reorder exact SKUs your clinicians and patients already rely on. Facilities, wound-ostomy nurses, and DME programs can manage multi-product ostomy and urology kits with transparent pack sizes and stock status. Review availability before discharge planning so patients leave with the right products and fewer last-minute pharmacy or supplier calls. Support both acute procedures and ongoing outpatient needs from one category view. Standardizing core urology and ostomy lines where clinically appropriate simplifies training and reduces inventory complexity across campuses. Total Health Supply carries urology and ostomy products with SKU-level detail so patients and clinicians get continuity of care. Keep preferred systems stocked for discharge and outpatient follow-up, and avoid forced brand switches caused by stockouts.",
+    metaDescription:
+      "Urology and ostomy supplies: catheters, drainage products, ostomy systems, and accessories for clinics, facilities, and home care.",
+  },
+  "skin-care": {
+    intro:
+      "Clinical skin care products for patient hygiene, skin protection, and facility care protocols across nursing, long-term care, and outpatient settings. Browse cleansers, protectants, lotions, and related items used to support skin integrity as part of daily care and prevention programs. Consistent skin care inventory helps nursing teams follow protocols that reduce preventable skin issues when combined with turning, incontinence, and wound pathways. Compare pack sizes for high-use products across units so bath carts and bedside kits stay complete. Long-term care and med-surg floors can standardize preferred products to simplify staff training and survey readiness. Check availability through high-census periods when burn rates climb. Purchasing can align skin care SKUs with infection prevention and wound care committees so product selection stays evidence-based and operationally practical. Total Health Supply stocks clinical skin care with pricing and inventory status for nursing-led protocols. Standardize unit products where possible, train staff once, and replenish before high-census periods deplete bath and protection supplies.",
+    metaDescription:
+      "Clinical skin care supplies for nursing and long-term care—cleansers, protectants, and hygiene products with pricing and stock status.",
+  },
+  "wound-closure": {
+    intro:
+      "Wound closure products for acute care, surgery, emergency departments, and procedural clinics. Source sutures, staplers, topical adhesives, and related closure supplies used to approximate and secure wounds across service lines. Standardizing preferred closure products supports consistent technique, simpler preference cards, and fewer mid-case substitutions. Emergency, OR, and minor-procedure teams can restock high-use sizes and materials based on case mix and trauma volume. Compare product options against your facility’s single-use policies and sterile processing practices. Monitor stock on critical closure SKUs that cannot be easily substituted once a case is underway. Materials management and surgical services can use this category to keep closure inventory visible alongside broader wound care and OR supply programs without maintaining separate shadow catalogs. Total Health Supply provides wound closure products with stock clarity for OR, ED, and clinic procedure rooms. Protect critical suture and stapler SKUs first, then refine preference cards so purchasing matches what providers actually open on the field.",
+    metaDescription:
+      "Wound closure supplies for OR, ED, and clinics: sutures, staples, adhesives, and related products with clear SKUs and stock status.",
+  },
+  "orthopedic-soft-goods": {
+    intro:
+      "Orthopedic soft goods for clinics, sports medicine, hospitals, urgent care, and rehab settings. Find braces, supports, wraps, and related soft goods used in injury care, post-operative recovery, and everyday musculoskeletal support. Ortho practices and physical therapy departments often need a reliable mix of sizes for same-day fittings and walk-in volume. Standardize core braces and supports while keeping specialty options available for complex cases and post-op protocols. Pack and sizing detail helps reduce returns, fit delays, and patient wait time at checkout. Use stock visibility to keep high-demand soft goods available for after-hours and weekend volume. Coordinate with casting and DME workflows so soft goods inventory matches what providers actually prescribe, not only what historically sat on the shelf. Total Health Supply offers orthopedic soft goods with size and stock detail for same-day fittings. Maintain core brace inventories by size, and adjust specialty supports as sports and post-op volume changes through the year.",
+    metaDescription:
+      "Orthopedic soft goods for clinics and rehab: braces, supports, wraps, and related products with transparent pricing and stock availability.",
+  },
+};
+
+export function getCategorySeoContent(
+  slug: string,
+): CategorySeoContent | null {
+  return CATEGORY_SEO_CONTENT[slug] ?? null;
+}

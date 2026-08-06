@@ -1,5 +1,7 @@
 import type { Where } from "payload";
 
+import { getCategorySeoContent } from "@/lib/seo/category-content";
+
 import { cachePayloadQuery } from "./cache";
 import { getPayloadClient } from "./client";
 import {
@@ -381,6 +383,7 @@ export const getCategoryBySlug = cachePayloadQuery(
   async (slug: string): Promise<{
     _id: string;
     description: string | null;
+    metaDescription: string | null;
     slug: string;
     title: string;
   } | null> => {
@@ -405,11 +408,19 @@ export const getCategoryBySlug = cachePayloadQuery(
       return null;
     }
 
+    const cmsDescription =
+      typeof doc.description === "string" && doc.description.trim()
+        ? doc.description.trim()
+        : null;
+    const seo = getCategorySeoContent(doc.slug);
+
     return {
       _id: id,
       title: doc.title,
       slug: doc.slug,
-      description: typeof doc.description === "string" ? doc.description : null,
+      // Prefer CMS copy; overlay curated intro when empty.
+      description: cmsDescription ?? seo?.intro ?? null,
+      metaDescription: seo?.metaDescription ?? cmsDescription ?? null,
     };
   },
   ["category-by-slug"],
