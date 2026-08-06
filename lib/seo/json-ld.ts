@@ -1,12 +1,17 @@
 import {
   CONTACT_EMAIL,
-  CONTACT_PHONE,
+  CONTACT_PHONE_HREF,
 } from "@/lib/contact-config";
 import { FOOTER_ADDRESS, footerSocialLinks } from "@/lib/footer-config";
 import { SITE_DEFAULT_DESCRIPTION, SITE_NAME } from "@/lib/seo/metadata";
 import { absoluteUrl, getSiteUrl } from "@/lib/seo/site";
 
 export type JsonLd = Record<string, unknown>;
+
+/** E.164 telephone for structured data (display format stays in UI). */
+function organizationTelephone(): string {
+  return CONTACT_PHONE_HREF.replace(/^tel:/i, "");
+}
 
 /** Serialize JSON-LD for a script tag; escape `<` to reduce XSS risk. */
 export function serializeJsonLd(data: unknown): string {
@@ -21,16 +26,17 @@ export function organizationJsonLd(): JsonLd {
     "@type": "Organization",
     name: SITE_NAME,
     url: siteUrl,
+    logo: absoluteUrl("/icon.svg"),
     description: SITE_DEFAULT_DESCRIPTION,
     email: CONTACT_EMAIL,
-    telephone: CONTACT_PHONE,
+    telephone: organizationTelephone(),
     address: {
       "@type": "PostalAddress",
       streetAddress: FOOTER_ADDRESS.line1,
-      addressLocality: "Irvine",
-      addressRegion: "CA",
-      postalCode: "92612",
-      addressCountry: "US",
+      addressLocality: FOOTER_ADDRESS.city,
+      addressRegion: FOOTER_ADDRESS.region,
+      postalCode: FOOTER_ADDRESS.postalCode,
+      addressCountry: FOOTER_ADDRESS.country,
     },
     sameAs: footerSocialLinks.map((link) => link.href),
   };

@@ -1,11 +1,11 @@
 import type { MetadataRoute } from "next";
 
-import { absoluteUrl, getSiteUrl } from "@/lib/seo/site";
+import { absoluteUrl } from "@/lib/seo/site";
 
 /**
  * Allow public catalog crawls; keep admin, APIs, account, and checkout private.
  * Search/cart noindex can be refined per-route later; robots disallow is enough for now
- * for private commerce surfaces.
+ * for private commerce surfaces. Prefix form covers trailing-slash variants.
  */
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -14,21 +14,14 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: [
         "/admin",
-        "/admin/",
         "/api/",
         "/account",
-        "/account/",
         "/checkout",
-        "/checkout/",
         "/cart",
-        "/cart/",
         "/sign-in",
-        "/sign-in/",
         "/sign-up",
-        "/sign-up/",
       ],
     },
     sitemap: absoluteUrl("/sitemap.xml"),
-    host: getSiteUrl(),
   };
 }

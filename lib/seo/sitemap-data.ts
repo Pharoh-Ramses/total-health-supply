@@ -1,9 +1,8 @@
 import type { MetadataRoute } from "next";
+import type { Where } from "payload";
 
 import { getPayloadClient } from "@/lib/payload/client";
-import {
-  getPracticeSolutionNav,
-} from "@/lib/payload/get-practice-solution";
+import { getPracticeSolutionNav } from "@/lib/payload/get-practice-solution";
 import { defaultPracticeSolutionSlugs } from "@/lib/payload/practice-solution-defaults";
 import {
   getProductsCount,
@@ -11,8 +10,11 @@ import {
 } from "@/lib/payload/queries";
 import { absoluteUrl } from "@/lib/seo/site";
 
-/** Google allows 50k URLs per sitemap; stay under the limit for product batches. */
-export const PRODUCTS_PER_SITEMAP = 40_000;
+/**
+ * Product URLs per sitemap shard. Kept well under Google’s 50k limit so each
+ * Payload `find` stays within serverless/DB timeout budgets (~68k catalog → ~7 shards).
+ */
+export const PRODUCTS_PER_SITEMAP = 10_000;
 
 /** Known legal page slugs (matches content/legal + footer links). */
 export const LEGAL_SITEMAP_PATHS = [
@@ -22,6 +24,20 @@ export const LEGAL_SITEMAP_PATHS = [
 ] as const;
 
 export type SitemapEntry = MetadataRoute.Sitemap[number];
+
+/**
+ * Sitemap product filter: storefront-visible catalog, exclude out-of-stock.
+ * Aligns count + product page queries so generateSitemaps page math stays accurate.
+ */
+export function sitemapProductWhere(): Where {
+  return publishedProductWhere([
+    { stockStatus: { not_equals: "outofstock" } },
+  ]);
+}
+
+function warnSitemap(scope: string, error: unknown): void {
+  console.warn(`[seo/sitemap] ${scope} failed`, error);
+}
 
 function entry(
   path: string,
@@ -33,6 +49,15 @@ function entry(
     priority: options.priority,
     lastModified: options.lastModified,
   };
+}
+
+function practiceEntriesFromSlugs(slugs: string[]): SitemapEntry[] {
+  return slugs.map((slug) =>
+    entry(`/${slug}`, {
+      changeFrequency: "monthly",
+      priority: 0.7,
+    }),
+  );
 }
 
 /** Always-available public routes that do not require the CMS. */
@@ -66,13 +91,9 @@ export function getStaticSitemapEntries(): SitemapEntry[] {
     }),
   );
 
-  const practiceFallback = defaultPracticeSolutionSlugs.map((slug) =>
-    entry(`/${slug}`, {
-      changeFrequency: "monthly",
-      priority: 0.7,
-      lastModified: now,
-    }),
-  );
+  const practiceFallback = practiceEntriesFromSlugs(
+    defaultPracticeSolutionSlugs,
+  ).map((item) => ({ ...item, lastModified: now }));
 
   return [...core, ...legal, ...practiceFallback];
 }
@@ -80,7 +101,9 @@ export function getStaticSitemapEntries(): SitemapEntry[] {
 export async function getPracticeSitemapEntries(): Promise<SitemapEntry[]> {
   try {
     const nav = await getPracticeSolutionNav();
-    if (nav.length === 0) return [];
+    if (nav.length === 0) {
+      return practiceEntriesFromSlugs(defaultPracticeSolutionSlugs);
+    }
 
     return nav.map((item) =>
       entry(`/${item.slug}`, {
@@ -88,13 +111,9 @@ export async function getPracticeSitemapEntries(): Promise<SitemapEntry[]> {
         priority: 0.7,
       }),
     );
-  } catch {
-    return defaultPracticeSolutionSlugs.map((slug) =>
-      entry(`/${slug}`, {
-        changeFrequency: "monthly",
-        priority: 0.7,
-      }),
-    );
+  } catch (error) {
+    warnSitemap("practice-solutions", error);
+    return practiceEntriesFromSlugs(defaultPracticeSolutionSlugs);
   }
 }
 
@@ -125,11 +144,14 @@ export async function getCategorySitemapEntries(): Promise<SitemapEntry[]> {
           changeFrequency: "weekly",
           priority: 0.7,
           lastModified:
-            typeof doc.updatedAt === "string" ? new Date(doc.updatedAt) : undefined,
+            typeof doc.updatedAt === "string"
+              ? new Date(doc.updatedAt)
+              : undefined,
         }),
       ];
     });
-  } catch {
+  } catch (error) {
+    warnSitemap("categories", error);
     return [];
   }
 }
@@ -166,11 +188,14 @@ export async function getLegalSitemapEntries(): Promise<SitemapEntry[]> {
           changeFrequency: "yearly",
           priority: 0.3,
           lastModified:
-            typeof doc.updatedAt === "string" ? new Date(doc.updatedAt) : undefined,
+            typeof doc.updatedAt === "string"
+              ? new Date(doc.updatedAt)
+              : undefined,
         }),
       ];
     });
-  } catch {
+  } catch (error) {
+    warnSitemap("legal-pages", error);
     return LEGAL_SITEMAP_PATHS.map((path) =>
       entry(path, { changeFrequency: "yearly", priority: 0.3 }),
     );
@@ -179,15 +204,16 @@ export async function getLegalSitemapEntries(): Promise<SitemapEntry[]> {
 
 export async function countPublishedProductsForSitemap(): Promise<number> {
   try {
-    return await getProductsCount(publishedProductWhere());
-  } catch {
+    return await getProductsCount(sitemapProductWhere());
+  } catch (error) {
+    warnSitemap("product-count", error);
     return 0;
   }
 }
 
 /**
  * Product URLs for one sitemap page (0-indexed).
- * Only publish + catalog-visible products (same filter as the storefront).
+ * Publish + catalog-visible, excluding out-of-stock SKUs.
  */
 export async function getProductSitemapEntries(
   pageIndex: number,
@@ -207,7 +233,7 @@ export async function getProductSitemapEntries(
         updatedAt: true,
       },
       sort: "slug",
-      where: publishedProductWhere(),
+      where: sitemapProductWhere(),
     });
 
     return result.docs.flatMap((doc) => {
@@ -220,11 +246,14 @@ export async function getProductSitemapEntries(
           changeFrequency: "weekly",
           priority: 0.6,
           lastModified:
-            typeof doc.updatedAt === "string" ? new Date(doc.updatedAt) : undefined,
+            typeof doc.updatedAt === "string"
+              ? new Date(doc.updatedAt)
+              : undefined,
         }),
       ];
     });
-  } catch {
+  } catch (error) {
+    warnSitemap(`products page=${pageIndex}`, error);
     return [];
   }
 }
