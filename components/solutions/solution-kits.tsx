@@ -17,9 +17,9 @@ export function SolutionKits({ headline, kits }: SolutionKitsProps) {
           {headline}
         </h2>
         <ul className="mt-10 grid gap-6 md:grid-cols-2">
-          {kits.map((kit) => (
+          {kits.map((kit, index) => (
             <li
-              key={kit.title}
+              key={kit.id ?? `${kit.title}-${index}`}
               className="rounded-lg border border-border bg-surface/30 p-6"
             >
               <h3 className="font-display text-lg font-semibold text-ink">
@@ -36,7 +36,7 @@ export function SolutionKits({ headline, kits }: SolutionKitsProps) {
                     <li key={product._id}>
                       <Link
                         href={`/products/${product.slug}`}
-                        className="font-display text-sm font-medium text-primary transition-colors hover:text-primary-hover"
+                        className="font-display text-sm font-medium text-primary transition-colors hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
                       >
                         {product.title}
                       </Link>

@@ -2,6 +2,7 @@ import { cachePayloadQuery } from "@/lib/payload/cache";
 import {
   getDefaultPracticeSolution,
   defaultPracticeSolutionSlugs,
+  PRACTICE_SOLUTION_HEADLINES,
 } from "@/lib/payload/practice-solution-defaults";
 import type { PracticeSolutionPage } from "@/lib/payload/practice-solution-types";
 import type { SolutionProductListItem } from "@/lib/payload/types";
@@ -79,7 +80,7 @@ function mapWhoItsFor(value: unknown): PracticeSolutionPage["whoItsFor"] {
   return value.filter(isRecord).flatMap((item) => {
     const text = asString(item.text);
     if (!text) return [];
-    return [{ text }];
+    return [{ id: asString(item.id), text }];
   });
 }
 
@@ -103,6 +104,7 @@ function mapKits(value: unknown): PracticeSolutionPage["kits"] {
 
     return [
       {
+        id: asString(kit.id),
         title,
         description: asString(kit.description) ?? "",
         products: mapProductRelationships(kit.products),
@@ -118,7 +120,7 @@ function mapFaqs(value: unknown): PracticeSolutionPage["faqs"] {
     const question = asString(faq.question);
     const answer = asString(faq.answer);
     if (!question || !answer) return [];
-    return [{ question, answer }];
+    return [{ id: asString(faq.id), question, answer }];
   });
 }
 
@@ -297,19 +299,22 @@ function emptyCmsPage(
     heroImageAlt: cms.heroImageAlt ?? null,
     primaryCta: cms.primaryCta ?? null,
     secondaryCta: cms.secondaryCta ?? null,
-    whoItsForHeadline: cms.whoItsForHeadline ?? "Who it's for",
+    whoItsForHeadline:
+      cms.whoItsForHeadline ?? PRACTICE_SOLUTION_HEADLINES.whoItsFor,
     whoItsFor: cms.whoItsFor ?? [],
-    benefitsHeadline: cms.benefitsHeadline ?? "Key benefits",
+    benefitsHeadline:
+      cms.benefitsHeadline ?? PRACTICE_SOLUTION_HEADLINES.benefits,
     benefits: cms.benefits ?? [],
-    kitsHeadline: cms.kitsHeadline ?? "Workflow kits",
+    kitsHeadline: cms.kitsHeadline ?? PRACTICE_SOLUTION_HEADLINES.kits,
     kits: cms.kits ?? [],
-    productsHeadline: cms.productsHeadline ?? "Our products",
+    productsHeadline:
+      cms.productsHeadline ?? PRACTICE_SOLUTION_HEADLINES.products,
     productCollections: cms.productCollections ?? [],
     products: dedupeProducts(cms.featuredProducts ?? []),
-    faqsHeadline: cms.faqsHeadline ?? "Frequently asked questions",
+    faqsHeadline: cms.faqsHeadline ?? PRACTICE_SOLUTION_HEADLINES.faqs,
     faqs: cms.faqs ?? [],
     testimonialsHeadline:
-      cms.testimonialsHeadline ?? "What our healthcare partners say",
+      cms.testimonialsHeadline ?? PRACTICE_SOLUTION_HEADLINES.testimonials,
     testimonials: cms.testimonials ?? [],
     seoTitle: cms.seoTitle,
     seoDescription: cms.seoDescription,

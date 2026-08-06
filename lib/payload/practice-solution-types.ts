@@ -12,16 +12,19 @@ export type SolutionBenefit = {
 };
 
 export type SolutionWhoItsForItem = {
+  id?: string | null;
   text: string;
 };
 
 export type SolutionKit = {
+  id?: string | null;
   title: string;
   description: string;
-  products: ProductListItem[];
+  products: SolutionProductListItem[];
 };
 
 export type SolutionFaq = {
+  id?: string | null;
   question: string;
   answer: string;
 };

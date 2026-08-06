@@ -15,9 +15,9 @@ export function SolutionWhoItsFor({ headline, items }: SolutionWhoItsForProps) {
           {headline}
         </h2>
         <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((item) => (
+          {items.map((item, index) => (
             <li
-              key={item.text}
+              key={item.id ?? `${item.text}-${index}`}
               className="flex gap-3 rounded-md border border-border bg-surface/40 px-4 py-3"
             >
               <span

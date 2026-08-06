@@ -1,6 +1,10 @@
 import type { CollectionConfig, Field } from "payload";
 
+import { PRACTICE_SOLUTION_HEADLINES } from "../lib/payload/practice-solution-defaults";
 import { anyone, authenticated } from "./access";
+
+const EMPTY_LIST_FALLBACK_DESCRIPTION =
+  "Leave empty to fall back to code defaults for this practice slug (demo content). Populate rows here to override. Empty CTAs fall back the same way when both label and href are blank.";
 
 const testimonialFields: Field[] = [
   { name: "quote", type: "textarea", required: true, admin: { rows: 4 } },
@@ -58,25 +62,34 @@ export const PracticeSolutions: CollectionConfig = {
       name: "primaryCta",
       type: "group",
       label: "Primary CTA",
+      admin: {
+        description:
+          "Both label and href required to show. Empty falls back to code defaults when a default page exists for this slug.",
+      },
       fields: ctaFields,
     },
     {
       name: "secondaryCta",
       type: "group",
       label: "Secondary CTA",
+      admin: {
+        description:
+          "Both label and href required to show. Empty falls back to code defaults when a default page exists for this slug.",
+      },
       fields: ctaFields,
     },
     {
       name: "whoItsForHeadline",
       type: "text",
       label: "Who it's for headline",
-      defaultValue: "Who it's for",
+      defaultValue: PRACTICE_SOLUTION_HEADLINES.whoItsFor,
     },
     {
       name: "whoItsFor",
       type: "array",
       label: "Who it's for",
       labels: { singular: "Audience", plural: "Audiences" },
+      admin: { description: EMPTY_LIST_FALLBACK_DESCRIPTION },
       fields: [
         {
           name: "text",
@@ -91,12 +104,13 @@ export const PracticeSolutions: CollectionConfig = {
       name: "benefitsHeadline",
       type: "text",
       label: "Benefits section headline",
-      defaultValue: "Key benefits",
+      defaultValue: PRACTICE_SOLUTION_HEADLINES.benefits,
     },
     {
       name: "benefits",
       type: "array",
       label: "Key benefits",
+      admin: { description: EMPTY_LIST_FALLBACK_DESCRIPTION },
       fields: [
         { name: "title", type: "text", required: true },
         {
@@ -112,13 +126,14 @@ export const PracticeSolutions: CollectionConfig = {
       name: "kitsHeadline",
       type: "text",
       label: "Kits / workflows headline",
-      defaultValue: "Workflow kits",
+      defaultValue: PRACTICE_SOLUTION_HEADLINES.kits,
     },
     {
       name: "kits",
       type: "array",
       label: "Workflow kits",
       labels: { singular: "Kit", plural: "Kits" },
+      admin: { description: EMPTY_LIST_FALLBACK_DESCRIPTION },
       fields: [
         { name: "title", type: "text", required: true },
         {
@@ -141,7 +156,7 @@ export const PracticeSolutions: CollectionConfig = {
       name: "productsHeadline",
       type: "text",
       label: "Products section headline",
-      defaultValue: "Our products",
+      defaultValue: PRACTICE_SOLUTION_HEADLINES.products,
     },
     {
       name: "productCollections",
@@ -175,13 +190,14 @@ export const PracticeSolutions: CollectionConfig = {
       name: "faqsHeadline",
       type: "text",
       label: "FAQ section headline",
-      defaultValue: "Frequently asked questions",
+      defaultValue: PRACTICE_SOLUTION_HEADLINES.faqs,
     },
     {
       name: "faqs",
       type: "array",
       label: "FAQs",
       labels: { singular: "FAQ", plural: "FAQs" },
+      admin: { description: EMPTY_LIST_FALLBACK_DESCRIPTION },
       fields: [
         { name: "question", type: "text", required: true },
         {
@@ -197,11 +213,12 @@ export const PracticeSolutions: CollectionConfig = {
       name: "testimonialsHeadline",
       type: "text",
       label: "Testimonials headline",
-      defaultValue: "What our healthcare partners say",
+      defaultValue: PRACTICE_SOLUTION_HEADLINES.testimonials,
     },
     {
       name: "testimonials",
       type: "array",
+      admin: { description: EMPTY_LIST_FALLBACK_DESCRIPTION },
       fields: testimonialFields,
       maxRows: 4,
     },

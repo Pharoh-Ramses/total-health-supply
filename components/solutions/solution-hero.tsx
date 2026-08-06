@@ -17,6 +17,9 @@ type SolutionHeroProps = Pick<
   | "secondaryCta"
 >;
 
+const focusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg";
+
 function CtaLink({
   cta,
   variant,
@@ -26,8 +29,8 @@ function CtaLink({
 }) {
   const className =
     variant === "primary"
-      ? "inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 font-display text-sm font-medium text-bg transition-colors hover:bg-primary-hover"
-      : "inline-flex h-11 items-center justify-center rounded-md border border-border bg-surface px-5 font-display text-sm font-medium text-ink transition-colors hover:bg-surface-raised";
+      ? `inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 font-display text-sm font-medium text-bg transition-colors hover:bg-primary-hover ${focusRing}`
+      : `inline-flex h-11 items-center justify-center rounded-md border border-border bg-surface px-5 font-display text-sm font-medium text-ink transition-colors hover:bg-surface-raised ${focusRing}`;
 
   return (
     <Link href={cta.href} className={className}>

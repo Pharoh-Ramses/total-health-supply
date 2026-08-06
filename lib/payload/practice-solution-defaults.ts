@@ -1,5 +1,15 @@
 import type { PracticeSolutionPage } from "./practice-solution-types";
 
+/** Shared section headline defaults — keep in sync with collection defaultValue. */
+export const PRACTICE_SOLUTION_HEADLINES = {
+  whoItsFor: "Who it's for",
+  benefits: "Key benefits",
+  kits: "Workflow kits",
+  products: "Our products",
+  faqs: "Frequently asked questions",
+  testimonials: "What our healthcare partners say",
+} as const;
+
 const sharedTestimonials = [
   {
     quote:
@@ -20,11 +30,11 @@ const sharedTestimonials = [
 const emptyPageExtras = {
   primaryCta: null as PracticeSolutionPage["primaryCta"],
   secondaryCta: null as PracticeSolutionPage["secondaryCta"],
-  whoItsForHeadline: "Who it's for",
+  whoItsForHeadline: PRACTICE_SOLUTION_HEADLINES.whoItsFor,
   whoItsFor: [] as PracticeSolutionPage["whoItsFor"],
-  kitsHeadline: "Workflow kits",
+  kitsHeadline: PRACTICE_SOLUTION_HEADLINES.kits,
   kits: [] as PracticeSolutionPage["kits"],
-  faqsHeadline: "Frequently asked questions",
+  faqsHeadline: PRACTICE_SOLUTION_HEADLINES.faqs,
   faqs: [] as PracticeSolutionPage["faqs"],
 };
 
@@ -46,13 +56,13 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       label: "Talk to our team",
       href: "/contact",
     },
-    whoItsForHeadline: "Who it's for",
+    whoItsForHeadline: PRACTICE_SOLUTION_HEADLINES.whoItsFor,
     whoItsFor: [
       { text: "Medical spas and aesthetic clinics" },
       { text: "IV therapy and wellness suites" },
       { text: "Injectables-focused practices stocking procedure rooms daily" },
     ],
-    benefitsHeadline: "Key benefits",
+    benefitsHeadline: PRACTICE_SOLUTION_HEADLINES.benefits,
     benefits: [
       {
         title: "Premium aesthetic supplies",
@@ -70,7 +80,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
           "Transparent B2B wholesale pricing to help you manage overhead and increase profitability on every treatment.",
       },
     ],
-    kitsHeadline: "Workflow kits",
+    kitsHeadline: PRACTICE_SOLUTION_HEADLINES.kits,
     kits: [
       {
         title: "IV drip room starter kit",
@@ -79,7 +89,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
         products: [],
       },
     ],
-    productsHeadline: "Our products",
+    productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
     productCollections: [
       { _key: "needles", title: "Needles, Syringes & IV Catheters", categoryId: null, categorySlug: null, products: [] },
       { _key: "iv-solutions", title: "IV Solutions & Injectables", categoryId: null, categorySlug: null, products: [] },
@@ -87,7 +97,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       { _key: "sharps", title: "Sharps Disposal Containers", categoryId: null, categorySlug: null, products: [] },
     ],
     products: [],
-    faqsHeadline: "Frequently asked questions",
+    faqsHeadline: PRACTICE_SOLUTION_HEADLINES.faqs,
     faqs: [
       {
         question: "Do you offer wholesale pricing for medspas?",
@@ -105,7 +115,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
           "Use site search by product name or SKU, or start from this solution page and filter by collection.",
       },
     ],
-    testimonialsHeadline: "What our healthcare partners say",
+    testimonialsHeadline: PRACTICE_SOLUTION_HEADLINES.testimonials,
     testimonials: sharedTestimonials,
   },
   {
@@ -118,7 +128,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     heroImageUrl: null,
     heroImageAlt: null,
     ...emptyPageExtras,
-    benefitsHeadline: "Key benefits",
+    benefitsHeadline: PRACTICE_SOLUTION_HEADLINES.benefits,
     benefits: [
       {
         title: "Specialized women's health supplies",
@@ -136,10 +146,10 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
           "Keep critical SKUs available without overstocking — we help you order what you actually use.",
       },
     ],
-    productsHeadline: "Our products",
+    productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
     productCollections: [],
     products: [],
-    testimonialsHeadline: "What our healthcare partners say",
+    testimonialsHeadline: PRACTICE_SOLUTION_HEADLINES.testimonials,
     testimonials: sharedTestimonials,
   },
   {
@@ -152,7 +162,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     heroImageUrl: null,
     heroImageAlt: null,
     ...emptyPageExtras,
-    benefitsHeadline: "Key benefits",
+    benefitsHeadline: PRACTICE_SOLUTION_HEADLINES.benefits,
     benefits: [
       {
         title: "Program-ready supply bundles",
@@ -170,10 +180,10 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
           "A single point of contact who knows your formulary and reorder patterns.",
       },
     ],
-    productsHeadline: "Our products",
+    productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
     productCollections: [],
     products: [],
-    testimonialsHeadline: "What our healthcare partners say",
+    testimonialsHeadline: PRACTICE_SOLUTION_HEADLINES.testimonials,
     testimonials: sharedTestimonials,
   },
   {
@@ -186,7 +196,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     heroImageUrl: null,
     heroImageAlt: null,
     ...emptyPageExtras,
-    benefitsHeadline: "Key benefits",
+    benefitsHeadline: PRACTICE_SOLUTION_HEADLINES.benefits,
     benefits: [
       {
         title: "Resident-care essentials",
@@ -204,10 +214,10 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
           "Wholesale rates that help facilities manage per-resident supply costs.",
       },
     ],
-    productsHeadline: "Our products",
+    productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
     productCollections: [],
     products: [],
-    testimonialsHeadline: "What our healthcare partners say",
+    testimonialsHeadline: PRACTICE_SOLUTION_HEADLINES.testimonials,
     testimonials: sharedTestimonials,
   },
   {
@@ -220,7 +230,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     heroImageUrl: null,
     heroImageAlt: null,
     ...emptyPageExtras,
-    benefitsHeadline: "Key benefits",
+    benefitsHeadline: PRACTICE_SOLUTION_HEADLINES.benefits,
     benefits: [
       {
         title: "Curated product selection",
@@ -238,10 +248,10 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
           "Fast answers and fast shipping when your practice runs on white-glove service.",
       },
     ],
-    productsHeadline: "Our products",
+    productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
     productCollections: [],
     products: [],
-    testimonialsHeadline: "What our healthcare partners say",
+    testimonialsHeadline: PRACTICE_SOLUTION_HEADLINES.testimonials,
     testimonials: sharedTestimonials,
   },
   {
@@ -254,7 +264,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     heroImageUrl: null,
     heroImageAlt: null,
     ...emptyPageExtras,
-    benefitsHeadline: "Key benefits",
+    benefitsHeadline: PRACTICE_SOLUTION_HEADLINES.benefits,
     benefits: [
       {
         title: "Lab workflow coverage",
@@ -272,10 +282,10 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
           "Consistent stock on high-velocity items to prevent downtime in specimen processing.",
       },
     ],
-    productsHeadline: "Our products",
+    productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
     productCollections: [],
     products: [],
-    testimonialsHeadline: "What our healthcare partners say",
+    testimonialsHeadline: PRACTICE_SOLUTION_HEADLINES.testimonials,
     testimonials: sharedTestimonials,
   },
 ];

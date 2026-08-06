@@ -145,8 +145,9 @@ async function seedPracticeSolutions(payload: Payload) {
       eyebrow: page.eyebrow,
       headline: page.headline,
       description: page.description,
-      primaryCta: page.primaryCta ?? undefined,
-      secondaryCta: page.secondaryCta ?? undefined,
+      // Explicit empty group clears prior CTA values on re-seed (null/undefined would leave DB values).
+      primaryCta: page.primaryCta ?? { label: null, href: null },
+      secondaryCta: page.secondaryCta ?? { label: null, href: null },
       whoItsForHeadline: page.whoItsForHeadline,
       whoItsFor: page.whoItsFor,
       benefitsHeadline: page.benefitsHeadline,
