@@ -17,6 +17,17 @@ const sharedTestimonials = [
   },
 ];
 
+const emptyPageExtras = {
+  primaryCta: null as PracticeSolutionPage["primaryCta"],
+  secondaryCta: null as PracticeSolutionPage["secondaryCta"],
+  whoItsForHeadline: "Who it's for",
+  whoItsFor: [] as PracticeSolutionPage["whoItsFor"],
+  kitsHeadline: "Workflow kits",
+  kits: [] as PracticeSolutionPage["kits"],
+  faqsHeadline: "Frequently asked questions",
+  faqs: [] as PracticeSolutionPage["faqs"],
+};
+
 export const defaultPracticeSolutions: PracticeSolutionPage[] = [
   {
     title: "MedSPA Solutions",
@@ -27,6 +38,20 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       "From essential daily consumables to high-end clinical tools, we provide everything your aesthetic practice needs to deliver exceptional patient experiences while maximizing profit margins.",
     heroImageUrl: null,
     heroImageAlt: null,
+    primaryCta: {
+      label: "Browse catalog",
+      href: "/products",
+    },
+    secondaryCta: {
+      label: "Talk to our team",
+      href: "/contact",
+    },
+    whoItsForHeadline: "Who it's for",
+    whoItsFor: [
+      { text: "Medical spas and aesthetic clinics" },
+      { text: "IV therapy and wellness suites" },
+      { text: "Injectables-focused practices stocking procedure rooms daily" },
+    ],
     benefitsHeadline: "Key benefits",
     benefits: [
       {
@@ -45,6 +70,15 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
           "Transparent B2B wholesale pricing to help you manage overhead and increase profitability on every treatment.",
       },
     ],
+    kitsHeadline: "Workflow kits",
+    kits: [
+      {
+        title: "IV drip room starter kit",
+        description:
+          "Core disposables and prep supplies for a high-volume IV suite — needles, catheters, fluids path, and sharps control.",
+        products: [],
+      },
+    ],
     productsHeadline: "Our products",
     productCollections: [
       { _key: "needles", title: "Needles, Syringes & IV Catheters", categoryId: null, categorySlug: null, products: [] },
@@ -53,6 +87,24 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       { _key: "sharps", title: "Sharps Disposal Containers", categoryId: null, categorySlug: null, products: [] },
     ],
     products: [],
+    faqsHeadline: "Frequently asked questions",
+    faqs: [
+      {
+        question: "Do you offer wholesale pricing for medspas?",
+        answer:
+          "Yes. Account holders receive transparent B2B wholesale pricing on the catalog. Contact us to set up or confirm your practice account.",
+      },
+      {
+        question: "Can you help us stock for high-volume IV days?",
+        answer:
+          "We support volume reorders on fast-moving IV and injectables consumables so procedure schedules stay on track.",
+      },
+      {
+        question: "How do I find SKUs we already use?",
+        answer:
+          "Use site search by product name or SKU, or start from this solution page and filter by collection.",
+      },
+    ],
     testimonialsHeadline: "What our healthcare partners say",
     testimonials: sharedTestimonials,
   },
@@ -65,6 +117,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       "Specialized supplies for obstetrics, gynecology, and women's health clinics — from exam room essentials to procedure-specific inventory your team relies on every day.",
     heroImageUrl: null,
     heroImageAlt: null,
+    ...emptyPageExtras,
     benefitsHeadline: "Key benefits",
     benefits: [
       {
@@ -98,6 +151,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       "Support your SUD clinic or treatment center with dependable medical supplies, transparent pricing, and account support that understands regulated care environments.",
     heroImageUrl: null,
     heroImageAlt: null,
+    ...emptyPageExtras,
     benefitsHeadline: "Key benefits",
     benefits: [
       {
@@ -131,6 +185,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       "Equip your assisted living facility with the everyday medical and care supplies needed to keep residents safe, comfortable, and well supported.",
     heroImageUrl: null,
     heroImageAlt: null,
+    ...emptyPageExtras,
     benefitsHeadline: "Key benefits",
     benefits: [
       {
@@ -164,6 +219,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       "High-touch care deserves high-quality supplies. We support concierge and membership-based practices with curated products and responsive fulfillment.",
     heroImageUrl: null,
     heroImageAlt: null,
+    ...emptyPageExtras,
     benefitsHeadline: "Key benefits",
     benefits: [
       {
@@ -197,6 +253,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       "Support draw sites, processing labs, and point-of-care testing with reliable consumables, collection supplies, and the SKUs your lab team orders repeatedly.",
     heroImageUrl: null,
     heroImageAlt: null,
+    ...emptyPageExtras,
     benefitsHeadline: "Key benefits",
     benefits: [
       {

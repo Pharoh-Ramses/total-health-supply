@@ -9,6 +9,11 @@ const testimonialFields: Field[] = [
   { name: "organization", type: "text" },
 ];
 
+const ctaFields: Field[] = [
+  { name: "label", type: "text", label: "Label" },
+  { name: "href", type: "text", label: "Link (href)" },
+];
+
 export const PracticeSolutions: CollectionConfig = {
   slug: "practice-solutions",
   dbName: "payload_practice_solutions",
@@ -50,6 +55,39 @@ export const PracticeSolutions: CollectionConfig = {
       label: "Hero image",
     },
     {
+      name: "primaryCta",
+      type: "group",
+      label: "Primary CTA",
+      fields: ctaFields,
+    },
+    {
+      name: "secondaryCta",
+      type: "group",
+      label: "Secondary CTA",
+      fields: ctaFields,
+    },
+    {
+      name: "whoItsForHeadline",
+      type: "text",
+      label: "Who it's for headline",
+      defaultValue: "Who it's for",
+    },
+    {
+      name: "whoItsFor",
+      type: "array",
+      label: "Who it's for",
+      labels: { singular: "Audience", plural: "Audiences" },
+      fields: [
+        {
+          name: "text",
+          type: "text",
+          label: "Bullet",
+          required: true,
+        },
+      ],
+      maxRows: 8,
+    },
+    {
       name: "benefitsHeadline",
       type: "text",
       label: "Benefits section headline",
@@ -69,6 +107,35 @@ export const PracticeSolutions: CollectionConfig = {
         },
       ],
       maxRows: 4,
+    },
+    {
+      name: "kitsHeadline",
+      type: "text",
+      label: "Kits / workflows headline",
+      defaultValue: "Workflow kits",
+    },
+    {
+      name: "kits",
+      type: "array",
+      label: "Workflow kits",
+      labels: { singular: "Kit", plural: "Kits" },
+      fields: [
+        { name: "title", type: "text", required: true },
+        {
+          name: "description",
+          type: "textarea",
+          label: "Short blurb",
+          admin: { rows: 3 },
+        },
+        {
+          name: "products",
+          type: "relationship",
+          relationTo: "products",
+          hasMany: true,
+          label: "Related products",
+        },
+      ],
+      maxRows: 8,
     },
     {
       name: "productsHeadline",
@@ -103,6 +170,28 @@ export const PracticeSolutions: CollectionConfig = {
       relationTo: "products",
       hasMany: true,
       label: "Featured products",
+    },
+    {
+      name: "faqsHeadline",
+      type: "text",
+      label: "FAQ section headline",
+      defaultValue: "Frequently asked questions",
+    },
+    {
+      name: "faqs",
+      type: "array",
+      label: "FAQs",
+      labels: { singular: "FAQ", plural: "FAQs" },
+      fields: [
+        { name: "question", type: "text", required: true },
+        {
+          name: "answer",
+          type: "textarea",
+          required: true,
+          admin: { rows: 4 },
+        },
+      ],
+      maxRows: 8,
     },
     {
       name: "testimonialsHeadline",

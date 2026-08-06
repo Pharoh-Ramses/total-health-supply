@@ -409,46 +409,76 @@ export interface Customer {
   createdAt: string;
 }
 /**
+ * Storefront order records. Heavy WooCommerce import metadata is hidden in admin to keep edit views usable.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "orders".
  */
 export interface Order {
   id: string;
-  /**
-   * Set for WooCommerce imports. Leave empty for Square/native orders.
-   */
-  wooCommerceId?: number | null;
+  orderNumber?: string | null;
+  status: string;
+  currency?: string | null;
+  customer?: (string | null) | Customer;
+  customerEmail?: string | null;
+  total?: number | null;
+  totalTax?: number | null;
+  shippingTotal?: number | null;
+  discountTotal?: number | null;
+  paymentMethodTitle?: string | null;
+  transactionId?: string | null;
   /**
    * Square Payments API id for checkout orders.
    */
   squarePaymentId?: string | null;
-  orderNumber?: string | null;
-  orderKey?: string | null;
-  createdVia?: string | null;
-  status: string;
-  currency?: string | null;
-  version?: string | null;
-  pricesIncludeTax?: boolean | null;
-  customer?: (string | null) | Customer;
-  customerWooCommerceId?: number | null;
-  customerEmail?: string | null;
   dateCreated?: string | null;
-  dateModified?: string | null;
   datePaid?: string | null;
   dateCompleted?: string | null;
-  discountTotal?: number | null;
-  discountTax?: number | null;
-  shippingTotal?: number | null;
-  shippingTax?: number | null;
-  cartTax?: number | null;
-  total?: number | null;
-  totalTax?: number | null;
-  customerIpAddress?: string | null;
-  customerUserAgent?: string | null;
+  dateModified?: string | null;
   customerNote?: string | null;
+  createdVia?: string | null;
   paymentMethod?: string | null;
-  paymentMethodTitle?: string | null;
-  transactionId?: string | null;
+  importedAt?: string | null;
+  lastSyncedAt?: string | null;
+  /**
+   * Rows start collapsed. Woo line-item metadata is stored but hidden here.
+   */
+  lineItems?:
+    | {
+        name: string;
+        sku?: string | null;
+        quantity: number;
+        price?: number | null;
+        total?: number | null;
+        /**
+         * Linked catalog product (optional).
+         */
+        product?: (string | null) | Product;
+        subtotal?: number | null;
+        subtotalTax?: number | null;
+        totalTax?: number | null;
+        taxClass?: string | null;
+        wooCommerceLineItemId?: number | null;
+        productWooCommerceId?: number | null;
+        variationWooCommerceId?: number | null;
+        metaData?:
+          | {
+              key: string;
+              value?:
+                | {
+                    [k: string]: unknown;
+                  }
+                | unknown[]
+                | string
+                | number
+                | boolean
+                | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
   billing?: {
     firstName?: string | null;
     lastName?: string | null;
@@ -475,21 +505,17 @@ export interface Order {
     email?: string | null;
     phone?: string | null;
   };
-  lineItems?:
+  shippingTax?: number | null;
+  discountTax?: number | null;
+  cartTax?: number | null;
+  shippingLines?:
     | {
-        wooCommerceLineItemId?: number | null;
-        product?: (string | null) | Product;
-        productWooCommerceId?: number | null;
-        variationWooCommerceId?: number | null;
-        name: string;
-        sku?: string | null;
-        quantity: number;
-        subtotal?: number | null;
-        subtotalTax?: number | null;
+        methodTitle?: string | null;
+        methodId?: string | null;
         total?: number | null;
         totalTax?: number | null;
-        price?: number | null;
-        taxClass?: string | null;
+        wooCommerceId?: number | null;
+        instanceId?: string | null;
         metaData?:
           | {
               key: string;
@@ -510,39 +536,13 @@ export interface Order {
     | null;
   taxLines?:
     | {
-        wooCommerceId?: number | null;
-        rateCode?: string | null;
-        rateWooCommerceId?: number | null;
         label?: string | null;
-        compound?: boolean | null;
         taxTotal?: number | null;
         shippingTaxTotal?: number | null;
-        metaData?:
-          | {
-              key: string;
-              value?:
-                | {
-                    [k: string]: unknown;
-                  }
-                | unknown[]
-                | string
-                | number
-                | boolean
-                | null;
-              id?: string | null;
-            }[]
-          | null;
-        id?: string | null;
-      }[]
-    | null;
-  shippingLines?:
-    | {
+        rateCode?: string | null;
         wooCommerceId?: number | null;
-        methodTitle?: string | null;
-        methodId?: string | null;
-        instanceId?: string | null;
-        total?: number | null;
-        totalTax?: number | null;
+        rateWooCommerceId?: number | null;
+        compound?: boolean | null;
         metaData?:
           | {
               key: string;
@@ -563,12 +563,12 @@ export interface Order {
     | null;
   feeLines?:
     | {
-        wooCommerceId?: number | null;
         name?: string | null;
-        taxClass?: string | null;
-        taxStatus?: string | null;
         total?: number | null;
         totalTax?: number | null;
+        wooCommerceId?: number | null;
+        taxClass?: string | null;
+        taxStatus?: string | null;
         metaData?:
           | {
               key: string;
@@ -589,10 +589,10 @@ export interface Order {
     | null;
   couponLines?:
     | {
-        wooCommerceId?: number | null;
         code?: string | null;
         discount?: number | null;
         discountTax?: number | null;
+        wooCommerceId?: number | null;
         metaData?:
           | {
               key: string;
@@ -613,12 +613,22 @@ export interface Order {
     | null;
   refunds?:
     | {
-        wooCommerceId?: number | null;
         reason?: string | null;
         total?: number | null;
+        wooCommerceId?: number | null;
         id?: string | null;
       }[]
     | null;
+  /**
+   * Set for WooCommerce imports. Leave empty for Square/native orders.
+   */
+  wooCommerceId?: number | null;
+  customerWooCommerceId?: number | null;
+  orderKey?: string | null;
+  version?: string | null;
+  pricesIncludeTax?: boolean | null;
+  customerIpAddress?: string | null;
+  customerUserAgent?: string | null;
   metaData?:
     | {
         key: string;
@@ -634,8 +644,6 @@ export interface Order {
         id?: string | null;
       }[]
     | null;
-  importedAt?: string | null;
-  lastSyncedAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -775,11 +783,35 @@ export interface PracticeSolution {
   headline: string;
   description?: string | null;
   heroImage?: (string | null) | Media;
+  primaryCta?: {
+    label?: string | null;
+    href?: string | null;
+  };
+  secondaryCta?: {
+    label?: string | null;
+    href?: string | null;
+  };
+  whoItsForHeadline?: string | null;
+  whoItsFor?:
+    | {
+        text: string;
+        id?: string | null;
+      }[]
+    | null;
   benefitsHeadline?: string | null;
   benefits?:
     | {
         title: string;
         description: string;
+        id?: string | null;
+      }[]
+    | null;
+  kitsHeadline?: string | null;
+  kits?:
+    | {
+        title: string;
+        description?: string | null;
+        products?: (string | Product)[] | null;
         id?: string | null;
       }[]
     | null;
@@ -794,6 +826,14 @@ export interface PracticeSolution {
       }[]
     | null;
   featuredProducts?: (string | Product)[] | null;
+  faqsHeadline?: string | null;
+  faqs?:
+    | {
+        question: string;
+        answer: string;
+        id?: string | null;
+      }[]
+    | null;
   testimonialsHeadline?: string | null;
   testimonials?:
     | {
@@ -934,9 +974,6 @@ export interface Form {
       )[]
     | null;
   submitButtonLabel?: string | null;
-  /**
-   * Choose whether to display an on-page message or redirect to a different page after they submit the form.
-   */
   confirmationType?: ('message' | 'redirect') | null;
   confirmationMessage?: {
     root: {
@@ -956,9 +993,6 @@ export interface Form {
   redirect?: {
     url: string;
   };
-  /**
-   * Send custom emails when the form submits. Use comma separated lists to send the same email to multiple recipients. To reference a value from this form, wrap that field's name with double curly brackets, i.e. {{firstName}}. You can use a wildcard {{*}} to output all data and {{*:table}} to format it as an HTML table in the email.
-   */
   emails?:
     | {
         emailTo?: string | null;
@@ -967,9 +1001,6 @@ export interface Form {
         replyTo?: string | null;
         emailFrom?: string | null;
         subject: string;
-        /**
-         * Enter the message that should be sent in this email.
-         */
         message?: {
           root: {
             type: string;
@@ -1384,35 +1415,52 @@ export interface CustomersSelect<T extends boolean = true> {
  * via the `definition` "orders_select".
  */
 export interface OrdersSelect<T extends boolean = true> {
-  wooCommerceId?: T;
-  squarePaymentId?: T;
   orderNumber?: T;
-  orderKey?: T;
-  createdVia?: T;
   status?: T;
   currency?: T;
-  version?: T;
-  pricesIncludeTax?: T;
   customer?: T;
-  customerWooCommerceId?: T;
   customerEmail?: T;
-  dateCreated?: T;
-  dateModified?: T;
-  datePaid?: T;
-  dateCompleted?: T;
-  discountTotal?: T;
-  discountTax?: T;
-  shippingTotal?: T;
-  shippingTax?: T;
-  cartTax?: T;
   total?: T;
   totalTax?: T;
-  customerIpAddress?: T;
-  customerUserAgent?: T;
-  customerNote?: T;
-  paymentMethod?: T;
+  shippingTotal?: T;
+  discountTotal?: T;
   paymentMethodTitle?: T;
   transactionId?: T;
+  squarePaymentId?: T;
+  dateCreated?: T;
+  datePaid?: T;
+  dateCompleted?: T;
+  dateModified?: T;
+  customerNote?: T;
+  createdVia?: T;
+  paymentMethod?: T;
+  importedAt?: T;
+  lastSyncedAt?: T;
+  lineItems?:
+    | T
+    | {
+        name?: T;
+        sku?: T;
+        quantity?: T;
+        price?: T;
+        total?: T;
+        product?: T;
+        subtotal?: T;
+        subtotalTax?: T;
+        totalTax?: T;
+        taxClass?: T;
+        wooCommerceLineItemId?: T;
+        productWooCommerceId?: T;
+        variationWooCommerceId?: T;
+        metaData?:
+          | T
+          | {
+              key?: T;
+              value?: T;
+              id?: T;
+            };
+        id?: T;
+      };
   billing?:
     | T
     | {
@@ -1443,22 +1491,18 @@ export interface OrdersSelect<T extends boolean = true> {
         email?: T;
         phone?: T;
       };
-  lineItems?:
+  shippingTax?: T;
+  discountTax?: T;
+  cartTax?: T;
+  shippingLines?:
     | T
     | {
-        wooCommerceLineItemId?: T;
-        product?: T;
-        productWooCommerceId?: T;
-        variationWooCommerceId?: T;
-        name?: T;
-        sku?: T;
-        quantity?: T;
-        subtotal?: T;
-        subtotalTax?: T;
+        methodTitle?: T;
+        methodId?: T;
         total?: T;
         totalTax?: T;
-        price?: T;
-        taxClass?: T;
+        wooCommerceId?: T;
+        instanceId?: T;
         metaData?:
           | T
           | {
@@ -1471,31 +1515,13 @@ export interface OrdersSelect<T extends boolean = true> {
   taxLines?:
     | T
     | {
-        wooCommerceId?: T;
-        rateCode?: T;
-        rateWooCommerceId?: T;
         label?: T;
-        compound?: T;
         taxTotal?: T;
         shippingTaxTotal?: T;
-        metaData?:
-          | T
-          | {
-              key?: T;
-              value?: T;
-              id?: T;
-            };
-        id?: T;
-      };
-  shippingLines?:
-    | T
-    | {
+        rateCode?: T;
         wooCommerceId?: T;
-        methodTitle?: T;
-        methodId?: T;
-        instanceId?: T;
-        total?: T;
-        totalTax?: T;
+        rateWooCommerceId?: T;
+        compound?: T;
         metaData?:
           | T
           | {
@@ -1508,12 +1534,12 @@ export interface OrdersSelect<T extends boolean = true> {
   feeLines?:
     | T
     | {
-        wooCommerceId?: T;
         name?: T;
-        taxClass?: T;
-        taxStatus?: T;
         total?: T;
         totalTax?: T;
+        wooCommerceId?: T;
+        taxClass?: T;
+        taxStatus?: T;
         metaData?:
           | T
           | {
@@ -1526,10 +1552,10 @@ export interface OrdersSelect<T extends boolean = true> {
   couponLines?:
     | T
     | {
-        wooCommerceId?: T;
         code?: T;
         discount?: T;
         discountTax?: T;
+        wooCommerceId?: T;
         metaData?:
           | T
           | {
@@ -1542,11 +1568,18 @@ export interface OrdersSelect<T extends boolean = true> {
   refunds?:
     | T
     | {
-        wooCommerceId?: T;
         reason?: T;
         total?: T;
+        wooCommerceId?: T;
         id?: T;
       };
+  wooCommerceId?: T;
+  customerWooCommerceId?: T;
+  orderKey?: T;
+  version?: T;
+  pricesIncludeTax?: T;
+  customerIpAddress?: T;
+  customerUserAgent?: T;
   metaData?:
     | T
     | {
@@ -1554,8 +1587,6 @@ export interface OrdersSelect<T extends boolean = true> {
         value?: T;
         id?: T;
       };
-  importedAt?: T;
-  lastSyncedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1659,12 +1690,40 @@ export interface PracticeSolutionsSelect<T extends boolean = true> {
   headline?: T;
   description?: T;
   heroImage?: T;
+  primaryCta?:
+    | T
+    | {
+        label?: T;
+        href?: T;
+      };
+  secondaryCta?:
+    | T
+    | {
+        label?: T;
+        href?: T;
+      };
+  whoItsForHeadline?: T;
+  whoItsFor?:
+    | T
+    | {
+        text?: T;
+        id?: T;
+      };
   benefitsHeadline?: T;
   benefits?:
     | T
     | {
         title?: T;
         description?: T;
+        id?: T;
+      };
+  kitsHeadline?: T;
+  kits?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+        products?: T;
         id?: T;
       };
   productsHeadline?: T;
@@ -1678,6 +1737,14 @@ export interface PracticeSolutionsSelect<T extends boolean = true> {
         id?: T;
       };
   featuredProducts?: T;
+  faqsHeadline?: T;
+  faqs?:
+    | T
+    | {
+        question?: T;
+        answer?: T;
+        id?: T;
+      };
   testimonialsHeadline?: T;
   testimonials?:
     | T
