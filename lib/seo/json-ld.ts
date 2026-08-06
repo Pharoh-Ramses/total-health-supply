@@ -1,0 +1,94 @@
+import {
+  CONTACT_EMAIL,
+  CONTACT_PHONE,
+} from "@/lib/contact-config";
+import { FOOTER_ADDRESS, footerSocialLinks } from "@/lib/footer-config";
+import { SITE_DEFAULT_DESCRIPTION, SITE_NAME } from "@/lib/seo/metadata";
+import { absoluteUrl, getSiteUrl } from "@/lib/seo/site";
+
+export type JsonLd = Record<string, unknown>;
+
+/** Serialize JSON-LD for a script tag; escape `<` to reduce XSS risk. */
+export function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
+export function organizationJsonLd(): JsonLd {
+  const siteUrl = getSiteUrl();
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: SITE_NAME,
+    url: siteUrl,
+    description: SITE_DEFAULT_DESCRIPTION,
+    email: CONTACT_EMAIL,
+    telephone: CONTACT_PHONE,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: FOOTER_ADDRESS.line1,
+      addressLocality: "Irvine",
+      addressRegion: "CA",
+      postalCode: "92612",
+      addressCountry: "US",
+    },
+    sameAs: footerSocialLinks.map((link) => link.href),
+  };
+}
+
+/** Stub for later product detail SEO (PR3+). */
+export function productJsonLd(input: {
+  name: string;
+  description?: string | null;
+  sku?: string | null;
+  path: string;
+  image?: string | null;
+  brand?: string | null;
+}): JsonLd {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: input.name,
+    description: input.description ?? undefined,
+    sku: input.sku ?? undefined,
+    url: absoluteUrl(input.path),
+    image: input.image ?? undefined,
+    brand: input.brand
+      ? { "@type": "Brand", name: input.brand }
+      : undefined,
+  };
+}
+
+/** Stub for breadcrumb structured data on nested routes. */
+export function breadcrumbJsonLd(
+  items: Array<{ name: string; path: string }>,
+): JsonLd {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.name,
+      item: absoluteUrl(item.path),
+    })),
+  };
+}
+
+/** Stub for FAQ pages / practice solution FAQs. */
+export function faqJsonLd(
+  faqs: Array<{ question: string; answer: string }>,
+): JsonLd {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((faq) => ({
+      "@type": "Question",
+      name: faq.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: faq.answer,
+      },
+    })),
+  };
+}
