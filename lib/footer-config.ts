@@ -26,7 +26,7 @@ export const FOOTER_ADDRESS = {
 export const footerSolutionLinks: FooterLink[] = [
   { label: "Peptides & IV Solutions", href: "/peptides-iv-solutions" },
   { label: "Urgent Care Solutions", href: "/urgent-care-solutions" },
-  { label: "Medical Spa Solutions", href: "/medspa-solutions" },
+  { label: "MedSPA Solutions", href: "/medspa-solutions" },
   { label: "Obgyn Clinic Solutions", href: "/obgyn-solutions" },
   { label: "SUD Solutions", href: "/sud-solutions" },
   {

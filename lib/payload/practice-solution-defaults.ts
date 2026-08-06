@@ -51,7 +51,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     eyebrow: "IV therapy & wellness",
     headline: "IV therapy supplies for hydration and peptide clinics",
     description:
-      "Stock bacteriostatic water, saline and LR bags, catheters, start kits, and injectables path consumables from one wholesale catalog. Built for multi-site IV suites and wellness practices that reorder the same SKUs every week.",
+      "Stock bacteriostatic water, saline and LR bags, catheters, start kits, and injectables consumables from one wholesale catalog. Built for multi-site IV suites and wellness practices that reorder the same SKUs every week.",
     heroImageUrl: null,
     heroImageAlt: null,
     primaryCta: {
@@ -92,11 +92,11 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       {
         title: "Bacteriostatic water restock",
         description:
-          "Multi-dose BAC water and related diluent options clinics reorder constantly for reconstitution workflows. Wire by SKU at seed (e.g. BAC, Pfizer BAC water 30 mL).",
+          "Multi-dose bacteriostatic water and related diluents clinics reorder for reconstitution workflows. Search by name or SKU, or ask account support for preferred manufacturers.",
         products: [],
       },
       {
-        title: "IV fluids & flush path",
+        title: "IV fluids & flush supplies",
         description:
           "Normal saline and lactated Ringer's bags plus prefilled saline flush syringes for standard infusion room setups.",
         products: [],
@@ -191,7 +191,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     testimonials: sharedTestimonials,
     seoTitle: "IV Therapy Supplies Wholesale | Total Health Supply",
     seoDescription:
-      "Wholesale IV therapy supplies for clinics: bacteriostatic water, saline and LR bags, catheters, start kits, needles, and sharps. Transparent B2B pricing and account support.",
+      "Wholesale IV therapy supplies for clinics: bacteriostatic water, saline, catheters, start kits, and needles. Transparent B2B pricing.",
     seoFocusKeyword: "iv therapy supplies wholesale",
   },
   {
@@ -223,7 +223,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       {
         title: "Throughput-minded inventory",
         description:
-          "Nitrile gloves, CLIA-waived POC tests, wound care, and procedure disposables aligned to busy urgent care workflows — not hospital-only SKUs you will never use.",
+          "Nitrile gloves, CLIA-waived POC tests, wound care, and procedure disposables aligned to busy urgent care workflows.",
       },
       {
         title: "Distributor reliability for multi-site groups",
@@ -265,7 +265,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       {
         title: "Room turnover essentials",
         description:
-          "Underpads, table paper, disinfectants-path consumables, and other items that keep rooms ready between patients.",
+          "Underpads, table paper, disinfectant wipes, and related supplies that keep rooms ready between patients.",
         products: [],
       },
     ],
@@ -338,9 +338,9 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     ],
     testimonialsHeadline: PRACTICE_SOLUTION_HEADLINES.testimonials,
     testimonials: sharedTestimonials,
-    seoTitle: "Urgent Care Medical Supplies Distributor | Total Health Supply",
+    seoTitle: "Urgent Care Medical Supplies | Total Health Supply",
     seoDescription:
-      "Urgent care medical supplies for multi-site clinics: gloves, CLIA-waived POC kits, wound care, needles, and procedure consumables. Wholesale pricing and account support.",
+      "Urgent care medical supplies for multi-site clinics: gloves, POC kits, wound care, needles, and procedure consumables. Wholesale pricing.",
     seoFocusKeyword: "urgent care medical supplies distributor",
   },
   {
@@ -349,7 +349,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     eyebrow: "Medical spa",
     headline: "Medical spa supplies with wholesale clarity",
     description:
-      "From procedure-room needles and syringes to IV suite consumables and sharps control, equip your aesthetic practice with a catalog built for daily restocks — transparent B2B pricing, not spa-catalog fluff.",
+      "From procedure-room needles and syringes to IV suite consumables and sharps control, equip your aesthetic practice with a catalog built for daily restocks and transparent B2B pricing.",
     heroImageUrl: null,
     heroImageAlt: null,
     primaryCta: {
@@ -377,7 +377,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       {
         title: "IV and wellness menu support",
         description:
-          "When your medspa offers drips or peptide protocols, stock BAC water, fluids path, catheters, and start kits without splitting vendors.",
+          "When your medspa offers drips or peptide protocols, stock BAC water, IV fluid bags and flush supplies, catheters, and start kits without splitting vendors.",
       },
       {
         title: "Margin-minded wholesale pricing",
@@ -396,7 +396,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       {
         title: "IV drip room starter kit",
         description:
-          "Core disposables for a medspa IV suite — catheters, start kits, fluids path consumables, and sharps control.",
+          "Core disposables for a medspa IV suite — catheters, start kits, IV fluid bags and flush supplies, and sharps containers.",
         products: [],
       },
       {
@@ -408,7 +408,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       {
         title: "Sharps & room safety",
         description:
-          "Sharps disposal containers and related medication-delivery disposal products for compliant room turnover.",
+          "Sharps disposal containers and related medication-delivery disposal products for procedure-room turnover.",
         products: [],
       },
       {
@@ -467,7 +467,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       {
         question: "Can you support both injectables rooms and IV suites?",
         answer:
-          "Yes. Many medspas stock needles, syringes, and prep supplies alongside IV start kits, fluids path items, and bacteriostatic water. Use this page's collections or search by SKU.",
+          "Yes. Many medspas stock needles, syringes, and prep supplies alongside IV start kits, fluid bags, flush supplies, and bacteriostatic water. Use this page's collections or search by SKU.",
       },
       {
         question: "How do I match the needles and syringes we already use?",
@@ -489,7 +489,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     testimonials: sharedTestimonials,
     seoTitle: "Medical Spa Supplies Wholesale | Total Health Supply",
     seoDescription:
-      "Medical spa supplies wholesale: needles, syringes, IV suite consumables, bacteriostatic water, gloves, and sharps. Transparent B2B pricing for aesthetic practices.",
+      "Medical spa supplies wholesale: needles, syringes, IV suite supplies, bacteriostatic water, gloves, and sharps. Transparent B2B pricing.",
     seoFocusKeyword: "medical spa supplies wholesale",
   },
   {
