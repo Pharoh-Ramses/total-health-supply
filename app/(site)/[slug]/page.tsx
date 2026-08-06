@@ -9,6 +9,8 @@ import {
   isKnownPracticeSolutionSlug,
 } from "@/lib/payload/get-practice-solution";
 import { defaultPracticeSolutionSlugs } from "@/lib/payload/practice-solution-defaults";
+import { faqJsonLd, serializeJsonLd } from "@/lib/seo/json-ld";
+import { buildPageMetadata } from "@/lib/seo/metadata";
 
 export const dynamic = "force-dynamic";
 
@@ -23,23 +25,36 @@ export async function generateMetadata({
 
   const legalPage = await getLegalPage(slug);
   if (legalPage) {
-    return {
+    return buildPageMetadata({
       title: legalPage.seoTitle ?? legalPage.title,
-      description: legalPage.seoDescription ?? undefined,
-    };
+      description: legalPage.seoDescription,
+      path: `/${legalPage.slug}`,
+    });
   }
 
   if (!isKnownPracticeSolutionSlug(slug)) {
-    return { title: "Page not found" };
+    return buildPageMetadata({
+      title: "Page not found",
+      path: `/${slug}`,
+      noIndex: true,
+    });
   }
 
   const page = await getPracticeSolution(slug);
-  if (!page) return { title: "Page not found" };
+  if (!page) {
+    return buildPageMetadata({
+      title: "Page not found",
+      path: `/${slug}`,
+      noIndex: true,
+    });
+  }
 
-  return {
+  return buildPageMetadata({
     title: page.seoTitle ?? page.title,
     description: page.seoDescription ?? page.description,
-  };
+    path: `/${page.slug}`,
+    image: page.heroImageUrl,
+  });
 }
 
 export default async function SlugRoute({ params }: PageProps) {
@@ -57,5 +72,24 @@ export default async function SlugRoute({ params }: PageProps) {
   const page = await getPracticeSolution(slug);
   if (!page) notFound();
 
-  return <SolutionPage page={page} />;
+  const faqs = page.faqs
+    .map((faq) => ({
+      question: faq.question.trim(),
+      answer: faq.answer.trim(),
+    }))
+    .filter((faq) => faq.question.length > 0 && faq.answer.length > 0);
+
+  return (
+    <>
+      {faqs.length > 0 && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: serializeJsonLd(faqJsonLd(faqs)),
+          }}
+        />
+      )}
+      <SolutionPage page={page} />
+    </>
+  );
 }

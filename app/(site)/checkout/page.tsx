@@ -4,12 +4,16 @@ import Link from "next/link";
 import { SquareCardForm } from "@/components/checkout/square-card-form";
 import { getCheckoutSummary } from "@/lib/cart/checkout";
 import { getCart } from "@/lib/cart/store";
+import { buildPageMetadata } from "@/lib/seo/metadata";
 import { formatMoneyFromCents } from "@/lib/square/money";
 import { getSquarePublicConfig, isSquareConfigured } from "@/lib/square/config";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Checkout",
-};
+  description: "Complete your Total Health Supply order securely.",
+  path: "/checkout",
+  noIndex: true,
+});
 
 export default async function CheckoutPage() {
   const cart = await getCart();

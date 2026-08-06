@@ -6,10 +6,14 @@ import {
   CartLineItemRow,
 } from "@/components/cart/cart-line-item-row";
 import { getCart, getCartItemCount } from "@/lib/cart/store";
+import { buildPageMetadata } from "@/lib/seo/metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Cart",
-};
+  description: "Review items in your Total Health Supply cart before checkout.",
+  path: "/cart",
+  noIndex: true,
+});
 
 export default async function CartPage() {
   const cart = await getCart();
