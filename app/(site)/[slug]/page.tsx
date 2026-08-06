@@ -72,8 +72,10 @@ export default async function SlugRoute({ params }: PageProps) {
   const page = await getPracticeSolution(slug);
   if (!page) notFound();
 
+  // Shared filtered list for FAQ JSON-LD and UI (drop empty/whitespace-only rows).
   const faqs = page.faqs
     .map((faq) => ({
+      ...faq,
       question: faq.question.trim(),
       answer: faq.answer.trim(),
     }))
@@ -85,11 +87,15 @@ export default async function SlugRoute({ params }: PageProps) {
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: serializeJsonLd(faqJsonLd(faqs)),
+            __html: serializeJsonLd(
+              faqJsonLd(
+                faqs.map(({ question, answer }) => ({ question, answer })),
+              ),
+            ),
           }}
         />
       )}
-      <SolutionPage page={page} />
+      <SolutionPage page={{ ...page, faqs }} />
     </>
   );
 }

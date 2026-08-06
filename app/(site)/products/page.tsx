@@ -18,17 +18,35 @@ import {
   getBrandsWithProductCounts,
   getCategoriesWithProductCounts,
 } from "@/lib/payload/queries";
+import { buildPageMetadata } from "@/lib/seo/metadata";
 
 export const revalidate = 3600;
 
-export const metadata: Metadata = {
-  title: "Product catalog",
-  description: "Browse the full Total Health Supply medical product catalog.",
-};
+const CATALOG_TITLE = "Product catalog";
+const CATALOG_DESCRIPTION =
+  "Browse the full Total Health Supply medical product catalog.";
 
 type PageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+
+export async function generateMetadata({
+  searchParams,
+}: PageProps): Promise<Metadata> {
+  const params = parseCatalogParams(await searchParams);
+  // Thin filter/sort/pagination variants: keep a single indexable catalog URL.
+  const isDefaultCatalog =
+    !hasActiveCatalogFilters(params) &&
+    params.page === 1 &&
+    params.sort === "title-asc";
+
+  return buildPageMetadata({
+    title: CATALOG_TITLE,
+    description: CATALOG_DESCRIPTION,
+    path: "/products",
+    noIndex: !isDefaultCatalog,
+  });
+}
 
 export default async function ProductsPage({ searchParams }: PageProps) {
   const rawParams = await searchParams;

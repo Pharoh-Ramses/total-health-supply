@@ -117,8 +117,8 @@ function mapFaqs(value: unknown): PracticeSolutionPage["faqs"] {
   if (!Array.isArray(value)) return [];
 
   return value.filter(isRecord).flatMap((faq) => {
-    const question = asString(faq.question);
-    const answer = asString(faq.answer);
+    const question = asString(faq.question)?.trim() || null;
+    const answer = asString(faq.answer)?.trim() || null;
     if (!question || !answer) return [];
     return [{ id: asString(faq.id), question, answer }];
   });

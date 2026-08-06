@@ -20,16 +20,17 @@ type PageProps = {
   params: Promise<{ slug: string }>;
 };
 
-function productDescription(
+/** Full plain-text description for Product JSON-LD (not length-capped). */
+function productPlainDescription(
   shortDescriptionHtml: string | null,
   descriptionHtml: string | null,
   title: string,
 ): string {
   const short = stripHtml(shortDescriptionHtml);
-  if (short) return truncate(short, META_DESCRIPTION_MAX);
+  if (short) return short;
 
   const long = stripHtml(descriptionHtml);
-  if (long) return truncate(long, META_DESCRIPTION_MAX);
+  if (long) return long;
 
   return `${title} — medical supplies from Total Health Supply. Clear pricing and stock status for clinics and care facilities.`;
 }
@@ -46,13 +47,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     });
   }
 
+  const plain = productPlainDescription(
+    product.shortDescriptionHtml,
+    product.descriptionHtml,
+    product.title,
+  );
+
   return buildPageMetadata({
     title: product.title,
-    description: productDescription(
-      product.shortDescriptionHtml,
-      product.descriptionHtml,
-      product.title,
-    ),
+    description: truncate(plain, META_DESCRIPTION_MAX),
     path: `/products/${product.slug}`,
     image: product.imageUrl,
     noIndex: product.stockStatus === "outofstock",
@@ -65,7 +68,7 @@ export default async function ProductPage({ params }: PageProps) {
 
   if (!product) notFound();
 
-  const description = productDescription(
+  const description = productPlainDescription(
     product.shortDescriptionHtml,
     product.descriptionHtml,
     product.title,

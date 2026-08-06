@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   if (!category) {
     return buildPageMetadata({
-      title: "Category",
+      title: "Category not found",
       path: `/categories/${slug}`,
       noIndex: true,
     });

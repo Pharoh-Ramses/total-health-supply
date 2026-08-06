@@ -58,7 +58,7 @@ export function productJsonLd(input: {
     description: input.description ?? undefined,
     sku: input.sku ?? undefined,
     url: absoluteUrl(input.path),
-    image: input.image ?? undefined,
+    image: input.image ? absoluteUrl(input.image) : undefined,
     brand: input.brand
       ? { "@type": "Brand", name: input.brand }
       : undefined,
