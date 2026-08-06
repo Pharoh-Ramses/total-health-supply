@@ -62,4 +62,6 @@ export type PracticeSolutionPage = {
   testimonials: Testimonial[];
   seoTitle?: string | null;
   seoDescription?: string | null;
+  /** CMS seed only (seo.focusKeyword); not rendered on the page. */
+  seoFocusKeyword?: string | null;
 };

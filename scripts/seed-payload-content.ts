@@ -171,6 +171,7 @@ async function seedPracticeSolutions(payload: Payload) {
       seo: {
         metaTitle: page.seoTitle ?? page.title,
         metaDescription: page.seoDescription,
+        focusKeyword: page.seoFocusKeyword ?? undefined,
       },
       sortOrder: index,
     });
