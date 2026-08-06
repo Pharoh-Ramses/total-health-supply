@@ -7,15 +7,26 @@ const s3EndpointHostname = process.env.AWS_ENDPOINT_URL_S3
 
 /**
  * High-value practice landing slugs (canonical paths omit trailing slash).
- * Keep in sync with `defaultPracticeSolutionSlugs` / seed as new practices ship.
+ *
+ * Baseline seed / `defaultPracticeSolutionSlugs` (this stack): medspa, obgyn, sud,
+ * assisted-living, concierge-medical, laboratory. Content PRs earlier in the full
+ * merge order add peptides-iv, urgent-care, and DPC to defaults/seed — keep those
+ * redirects here so trailing-slash legacy hits stay correct once those pages ship.
+ *
+ * Explicit `/{slug}/` → `/{slug}` rules below are intentional (SEO contract +
+ * documented high-value list). They overlap Next’s default `trailingSlash: false`
+ * site-wide 308 behavior; we keep them so high-value paths stay visible in config
+ * next to cross-path maps like `/shop` → `/products`.
  */
 const PRACTICE_REDIRECT_SLUGS = [
+  // Baseline defaults / seed
   "medspa-solutions",
   "obgyn-solutions",
   "sud-solutions",
   "assisted-living-solutions",
   "concierge-medical-solutions",
   "laboratory-solutions",
+  // Content PRs (full practice list complete after those land)
   "peptides-iv-solutions",
   "urgent-care-solutions",
   "direct-primary-care-solutions",

@@ -15,23 +15,28 @@ Run against the target origin (local, preview, or production). Prefer an incogni
 
 ### Practice pages
 
-Known high-value slugs (canonical, **no** trailing slash):
+Canonical paths omit trailing slash. Redirects for all nine high-value slugs live in
+`next.config.ts` (`PRACTICE_REDIRECT_SLUGS`). **HTTP 200 smoke** only applies to
+slugs present in `defaultPracticeSolutionSlugs` / seed for the deployed stack:
 
-| Path |
-| --- |
-| `/medspa-solutions` |
-| `/obgyn-solutions` |
-| `/sud-solutions` |
-| `/assisted-living-solutions` |
-| `/concierge-medical-solutions` |
-| `/laboratory-solutions` |
-| `/peptides-iv-solutions` |
-| `/urgent-care-solutions` |
-| `/direct-primary-care-solutions` |
+| Path | In baseline defaults/seed | Notes |
+| --- | --- | --- |
+| `/medspa-solutions` | yes | Baseline |
+| `/obgyn-solutions` | yes | Baseline |
+| `/sud-solutions` | yes | Baseline |
+| `/assisted-living-solutions` | yes | Baseline |
+| `/concierge-medical-solutions` | yes | Baseline |
+| `/laboratory-solutions` | yes | Baseline |
+| `/peptides-iv-solutions` | after content PRs | Redirect kept; 200 only once seed/defaults land |
+| `/urgent-care-solutions` | after content PRs | Redirect kept; 200 only once seed/defaults land |
+| `/direct-primary-care-solutions` | after content PRs | Redirect kept (footer may already link); 200 once seed/defaults land |
 
-- [ ] Each seeded practice page returns **200** and renders title/hero content.
-- [ ] Trailing-slash form redirects permanently to the non-slash form (e.g. `/medspa-solutions/` → `/medspa-solutions`, status **308**).
-- [ ] Nav / footer practice links use non-trailing-slash paths.
+Full practice list (all nine returning 200 + in sitemap/nav) is complete after
+practice content PRs land and migrate/seed run in the environment.
+
+- [ ] Each **seeded** practice page (baseline six; all nine after content PRs) returns **200** and renders title/hero content.
+- [ ] Trailing-slash form redirects permanently to the non-slash form (e.g. `/medspa-solutions/` → `/medspa-solutions`, status **308**). Next’s default `trailingSlash: false` already 308s site-wide; config also lists high-value practices explicitly next to `/shop`.
+- [ ] Nav / footer practice links use non-trailing-slash paths (footer may include DPC before seed has that page).
 - [ ] `/shop` and `/shop/` permanently redirect to `/products`.
 
 ### View-source metadata & JSON-LD
@@ -70,7 +75,7 @@ Do this only after production DNS and HTTPS are stable and smoke checks pass.
 | Out-of-stock products | Prefer no in sitemap | Excluded via `sitemapProductWhere` (`stockStatus != outofstock`) |
 | Cart, checkout, account, sign-in/up, APIs, admin | No | `robots.txt` disallow; keep out of sitemap |
 | Search (if public) | Optional later | Can add route-level `noIndex` without changing robots |
-| Legacy `/shop`, practice trailing slashes | Redirect only | `next.config.ts` permanent redirects (308) |
+| Legacy `/shop`, practice trailing slashes | Redirect only | Next default trailing-slash 308 site-wide + explicit practice list and `/shop` → `/products` in `next.config.ts` |
 
 **Canonical host:** set `NEXT_PUBLIC_SITE_URL` to the single public origin (no trailing slash). All absolute sitemap/JSON-LD URLs derive from it.
 
