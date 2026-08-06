@@ -1,6 +1,9 @@
 import type { Where } from "payload";
 
-import { getCategorySeoContent } from "@/lib/seo/category-content";
+import {
+  getCategorySeoContent,
+  truncateForMetaDescription,
+} from "@/lib/seo/category-content";
 
 import { cachePayloadQuery } from "./cache";
 import { getPayloadClient } from "./client";
@@ -414,13 +417,20 @@ export const getCategoryBySlug = cachePayloadQuery(
         : null;
     const seo = getCategorySeoContent(doc.slug);
 
+    // Body: CMS wins when set; else curated intro.
+    // Meta: when CMS owns the body, derive meta from CMS (no separate meta field yet)
+    // so SERP snippet and on-page copy stay aligned; otherwise use curated meta.
+    const description = cmsDescription ?? seo?.intro ?? null;
+    const metaDescription = cmsDescription
+      ? truncateForMetaDescription(cmsDescription)
+      : (seo?.metaDescription ?? null);
+
     return {
       _id: id,
       title: doc.title,
       slug: doc.slug,
-      // Prefer CMS copy; overlay curated intro when empty.
-      description: cmsDescription ?? seo?.intro ?? null,
-      metaDescription: seo?.metaDescription ?? cmsDescription ?? null,
+      description,
+      metaDescription,
     };
   },
   ["category-by-slug"],
