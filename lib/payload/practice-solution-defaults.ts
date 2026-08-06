@@ -493,40 +493,6 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     seoFocusKeyword: "medical spa supplies wholesale",
   },
   {
-    title: "OBGYN Solutions",
-    slug: "obgyn-solutions",
-    eyebrow: "OBGYN Clinic Solutions",
-    headline: "Your partner in comprehensive women's healthcare",
-    description:
-      "Specialized supplies for obstetrics, gynecology, and women's health clinics — from exam room essentials to procedure-specific inventory your team relies on every day.",
-    heroImageUrl: null,
-    heroImageAlt: null,
-    ...emptyPageExtras,
-    benefitsHeadline: PRACTICE_SOLUTION_HEADLINES.benefits,
-    benefits: [
-      {
-        title: "Specialized women's health supplies",
-        description:
-          "Curated products for OB/GYN workflows, from routine exams to specialized procedures.",
-      },
-      {
-        title: "Cost transparency",
-        description:
-          "Clear B2B pricing so your clinic can forecast supply spend with confidence.",
-      },
-      {
-        title: "Inventory optimization",
-        description:
-          "Keep critical SKUs available without overstocking — we help you order what you actually use.",
-      },
-    ],
-    productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
-    productCollections: [],
-    products: [],
-    testimonialsHeadline: PRACTICE_SOLUTION_HEADLINES.testimonials,
-    testimonials: sharedTestimonials,
-  },
-  {
     title: "SUD Solutions",
     slug: "sud-solutions",
     eyebrow: "Substance Use Disorder Solutions",
