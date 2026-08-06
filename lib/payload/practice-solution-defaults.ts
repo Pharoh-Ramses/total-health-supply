@@ -625,7 +625,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       {
         question: "Do you carry urine drug test cups wholesale?",
         answer:
-          "Yes. We stock drug screen and specimen-collection supplies commonly used in substance use clinic supplies programs. Search the catalog by product name or contact us to align SKUs to your formulary.",
+          "Yes. We stock drug screen and specimen-collection supplies commonly used in substance use and recovery programs. Search the catalog by product name or contact us to align SKUs to your formulary.",
       },
       {
         question: "Can multi-site SUD programs order under one account?",
@@ -671,7 +671,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       {
         title: "Right-sized ordering",
         description:
-          "Order the volumes a membership practice actually uses — without minimums that only make sense for large health systems.",
+          "Clinic-scale quantities suited to membership panels — order what your practice uses and reorder as your panel grows.",
       },
       {
         title: "Exam room + procedure coverage",
@@ -753,7 +753,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       {
         question: "Can we order low volumes as a solo DPC practice?",
         answer:
-          "Yes. Our catalog is designed for clinic-scale orders, not only large hospital contracts. Order what your panel needs and reorder as membership grows.",
+          "Yes. Our catalog supports clinic-scale quantities for solo and small-group DPC practices. Order what your panel needs and reorder as membership grows — contact us about account setup.",
       },
       {
         question: "Do you carry supplies for in-office labs and procedures?",
@@ -812,7 +812,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       {
         title: "Gyn exam room kit",
         description:
-          "Gloves, table paper, speculum-adjacent disposables, lubricant, and daily exam consumables.",
+          "Gloves, table paper, exam drapes, lubricant, collection swabs, and related gyn exam disposables.",
         products: [],
       },
       {
@@ -994,7 +994,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       {
         question: "Do you offer phlebotomy supplies wholesale?",
         answer:
-          "Yes. Account holders receive B2B wholesale pricing on blood collection tubes, needles, holders, and related draw-site consumables. Contact us to set up or confirm your lab account.",
+          "Yes. Account holders receive B2B wholesale pricing on blood collection tubes for clinic draw sites, plus needles, holders, and related consumables. Contact us to set up or confirm your lab account.",
       },
       {
         question: "Can draw sites and processing labs share one account?",
@@ -1016,7 +1016,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     testimonials: sharedTestimonials,
     seoTitle: "Lab & Phlebotomy Supplies | Total Health Supply",
     seoDescription:
-      "Phlebotomy supplies wholesale for draw sites and clinical labs — blood collection, specimen handling, PPE, and reliable restock.",
+      "Phlebotomy supplies wholesale for draw sites and clinical labs — blood collection tubes, specimen handling, PPE, and reliable restock.",
   },
   {
     title: "Assisted Living Solutions",
@@ -1062,7 +1062,29 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       },
     ],
     productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
-    productCollections: [],
+    productCollections: [
+      {
+        _key: "gloves-ppe",
+        title: "Gloves & PPE",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+      {
+        _key: "wound-care",
+        title: "Wound Care",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+      {
+        _key: "nursing",
+        title: "Nursing Essentials",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+    ],
     products: [],
     faqsHeadline: PRACTICE_SOLUTION_HEADLINES.faqs,
     faqs: [
@@ -1137,7 +1159,29 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       },
     ],
     productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
-    productCollections: [],
+    productCollections: [
+      {
+        _key: "exam-room",
+        title: "Exam Room Essentials",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+      {
+        _key: "ppe",
+        title: "Gloves & PPE",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+      {
+        _key: "procedure",
+        title: "Procedure Basics",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+    ],
     products: [],
     faqsHeadline: PRACTICE_SOLUTION_HEADLINES.faqs,
     faqs: [
@@ -1149,7 +1193,7 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       {
         question: "Can we order smaller quantities than large clinics?",
         answer:
-          "Yes. Order sizes flex with boutique panels — you do not need hospital-scale minimums to stock exam rooms well.",
+          "Yes. Order sizes that fit boutique volumes are available — contact us about account setup and typical restock patterns for smaller panels.",
       },
       {
         question: "How quickly can you help with an urgent restock?",
