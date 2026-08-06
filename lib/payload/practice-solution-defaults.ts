@@ -27,16 +27,16 @@ const sharedTestimonials = [
   },
 ];
 
-const emptyPageExtras = {
-  primaryCta: null as PracticeSolutionPage["primaryCta"],
-  secondaryCta: null as PracticeSolutionPage["secondaryCta"],
-  whoItsForHeadline: PRACTICE_SOLUTION_HEADLINES.whoItsFor,
-  whoItsFor: [] as PracticeSolutionPage["whoItsFor"],
-  kitsHeadline: PRACTICE_SOLUTION_HEADLINES.kits,
-  kits: [] as PracticeSolutionPage["kits"],
-  faqsHeadline: PRACTICE_SOLUTION_HEADLINES.faqs,
-  faqs: [] as PracticeSolutionPage["faqs"],
-};
+const defaultCtas = {
+  primaryCta: {
+    label: "Browse catalog",
+    href: "/products",
+  },
+  secondaryCta: {
+    label: "Talk to our team",
+    href: "/contact",
+  },
+} as const;
 
 /**
  * Kit product SKUs (resolve by SKU at seed/import when a lookup helper exists):
@@ -530,35 +530,493 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     title: "SUD Solutions",
     slug: "sud-solutions",
     eyebrow: "Substance Use Disorder Solutions",
-    headline: "Reliable supplies for treatment and recovery programs",
+    headline: "Substance use clinic supplies you can reorder with confidence",
     description:
-      "Support your SUD clinic or treatment center with dependable medical supplies, transparent pricing, and account support that understands regulated care environments.",
+      "Support outpatient, residential, and MAT-adjacent programs with dependable substance use clinic supplies — drug screens, specimen collection, exam-room consumables, and the reorder cadence treatment teams need.",
     heroImageUrl: null,
     heroImageAlt: null,
-    ...emptyPageExtras,
+    ...defaultCtas,
+    whoItsForHeadline: PRACTICE_SOLUTION_HEADLINES.whoItsFor,
+    whoItsFor: [
+      { text: "Outpatient SUD and behavioral health clinics" },
+      { text: "Residential and intensive outpatient programs" },
+      { text: "Toxicology and compliance testing sites" },
+      { text: "Multi-location recovery networks with shared formulary" },
+    ],
     benefitsHeadline: PRACTICE_SOLUTION_HEADLINES.benefits,
     benefits: [
       {
-        title: "Program-ready supply bundles",
+        title: "Program-ready consumables",
         description:
-          "Core consumables and clinical products aligned to common SUD treatment workflows.",
+          "Core SKUs aligned to intake screening, specimen collection, and day-to-day clinical workflows — not a generic hospital catalog dump.",
       },
       {
         title: "Consistent fulfillment",
         description:
-          "Reliable delivery schedules so your staff can focus on patients, not procurement fires.",
+          "Reliable delivery on high-velocity items so counseling and clinical schedules stay on track.",
       },
       {
-        title: "Dedicated account support",
+        title: "Account support that learns your formulary",
         description:
-          "A single point of contact who knows your formulary and reorder patterns.",
+          "A single point of contact who knows your reorder patterns across sites and program types.",
+      },
+    ],
+    kitsHeadline: PRACTICE_SOLUTION_HEADLINES.kits,
+    kits: [
+      {
+        title: "Intake & urine drug screen kit",
+        description:
+          "Cups, gloves, specimen labels, and related consumables for high-volume urine drug test workflows.",
+        products: [],
+      },
+      {
+        title: "Exam room restock kit",
+        description:
+          "Gloves, alcohol prep, bandages, underpads, and sharps control for routine clinical visits.",
+        products: [],
+      },
+      {
+        title: "Specimen collection & transport kit",
+        description:
+          "Collection supplies and packaging essentials for chain-of-custody friendly specimen handling.",
+        products: [],
+      },
+      {
+        title: "Residential first-aid & wound care kit",
+        description:
+          "Basic wound care and nursing-station disposables common in residential treatment settings.",
+        products: [],
       },
     ],
     productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
-    productCollections: [],
+    productCollections: [
+      {
+        _key: "drug-screens",
+        title: "Drug Screens & Toxicology",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+      {
+        _key: "specimen",
+        title: "Specimen Collection",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+      {
+        _key: "gloves-ppe",
+        title: "Gloves & PPE",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+      {
+        _key: "wound-care",
+        title: "Wound Care & Nursing Essentials",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+    ],
     products: [],
+    faqsHeadline: PRACTICE_SOLUTION_HEADLINES.faqs,
+    faqs: [
+      {
+        question: "Do you carry urine drug test cups wholesale?",
+        answer:
+          "Yes. We stock drug screen and specimen-collection supplies commonly used in substance use clinic supplies programs. Search the catalog by product name or contact us to align SKUs to your formulary.",
+      },
+      {
+        question: "Can multi-site SUD programs order under one account?",
+        answer:
+          "Yes. We support centralized procurement across locations with shared pricing and account support that understands multi-site reorder patterns.",
+      },
+      {
+        question: "How quickly can we restock high-volume screening supplies?",
+        answer:
+          "Fast-moving cups, gloves, and collection consumables are prioritized for reliable fulfillment. Contact us if you need a standing reorder plan.",
+      },
+      {
+        question: "Is this only for residential treatment centers?",
+        answer:
+          "No. We support outpatient clinics, IOP/PHP programs, toxicology draw sites, and residential facilities with the same wholesale catalog and account model.",
+      },
+    ],
     testimonialsHeadline: PRACTICE_SOLUTION_HEADLINES.testimonials,
     testimonials: sharedTestimonials,
+    seoTitle: "SUD Clinic Supplies | Total Health Supply",
+    seoDescription:
+      "Substance use clinic supplies — urine drug test cups, specimen collection, exam-room consumables, and wholesale restock for treatment programs.",
+  },
+  {
+    title: "Direct Primary Care Solutions",
+    slug: "direct-primary-care-solutions",
+    eyebrow: "Direct Primary Care Solutions",
+    headline: "Direct primary care medical supplies for lean, member-focused practices",
+    description:
+      "Stock exam rooms, in-office labs, and minor procedures without enterprise-hospital overhead. Transparent wholesale pricing and practical kit lists built for small-practice medical wholesale needs.",
+    heroImageUrl: null,
+    heroImageAlt: null,
+    ...defaultCtas,
+    whoItsForHeadline: PRACTICE_SOLUTION_HEADLINES.whoItsFor,
+    whoItsFor: [
+      { text: "Direct primary care (DPC) and membership-based practices" },
+      { text: "Solo and small-group family medicine clinics" },
+      { text: "Concierge-adjacent primary care with in-office procedures" },
+      { text: "Growing DPC networks standardizing exam-room inventory" },
+    ],
+    benefitsHeadline: PRACTICE_SOLUTION_HEADLINES.benefits,
+    benefits: [
+      {
+        title: "Right-sized ordering",
+        description:
+          "Order the volumes a membership practice actually uses — without minimums that only make sense for large health systems.",
+      },
+      {
+        title: "Exam room + procedure coverage",
+        description:
+          "From gloves and syringes to phlebotomy and minor-procedure disposables, cover the full DPC visit workflow.",
+      },
+      {
+        title: "Predictable B2B pricing",
+        description:
+          "Clear wholesale rates so you can forecast per-member supply cost as your panel grows.",
+      },
+    ],
+    kitsHeadline: PRACTICE_SOLUTION_HEADLINES.kits,
+    kits: [
+      {
+        title: "Exam room starter kit",
+        description:
+          "Gloves, table paper, alcohol prep, bandages, and everyday disposables for primary care visits.",
+        products: [],
+      },
+      {
+        title: "In-office phlebotomy kit",
+        description:
+          "Needles, tubes, tourniquets, gauze, and sharps control for routine blood draws.",
+        products: [],
+      },
+      {
+        title: "Minor procedure tray kit",
+        description:
+          "Syringes, local prep supplies, dressings, and sterile disposables for office procedures.",
+        products: [],
+      },
+      {
+        title: "PPE & infection-control restock",
+        description:
+          "Nitrile gloves, masks, surface-care consumables, and hand-hygiene essentials for continuous clinic readiness.",
+        products: [],
+      },
+    ],
+    productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
+    productCollections: [
+      {
+        _key: "exam-room",
+        title: "Exam Room Essentials",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+      {
+        _key: "needles-syringes",
+        title: "Needles & Syringes",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+      {
+        _key: "phlebotomy",
+        title: "Phlebotomy & Lab Draw",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+      {
+        _key: "ppe",
+        title: "Gloves & PPE",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+    ],
+    products: [],
+    faqsHeadline: PRACTICE_SOLUTION_HEADLINES.faqs,
+    faqs: [
+      {
+        question: "Do you support small practice medical wholesale accounts?",
+        answer:
+          "Yes. Direct primary care and small-group clinics can open practice accounts for transparent B2B pricing on the full catalog. Contact us to get started.",
+      },
+      {
+        question: "Can we order low volumes as a solo DPC practice?",
+        answer:
+          "Yes. Our catalog is designed for clinic-scale orders, not only large hospital contracts. Order what your panel needs and reorder as membership grows.",
+      },
+      {
+        question: "Do you carry supplies for in-office labs and procedures?",
+        answer:
+          "We stock phlebotomy, minor-procedure, and exam-room consumables commonly used in primary care. Search by SKU or product name, or ask our team for kit recommendations.",
+      },
+      {
+        question: "How do multi-provider DPC groups standardize inventory?",
+        answer:
+          "Share a formulary with your account contact and we can help align SKUs across locations so every exam room stocks the same core set.",
+      },
+    ],
+    testimonialsHeadline: PRACTICE_SOLUTION_HEADLINES.testimonials,
+    testimonials: sharedTestimonials,
+    seoTitle: "Direct Primary Care Supplies | Total Health Supply",
+    seoDescription:
+      "Direct primary care medical supplies for DPC and small practices — exam room, phlebotomy, and procedure consumables with wholesale pricing.",
+  },
+  {
+    title: "OBGYN Solutions",
+    slug: "obgyn-solutions",
+    eyebrow: "OBGYN Clinic Solutions",
+    headline: "OBGYN clinic supplies for women's health workflows",
+    description:
+      "Equip obstetrics, gynecology, and women's health clinics with exam-room essentials, procedure disposables, and the reorders your team depends on every day — with clear B2B pricing.",
+    heroImageUrl: null,
+    heroImageAlt: null,
+    ...defaultCtas,
+    whoItsForHeadline: PRACTICE_SOLUTION_HEADLINES.whoItsFor,
+    whoItsFor: [
+      { text: "OB/GYN private practices and women's health clinics" },
+      { text: "Prenatal and postpartum care teams" },
+      { text: "Gyn procedure suites and in-office LEEP/colposcopy rooms" },
+      { text: "Multi-provider women's health groups standardizing supply lists" },
+    ],
+    benefitsHeadline: PRACTICE_SOLUTION_HEADLINES.benefits,
+    benefits: [
+      {
+        title: "Workflow-aligned inventory",
+        description:
+          "Products mapped to routine exams, prenatal visits, and office procedures — not a one-size-fits-all hospital pack.",
+      },
+      {
+        title: "Cost transparency",
+        description:
+          "Clear wholesale pricing so your clinic can forecast supply spend by visit type.",
+      },
+      {
+        title: "Fewer stockouts on critical SKUs",
+        description:
+          "Keep high-use exam and specimen supplies available without over-ordering deep inventory.",
+      },
+    ],
+    kitsHeadline: PRACTICE_SOLUTION_HEADLINES.kits,
+    kits: [
+      {
+        title: "Gyn exam room kit",
+        description:
+          "Gloves, table paper, speculum-adjacent disposables, lubricant, and daily exam consumables.",
+        products: [],
+      },
+      {
+        title: "Prenatal visit restock kit",
+        description:
+          "Specimen cups, gloves, alcohol prep, bandages, and common prenatal-visit disposables.",
+        products: [],
+      },
+      {
+        title: "Office procedure kit",
+        description:
+          "Syringes, prep pads, dressings, and sterile disposables for common in-office gyn procedures.",
+        products: [],
+      },
+      {
+        title: "Specimen & POC collection kit",
+        description:
+          "Collection supplies for cultures, urine, and point-of-care testing commonly run in women's health clinics.",
+        products: [],
+      },
+    ],
+    productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
+    productCollections: [
+      {
+        _key: "exam-room",
+        title: "Exam Room Essentials",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+      {
+        _key: "specimen",
+        title: "Specimen Collection",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+      {
+        _key: "wound-procedure",
+        title: "Procedure & Wound Care",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+      {
+        _key: "gloves-ppe",
+        title: "Gloves & PPE",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+    ],
+    products: [],
+    faqsHeadline: PRACTICE_SOLUTION_HEADLINES.faqs,
+    faqs: [
+      {
+        question: "Do you supply women's health clinic medical supplies wholesale?",
+        answer:
+          "Yes. OB/GYN and women's health practices receive B2B wholesale pricing on exam-room, procedure, and specimen-collection supplies. Contact us to open or confirm an account.",
+      },
+      {
+        question: "Can you help us stock for high-volume prenatal days?",
+        answer:
+          "We support volume reorders on gloves, specimen cups, and other high-velocity prenatal-visit consumables so clinic schedules stay on track.",
+      },
+      {
+        question: "How do I match SKUs we already use in our procedure rooms?",
+        answer:
+          "Search by product name or SKU in the catalog, or share your current formulary with our team and we will help map equivalents.",
+      },
+      {
+        question: "Do you only serve hospital-based OB departments?",
+        answer:
+          "No. We primarily support clinic and outpatient women's health settings — private practices, multi-provider groups, and procedure suites.",
+      },
+    ],
+    testimonialsHeadline: PRACTICE_SOLUTION_HEADLINES.testimonials,
+    testimonials: sharedTestimonials,
+    seoTitle: "OBGYN Clinic Supplies | Total Health Supply",
+    seoDescription:
+      "OBGYN clinic supplies for women's health practices — exam room, prenatal, procedure, and specimen consumables with wholesale pricing.",
+  },
+  {
+    title: "Laboratory Solutions",
+    slug: "laboratory-solutions",
+    eyebrow: "Laboratory Solutions",
+    headline: "Phlebotomy supplies wholesale for draw sites and clinical labs",
+    description:
+      "Support blood collection, specimen processing, and point-of-care testing with reliable phlebotomy and lab consumables — tubes, needles, PPE, and the SKUs your lab team reorders weekly.",
+    heroImageUrl: null,
+    heroImageAlt: null,
+    ...defaultCtas,
+    whoItsForHeadline: PRACTICE_SOLUTION_HEADLINES.whoItsFor,
+    whoItsFor: [
+      { text: "Independent and hospital-affiliated draw sites" },
+      { text: "Physician office labs and in-clinic phlebotomy" },
+      { text: "Reference and processing labs restocking high-velocity SKUs" },
+      { text: "Multi-site networks standardizing collection supplies" },
+    ],
+    benefitsHeadline: PRACTICE_SOLUTION_HEADLINES.benefits,
+    benefits: [
+      {
+        title: "Collection-to-disposal coverage",
+        description:
+          "Phlebotomy, processing, PPE, and sharps products aligned to everyday laboratory operations.",
+      },
+      {
+        title: "SKU depth without vendor hopping",
+        description:
+          "A broad catalog so techs spend less time chasing alternate suppliers for common tubes and needles.",
+      },
+      {
+        title: "Operational reliability",
+        description:
+          "Consistent stock on high-velocity items to prevent downtime in specimen collection and processing.",
+      },
+    ],
+    kitsHeadline: PRACTICE_SOLUTION_HEADLINES.kits,
+    kits: [
+      {
+        title: "Phlebotomy station kit",
+        description:
+          "Needles, holders, tubes, tourniquets, gauze, tape, and sharps control for high-volume draw benches.",
+        products: [],
+      },
+      {
+        title: "Specimen transport kit",
+        description:
+          "Bags, labels, and packaging consumables for moving samples from draw site to processing.",
+        products: [],
+      },
+      {
+        title: "Point-of-care testing kit",
+        description:
+          "Gloves, collection aids, and disposables that support common CLIA-waived and POC workflows.",
+        products: [],
+      },
+      {
+        title: "Lab PPE & safety kit",
+        description:
+          "Nitrile gloves, sharps containers, and infection-control essentials for bench and draw-room safety.",
+        products: [],
+      },
+    ],
+    productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
+    productCollections: [
+      {
+        _key: "phlebotomy",
+        title: "Phlebotomy & Blood Collection",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+      {
+        _key: "lab-consumables",
+        title: "Lab Consumables",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+      {
+        _key: "ppe",
+        title: "Gloves & PPE",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+      {
+        _key: "sharps",
+        title: "Sharps Disposal",
+        categoryId: null,
+        categorySlug: null,
+        products: [],
+      },
+    ],
+    products: [],
+    faqsHeadline: PRACTICE_SOLUTION_HEADLINES.faqs,
+    faqs: [
+      {
+        question: "Do you offer phlebotomy supplies wholesale?",
+        answer:
+          "Yes. Account holders receive B2B wholesale pricing on blood collection tubes, needles, holders, and related draw-site consumables. Contact us to set up or confirm your lab account.",
+      },
+      {
+        question: "Can draw sites and processing labs share one account?",
+        answer:
+          "Yes. Multi-site networks can order under shared pricing with account support that understands collection vs. processing reorder patterns.",
+      },
+      {
+        question: "How do we avoid stockouts on high-velocity tubes and needles?",
+        answer:
+          "Share your top SKUs with our team. We prioritize consistent fulfillment on fast-moving phlebotomy items and can help plan standing reorders.",
+      },
+      {
+        question: "Do you only serve large reference laboratories?",
+        answer:
+          "No. We support physician office labs, independent draw sites, and larger processing labs with the same catalog and wholesale model.",
+      },
+    ],
+    testimonialsHeadline: PRACTICE_SOLUTION_HEADLINES.testimonials,
+    testimonials: sharedTestimonials,
+    seoTitle: "Lab & Phlebotomy Supplies | Total Health Supply",
+    seoDescription:
+      "Phlebotomy supplies wholesale for draw sites and clinical labs — blood collection, specimen handling, PPE, and reliable restock.",
   },
   {
     title: "Assisted Living Solutions",
@@ -569,7 +1027,13 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       "Equip your assisted living facility with the everyday medical and care supplies needed to keep residents safe, comfortable, and well supported.",
     heroImageUrl: null,
     heroImageAlt: null,
-    ...emptyPageExtras,
+    ...defaultCtas,
+    whoItsForHeadline: PRACTICE_SOLUTION_HEADLINES.whoItsFor,
+    whoItsFor: [
+      { text: "Assisted living and memory-care communities" },
+      { text: "Nursing stations and treatment rooms in residential settings" },
+      { text: "Multi-building operators centralizing procurement" },
+    ],
     benefitsHeadline: PRACTICE_SOLUTION_HEADLINES.benefits,
     benefits: [
       {
@@ -588,11 +1052,46 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
           "Wholesale rates that help facilities manage per-resident supply costs.",
       },
     ],
+    kitsHeadline: PRACTICE_SOLUTION_HEADLINES.kits,
+    kits: [
+      {
+        title: "Nursing station restock kit",
+        description:
+          "Gloves, underpads, basic wound care, and high-use nursing station disposables.",
+        products: [],
+      },
+    ],
     productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
     productCollections: [],
     products: [],
+    faqsHeadline: PRACTICE_SOLUTION_HEADLINES.faqs,
+    faqs: [
+      {
+        question: "Can assisted living communities open a wholesale account?",
+        answer:
+          "Yes. Residential care facilities can set up practice accounts for B2B pricing on gloves, wound care, and everyday nursing supplies. Contact us to get started.",
+      },
+      {
+        question: "Do you support multi-building operators?",
+        answer:
+          "Yes. We help operators standardize SKUs and order across locations under shared account support.",
+      },
+      {
+        question: "What supplies do facilities order most often?",
+        answer:
+          "Common reorders include nitrile gloves, underpads, basic wound care, and nursing-station consumables. Search the catalog or ask us for a starter list.",
+      },
+      {
+        question: "How do we reorder the same SKUs each month?",
+        answer:
+          "Save product links, reorder from order history once signed in, or share a standing list with your account contact for faster replenishment.",
+      },
+    ],
     testimonialsHeadline: PRACTICE_SOLUTION_HEADLINES.testimonials,
     testimonials: sharedTestimonials,
+    seoTitle: "Assisted Living Medical Supplies | Total Health Supply",
+    seoDescription:
+      "Medical supplies for assisted living communities — nursing station essentials, gloves, wound care, and multi-location wholesale ordering.",
   },
   {
     title: "Concierge Medical Solutions",
@@ -603,7 +1102,13 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       "High-touch care deserves high-quality supplies. We support concierge and membership-based practices with curated products and responsive fulfillment.",
     heroImageUrl: null,
     heroImageAlt: null,
-    ...emptyPageExtras,
+    ...defaultCtas,
+    whoItsForHeadline: PRACTICE_SOLUTION_HEADLINES.whoItsFor,
+    whoItsFor: [
+      { text: "Concierge and membership-based medical practices" },
+      { text: "Boutique primary care and executive health clinics" },
+      { text: "Small multi-provider groups prioritizing patient experience" },
+    ],
     benefitsHeadline: PRACTICE_SOLUTION_HEADLINES.benefits,
     benefits: [
       {
@@ -622,45 +1127,46 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
           "Fast answers and fast shipping when your practice runs on white-glove service.",
       },
     ],
-    productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
-    productCollections: [],
-    products: [],
-    testimonialsHeadline: PRACTICE_SOLUTION_HEADLINES.testimonials,
-    testimonials: sharedTestimonials,
-  },
-  {
-    title: "Laboratory Solutions",
-    slug: "laboratory-solutions",
-    eyebrow: "Laboratory Solutions",
-    headline: "Clinical lab supplies with procurement you can trust",
-    description:
-      "Support draw sites, processing labs, and point-of-care testing with reliable consumables, collection supplies, and the SKUs your lab team orders repeatedly.",
-    heroImageUrl: null,
-    heroImageAlt: null,
-    ...emptyPageExtras,
-    benefitsHeadline: PRACTICE_SOLUTION_HEADLINES.benefits,
-    benefits: [
+    kitsHeadline: PRACTICE_SOLUTION_HEADLINES.kits,
+    kits: [
       {
-        title: "Lab workflow coverage",
+        title: "Concierge exam room kit",
         description:
-          "Collection, processing, and disposal products aligned to common laboratory operations.",
-      },
-      {
-        title: "SKU depth",
-        description:
-          "Access a broad catalog so technicians spend less time hunting alternate vendors.",
-      },
-      {
-        title: "Operational reliability",
-        description:
-          "Consistent stock on high-velocity items to prevent downtime in specimen processing.",
+          "Exam-room disposables, gloves, and procedure basics sized for boutique visit volumes.",
+        products: [],
       },
     ],
     productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
     productCollections: [],
     products: [],
+    faqsHeadline: PRACTICE_SOLUTION_HEADLINES.faqs,
+    faqs: [
+      {
+        question: "Do concierge practices qualify for wholesale pricing?",
+        answer:
+          "Yes. Membership and concierge clinics can open accounts for transparent B2B pricing. Contact us to confirm eligibility and set up access.",
+      },
+      {
+        question: "Can we order smaller quantities than large clinics?",
+        answer:
+          "Yes. Order sizes flex with boutique panels — you do not need hospital-scale minimums to stock exam rooms well.",
+      },
+      {
+        question: "How quickly can you help with an urgent restock?",
+        answer:
+          "Reach our team via the contact page. Account support prioritizes time-sensitive reorders for practices that run tight, high-touch schedules.",
+      },
+      {
+        question: "Is the catalog different for concierge vs. standard primary care?",
+        answer:
+          "You shop the same full catalog. What differs is kit guidance and account support tailored to boutique volumes and service standards.",
+      },
+    ],
     testimonialsHeadline: PRACTICE_SOLUTION_HEADLINES.testimonials,
     testimonials: sharedTestimonials,
+    seoTitle: "Concierge Practice Supplies | Total Health Supply",
+    seoDescription:
+      "Medical supplies for concierge and boutique practices — exam-room essentials, flexible order sizes, and responsive wholesale support.",
   },
 ];
 
