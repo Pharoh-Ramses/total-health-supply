@@ -113,8 +113,16 @@ export default buildConfig({
     pool: {
       connectionString: process.env.DATABASE_URL,
     },
+    // Dev-only schema push. Production schema changes go through migrations.
     push: process.env.NODE_ENV !== "production",
-    prodMigrations: migrations,
+    // Do NOT auto-run migrations on every serverless connect:
+    // Payload's migrate() prompts interactively when a dev-push marker
+    // (batch=-1) exists, which hangs Vercel. Run migrations explicitly via
+    // `bun run payload:migrate` / the build step instead.
+    // Opt back into connect-time migrate with PAYLOAD_AUTO_MIGRATE=true only
+    // if you accept that risk and the DB has no batch=-1 rows.
+    prodMigrations:
+      process.env.PAYLOAD_AUTO_MIGRATE === "true" ? migrations : undefined,
   }),
   sharp,
   typescript: {

@@ -88,7 +88,9 @@ Practice solution SEO and page sections (CTAs, who-it’s-for, kits, FAQs, `seoT
 After pulling schema changes that touch `PracticeSolutions` (or related migrations):
 
 1. Run Payload migrations so new columns/fields exist:
-   - `bun run payload:migrate` (or project-standard migrate command).
+   - `bun run payload:migrate` — **non-interactive**. Clears Payload **dev-push markers** (`batch = -1` in `payload-migrations`) then applies pending files from `migrations/`.
+   - Vercel production **builds** run this automatically (`package.json` `build` script).
+   - Do **not** set `PAYLOAD_AUTO_MIGRATE=true` on Vercel unless the DB has no `batch=-1` rows — connect-time migrate uses an interactive prompt that hangs serverless.
 2. Re-seed practice (and other static) content so defaults and launch copy land in the DB:
    - `bun run payload:seed` — upsert content.
    - `bun run payload:seed:fresh` — only when intentionally wiping/rebuilding seed data (destructive relative to prior seed rows).
@@ -96,3 +98,9 @@ After pulling schema changes that touch `PracticeSolutions` (or related migratio
 4. Re-run practice smoke checks and spot-check sitemap practice URLs after seed.
 
 If a deploy only ships code defaults without migrate/seed, new fields may be missing in admin or empty on the live page until those steps run in that environment.
+
+### “You’ve run Payload in dev mode” on Vercel
+
+That log means the shared DB has a `payload-migrations` row with `batch = -1` (schema was previously **pushed** from local/dev against that database). Production was trying to auto-migrate and hit Payload’s interactive warning.
+
+Mitigation in this repo: connect-time `prodMigrations` is off unless `PAYLOAD_AUTO_MIGRATE=true`; use `bun run payload:migrate` (or the build step) instead.

@@ -783,15 +783,24 @@ export interface PracticeSolution {
   headline: string;
   description?: string | null;
   heroImage?: (string | null) | Media;
+  /**
+   * Both label and href required to show. Empty falls back to code defaults when a default page exists for this slug.
+   */
   primaryCta?: {
     label?: string | null;
     href?: string | null;
   };
+  /**
+   * Both label and href required to show. Empty falls back to code defaults when a default page exists for this slug.
+   */
   secondaryCta?: {
     label?: string | null;
     href?: string | null;
   };
   whoItsForHeadline?: string | null;
+  /**
+   * Leave empty to fall back to code defaults for this practice slug (demo content). Populate rows here to override. Empty CTAs fall back the same way when both label and href are blank.
+   */
   whoItsFor?:
     | {
         text: string;
@@ -799,6 +808,9 @@ export interface PracticeSolution {
       }[]
     | null;
   benefitsHeadline?: string | null;
+  /**
+   * Leave empty to fall back to code defaults for this practice slug (demo content). Populate rows here to override. Empty CTAs fall back the same way when both label and href are blank.
+   */
   benefits?:
     | {
         title: string;
@@ -807,6 +819,9 @@ export interface PracticeSolution {
       }[]
     | null;
   kitsHeadline?: string | null;
+  /**
+   * Leave empty to fall back to code defaults for this practice slug (demo content). Populate rows here to override. Empty CTAs fall back the same way when both label and href are blank.
+   */
   kits?:
     | {
         title: string;
@@ -827,6 +842,9 @@ export interface PracticeSolution {
     | null;
   featuredProducts?: (string | Product)[] | null;
   faqsHeadline?: string | null;
+  /**
+   * Leave empty to fall back to code defaults for this practice slug (demo content). Populate rows here to override. Empty CTAs fall back the same way when both label and href are blank.
+   */
   faqs?:
     | {
         question: string;
@@ -835,6 +853,9 @@ export interface PracticeSolution {
       }[]
     | null;
   testimonialsHeadline?: string | null;
+  /**
+   * Leave empty to fall back to code defaults for this practice slug (demo content). Populate rows here to override. Empty CTAs fall back the same way when both label and href are blank.
+   */
   testimonials?:
     | {
         quote: string;
@@ -974,6 +995,9 @@ export interface Form {
       )[]
     | null;
   submitButtonLabel?: string | null;
+  /**
+   * Choose whether to display an on-page message or redirect to a different page after they submit the form.
+   */
   confirmationType?: ('message' | 'redirect') | null;
   confirmationMessage?: {
     root: {
@@ -993,6 +1017,9 @@ export interface Form {
   redirect?: {
     url: string;
   };
+  /**
+   * Send custom emails when the form submits. Use comma separated lists to send the same email to multiple recipients. To reference a value from this form, wrap that field's name with double curly brackets, i.e. {{firstName}}. You can use a wildcard {{*}} to output all data and {{*:table}} to format it as an HTML table in the email.
+   */
   emails?:
     | {
         emailTo?: string | null;
@@ -1001,6 +1028,9 @@ export interface Form {
         replyTo?: string | null;
         emailFrom?: string | null;
         subject: string;
+        /**
+         * Enter the message that should be sent in this email.
+         */
         message?: {
           root: {
             type: string;
