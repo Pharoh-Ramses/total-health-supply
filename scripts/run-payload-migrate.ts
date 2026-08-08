@@ -55,7 +55,7 @@ async function clearDevPushMarkers(payload: Awaited<ReturnType<typeof getPayload
   }
 }
 
-async function main() {
+async function main(): Promise<void> {
   if (!process.env.DATABASE_URL?.trim()) {
     console.warn(
       "[migrate] DATABASE_URL is not set — skipping migrations (ok for builds without a DB).",
@@ -82,13 +82,25 @@ async function main() {
     await payload.db.migrate({ migrations });
     console.log("[migrate] Done.");
   } finally {
-    if (typeof payload.db?.destroy === "function") {
-      await payload.db.destroy();
+    // Close pool + any adapters so CI/Vercel can leave this process.
+    // Payload/pg may still leave handles open — callers force-exit below.
+    try {
+      if (typeof payload.db?.destroy === "function") {
+        await payload.db.destroy();
+      }
+    } catch (error) {
+      console.warn("[migrate] destroy() warning:", error);
     }
   }
 }
 
-main().catch((error) => {
-  console.error("[migrate] Failed:", error);
-  process.exit(1);
-});
+main()
+  .then(() => {
+    // Force exit: open Postgres pool handles / Payload init keep the event
+    // loop alive and hang `npm run build` after "[migrate] Done."
+    process.exit(0);
+  })
+  .catch((error) => {
+    console.error("[migrate] Failed:", error);
+    process.exit(1);
+  });
