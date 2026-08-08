@@ -9,9 +9,18 @@ export const FOOTER_TAGLINE =
 
 export const FOOTER_OFFICE_HOURS = "Monday – Friday, 8:00am – 5:00pm";
 
+const footerCity = "Irvine";
+const footerRegion = "CA";
+const footerPostalCode = "92612";
+
 export const FOOTER_ADDRESS = {
   line1: "19722 MacArthur Blvd Suite 110",
-  cityStateZip: "Irvine, CA 92612",
+  city: footerCity,
+  region: footerRegion,
+  postalCode: footerPostalCode,
+  country: "US",
+  /** Display line for UI (derived from structured fields). */
+  cityStateZip: `${footerCity}, ${footerRegion} ${footerPostalCode}`,
 };
 
 export const footerSolutionLinks: FooterLink[] = [

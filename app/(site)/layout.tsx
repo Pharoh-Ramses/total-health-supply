@@ -7,6 +7,18 @@ import { SiteHeader } from "@/components/site-header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { getCart, getCartItemCount } from "@/lib/cart/store";
 import { getPrimaryNav } from "@/lib/nav-data";
+import {
+  organizationJsonLd,
+  serializeJsonLd,
+} from "@/lib/seo/json-ld";
+import {
+  SITE_DEFAULT_DESCRIPTION,
+  SITE_DEFAULT_TITLE,
+  SITE_NAME,
+  defaultOpenGraph,
+  defaultTwitter,
+} from "@/lib/seo/metadata";
+import { getSiteUrl } from "@/lib/seo/site";
 
 import "../globals.css";
 
@@ -23,12 +35,14 @@ const literata = Literata({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(getSiteUrl()),
   title: {
-    default: "Total Health Supply — Medical Supplies",
-    template: "%s · Total Health Supply",
+    default: SITE_DEFAULT_TITLE,
+    template: `%s · ${SITE_NAME}`,
   },
-  description:
-    "Search and order medical supplies for clinics and care facilities. Fast SKU lookup across 68,000+ products.",
+  description: SITE_DEFAULT_DESCRIPTION,
+  openGraph: defaultOpenGraph(),
+  twitter: defaultTwitter(),
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
     apple: [{ url: "/apple-icon.svg", type: "image/svg+xml" }],
@@ -42,6 +56,7 @@ export default async function SiteLayout({
 }>) {
   const [navItems, cart] = await Promise.all([getPrimaryNav(), getCart()]);
   const cartItemCount = getCartItemCount(cart);
+  const orgJsonLd = organizationJsonLd();
 
   return (
     <html
@@ -50,6 +65,12 @@ export default async function SiteLayout({
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: serializeJsonLd(orgJsonLd),
+          }}
+        />
         <ThemeProvider>
           <ClerkProvider>
             <SiteHeader items={navItems} cartItemCount={cartItemCount} />
