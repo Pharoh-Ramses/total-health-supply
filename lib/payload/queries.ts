@@ -1,5 +1,10 @@
 import type { Where } from "payload";
 
+import {
+  getCategorySeoContent,
+  truncateForMetaDescription,
+} from "@/lib/seo/category-content";
+
 import { cachePayloadQuery } from "./cache";
 import { getPayloadClient } from "./client";
 import {
@@ -381,6 +386,7 @@ export const getCategoryBySlug = cachePayloadQuery(
   async (slug: string): Promise<{
     _id: string;
     description: string | null;
+    metaDescription: string | null;
     slug: string;
     title: string;
   } | null> => {
@@ -405,11 +411,26 @@ export const getCategoryBySlug = cachePayloadQuery(
       return null;
     }
 
+    const cmsDescription =
+      typeof doc.description === "string" && doc.description.trim()
+        ? doc.description.trim()
+        : null;
+    const seo = getCategorySeoContent(doc.slug);
+
+    // Body: CMS wins when set; else curated intro.
+    // Meta: when CMS owns the body, derive meta from CMS (no separate meta field yet)
+    // so SERP snippet and on-page copy stay aligned; otherwise use curated meta.
+    const description = cmsDescription ?? seo?.intro ?? null;
+    const metaDescription = cmsDescription
+      ? truncateForMetaDescription(cmsDescription)
+      : (seo?.metaDescription ?? null);
+
     return {
       _id: id,
       title: doc.title,
       slug: doc.slug,
-      description: typeof doc.description === "string" ? doc.description : null,
+      description,
+      metaDescription,
     };
   },
   ["category-by-slug"],
