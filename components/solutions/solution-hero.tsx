@@ -1,11 +1,43 @@
 import Image from "next/image";
+import Link from "next/link";
 
-import type { PracticeSolutionPage } from "@/lib/payload/practice-solution-types";
+import type {
+  PracticeSolutionPage,
+  SolutionCta,
+} from "@/lib/payload/practice-solution-types";
 
 type SolutionHeroProps = Pick<
   PracticeSolutionPage,
-  "eyebrow" | "headline" | "description" | "heroImageUrl" | "heroImageAlt"
+  | "eyebrow"
+  | "headline"
+  | "description"
+  | "heroImageUrl"
+  | "heroImageAlt"
+  | "primaryCta"
+  | "secondaryCta"
 >;
+
+const focusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg";
+
+function CtaLink({
+  cta,
+  variant,
+}: {
+  cta: SolutionCta;
+  variant: "primary" | "secondary";
+}) {
+  const className =
+    variant === "primary"
+      ? `inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 font-display text-sm font-medium text-bg transition-colors hover:bg-primary-hover ${focusRing}`
+      : `inline-flex h-11 items-center justify-center rounded-md border border-border bg-surface px-5 font-display text-sm font-medium text-ink transition-colors hover:bg-surface-raised ${focusRing}`;
+
+  return (
+    <Link href={cta.href} className={className}>
+      {cta.label}
+    </Link>
+  );
+}
 
 export function SolutionHero({
   eyebrow,
@@ -13,7 +45,11 @@ export function SolutionHero({
   description,
   heroImageUrl,
   heroImageAlt,
+  primaryCta,
+  secondaryCta,
 }: SolutionHeroProps) {
+  const hasCtas = Boolean(primaryCta || secondaryCta);
+
   return (
     <section className="border-b border-border bg-surface/50">
       <div className="mx-auto grid w-full max-w-7xl gap-10 px-6 py-14 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:py-20">
@@ -30,6 +66,14 @@ export function SolutionHero({
             <p className="mt-5 max-w-2xl text-pretty text-lg text-ink-secondary">
               {description}
             </p>
+          )}
+          {hasCtas && (
+            <div className="mt-7 flex flex-wrap gap-3">
+              {primaryCta && <CtaLink cta={primaryCta} variant="primary" />}
+              {secondaryCta && (
+                <CtaLink cta={secondaryCta} variant="secondary" />
+              )}
+            </div>
           )}
         </div>
 

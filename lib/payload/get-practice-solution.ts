@@ -2,6 +2,7 @@ import { cachePayloadQuery } from "@/lib/payload/cache";
 import {
   getDefaultPracticeSolution,
   defaultPracticeSolutionSlugs,
+  PRACTICE_SOLUTION_HEADLINES,
 } from "@/lib/payload/practice-solution-defaults";
 import type { PracticeSolutionPage } from "@/lib/payload/practice-solution-types";
 import type { SolutionProductListItem } from "@/lib/payload/types";
@@ -23,8 +24,14 @@ type PracticeSolutionQueryResult = {
   description?: string | null;
   heroImageUrl?: string | null;
   heroImageAlt?: string | null;
+  primaryCta?: PracticeSolutionPage["primaryCta"];
+  secondaryCta?: PracticeSolutionPage["secondaryCta"];
+  whoItsForHeadline?: string | null;
+  whoItsFor?: PracticeSolutionPage["whoItsFor"] | null;
   benefitsHeadline?: string | null;
   benefits?: PracticeSolutionPage["benefits"] | null;
+  kitsHeadline?: string | null;
+  kits?: PracticeSolutionPage["kits"] | null;
   productsHeadline?: string | null;
   productCollections?: Array<{
     _key: string;
@@ -34,6 +41,8 @@ type PracticeSolutionQueryResult = {
     products: SolutionProductListItem[];
   }> | null;
   featuredProducts?: SolutionProductListItem[] | null;
+  faqsHeadline?: string | null;
+  faqs?: PracticeSolutionPage["faqs"] | null;
   testimonialsHeadline?: string | null;
   testimonials?: PracticeSolutionPage["testimonials"] | null;
   seoTitle?: string | null;
@@ -57,6 +66,24 @@ function dedupeProducts(
   });
 }
 
+function mapCta(value: unknown): PracticeSolutionPage["primaryCta"] {
+  if (!isRecord(value)) return null;
+  const label = asString(value.label);
+  const href = asString(value.href);
+  if (!label || !href) return null;
+  return { label, href };
+}
+
+function mapWhoItsFor(value: unknown): PracticeSolutionPage["whoItsFor"] {
+  if (!Array.isArray(value)) return [];
+
+  return value.filter(isRecord).flatMap((item) => {
+    const text = asString(item.text);
+    if (!text) return [];
+    return [{ id: asString(item.id), text }];
+  });
+}
+
 function mapBenefits(value: unknown): PracticeSolutionPage["benefits"] {
   if (!Array.isArray(value)) return [];
 
@@ -65,6 +92,35 @@ function mapBenefits(value: unknown): PracticeSolutionPage["benefits"] {
     const description = asString(benefit.description);
     if (!title || !description) return [];
     return [{ title, description }];
+  });
+}
+
+function mapKits(value: unknown): PracticeSolutionPage["kits"] {
+  if (!Array.isArray(value)) return [];
+
+  return value.filter(isRecord).flatMap((kit) => {
+    const title = asString(kit.title);
+    if (!title) return [];
+
+    return [
+      {
+        id: asString(kit.id),
+        title,
+        description: asString(kit.description) ?? "",
+        products: mapProductRelationships(kit.products),
+      },
+    ];
+  });
+}
+
+function mapFaqs(value: unknown): PracticeSolutionPage["faqs"] {
+  if (!Array.isArray(value)) return [];
+
+  return value.filter(isRecord).flatMap((faq) => {
+    const question = asString(faq.question);
+    const answer = asString(faq.answer);
+    if (!question || !answer) return [];
+    return [{ id: asString(faq.id), question, answer }];
   });
 }
 
@@ -139,11 +195,19 @@ function mapPracticeSolutionDoc(doc: unknown): PracticeSolutionQueryResult | nul
     description: asString(doc.description),
     heroImageUrl: getMediaUrl(doc.heroImage),
     heroImageAlt: getMediaAlt(doc.heroImage) ?? title,
+    primaryCta: mapCta(doc.primaryCta),
+    secondaryCta: mapCta(doc.secondaryCta),
+    whoItsForHeadline: asString(doc.whoItsForHeadline),
+    whoItsFor: mapWhoItsFor(doc.whoItsFor),
     benefitsHeadline: asString(doc.benefitsHeadline),
     benefits: mapBenefits(doc.benefits),
+    kitsHeadline: asString(doc.kitsHeadline),
+    kits: mapKits(doc.kits),
     productsHeadline: asString(doc.productsHeadline),
     productCollections: mapProductCollections(doc.productCollections),
     featuredProducts: mapProductRelationships(doc.featuredProducts),
+    faqsHeadline: asString(doc.faqsHeadline),
+    faqs: mapFaqs(doc.faqs),
     testimonialsHeadline: asString(doc.testimonialsHeadline),
     testimonials: mapTestimonials(doc.testimonials),
     seoTitle: asString(seo.metaTitle),
@@ -196,18 +260,64 @@ function mergeSolution(
     description: cms.description ?? fallback.description,
     heroImageUrl: cms.heroImageUrl ?? fallback.heroImageUrl,
     heroImageAlt: cms.heroImageAlt ?? fallback.heroImageAlt,
+    primaryCta: cms.primaryCta ?? fallback.primaryCta,
+    secondaryCta: cms.secondaryCta ?? fallback.secondaryCta,
+    whoItsForHeadline: cms.whoItsForHeadline ?? fallback.whoItsForHeadline,
+    whoItsFor: cms.whoItsFor?.length ? cms.whoItsFor : fallback.whoItsFor,
     benefitsHeadline: cms.benefitsHeadline ?? fallback.benefitsHeadline,
     benefits: cms.benefits?.length ? cms.benefits : fallback.benefits,
+    kitsHeadline: cms.kitsHeadline ?? fallback.kitsHeadline,
+    kits: cms.kits?.length ? cms.kits : fallback.kits,
     productsHeadline: cms.productsHeadline ?? fallback.productsHeadline,
     productCollections:
       cms.productCollections?.length
         ? cms.productCollections
         : fallback.productCollections,
     products,
+    faqsHeadline: cms.faqsHeadline ?? fallback.faqsHeadline,
+    faqs: cms.faqs?.length ? cms.faqs : fallback.faqs,
     testimonialsHeadline:
       cms.testimonialsHeadline ?? fallback.testimonialsHeadline,
     testimonials:
       cms.testimonials?.length ? cms.testimonials : fallback.testimonials,
+  };
+}
+
+function emptyCmsPage(
+  cms: PracticeSolutionQueryResult,
+): PracticeSolutionPage & {
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+} {
+  return {
+    title: cms.title,
+    slug: cms.slug,
+    eyebrow: cms.eyebrow ?? "",
+    headline: cms.headline,
+    description: cms.description ?? "",
+    heroImageUrl: cms.heroImageUrl ?? null,
+    heroImageAlt: cms.heroImageAlt ?? null,
+    primaryCta: cms.primaryCta ?? null,
+    secondaryCta: cms.secondaryCta ?? null,
+    whoItsForHeadline:
+      cms.whoItsForHeadline ?? PRACTICE_SOLUTION_HEADLINES.whoItsFor,
+    whoItsFor: cms.whoItsFor ?? [],
+    benefitsHeadline:
+      cms.benefitsHeadline ?? PRACTICE_SOLUTION_HEADLINES.benefits,
+    benefits: cms.benefits ?? [],
+    kitsHeadline: cms.kitsHeadline ?? PRACTICE_SOLUTION_HEADLINES.kits,
+    kits: cms.kits ?? [],
+    productsHeadline:
+      cms.productsHeadline ?? PRACTICE_SOLUTION_HEADLINES.products,
+    productCollections: cms.productCollections ?? [],
+    products: dedupeProducts(cms.featuredProducts ?? []),
+    faqsHeadline: cms.faqsHeadline ?? PRACTICE_SOLUTION_HEADLINES.faqs,
+    faqs: cms.faqs ?? [],
+    testimonialsHeadline:
+      cms.testimonialsHeadline ?? PRACTICE_SOLUTION_HEADLINES.testimonials,
+    testimonials: cms.testimonials ?? [],
+    seoTitle: cms.seoTitle,
+    seoDescription: cms.seoDescription,
   };
 }
 
@@ -238,25 +348,7 @@ export async function getPracticeSolution(
       seoDescription: cms.seoDescription,
     };
   } else if (cms) {
-    page = {
-      title: cms.title,
-      slug: cms.slug,
-      eyebrow: cms.eyebrow ?? "",
-      headline: cms.headline,
-      description: cms.description ?? "",
-      heroImageUrl: cms.heroImageUrl ?? null,
-      heroImageAlt: cms.heroImageAlt ?? null,
-      benefitsHeadline: cms.benefitsHeadline ?? "Key benefits",
-      benefits: cms.benefits ?? [],
-      productsHeadline: cms.productsHeadline ?? "Our products",
-      productCollections: cms.productCollections ?? [],
-      products: dedupeProducts(cms.featuredProducts ?? []),
-      testimonialsHeadline:
-        cms.testimonialsHeadline ?? "What our healthcare partners say",
-      testimonials: cms.testimonials ?? [],
-      seoTitle: cms.seoTitle,
-      seoDescription: cms.seoDescription,
-    };
+    page = emptyCmsPage(cms);
   } else {
     page = fallback!;
   }

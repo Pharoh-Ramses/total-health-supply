@@ -1,5 +1,15 @@
 import type { PracticeSolutionPage } from "./practice-solution-types";
 
+/** Shared section headline defaults — keep in sync with collection defaultValue. */
+export const PRACTICE_SOLUTION_HEADLINES = {
+  whoItsFor: "Who it's for",
+  benefits: "Key benefits",
+  kits: "Workflow kits",
+  products: "Our products",
+  faqs: "Frequently asked questions",
+  testimonials: "What our healthcare partners say",
+} as const;
+
 const sharedTestimonials = [
   {
     quote:
@@ -17,6 +27,17 @@ const sharedTestimonials = [
   },
 ];
 
+const emptyPageExtras = {
+  primaryCta: null as PracticeSolutionPage["primaryCta"],
+  secondaryCta: null as PracticeSolutionPage["secondaryCta"],
+  whoItsForHeadline: PRACTICE_SOLUTION_HEADLINES.whoItsFor,
+  whoItsFor: [] as PracticeSolutionPage["whoItsFor"],
+  kitsHeadline: PRACTICE_SOLUTION_HEADLINES.kits,
+  kits: [] as PracticeSolutionPage["kits"],
+  faqsHeadline: PRACTICE_SOLUTION_HEADLINES.faqs,
+  faqs: [] as PracticeSolutionPage["faqs"],
+};
+
 export const defaultPracticeSolutions: PracticeSolutionPage[] = [
   {
     title: "MedSPA Solutions",
@@ -27,7 +48,21 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       "From essential daily consumables to high-end clinical tools, we provide everything your aesthetic practice needs to deliver exceptional patient experiences while maximizing profit margins.",
     heroImageUrl: null,
     heroImageAlt: null,
-    benefitsHeadline: "Key benefits",
+    primaryCta: {
+      label: "Browse catalog",
+      href: "/products",
+    },
+    secondaryCta: {
+      label: "Talk to our team",
+      href: "/contact",
+    },
+    whoItsForHeadline: PRACTICE_SOLUTION_HEADLINES.whoItsFor,
+    whoItsFor: [
+      { text: "Medical spas and aesthetic clinics" },
+      { text: "IV therapy and wellness suites" },
+      { text: "Injectables-focused practices stocking procedure rooms daily" },
+    ],
+    benefitsHeadline: PRACTICE_SOLUTION_HEADLINES.benefits,
     benefits: [
       {
         title: "Premium aesthetic supplies",
@@ -45,7 +80,16 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
           "Transparent B2B wholesale pricing to help you manage overhead and increase profitability on every treatment.",
       },
     ],
-    productsHeadline: "Our products",
+    kitsHeadline: PRACTICE_SOLUTION_HEADLINES.kits,
+    kits: [
+      {
+        title: "IV drip room starter kit",
+        description:
+          "Core disposables and prep supplies for a high-volume IV suite — needles, catheters, fluids path, and sharps control.",
+        products: [],
+      },
+    ],
+    productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
     productCollections: [
       { _key: "needles", title: "Needles, Syringes & IV Catheters", categoryId: null, categorySlug: null, products: [] },
       { _key: "iv-solutions", title: "IV Solutions & Injectables", categoryId: null, categorySlug: null, products: [] },
@@ -53,7 +97,25 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       { _key: "sharps", title: "Sharps Disposal Containers", categoryId: null, categorySlug: null, products: [] },
     ],
     products: [],
-    testimonialsHeadline: "What our healthcare partners say",
+    faqsHeadline: PRACTICE_SOLUTION_HEADLINES.faqs,
+    faqs: [
+      {
+        question: "Do you offer wholesale pricing for medspas?",
+        answer:
+          "Yes. Account holders receive transparent B2B wholesale pricing on the catalog. Contact us to set up or confirm your practice account.",
+      },
+      {
+        question: "Can you help us stock for high-volume IV days?",
+        answer:
+          "We support volume reorders on fast-moving IV and injectables consumables so procedure schedules stay on track.",
+      },
+      {
+        question: "How do I find SKUs we already use?",
+        answer:
+          "Use site search by product name or SKU, or start from this solution page and filter by collection.",
+      },
+    ],
+    testimonialsHeadline: PRACTICE_SOLUTION_HEADLINES.testimonials,
     testimonials: sharedTestimonials,
   },
   {
@@ -65,7 +127,8 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       "Specialized supplies for obstetrics, gynecology, and women's health clinics — from exam room essentials to procedure-specific inventory your team relies on every day.",
     heroImageUrl: null,
     heroImageAlt: null,
-    benefitsHeadline: "Key benefits",
+    ...emptyPageExtras,
+    benefitsHeadline: PRACTICE_SOLUTION_HEADLINES.benefits,
     benefits: [
       {
         title: "Specialized women's health supplies",
@@ -83,10 +146,10 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
           "Keep critical SKUs available without overstocking — we help you order what you actually use.",
       },
     ],
-    productsHeadline: "Our products",
+    productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
     productCollections: [],
     products: [],
-    testimonialsHeadline: "What our healthcare partners say",
+    testimonialsHeadline: PRACTICE_SOLUTION_HEADLINES.testimonials,
     testimonials: sharedTestimonials,
   },
   {
@@ -98,7 +161,8 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       "Support your SUD clinic or treatment center with dependable medical supplies, transparent pricing, and account support that understands regulated care environments.",
     heroImageUrl: null,
     heroImageAlt: null,
-    benefitsHeadline: "Key benefits",
+    ...emptyPageExtras,
+    benefitsHeadline: PRACTICE_SOLUTION_HEADLINES.benefits,
     benefits: [
       {
         title: "Program-ready supply bundles",
@@ -116,10 +180,10 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
           "A single point of contact who knows your formulary and reorder patterns.",
       },
     ],
-    productsHeadline: "Our products",
+    productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
     productCollections: [],
     products: [],
-    testimonialsHeadline: "What our healthcare partners say",
+    testimonialsHeadline: PRACTICE_SOLUTION_HEADLINES.testimonials,
     testimonials: sharedTestimonials,
   },
   {
@@ -131,7 +195,8 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       "Equip your assisted living facility with the everyday medical and care supplies needed to keep residents safe, comfortable, and well supported.",
     heroImageUrl: null,
     heroImageAlt: null,
-    benefitsHeadline: "Key benefits",
+    ...emptyPageExtras,
+    benefitsHeadline: PRACTICE_SOLUTION_HEADLINES.benefits,
     benefits: [
       {
         title: "Resident-care essentials",
@@ -149,10 +214,10 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
           "Wholesale rates that help facilities manage per-resident supply costs.",
       },
     ],
-    productsHeadline: "Our products",
+    productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
     productCollections: [],
     products: [],
-    testimonialsHeadline: "What our healthcare partners say",
+    testimonialsHeadline: PRACTICE_SOLUTION_HEADLINES.testimonials,
     testimonials: sharedTestimonials,
   },
   {
@@ -164,7 +229,8 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       "High-touch care deserves high-quality supplies. We support concierge and membership-based practices with curated products and responsive fulfillment.",
     heroImageUrl: null,
     heroImageAlt: null,
-    benefitsHeadline: "Key benefits",
+    ...emptyPageExtras,
+    benefitsHeadline: PRACTICE_SOLUTION_HEADLINES.benefits,
     benefits: [
       {
         title: "Curated product selection",
@@ -182,10 +248,10 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
           "Fast answers and fast shipping when your practice runs on white-glove service.",
       },
     ],
-    productsHeadline: "Our products",
+    productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
     productCollections: [],
     products: [],
-    testimonialsHeadline: "What our healthcare partners say",
+    testimonialsHeadline: PRACTICE_SOLUTION_HEADLINES.testimonials,
     testimonials: sharedTestimonials,
   },
   {
@@ -197,7 +263,8 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
       "Support draw sites, processing labs, and point-of-care testing with reliable consumables, collection supplies, and the SKUs your lab team orders repeatedly.",
     heroImageUrl: null,
     heroImageAlt: null,
-    benefitsHeadline: "Key benefits",
+    ...emptyPageExtras,
+    benefitsHeadline: PRACTICE_SOLUTION_HEADLINES.benefits,
     benefits: [
       {
         title: "Lab workflow coverage",
@@ -215,10 +282,10 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
           "Consistent stock on high-velocity items to prevent downtime in specimen processing.",
       },
     ],
-    productsHeadline: "Our products",
+    productsHeadline: PRACTICE_SOLUTION_HEADLINES.products,
     productCollections: [],
     products: [],
-    testimonialsHeadline: "What our healthcare partners say",
+    testimonialsHeadline: PRACTICE_SOLUTION_HEADLINES.testimonials,
     testimonials: sharedTestimonials,
   },
 ];

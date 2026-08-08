@@ -145,14 +145,27 @@ async function seedPracticeSolutions(payload: Payload) {
       eyebrow: page.eyebrow,
       headline: page.headline,
       description: page.description,
+      // Explicit empty group clears prior CTA values on re-seed (null/undefined would leave DB values).
+      primaryCta: page.primaryCta ?? { label: null, href: null },
+      secondaryCta: page.secondaryCta ?? { label: null, href: null },
+      whoItsForHeadline: page.whoItsForHeadline,
+      whoItsFor: page.whoItsFor,
       benefitsHeadline: page.benefitsHeadline,
       benefits: page.benefits,
+      kitsHeadline: page.kitsHeadline,
+      kits: page.kits.map((kit) => ({
+        title: kit.title,
+        description: kit.description,
+        products: [],
+      })),
       productsHeadline: page.productsHeadline,
       productCollections: page.productCollections.map((collection) => ({
         key: collection._key,
         title: collection.title,
       })),
       featuredProducts: [],
+      faqsHeadline: page.faqsHeadline,
+      faqs: page.faqs,
       testimonialsHeadline: page.testimonialsHeadline,
       testimonials: page.testimonials,
       seo: {
