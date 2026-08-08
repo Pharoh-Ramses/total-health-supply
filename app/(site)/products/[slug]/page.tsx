@@ -90,21 +90,23 @@ export default async function ProductPage({ params }: PageProps) {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-6 py-10">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: serializeJsonLd(
-            productJsonLd({
-              name: product.title,
-              description,
-              sku: product.sku,
-              path: productPath,
-              image: product.imageUrl,
-              brand: product.brand?.title ?? null,
-            }),
-          ),
-        }}
-      />
+      {product.stockStatus !== "outofstock" && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: serializeJsonLd(
+              productJsonLd({
+                name: product.title,
+                description,
+                sku: product.sku,
+                path: productPath,
+                image: product.imageUrl,
+                brand: product.brand?.title ?? null,
+              }),
+            ),
+          }}
+        />
+      )}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

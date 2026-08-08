@@ -29,8 +29,10 @@ function categoryDescription(
   return `Browse ${title} medical supplies for clinics and care facilities. Clear pricing and stock status from Total Health Supply.`;
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { slug } = await params;
+  const { page: pageParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam ?? 1) || 1);
   const category = await getCategoryBySlug(slug);
 
   if (!category) {
@@ -45,6 +47,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title: category.title,
     description: categoryDescription(category.title, category.description),
     path: `/categories/${category.slug}`,
+    noIndex: page !== 1,
   });
 }
 
