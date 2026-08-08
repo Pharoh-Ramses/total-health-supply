@@ -4,24 +4,62 @@ import { notFound } from "next/navigation";
 
 import { ProductDetailExperience } from "@/components/product-detail-experience";
 import { getProductBySlug } from "@/lib/payload/queries";
-import { stripHtml } from "@/lib/utils";
+import {
+  breadcrumbJsonLd,
+  productJsonLd,
+  serializeJsonLd,
+} from "@/lib/seo/json-ld";
+import { buildPageMetadata } from "@/lib/seo/metadata";
+import { stripHtml, truncate } from "@/lib/utils";
 
 export const revalidate = 3600;
+
+const META_DESCRIPTION_MAX = 160;
 
 type PageProps = {
   params: Promise<{ slug: string }>;
 };
 
+/** Full plain-text description for Product JSON-LD (not length-capped). */
+function productPlainDescription(
+  shortDescriptionHtml: string | null,
+  descriptionHtml: string | null,
+  title: string,
+): string {
+  const short = stripHtml(shortDescriptionHtml);
+  if (short) return short;
+
+  const long = stripHtml(descriptionHtml);
+  if (long) return long;
+
+  return `${title} — medical supplies from Total Health Supply. Clear pricing and stock status for clinics and care facilities.`;
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
 
-  if (!product) return { title: "Product not found" };
+  if (!product) {
+    return buildPageMetadata({
+      title: "Product not found",
+      path: `/products/${slug}`,
+      noIndex: true,
+    });
+  }
 
-  return {
+  const plain = productPlainDescription(
+    product.shortDescriptionHtml,
+    product.descriptionHtml,
+    product.title,
+  );
+
+  return buildPageMetadata({
     title: product.title,
-    description: stripHtml(product.shortDescriptionHtml) || undefined,
-  };
+    description: truncate(plain, META_DESCRIPTION_MAX),
+    path: `/products/${product.slug}`,
+    image: product.imageUrl,
+    noIndex: product.stockStatus === "outofstock",
+  });
 }
 
 export default async function ProductPage({ params }: PageProps) {
@@ -30,8 +68,52 @@ export default async function ProductPage({ params }: PageProps) {
 
   if (!product) notFound();
 
+  const description = productPlainDescription(
+    product.shortDescriptionHtml,
+    product.descriptionHtml,
+    product.title,
+  );
+  const productPath = `/products/${product.slug}`;
+
+  const breadcrumbItems = [
+    { name: "Catalog", path: "/products" },
+    ...(product.categories[0]
+      ? [
+          {
+            name: product.categories[0].title,
+            path: `/categories/${product.categories[0].slug}`,
+          },
+        ]
+      : []),
+    { name: product.title, path: productPath },
+  ];
+
   return (
     <div className="mx-auto w-full max-w-7xl px-6 py-10">
+      {product.stockStatus !== "outofstock" && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: serializeJsonLd(
+              productJsonLd({
+                name: product.title,
+                description,
+                sku: product.sku,
+                path: productPath,
+                image: product.imageUrl,
+                brand: product.brand?.title ?? null,
+              }),
+            ),
+          }}
+        />
+      )}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(breadcrumbJsonLd(breadcrumbItems)),
+        }}
+      />
+
       <nav className="mb-6 font-display text-sm text-muted">
         <Link href="/products" className="hover:text-primary">
           Catalog

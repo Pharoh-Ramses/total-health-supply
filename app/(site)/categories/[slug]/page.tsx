@@ -6,22 +6,49 @@ import {
   getCategoryBySlug,
   getProductsByCategoryPage,
 } from "@/lib/payload/queries";
+import { buildPageMetadata } from "@/lib/seo/metadata";
+import { truncate } from "@/lib/utils";
 
 export const revalidate = 3600;
 
 const PAGE_SIZE = 48;
+const META_DESCRIPTION_MAX = 160;
 
 type PageProps = {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ page?: string }>;
 };
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+function categoryDescription(
+  title: string,
+  description: string | null,
+): string {
+  if (description?.trim()) {
+    return truncate(description.trim(), META_DESCRIPTION_MAX);
+  }
+  return `Browse ${title} medical supplies for clinics and care facilities. Clear pricing and stock status from Total Health Supply.`;
+}
+
+export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { slug } = await params;
+  const { page: pageParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam ?? 1) || 1);
   const category = await getCategoryBySlug(slug);
-  return {
-    title: category?.title ?? "Category",
-  };
+
+  if (!category) {
+    return buildPageMetadata({
+      title: "Category not found",
+      path: `/categories/${slug}`,
+      noIndex: true,
+    });
+  }
+
+  return buildPageMetadata({
+    title: category.title,
+    description: categoryDescription(category.title, category.description),
+    path: `/categories/${category.slug}`,
+    noIndex: page !== 1,
+  });
 }
 
 export default async function CategoryPage({ params, searchParams }: PageProps) {

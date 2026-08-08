@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-export const metadata: Metadata = {
+import { buildPageMetadata } from "@/lib/seo/metadata";
+
+export const metadata: Metadata = buildPageMetadata({
   title: "Payment received",
-};
+  description: "Your Total Health Supply payment was received.",
+  path: "/checkout/success",
+  noIndex: true,
+});
 
 type CheckoutSuccessPageProps = {
   searchParams: Promise<{

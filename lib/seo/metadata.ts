@@ -48,6 +48,17 @@ export function defaultTwitter(
  * Shared page metadata builder for route-level generateMetadata / exports.
  * Per-product rich fields are wired in a later PR; this covers title/description/OG basics.
  */
+function socialTitle(resolvedTitle: string): string {
+  if (
+    resolvedTitle === SITE_DEFAULT_TITLE ||
+    resolvedTitle.endsWith(SITE_NAME) ||
+    resolvedTitle.includes(` · ${SITE_NAME}`)
+  ) {
+    return resolvedTitle;
+  }
+  return `${resolvedTitle} · ${SITE_NAME}`;
+}
+
 export function buildPageMetadata({
   title,
   description,
@@ -58,26 +69,39 @@ export function buildPageMetadata({
   const resolvedTitle = title?.trim() || SITE_DEFAULT_TITLE;
   const resolvedDescription =
     description?.trim() || SITE_DEFAULT_DESCRIPTION;
+  const resolvedSocialTitle = socialTitle(resolvedTitle);
   const canonicalPath = path
     ? path.startsWith("/")
       ? path
       : `/${path}`
     : undefined;
-  const pageUrl = canonicalPath ? absoluteUrl(canonicalPath) : getSiteUrl();
+  const pageUrl = canonicalPath ? absoluteUrl(canonicalPath) : undefined;
   const ogImage = image?.trim() || undefined;
+
+  const openGraph = defaultOpenGraph({
+    title: resolvedSocialTitle,
+    description: resolvedDescription,
+    ...(pageUrl
+      ? { url: pageUrl }
+      : noIndex
+        ? {}
+        : { url: getSiteUrl() }),
+    ...(ogImage ? { images: [{ url: ogImage }] } : {}),
+  });
+
+  // noIndex without path: do not advertise a page URL (avoids layout canonical
+  // inheritance issues on private child routes like /account/*).
+  if (!pageUrl && noIndex) {
+    delete openGraph.url;
+  }
 
   return {
     title: resolvedTitle,
     description: resolvedDescription,
     alternates: canonicalPath ? { canonical: canonicalPath } : undefined,
-    openGraph: defaultOpenGraph({
-      title: resolvedTitle,
-      description: resolvedDescription,
-      url: pageUrl,
-      ...(ogImage ? { images: [{ url: ogImage }] } : {}),
-    }),
+    openGraph,
     twitter: defaultTwitter({
-      title: resolvedTitle,
+      title: resolvedSocialTitle,
       description: resolvedDescription,
       ...(ogImage ? { images: [ogImage] } : {}),
     }),

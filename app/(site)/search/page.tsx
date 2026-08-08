@@ -5,13 +5,16 @@ import { ProductCard } from "@/components/product-card";
 import { ProductSearch } from "@/components/product-search";
 import { searchProducts } from "@/lib/payload/queries";
 import type { SearchResult } from "@/lib/payload/types";
+import { buildPageMetadata } from "@/lib/seo/metadata";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Search",
   description: "Search medical supplies by product name or SKU.",
-};
+  path: "/search",
+  noIndex: true,
+});
 
 type PageProps = {
   searchParams: Promise<{ q?: string }>;
