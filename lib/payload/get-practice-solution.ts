@@ -344,8 +344,8 @@ export async function getPracticeSolution(
   if (cms && fallback) {
     page = {
       ...mergeSolution(cms, fallback),
-      seoTitle: cms.seoTitle,
-      seoDescription: cms.seoDescription,
+      seoTitle: cms.seoTitle ?? fallback.seoTitle,
+      seoDescription: cms.seoDescription ?? fallback.seoDescription,
     };
   } else if (cms) {
     page = emptyCmsPage(cms);

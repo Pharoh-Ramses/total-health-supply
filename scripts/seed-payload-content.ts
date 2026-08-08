@@ -159,6 +159,7 @@ async function seedPracticeSolutions(payload: Payload) {
         products: [],
       })),
       productsHeadline: page.productsHeadline,
+      // Follow-up: resolve collection.category by categorySlug and kit products by SKU when helpers exist.
       productCollections: page.productCollections.map((collection) => ({
         key: collection._key,
         title: collection.title,
@@ -171,6 +172,7 @@ async function seedPracticeSolutions(payload: Payload) {
       seo: {
         metaTitle: page.seoTitle ?? page.title,
         metaDescription: page.seoDescription,
+        focusKeyword: page.seoFocusKeyword ?? undefined,
       },
       sortOrder: index,
     });
