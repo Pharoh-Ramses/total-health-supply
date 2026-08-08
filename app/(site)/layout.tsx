@@ -15,8 +15,6 @@ import {
   SITE_DEFAULT_DESCRIPTION,
   SITE_DEFAULT_TITLE,
   SITE_NAME,
-  defaultOpenGraph,
-  defaultTwitter,
 } from "@/lib/seo/metadata";
 import { getSiteUrl } from "@/lib/seo/site";
 
@@ -41,8 +39,6 @@ export const metadata: Metadata = {
     template: `%s · ${SITE_NAME}`,
   },
   description: SITE_DEFAULT_DESCRIPTION,
-  openGraph: defaultOpenGraph(),
-  twitter: defaultTwitter(),
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
     apple: [{ url: "/apple-icon.svg", type: "image/svg+xml" }],
