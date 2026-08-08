@@ -5,6 +5,49 @@ const s3EndpointHostname = process.env.AWS_ENDPOINT_URL_S3
   ? new URL(process.env.AWS_ENDPOINT_URL_S3).hostname
   : null;
 
+/**
+ * High-value practice landing slugs (canonical paths omit trailing slash).
+ *
+ * Baseline seed / `defaultPracticeSolutionSlugs` (this stack): medspa, obgyn, sud,
+ * assisted-living, concierge-medical, laboratory. Content PRs earlier in the full
+ * merge order add peptides-iv, urgent-care, and DPC to defaults/seed — keep those
+ * redirects here so trailing-slash legacy hits stay correct once those pages ship.
+ *
+ * Explicit `/{slug}/` → `/{slug}` rules below are intentional (SEO contract +
+ * documented high-value list). They overlap Next’s default `trailingSlash: false`
+ * site-wide 308 behavior; we keep them so high-value paths stay visible in config
+ * next to cross-path maps like `/shop` → `/products`.
+ */
+const PRACTICE_REDIRECT_SLUGS = [
+  // Baseline defaults / seed
+  "medspa-solutions",
+  "obgyn-solutions",
+  "sud-solutions",
+  "assisted-living-solutions",
+  "concierge-medical-solutions",
+  "laboratory-solutions",
+  // Content PRs (full practice list complete after those land)
+  "peptides-iv-solutions",
+  "urgent-care-solutions",
+  "direct-primary-care-solutions",
+] as const;
+
+/**
+ * Permanent redirects for legacy / alternate live paths.
+ *
+ * Future Woo product URL map (deferred — do not invent a full ~68k map here):
+ * When product redirects are ready, generate entries from a Woo export map, e.g.:
+ *
+ *   {
+ *     source: "/product/:legacySlug",       // or "/product/:slug/"
+ *     destination: "/products/:nextSlug",   // mapped Next catalog slug
+ *     permanent: true,
+ *   }
+ *
+ * Prefer building that list from `woocommerce-export.json` (or a dedicated CSV)
+ * via a script that emits a typed module imported into `redirects()`, rather
+ * than hand-maintaining tens of thousands of rules in this file.
+ */
 const nextConfig: NextConfig = {
   images: {
     qualities: [75],
@@ -48,6 +91,30 @@ const nextConfig: NextConfig = {
           ]
         : []),
     ],
+  },
+
+  async redirects() {
+    const practiceTrailingSlash = PRACTICE_REDIRECT_SLUGS.map((slug) => ({
+      source: `/${slug}/`,
+      destination: `/${slug}`,
+      permanent: true,
+    }));
+
+    return [
+      ...practiceTrailingSlash,
+
+      // Legacy storefront path → Next catalog index
+      {
+        source: "/shop",
+        destination: "/products",
+        permanent: true,
+      },
+      {
+        source: "/shop/",
+        destination: "/products",
+        permanent: true,
+      },
+    ];
   },
 };
 
