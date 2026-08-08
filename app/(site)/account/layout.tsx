@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
 
-import { buildPageMetadata } from "@/lib/seo/metadata";
-
-// No path/canonical: child account routes only override title and would
-// otherwise inherit a misleading /account canonical while noindexed.
-export const metadata: Metadata = buildPageMetadata({
+// Minimal metadata: child routes will set their own description/OG to avoid
+// inheriting the layout-level "Account" social tags when they only override title.
+export const metadata: Metadata = {
   title: "Account",
-  description: "Manage your Total Health Supply account, orders, and addresses.",
-  noIndex: true,
-});
+  robots: { index: false, follow: false },
+};
 
 export default function AccountLayout({
   children,
