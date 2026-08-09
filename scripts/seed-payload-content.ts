@@ -212,28 +212,42 @@ async function main() {
 
   const payload = await getPayload({ config: payloadConfig });
 
-  await seedHomepage(payload);
-  await seedLegalPages(payload);
-  await seedContactForm(payload);
-  await seedPracticeSolutions(payload);
+  try {
+    await seedHomepage(payload);
+    await seedLegalPages(payload);
+    await seedContactForm(payload);
+    await seedPracticeSolutions(payload);
 
-  await payload.destroy();
-  console.log("Payload content seed complete.");
+    console.log("Payload content seed complete.");
+  } finally {
+    // Close adapters/pool; pg handles may still keep the event loop alive.
+    try {
+      await payload.destroy();
+    } catch (error) {
+      console.warn("[seed] destroy() warning:", error);
+    }
+  }
 }
 
-main().catch((error) => {
-  if (
-    error &&
-    typeof error === "object" &&
-    "payloadInitError" in error &&
-    error.payloadInitError
-  ) {
-    console.error(
-      "\nPayload could not sync its schema. The database has stale payload_* tables from a partial migration.",
-    );
-    console.error("Run: bun run payload:seed:fresh\n");
-  }
+main()
+  .then(() => {
+    // Force exit: open Postgres pool handles / Payload init keep the event
+    // loop alive after seed work finishes (same issue as payload:migrate).
+    process.exit(0);
+  })
+  .catch((error) => {
+    if (
+      error &&
+      typeof error === "object" &&
+      "payloadInitError" in error &&
+      error.payloadInitError
+    ) {
+      console.error(
+        "\nPayload could not sync its schema. The database has stale payload_* tables from a partial migration.",
+      );
+      console.error("Run: bun run payload:seed:fresh\n");
+    }
 
-  console.error(error);
-  process.exit(1);
-});
+    console.error(error);
+    process.exit(1);
+  });
