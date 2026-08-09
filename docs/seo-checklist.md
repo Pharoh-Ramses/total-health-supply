@@ -34,7 +34,7 @@ slugs present in `defaultPracticeSolutionSlugs` / seed for the deployed stack:
 Full practice list (all nine returning 200 + in sitemap/nav) is complete after
 practice content PRs land and migrate/seed run in the environment.
 
-- [ ] Each **seeded** practice page (baseline six; all nine after content PRs) returns **200** and renders title/hero content.
+- [ ] Each **seeded** practice page (baseline six; all nine after content PRs) returns **200** and renders title/hero content, including a practice-specific hero image (`/images/practices/<slug>.jpg` fallback when CMS media is empty).
 - [ ] Trailing-slash form redirects permanently to the non-slash form (e.g. `/medspa-solutions/` → `/medspa-solutions`, status **308**). Next’s default `trailingSlash: false` already 308s site-wide; config also lists high-value practices explicitly next to `/shop`.
 - [ ] Nav / footer practice links use non-trailing-slash paths (footer may include DPC before seed has that page).
 - [ ] `/shop` and `/shop/` permanently redirect to `/products`.

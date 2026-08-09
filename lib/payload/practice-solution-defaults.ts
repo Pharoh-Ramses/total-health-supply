@@ -38,6 +38,14 @@ const defaultCtas = {
   },
 } as const;
 
+/** Static fallback heroes under /public — CMS upload overrides when present. */
+function practiceHero(slug: string, alt: string) {
+  return {
+    heroImageUrl: `/images/practices/${slug}.jpg`,
+    heroImageAlt: alt,
+  } as const;
+}
+
 /**
  * Kit product SKUs (resolve by SKU at seed/import when a lookup helper exists):
  * IV: BAC, PFI 00409397703, BBR L7500/L7501, BEC 306545, BEC 381444, MCK 25-5862
@@ -52,8 +60,10 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     headline: "IV therapy supplies for hydration and peptide clinics",
     description:
       "Stock bacteriostatic water, saline and LR bags, catheters, start kits, and injectables consumables from one wholesale catalog. Built for multi-site IV suites and wellness practices that reorder the same SKUs every week.",
-    heroImageUrl: null,
-    heroImageAlt: null,
+    ...practiceHero(
+      "peptides-iv-solutions",
+      "IV therapy supplies organized on a clinic counter with fluid bags, vials, and sterile start kits",
+    ),
     primaryCta: {
       label: "Browse IV supplies",
       href: "/products",
@@ -201,8 +211,10 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     headline: "Medical supplies for high-throughput urgent care",
     description:
       "Keep exam rooms and POC stations stocked with gloves, diagnostics, wound care, and procedure consumables. Built for multi-site urgent care groups that need fast reorders and predictable wholesale pricing.",
-    heroImageUrl: null,
-    heroImageAlt: null,
+    ...practiceHero(
+      "urgent-care-solutions",
+      "Urgent care exam room with glove boxes, wound care, and procedure supplies ready for high-volume visits",
+    ),
     primaryCta: {
       label: "Shop the catalog",
       href: "/products",
@@ -350,8 +362,10 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     headline: "Medical spa supplies with wholesale clarity",
     description:
       "From procedure-room needles and syringes to IV suite consumables and sharps control, equip your aesthetic practice with a catalog built for daily restocks and transparent B2B pricing.",
-    heroImageUrl: null,
-    heroImageAlt: null,
+    ...practiceHero(
+      "medspa-solutions",
+      "Medical spa procedure room with injectables tray, needles, syringes, and IV drip supplies",
+    ),
     primaryCta: {
       label: "Browse medspa supplies",
       href: "/products",
@@ -499,8 +513,10 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     headline: "Substance use clinic supplies you can reorder with confidence",
     description:
       "Support outpatient, residential, and MAT-adjacent programs with dependable substance use clinic supplies — drug screens, specimen collection, exam-room consumables, and the reorder cadence treatment teams need.",
-    heroImageUrl: null,
-    heroImageAlt: null,
+    ...practiceHero(
+      "sud-solutions",
+      "Substance use clinic nursing station with urine drug screen cups, specimen bags, and exam-room consumables",
+    ),
     ...defaultCtas,
     whoItsForHeadline: PRACTICE_SOLUTION_HEADLINES.whoItsFor,
     whoItsFor: [
@@ -622,8 +638,10 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     headline: "Direct primary care medical supplies for lean, member-focused practices",
     description:
       "Stock exam rooms, in-office labs, and minor procedures without enterprise-hospital overhead. Transparent wholesale pricing and practical kit lists built for small-practice medical wholesale needs.",
-    heroImageUrl: null,
-    heroImageAlt: null,
+    ...practiceHero(
+      "direct-primary-care-solutions",
+      "Direct primary care exam room with phlebotomy tray, gloves, and everyday visit supplies",
+    ),
     ...defaultCtas,
     whoItsForHeadline: PRACTICE_SOLUTION_HEADLINES.whoItsFor,
     whoItsFor: [
@@ -745,8 +763,10 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     headline: "OBGYN clinic supplies for women's health workflows",
     description:
       "Equip obstetrics, gynecology, and women's health clinics with exam-room essentials, procedure disposables, and the reorders your team depends on every day — with clear B2B pricing.",
-    heroImageUrl: null,
-    heroImageAlt: null,
+    ...practiceHero(
+      "obgyn-solutions",
+      "OBGYN exam room prepared with drapes, specimen collection supplies, and women's health consumables",
+    ),
     ...defaultCtas,
     whoItsForHeadline: PRACTICE_SOLUTION_HEADLINES.whoItsFor,
     whoItsFor: [
@@ -868,8 +888,10 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     headline: "Phlebotomy supplies wholesale for draw sites and clinical labs",
     description:
       "Support blood collection, specimen processing, and point-of-care testing with reliable phlebotomy and lab consumables — tubes, needles, PPE, and the SKUs your lab team reorders weekly.",
-    heroImageUrl: null,
-    heroImageAlt: null,
+    ...practiceHero(
+      "laboratory-solutions",
+      "Phlebotomy draw station with color-coded blood collection tubes, needles, and a sharps container",
+    ),
     ...defaultCtas,
     whoItsForHeadline: PRACTICE_SOLUTION_HEADLINES.whoItsFor,
     whoItsFor: [
@@ -991,8 +1013,10 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     headline: "Medical supplies for residential care communities",
     description:
       "Equip your assisted living facility with the everyday medical and care supplies needed to keep residents safe, comfortable, and well supported.",
-    heroImageUrl: null,
-    heroImageAlt: null,
+    ...practiceHero(
+      "assisted-living-solutions",
+      "Assisted living nursing station stocked with gloves, underpads, and wound-care supplies",
+    ),
     ...defaultCtas,
     whoItsForHeadline: PRACTICE_SOLUTION_HEADLINES.whoItsFor,
     whoItsFor: [
@@ -1088,8 +1112,10 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
     headline: "Premium supplies for boutique and concierge practices",
     description:
       "High-touch care deserves high-quality supplies. We support concierge and membership-based practices with curated products and responsive fulfillment.",
-    heroImageUrl: null,
-    heroImageAlt: null,
+    ...practiceHero(
+      "concierge-medical-solutions",
+      "Boutique concierge exam room with refined cabinetry and premium procedure supplies ready for visits",
+    ),
     ...defaultCtas,
     whoItsForHeadline: PRACTICE_SOLUTION_HEADLINES.whoItsFor,
     whoItsFor: [
