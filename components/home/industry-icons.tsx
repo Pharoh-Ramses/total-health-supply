@@ -1,6 +1,6 @@
 import type { IndustryIconKey } from "@/lib/payload/homepage-types";
 
-const iconClass = "size-6 text-primary";
+const iconClass = "size-6";
 
 export function IndustryIcon({ iconKey }: { iconKey: IndustryIconKey }) {
   switch (iconKey) {

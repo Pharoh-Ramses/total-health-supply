@@ -4,6 +4,7 @@ import { Bricolage_Grotesque, Literata } from "next/font/google";
 
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { SkipToContent } from "@/components/skip-to-content";
 import { ThemeProvider } from "@/components/theme-provider";
 import { getCart, getCartItemCount } from "@/lib/cart/store";
 import { getPrimaryNav } from "@/lib/nav-data";
@@ -73,8 +74,11 @@ export default async function SiteLayout({
         />
         <ThemeProvider>
           <ClerkProvider>
+            <SkipToContent />
             <SiteHeader items={navItems} cartItemCount={cartItemCount} />
-            <main className="flex flex-1 flex-col">{children}</main>
+            <main id="main-content" className="flex flex-1 flex-col">
+              {children}
+            </main>
             <SiteFooter />
           </ClerkProvider>
         </ThemeProvider>

@@ -1991,6 +1991,18 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
  */
 export interface Homepage {
   id: string;
+  seo?: {
+    metaTitle?: string | null;
+    metaDescription?: string | null;
+    focusKeyword?: string | null;
+  };
+  announcement?: {
+    enabled?: boolean | null;
+    text?: string | null;
+    ctaLabel?: string | null;
+    ctaHref?: string | null;
+    dismissible?: boolean | null;
+  };
   heroHeadline?: string | null;
   heroDescription?: string | null;
   heroPromo: {
@@ -2000,13 +2012,31 @@ export interface Homepage {
     description?: string | null;
     ctaLabel?: string | null;
     ctaHref?: string | null;
+    emphasis?: ('standard' | 'featured') | null;
     product?: (string | null) | Product;
     image?: (string | null) | Media;
   };
+  practiceNavHeadline?: string | null;
   industrySegments?:
     | {
         title: string;
         iconKey: 'surgery' | 'home' | 'urgent' | 'medical-group' | 'nursing' | 'hospice';
+        href?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  promotionsHeadline?: string | null;
+  promotions?:
+    | {
+        enabled?: boolean | null;
+        eyebrow?: string | null;
+        headline: string;
+        description?: string | null;
+        ctaLabel?: string | null;
+        ctaHref?: string | null;
+        emphasis?: ('standard' | 'featured') | null;
+        product?: (string | null) | Product;
+        image?: (string | null) | Media;
         id?: string | null;
       }[]
     | null;
@@ -2049,6 +2079,22 @@ export interface Homepage {
  * via the `definition` "homepage_select".
  */
 export interface HomepageSelect<T extends boolean = true> {
+  seo?:
+    | T
+    | {
+        metaTitle?: T;
+        metaDescription?: T;
+        focusKeyword?: T;
+      };
+  announcement?:
+    | T
+    | {
+        enabled?: T;
+        text?: T;
+        ctaLabel?: T;
+        ctaHref?: T;
+        dismissible?: T;
+      };
   heroHeadline?: T;
   heroDescription?: T;
   heroPromo?:
@@ -2060,14 +2106,32 @@ export interface HomepageSelect<T extends boolean = true> {
         description?: T;
         ctaLabel?: T;
         ctaHref?: T;
+        emphasis?: T;
         product?: T;
         image?: T;
       };
+  practiceNavHeadline?: T;
   industrySegments?:
     | T
     | {
         title?: T;
         iconKey?: T;
+        href?: T;
+        id?: T;
+      };
+  promotionsHeadline?: T;
+  promotions?:
+    | T
+    | {
+        enabled?: T;
+        eyebrow?: T;
+        headline?: T;
+        description?: T;
+        ctaLabel?: T;
+        ctaHref?: T;
+        emphasis?: T;
+        product?: T;
+        image?: T;
         id?: T;
       };
   trustHeadline?: T;

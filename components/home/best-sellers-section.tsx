@@ -15,11 +15,17 @@ export function BestSellersSection({
   if (products.length === 0) return null;
 
   return (
-    <section className="border-t border-border bg-surface/40">
+    <section
+      className="border-t border-border bg-surface/40"
+      aria-labelledby="best-sellers-heading"
+    >
       <div className="mx-auto w-full max-w-7xl px-6 py-16">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="font-display text-2xl font-semibold text-ink sm:text-3xl">
+            <h2
+              id="best-sellers-heading"
+              className="font-display text-2xl font-semibold text-ink sm:text-3xl"
+            >
               Best sellers
             </h2>
             <p className="mt-2 max-w-2xl text-pretty text-ink-secondary">

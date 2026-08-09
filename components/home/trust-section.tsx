@@ -16,7 +16,10 @@ export function TrustSection({
   stats,
 }: TrustSectionProps) {
   return (
-    <section className="mx-auto w-full max-w-7xl px-6 py-16">
+    <section
+      className="mx-auto w-full max-w-7xl px-6 py-16"
+      aria-labelledby="trust-heading"
+    >
       <div className="grid gap-10 lg:grid-cols-2 lg:items-center lg:gap-16">
         {imageUrl && (
           <div className="relative aspect-[4/3] overflow-hidden rounded-lg border border-border bg-surface">
@@ -31,7 +34,10 @@ export function TrustSection({
         )}
 
         <div>
-          <h2 className="font-display text-[clamp(1.75rem,3vw,2.25rem)] font-semibold leading-tight tracking-[-0.02em] text-ink">
+          <h2
+            id="trust-heading"
+            className="font-display text-[clamp(1.75rem,3vw,2.25rem)] font-semibold leading-tight tracking-[-0.02em] text-ink"
+          >
             {headline}
           </h2>
           <dl className="mt-8 grid gap-6 sm:grid-cols-2">

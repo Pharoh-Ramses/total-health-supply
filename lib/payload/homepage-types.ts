@@ -11,6 +11,7 @@ export type IndustryIconKey =
 export type IndustrySegment = {
   title: string;
   iconKey: IndustryIconKey;
+  href?: string | null;
 };
 
 export type TrustStat = {
@@ -20,16 +21,35 @@ export type TrustStat = {
   useLiveBrandCount?: boolean;
 };
 
-export type HeroPromo = {
+export type PromoEmphasis = "standard" | "featured";
+
+export type PromoCard = {
   enabled: boolean;
   eyebrow?: string | null;
   headline: string;
   description?: string | null;
   ctaLabel: string;
   ctaHref?: string | null;
+  emphasis: PromoEmphasis;
   imageUrl?: string | null;
   imageAlt?: string | null;
   product?: ProductListItem | null;
+};
+
+export type HeroPromo = PromoCard;
+
+export type HomepageAnnouncement = {
+  enabled: boolean;
+  text: string;
+  ctaLabel: string;
+  ctaHref?: string | null;
+  dismissible: boolean;
+};
+
+export type HomepageSeo = {
+  metaTitle?: string | null;
+  metaDescription?: string | null;
+  focusKeyword?: string | null;
 };
 
 export type Testimonial = {
@@ -45,11 +65,23 @@ export type Partner = {
   url?: string | null;
 };
 
+export type PracticeNavLink = {
+  title: string;
+  href: string;
+  iconKey?: IndustryIconKey | null;
+};
+
 export type HomepageContent = {
+  seo: HomepageSeo;
+  announcement: HomepageAnnouncement;
   heroHeadline: string;
   heroDescription: string;
   heroPromo: HeroPromo;
+  practiceNavHeadline: string;
+  practiceNavLinks: PracticeNavLink[];
   industrySegments: IndustrySegment[];
+  promotionsHeadline: string;
+  promotions: PromoCard[];
   trustHeadline: string;
   trustImageUrl?: string | null;
   trustImageAlt?: string | null;

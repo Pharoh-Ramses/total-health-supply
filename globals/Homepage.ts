@@ -9,6 +9,47 @@ const testimonialFields: Field[] = [
   { name: "organization", type: "text" },
 ];
 
+const promoFields: Field[] = [
+  {
+    name: "enabled",
+    type: "checkbox",
+    label: "Show promo",
+    defaultValue: true,
+  },
+  { name: "eyebrow", type: "text" },
+  { name: "headline", type: "text", required: true },
+  { name: "description", type: "textarea", admin: { rows: 2 } },
+  {
+    name: "ctaLabel",
+    type: "text",
+    label: "CTA label",
+    defaultValue: "Shop now",
+  },
+  { name: "ctaHref", type: "text", label: "CTA link" },
+  {
+    name: "emphasis",
+    type: "select",
+    label: "Emphasis",
+    defaultValue: "standard",
+    options: [
+      { label: "Standard", value: "standard" },
+      { label: "Featured", value: "featured" },
+    ],
+  },
+  {
+    name: "product",
+    type: "relationship",
+    relationTo: "products",
+    label: "Featured product",
+  },
+  {
+    name: "image",
+    type: "upload",
+    relationTo: "media",
+    label: "Promo image",
+  },
+];
+
 export const Homepage: GlobalConfig = {
   slug: "homepage",
   dbName: "payload_homepage",
@@ -22,10 +63,63 @@ export const Homepage: GlobalConfig = {
   },
   fields: [
     {
+      name: "seo",
+      type: "group",
+      label: "SEO",
+      fields: [
+        { name: "metaTitle", type: "text", label: "Meta title" },
+        {
+          name: "metaDescription",
+          type: "textarea",
+          label: "Meta description",
+          admin: { rows: 3 },
+        },
+        { name: "focusKeyword", type: "text", label: "Focus keyword" },
+      ],
+    },
+    {
+      name: "announcement",
+      type: "group",
+      label: "Announcement bar",
+      admin: {
+        description:
+          "Site-wide promo strip above the header. Use for flash sales, shipping notices, or seasonal campaigns.",
+      },
+      fields: [
+        {
+          name: "enabled",
+          type: "checkbox",
+          label: "Show announcement",
+          defaultValue: false,
+        },
+        {
+          name: "text",
+          type: "text",
+          label: "Announcement text",
+          admin: {
+            description: "Keep it short — one line works best.",
+          },
+        },
+        {
+          name: "ctaLabel",
+          type: "text",
+          label: "CTA label",
+          defaultValue: "Shop now",
+        },
+        { name: "ctaHref", type: "text", label: "CTA link" },
+        {
+          name: "dismissible",
+          type: "checkbox",
+          label: "Allow dismiss",
+          defaultValue: true,
+        },
+      ],
+    },
+    {
       name: "heroHeadline",
       type: "text",
       label: "Hero headline",
-      defaultValue: "Find the right supply, right now",
+      defaultValue: "Medical supplies for clinics & care facilities",
     },
     {
       name: "heroDescription",
@@ -37,36 +131,22 @@ export const Homepage: GlobalConfig = {
       name: "heroPromo",
       type: "group",
       label: "Hero promo",
-      fields: [
-        {
-          name: "enabled",
-          type: "checkbox",
-          label: "Show promo",
-          defaultValue: true,
-        },
-        { name: "eyebrow", type: "text" },
-        { name: "headline", type: "text", required: true },
-        { name: "description", type: "textarea", admin: { rows: 2 } },
-        { name: "ctaLabel", type: "text", label: "CTA label", defaultValue: "Shop now" },
-        { name: "ctaHref", type: "text", label: "CTA link" },
-        {
-          name: "product",
-          type: "relationship",
-          relationTo: "products",
-          label: "Featured product",
-        },
-        {
-          name: "image",
-          type: "upload",
-          relationTo: "media",
-          label: "Promo image",
-        },
-      ],
+      fields: promoFields,
+    },
+    {
+      name: "practiceNavHeadline",
+      type: "text",
+      label: "Practice navigation headline",
+      defaultValue: "Shop by practice",
     },
     {
       name: "industrySegments",
       type: "array",
-      label: "Industry segments",
+      label: "Quick links",
+      admin: {
+        description:
+          "Optional override links under practice navigation. Leave empty to use live practice solution pages.",
+      },
       fields: [
         { name: "title", type: "text", required: true },
         {
@@ -83,7 +163,32 @@ export const Homepage: GlobalConfig = {
             { label: "Hospice", value: "hospice" },
           ],
         },
+        {
+          name: "href",
+          type: "text",
+          label: "Link",
+          admin: {
+            description: "Internal path (e.g. /urgent-care-solutions) or URL.",
+          },
+        },
       ],
+    },
+    {
+      name: "promotionsHeadline",
+      type: "text",
+      label: "Promotions section headline",
+      defaultValue: "Current promotions",
+    },
+    {
+      name: "promotions",
+      type: "array",
+      label: "Promotions",
+      admin: {
+        description:
+          "Additional promo cards below the hero. Featured items span more width.",
+      },
+      maxRows: 4,
+      fields: promoFields,
     },
     {
       name: "trustHeadline",

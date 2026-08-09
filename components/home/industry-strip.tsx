@@ -18,7 +18,7 @@ export function IndustryStrip({ segments }: IndustryStripProps) {
               key={segment.title}
               className="flex flex-col items-center gap-3 rounded-lg border border-border/60 bg-bg px-4 py-5 text-center"
             >
-              <span className="flex size-12 items-center justify-center rounded-full bg-surface">
+              <span className="flex size-12 items-center justify-center rounded-full bg-surface text-primary">
                 <IndustryIcon iconKey={segment.iconKey} />
               </span>
               <span className="font-display text-sm font-medium leading-snug text-ink">
