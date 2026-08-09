@@ -47,6 +47,8 @@ On homepage, a practice page, a category, and a product detail:
 - [ ] `link rel="canonical"` matches the public path (when wired via `buildPageMetadata` / route metadata).
 - [ ] Open Graph / Twitter tags present at least at layout defaults (`og:title`, `og:description`, site name).
 - [ ] Homepage (site layout) includes Organization JSON-LD: `script[type="application/ld+json"]` with `@type: Organization`, correct `url`, address, and `sameAs` social links.
+- [ ] Homepage includes WebSite JSON-LD with `SearchAction` (`/search?q={search_term_string}`), WebPage JSON-LD, and ItemList JSON-LD when best sellers are present.
+- [ ] Homepage meta title/description can be overridden from Payload Homepage → SEO fields.
 - [ ] `metadataBase` / absolute URLs resolve to the intended public host (`NEXT_PUBLIC_SITE_URL`).
 
 ### Negative checks

@@ -98,3 +98,78 @@ export function faqJsonLd(
     })),
   };
 }
+
+/** WebSite + SearchAction so Google can surface sitelinks search box. */
+export function websiteJsonLd(): JsonLd {
+  const siteUrl = getSiteUrl();
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: SITE_NAME,
+    url: siteUrl,
+    description: SITE_DEFAULT_DESCRIPTION,
+    publisher: {
+      "@type": "Organization",
+      name: SITE_NAME,
+      url: siteUrl,
+    },
+    potentialAction: {
+      "@type": "SearchAction",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: `${siteUrl}/search?q={search_term_string}`,
+      },
+      "query-input": "required name=search_term_string",
+    },
+  };
+}
+
+/** Homepage WebPage entity for clearer document identity. */
+export function webPageJsonLd(input: {
+  name: string;
+  description: string;
+  path?: string;
+}): JsonLd {
+  const pageUrl = absoluteUrl(input.path ?? "/");
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name: input.name,
+    description: input.description,
+    url: pageUrl,
+    isPartOf: {
+      "@type": "WebSite",
+      name: SITE_NAME,
+      url: getSiteUrl(),
+    },
+    about: {
+      "@type": "Organization",
+      name: SITE_NAME,
+      url: getSiteUrl(),
+    },
+  };
+}
+
+/** ItemList for curated product grids (best sellers, featured collections). */
+export function itemListJsonLd(input: {
+  name: string;
+  description?: string;
+  items: Array<{ name: string; path: string; image?: string | null }>;
+}): JsonLd {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: input.name,
+    description: input.description,
+    numberOfItems: input.items.length,
+    itemListElement: input.items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      url: absoluteUrl(item.path),
+      name: item.name,
+      ...(item.image ? { image: absoluteUrl(item.image) } : {}),
+    })),
+  };
+}
