@@ -35,10 +35,10 @@ export function ProductCommerceCard({
       : "Select options";
 
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-bg transition-[border-color,box-shadow] duration-[var(--duration-normal)] hover:border-border-strong hover:shadow-[var(--shadow-dropdown)]">
+    <article className="flex h-full flex-col rounded-lg border border-border bg-bg transition-[border-color,box-shadow] duration-[var(--duration-normal)] hover:border-border-strong hover:shadow-[var(--shadow-dropdown)]">
       <Link
         href={`/products/${product.slug}`}
-        className="relative block aspect-square bg-surface"
+        className="relative block aspect-square overflow-hidden rounded-t-lg bg-surface"
       >
         {product.imageUrl ? (
           <Image
@@ -108,13 +108,18 @@ export function ProductCommerceCard({
                 setQuantity(Math.max(1, Number(event.target.value) || 1))
               }
               inputSize="sm"
-              className="w-16 text-center"
+              className="w-14 shrink-0 px-2 text-center"
               disabled={outOfStock}
             />
           )}
           {isVariable ? (
-            <Link href={`/products/${product.slug}`} className="flex-1">
-              <Button variant="secondary" size="sm" className="w-full" type="button">
+            <Link href={`/products/${product.slug}`} className="min-w-0 flex-1">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="w-full whitespace-nowrap"
+                type="button"
+              >
                 {optionLabel}
               </Button>
             </Link>
@@ -127,7 +132,7 @@ export function ProductCommerceCard({
               quantity={quantity}
               disabled={outOfStock}
               size="sm"
-              className="flex-1"
+              className="min-w-0 flex-1"
             >
               {outOfStock ? "Out of stock" : "Add to cart"}
             </AddToCartButton>
