@@ -35,10 +35,10 @@ export function ProductCommerceCard({
       : "Select options";
 
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-bg transition-[border-color,box-shadow] duration-[var(--duration-normal)] hover:border-border-strong hover:shadow-[var(--shadow-dropdown)]">
+    <article className="flex h-full flex-col rounded-lg border border-border bg-bg transition-[border-color,box-shadow] duration-[var(--duration-normal)] hover:border-border-strong hover:shadow-[var(--shadow-dropdown)]">
       <Link
         href={`/products/${product.slug}`}
-        className="relative block aspect-square bg-surface"
+        className="relative block aspect-square overflow-hidden rounded-t-lg bg-surface"
       >
         {product.imageUrl ? (
           <Image
@@ -91,30 +91,38 @@ export function ProductCommerceCard({
           <StockBadge status={product.stockStatus} />
         </div>
 
-        <div className="mt-auto flex items-center gap-2 pt-1">
+        <div className="mt-auto flex flex-col gap-2 pt-1">
           {!isVariable && (
-            <label className="sr-only" htmlFor={`qty-${product._id}`}>
-              Quantity for {product.title}
-            </label>
-          )}
-          {!isVariable && (
-            <Input
-              id={`qty-${product._id}`}
-              type="number"
-              min={1}
-              max={999}
-              value={quantity}
-              onChange={(event) =>
-                setQuantity(Math.max(1, Number(event.target.value) || 1))
-              }
-              inputSize="sm"
-              className="w-16 text-center"
-              disabled={outOfStock}
-            />
+            <div className="flex items-center gap-2">
+              <label
+                className="shrink-0 font-display text-xs text-muted"
+                htmlFor={`qty-${product._id}`}
+              >
+                Qty
+              </label>
+              <Input
+                id={`qty-${product._id}`}
+                type="number"
+                min={1}
+                max={999}
+                value={quantity}
+                onChange={(event) =>
+                  setQuantity(Math.max(1, Number(event.target.value) || 1))
+                }
+                inputSize="sm"
+                className="!w-16 max-w-16 px-2 text-center"
+                disabled={outOfStock}
+              />
+            </div>
           )}
           {isVariable ? (
-            <Link href={`/products/${product.slug}`} className="flex-1">
-              <Button variant="secondary" size="sm" className="w-full" type="button">
+            <Link href={`/products/${product.slug}`} className="w-full">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="w-full whitespace-nowrap"
+                type="button"
+              >
                 {optionLabel}
               </Button>
             </Link>
@@ -127,7 +135,7 @@ export function ProductCommerceCard({
               quantity={quantity}
               disabled={outOfStock}
               size="sm"
-              className="flex-1"
+              className="w-full"
             >
               {outOfStock ? "Out of stock" : "Add to cart"}
             </AddToCartButton>

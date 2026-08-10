@@ -60,7 +60,7 @@ export function AddToCartButton({
   }
 
   return (
-    <div className={className}>
+    <div className={cn("min-w-0", className)}>
       <Button
         type="button"
         size={size}
@@ -92,16 +92,7 @@ export function AddToCartButton({
       >
         {isPending ? "Adding…" : justAdded ? "Added" : (children ?? "Add to cart")}
       </Button>
-      <p
-        className={cn(
-          "mt-2 font-display text-xs text-accent transition-[opacity,transform] duration-[var(--duration-normal)] ease-[var(--ease-out)] motion-reduce:transition-none",
-          justAdded
-            ? "translate-y-0 opacity-100"
-            : "pointer-events-none -translate-y-1 opacity-0",
-        )}
-        role="status"
-        aria-live="polite"
-      >
+      <p className="sr-only" role="status" aria-live="polite">
         {justAdded ? "Added to cart. Cart count updated." : ""}
       </p>
       {message ? (

@@ -242,7 +242,7 @@ function mergeProductCollections(
   });
 }
 
-const PRODUCTS_PER_COLLECTION = 12;
+const PRODUCTS_PER_COLLECTION = 24;
 
 async function hydrateCollectionProducts(
   collections: PracticeSolutionPage["productCollections"],

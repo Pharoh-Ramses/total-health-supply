@@ -1,5 +1,7 @@
 import { type InputHTMLAttributes, forwardRef } from "react";
 
+import { cn } from "@/lib/utils";
+
 type InputProps = InputHTMLAttributes<HTMLInputElement> & {
   inputSize?: "sm" | "md" | "lg";
 };
@@ -12,18 +14,21 @@ const sizeClasses = {
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
   function Input({ inputSize = "md", className = "", ...props }, ref) {
+    const hasWidthOverride = /\b(!?w-|max-w-|min-w-)/.test(className);
+
     return (
       <input
         ref={ref}
-        className={[
-          "w-full rounded-md border border-border bg-bg font-display text-ink",
+        className={cn(
+          !hasWidthOverride && "w-full",
+          "rounded-md border border-border bg-bg font-display text-ink",
           "placeholder:text-muted",
           "transition-[border-color,box-shadow] duration-[var(--duration-fast)]",
           "hover:border-border-strong",
           "focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20",
           sizeClasses[inputSize],
           className,
-        ].join(" ")}
+        )}
         {...props}
       />
     );
