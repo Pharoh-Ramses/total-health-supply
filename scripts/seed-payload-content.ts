@@ -161,7 +161,52 @@ async function seedContactForm(payload: Payload) {
   console.log("Seeded contact form.");
 }
 
+async function getCategoryIdsBySlug(
+  payload: Payload,
+  slugs: string[],
+): Promise<Map<string, string>> {
+  const unique = [...new Set(slugs.filter(Boolean))];
+  const map = new Map<string, string>();
+  if (unique.length === 0) return map;
+
+  const result = await payload.find({
+    collection: "product-categories",
+    depth: 0,
+    limit: unique.length,
+    overrideAccess: true,
+    pagination: false,
+    select: { slug: true },
+    where: { slug: { in: unique } },
+  });
+
+  for (const doc of result.docs) {
+    const slug =
+      typeof doc === "object" &&
+      doc !== null &&
+      "slug" in doc &&
+      typeof doc.slug === "string"
+        ? doc.slug
+        : null;
+    const id =
+      typeof doc === "object" && doc !== null && "id" in doc && doc.id != null
+        ? String(doc.id)
+        : null;
+    if (slug && id) map.set(slug, id);
+  }
+
+  return map;
+}
+
 async function seedPracticeSolutions(payload: Payload) {
+  const categoryIdsBySlug = await getCategoryIdsBySlug(
+    payload,
+    defaultPracticeSolutions.flatMap((page) =>
+      page.productCollections
+        .map((collection) => collection.categorySlug)
+        .filter((slug): slug is string => Boolean(slug)),
+    ),
+  );
+
   for (const [index, page] of defaultPracticeSolutions.entries()) {
     await upsertBySlug(payload, "practice-solutions", page.slug, {
       title: page.title,
@@ -183,11 +228,22 @@ async function seedPracticeSolutions(payload: Payload) {
         products: [],
       })),
       productsHeadline: page.productsHeadline,
-      // Follow-up: resolve collection.category by categorySlug and kit products by SKU when helpers exist.
-      productCollections: page.productCollections.map((collection) => ({
-        key: collection._key,
-        title: collection.title,
-      })),
+      productCollections: page.productCollections.map((collection) => {
+        const categoryId = collection.categorySlug
+          ? categoryIdsBySlug.get(collection.categorySlug)
+          : undefined;
+        if (collection.categorySlug && !categoryId) {
+          console.warn(
+            `No product category found for slug "${collection.categorySlug}" on ${page.slug}/${collection._key}`,
+          );
+        }
+        return {
+          key: collection._key,
+          title: collection.title,
+          category: categoryId ?? null,
+          products: [],
+        };
+      }),
       featuredProducts: [],
       faqsHeadline: page.faqsHeadline,
       faqs: page.faqs,

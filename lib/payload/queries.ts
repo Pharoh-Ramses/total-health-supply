@@ -322,9 +322,9 @@ export const getBrandsWithProductCounts = cachePayloadQuery(
   },
 );
 
-const getCachedCategoryIdsBySlugs = cachePayloadQuery(
-  async (slugs: string[]): Promise<string[]> => {
-    if (slugs.length === 0) return [];
+const getCachedCategoryIdMapBySlugs = cachePayloadQuery(
+  async (slugs: string[]): Promise<Record<string, string>> => {
+    if (slugs.length === 0) return {};
 
     const payload = await getPayloadClient();
     const result = await payload.find({
@@ -333,23 +333,42 @@ const getCachedCategoryIdsBySlugs = cachePayloadQuery(
       limit: slugs.length,
       overrideAccess: true,
       pagination: false,
-      select: {},
+      select: {
+        slug: true,
+      },
       where: { slug: { in: slugs } },
     });
 
-    return result.docs
-      .map(getRelationId)
-      .filter((id): id is string => Boolean(id));
+    const map: Record<string, string> = {};
+    for (const doc of result.docs) {
+      const id = getRelationId(doc);
+      const slug =
+        typeof doc === "object" &&
+        doc !== null &&
+        "slug" in doc &&
+        typeof doc.slug === "string"
+          ? doc.slug
+          : null;
+      if (id && slug) map[slug] = id;
+    }
+    return map;
   },
-  ["category-ids-by-slugs"],
+  ["category-id-map-by-slugs"],
   {
     revalidate: CATALOG_CACHE_REVALIDATE_SECONDS,
     tags: ["payload", "catalog", "categories"],
   },
 );
 
+export async function getCategoryIdMapBySlugs(
+  slugs: string[],
+): Promise<Record<string, string>> {
+  return getCachedCategoryIdMapBySlugs([...new Set(slugs)].sort());
+}
+
 export async function getCategoryIdsBySlugs(slugs: string[]): Promise<string[]> {
-  return getCachedCategoryIdsBySlugs([...new Set(slugs)].sort());
+  const map = await getCategoryIdMapBySlugs(slugs);
+  return Object.values(map);
 }
 
 const getCachedBrandIdsBySlugs = cachePayloadQuery(

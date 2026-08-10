@@ -14,7 +14,10 @@ import {
   getRelationId,
   mapSolutionProduct,
 } from "@/lib/payload/mappers";
-import { getProductsByCategoryIds } from "@/lib/payload/queries";
+import {
+  getCategoryIdMapBySlugs,
+  getProductsByCategoryIds,
+} from "@/lib/payload/queries";
 
 type PracticeSolutionQueryResult = {
   title: string;
@@ -215,27 +218,90 @@ function mapPracticeSolutionDoc(doc: unknown): PracticeSolutionQueryResult | nul
   };
 }
 
+function mergeProductCollections(
+  cmsCollections: PracticeSolutionPage["productCollections"] | null | undefined,
+  fallbackCollections: PracticeSolutionPage["productCollections"],
+): PracticeSolutionPage["productCollections"] {
+  if (!cmsCollections?.length) return fallbackCollections;
+
+  const fallbackByKey = new Map(
+    fallbackCollections.map((collection) => [collection._key, collection]),
+  );
+
+  return cmsCollections.map((collection) => {
+    const fallback = fallbackByKey.get(collection._key);
+    return {
+      ...collection,
+      categoryId: collection.categoryId ?? fallback?.categoryId ?? null,
+      categorySlug: collection.categorySlug ?? fallback?.categorySlug ?? null,
+      products:
+        collection.products.length > 0
+          ? collection.products
+          : (fallback?.products ?? []),
+    };
+  });
+}
+
+const PRODUCTS_PER_COLLECTION = 12;
+
 async function hydrateCollectionProducts(
   collections: PracticeSolutionPage["productCollections"],
 ): Promise<PracticeSolutionPage["productCollections"]> {
-  const categoryIds = collections
-    .map((collection) => collection.categoryId)
-    .filter((id): id is string => Boolean(id));
+  const slugsNeedingIds = collections
+    .filter((collection) => !collection.categoryId && collection.categorySlug)
+    .map((collection) => collection.categorySlug!)
+    .filter(Boolean);
 
-  if (categoryIds.length === 0) return collections;
+  const slugToId =
+    slugsNeedingIds.length > 0
+      ? await getCategoryIdMapBySlugs(slugsNeedingIds)
+      : {};
 
-  const categoryProducts = await getProductsByCategoryIds(categoryIds);
+  const resolved = collections.map((collection) => {
+    if (collection.categoryId || !collection.categorySlug) return collection;
+    const categoryId = slugToId[collection.categorySlug] ?? null;
+    return categoryId
+      ? { ...collection, categoryId }
+      : collection;
+  });
 
-  return collections.map((collection) => {
+  const categoryIds = [
+    ...new Set(
+      resolved
+        .filter((collection) => collection.products.length === 0)
+        .map((collection) => collection.categoryId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+
+  if (categoryIds.length === 0) return resolved;
+
+  // Fetch per category so each collection chip gets products (a shared
+  // multi-category query is title-sorted and can starve later categories).
+  const productsByCategoryId = new Map<
+    string,
+    Awaited<ReturnType<typeof getProductsByCategoryIds>>
+  >();
+
+  await Promise.all(
+    categoryIds.map(async (categoryId) => {
+      const products = await getProductsByCategoryIds(
+        [categoryId],
+        PRODUCTS_PER_COLLECTION,
+      );
+      productsByCategoryId.set(categoryId, products);
+    }),
+  );
+
+  return resolved.map((collection) => {
     if (collection.products.length > 0 || !collection.categoryId) {
       return collection;
     }
 
-    const products = categoryProducts.filter((product) =>
-      product.categoryIds?.includes(collection.categoryId!),
-    );
-
-    return { ...collection, products };
+    return {
+      ...collection,
+      products: productsByCategoryId.get(collection.categoryId) ?? [],
+    };
   });
 }
 
@@ -269,10 +335,10 @@ function mergeSolution(
     kitsHeadline: cms.kitsHeadline ?? fallback.kitsHeadline,
     kits: cms.kits?.length ? cms.kits : fallback.kits,
     productsHeadline: cms.productsHeadline ?? fallback.productsHeadline,
-    productCollections:
-      cms.productCollections?.length
-        ? cms.productCollections
-        : fallback.productCollections,
+    productCollections: mergeProductCollections(
+      cms.productCollections,
+      fallback.productCollections,
+    ),
     products,
     faqsHeadline: cms.faqsHeadline ?? fallback.faqsHeadline,
     faqs: cms.faqs?.length ? cms.faqs : fallback.faqs,
