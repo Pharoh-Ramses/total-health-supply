@@ -1,4 +1,4 @@
-import type { Customer, Member, Order, Product, Purchase } from "@/payload-types";
+import type { Customer, Member, Order, Product, Purchase, Subscription } from "@/payload-types";
 
 import { asNumber, asString, getRelationId } from "./mappers";
 import type {
@@ -9,8 +9,10 @@ import type {
   PortalOrderLineItem,
   PortalOrderSummary,
   PortalPurchase,
+  PortalSubscription,
 } from "./commerce-types";
 import type { StockStatus } from "./types";
+import type { SubscriptionFrequency } from "@/lib/cart/subscribe";
 
 type AnyRecord = Record<string, unknown>;
 
@@ -165,6 +167,26 @@ export function mapPortalMembership(member: Member): PortalMembership {
     status: member.status ?? null,
     startDate: member.startDate ?? null,
     endDate: member.endDate ?? null,
+  };
+}
+
+export function mapPortalSubscription(
+  subscription: Subscription,
+): PortalSubscription {
+  return {
+    id: subscription.id,
+    name: subscription.name,
+    sku: subscription.sku ?? null,
+    productSlug: subscription.productSlug ?? null,
+    quantity: subscription.quantity,
+    frequency: subscription.frequency as SubscriptionFrequency,
+    status: subscription.status,
+    unitPrice: subscription.unitPrice ?? null,
+    discountPercent: subscription.discountPercent ?? null,
+    startedAt: subscription.startedAt ?? null,
+    nextDeliveryAt: subscription.nextDeliveryAt ?? null,
+    pausedAt: subscription.pausedAt ?? null,
+    cancelledAt: subscription.cancelledAt ?? null,
   };
 }
 

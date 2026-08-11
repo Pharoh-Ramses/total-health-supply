@@ -77,6 +77,8 @@ export async function addToCartAction(input: {
   sku?: string | null;
   variationWooCommerceId?: number | null;
   quantity?: number;
+  purchaseType?: "one_time" | "subscribe";
+  subscriptionFrequency?: "weekly" | "biweekly" | "monthly" | null;
 }): Promise<CartActionResult> {
   const item = createCartItem({
     productId: input.productId,
@@ -85,6 +87,8 @@ export async function addToCartAction(input: {
     sku: input.sku,
     variationWooCommerceId: input.variationWooCommerceId,
     quantity: input.quantity ?? 1,
+    purchaseType: input.purchaseType,
+    subscriptionFrequency: input.subscriptionFrequency,
   });
 
   return addItemsToCart([item]);

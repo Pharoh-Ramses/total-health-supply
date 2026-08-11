@@ -107,7 +107,9 @@ export async function POST(request: Request) {
         amount: BigInt(summary.subtotalCents),
         currency: "USD",
       },
-      note: "Total Health Supply checkout",
+      note: summary.hasSubscriptions
+        ? "Total Health Supply checkout (includes Subscribe & Save)"
+        : "Total Health Supply checkout",
       referenceId: userId.slice(0, 40),
       buyerEmailAddress: billing.email ?? undefined,
     });

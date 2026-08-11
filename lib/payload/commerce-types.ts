@@ -85,3 +85,19 @@ export type PortalMembership = {
   startDate: string | null;
   endDate: string | null;
 };
+
+export type PortalSubscription = {
+  id: string;
+  name: string;
+  sku: string | null;
+  productSlug: string | null;
+  quantity: number;
+  frequency: "weekly" | "biweekly" | "monthly";
+  status: "active" | "paused" | "cancelled";
+  unitPrice: number | null;
+  discountPercent: number | null;
+  startedAt: string | null;
+  nextDeliveryAt: string | null;
+  pausedAt: string | null;
+  cancelledAt: string | null;
+};

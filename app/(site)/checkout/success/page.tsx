@@ -35,7 +35,8 @@ export default async function CheckoutSuccessPage({
       <p className="mt-2 text-sm text-ink-secondary">
         {orderNumber
           ? `Order ${orderNumber} is saved to your account.`
-          : "Your payment completed and the order was saved to your account."}
+          : "Your payment completed and the order was saved to your account."}{" "}
+        Subscribe &amp; Save items appear under Account → Subscriptions.
       </p>
 
       <div className="mt-8 space-y-3">

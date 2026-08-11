@@ -19,6 +19,7 @@ import { PracticeSolutions } from "./collections/PracticeSolutions";
 import { ProductCategories } from "./collections/ProductCategories";
 import { Products } from "./collections/Products";
 import { Purchases } from "./collections/Purchases";
+import { Subscriptions } from "./collections/Subscriptions";
 import { Users } from "./collections/Users";
 import { Homepage } from "./globals/Homepage";
 import { contactFormBuilderPlugin } from "./lib/payload/form-builder";
@@ -70,6 +71,7 @@ export default buildConfig({
     MembershipPlans,
     Members,
     Purchases,
+    Subscriptions,
     PracticeSolutions,
     LegalPages,
   ],

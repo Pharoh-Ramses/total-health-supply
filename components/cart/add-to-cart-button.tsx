@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 
 import { addToCartAction } from "@/app/actions/cart";
 import { Button } from "@/components/ui/button";
+import type { PurchaseType, SubscriptionFrequency } from "@/lib/cart/subscribe";
 import { cn } from "@/lib/utils";
 
 type AddToCartButtonProps = {
@@ -14,6 +15,8 @@ type AddToCartButtonProps = {
   sku?: string | null;
   variationWooCommerceId?: number | null;
   quantity?: number;
+  purchaseType?: PurchaseType;
+  subscriptionFrequency?: SubscriptionFrequency | null;
   disabled?: boolean;
   size?: "sm" | "md" | "lg";
   className?: string;
@@ -27,6 +30,8 @@ export function AddToCartButton({
   sku,
   variationWooCommerceId,
   quantity = 1,
+  purchaseType = "one_time",
+  subscriptionFrequency = null,
   disabled = false,
   size = "md",
   className,
@@ -59,6 +64,10 @@ export function AddToCartButton({
     }, 1400);
   }
 
+  const idleLabel =
+    children ??
+    (purchaseType === "subscribe" ? "Subscribe & Save" : "Add to cart");
+
   return (
     <div className={cn("min-w-0", className)}>
       <Button
@@ -78,6 +87,9 @@ export function AddToCartButton({
               sku,
               variationWooCommerceId,
               quantity,
+              purchaseType,
+              subscriptionFrequency:
+                purchaseType === "subscribe" ? subscriptionFrequency : null,
             });
 
             if (result.ok) {
@@ -90,10 +102,22 @@ export function AddToCartButton({
           });
         }}
       >
-        {isPending ? "Adding…" : justAdded ? "Added" : (children ?? "Add to cart")}
+        {isPending
+          ? purchaseType === "subscribe"
+            ? "Subscribing…"
+            : "Adding…"
+          : justAdded
+            ? purchaseType === "subscribe"
+              ? "Subscribed"
+              : "Added"
+            : idleLabel}
       </Button>
       <p className="sr-only" role="status" aria-live="polite">
-        {justAdded ? "Added to cart. Cart count updated." : ""}
+        {justAdded
+          ? purchaseType === "subscribe"
+            ? "Subscription added to cart. Cart count updated."
+            : "Added to cart. Cart count updated."
+          : ""}
       </p>
       {message ? (
         <p className="mt-2 text-pretty font-display text-xs text-danger">
