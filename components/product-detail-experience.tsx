@@ -8,6 +8,17 @@ import { StockBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  applySubscribeAndSaveDiscount,
+  formatNextDeliveryDate,
+  getNextDeliveryDate,
+  SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT,
+  SUBSCRIBE_AND_SAVE_TERMS_CHECKBOX_LABEL,
+  SUBSCRIBE_AND_SAVE_TERMS_SUMMARY,
+  SUBSCRIPTION_FREQUENCY_OPTIONS,
+  type PurchaseType,
+  type SubscriptionFrequency,
+} from "@/lib/cart/subscribe";
+import {
   getPrimaryAttributeName,
   getVariationOptionLabel,
   isVariableProduct,
@@ -40,6 +51,10 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
   );
   const [quantity, setQuantity] = useState(1);
   const [optionFilter, setOptionFilter] = useState("");
+  const [purchaseType, setPurchaseType] = useState<PurchaseType>("one_time");
+  const [subscriptionFrequency, setSubscriptionFrequency] =
+    useState<SubscriptionFrequency>("monthly");
+  const [termsAccepted, setTermsAccepted] = useState(false);
 
   const selectedVariation = useMemo(() => {
     if (!hasVariations) {
@@ -67,6 +82,16 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
   const activeImageUrl = selectedVariation?.imageUrl ?? product.imageUrl;
   const activeImageAlt =
     selectedVariation?.imageAlt ?? product.imageAlt ?? product.title;
+
+  const subscribePrice =
+    activePrice != null ? applySubscribeAndSaveDiscount(activePrice) : null;
+  const displayPrice =
+    purchaseType === "subscribe" && subscribePrice != null
+      ? subscribePrice
+      : activePrice;
+  const nextDeliveryLabel = formatNextDeliveryDate(
+    getNextDeliveryDate(subscriptionFrequency),
+  );
 
   const attributeName = getPrimaryAttributeName(
     product.primaryAttributeName,
@@ -135,15 +160,27 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
           </p>
         )}
 
-        <div className="mt-6 flex items-baseline gap-3">
+        <div className="mt-6 flex flex-wrap items-baseline gap-3">
           <p className="font-display text-3xl font-semibold text-ink">
-            {formatPrice(activePrice)}
+            {formatPrice(displayPrice)}
           </p>
-          {activeOnSale && activeRegularPrice != null && (
+          {purchaseType === "subscribe" &&
+          activePrice != null &&
+          subscribePrice != null &&
+          subscribePrice < activePrice ? (
+            <p className="font-display text-lg text-muted line-through">
+              {formatPrice(activePrice)}
+            </p>
+          ) : activeOnSale && activeRegularPrice != null ? (
             <p className="font-display text-lg text-muted line-through">
               {formatPrice(activeRegularPrice)}
             </p>
-          )}
+          ) : null}
+          {purchaseType === "subscribe" ? (
+            <p className="font-display text-sm font-medium text-accent">
+              Save {SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT}%
+            </p>
+          ) : null}
         </div>
 
         {hasVariations && (
@@ -249,6 +286,106 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
           />
         )}
 
+        <fieldset className="mt-8 space-y-3">
+          <legend className="font-display text-sm font-medium text-ink">
+            Purchase options
+          </legend>
+          <div
+            role="radiogroup"
+            aria-label="Purchase options"
+            className="grid gap-2 sm:grid-cols-2"
+          >
+            <button
+              type="button"
+              role="radio"
+              aria-checked={purchaseType === "one_time"}
+              onClick={() => {
+                setPurchaseType("one_time");
+                setTermsAccepted(false);
+              }}
+              className={[
+                "rounded-md border px-4 py-3 text-left transition-colors",
+                purchaseType === "one_time"
+                  ? "border-primary bg-primary/5"
+                  : "border-border hover:border-border-strong",
+              ].join(" ")}
+            >
+              <span className="block font-display text-sm font-semibold text-ink">
+                One-time purchase
+              </span>
+              <span className="mt-1 block font-display text-xs text-muted">
+                {formatPrice(activePrice)}
+              </span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={purchaseType === "subscribe"}
+              onClick={() => setPurchaseType("subscribe")}
+              className={[
+                "rounded-md border px-4 py-3 text-left transition-colors",
+                purchaseType === "subscribe"
+                  ? "border-primary bg-primary/5"
+                  : "border-border hover:border-border-strong",
+              ].join(" ")}
+            >
+              <span className="block font-display text-sm font-semibold text-ink">
+                Subscribe &amp; Save
+              </span>
+              <span className="mt-1 block font-display text-xs text-muted">
+                {formatPrice(subscribePrice)} · {SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT}% off
+              </span>
+            </button>
+          </div>
+
+          {purchaseType === "subscribe" ? (
+            <div className="space-y-3 rounded-md border border-border bg-surface px-4 py-4">
+              <label
+                htmlFor="subscription-frequency"
+                className="font-display text-sm font-medium text-ink"
+              >
+                Delivery frequency
+              </label>
+              <select
+                id="subscription-frequency"
+                value={subscriptionFrequency}
+                onChange={(event) =>
+                  setSubscriptionFrequency(
+                    event.target.value as SubscriptionFrequency,
+                  )
+                }
+                className="h-11 w-full rounded-md border border-border bg-bg px-4 font-display text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              >
+                {SUBSCRIPTION_FREQUENCY_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <p className="font-display text-xs text-ink-secondary">
+                {SUBSCRIBE_AND_SAVE_TERMS_SUMMARY} First recurring delivery
+                estimated {nextDeliveryLabel}. Cancel or pause anytime from your
+                account.
+              </p>
+              <label
+                htmlFor="subscribe-terms"
+                className="flex cursor-pointer items-start gap-3"
+              >
+                <input
+                  id="subscribe-terms"
+                  type="checkbox"
+                  checked={termsAccepted}
+                  onChange={(event) => setTermsAccepted(event.target.checked)}
+                  className="mt-1 size-4 shrink-0 rounded border-border text-primary focus:ring-2 focus:ring-primary/20"
+                />
+                <span className="font-display text-xs leading-relaxed text-ink">
+                  {SUBSCRIBE_AND_SAVE_TERMS_CHECKBOX_LABEL}
+                </span>
+              </label>
+            </div>
+          ) : null}
+        </fieldset>
+
         <div className="mt-8 flex flex-wrap items-center gap-3">
           {!hasVariations && (
             <>
@@ -277,11 +414,28 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
             sku={activeSku}
             variationWooCommerceId={selectedVariation?.wooCommerceId ?? null}
             quantity={quantity}
-            disabled={outOfStock || (hasVariations && !selectedVariation)}
+            purchaseType={purchaseType}
+            subscriptionFrequency={
+              purchaseType === "subscribe" ? subscriptionFrequency : null
+            }
+            disabled={
+              outOfStock ||
+              (hasVariations && !selectedVariation) ||
+              (purchaseType === "subscribe" && !termsAccepted)
+            }
             size="lg"
           >
-            {outOfStock ? "Out of stock" : "Add to cart"}
+            {outOfStock
+              ? "Out of stock"
+              : purchaseType === "subscribe"
+                ? "Subscribe & Save"
+                : "Add to cart"}
           </AddToCartButton>
+          {purchaseType === "subscribe" && !termsAccepted ? (
+            <p className="basis-full font-display text-xs text-muted">
+              Accept the Subscribe &amp; Save terms to continue.
+            </p>
+          ) : null}
           <Button variant="secondary" size="lg">
             Request quote
           </Button>

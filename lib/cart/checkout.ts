@@ -1,4 +1,11 @@
 import type { Cart, CartItem } from "@/lib/cart/types";
+import {
+  applySubscribeAndSaveDiscount,
+  formatSubscriptionFrequency,
+  SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT,
+  type PurchaseType,
+  type SubscriptionFrequency,
+} from "@/lib/cart/subscribe";
 import { getPayloadClient } from "@/lib/payload/client";
 import { mapProductDetail } from "@/lib/payload/mappers";
 import type { ProductDetail } from "@/lib/payload/types";
@@ -12,21 +19,30 @@ export type CheckoutLineItem = {
   sku: string | null;
   variationWooCommerceId: number | null;
   quantity: number;
+  purchaseType: PurchaseType;
+  subscriptionFrequency: SubscriptionFrequency | null;
+  unitListPrice: number;
+  unitListPriceCents: number;
   unitPrice: number;
   unitPriceCents: number;
+  discountPercent: number;
   lineTotalCents: number;
+  frequencyLabel: string | null;
 };
 
 export type CheckoutSummary = {
   items: CheckoutLineItem[];
   itemCount: number;
   subtotalCents: number;
+  listSubtotalCents: number;
+  savingsCents: number;
   amount: string;
   currency: "USD";
   missingPriceKeys: string[];
+  hasSubscriptions: boolean;
 };
 
-function resolveUnitPrice(
+function resolveUnitListPrice(
   item: CartItem,
   product: ProductDetail | undefined,
 ): number | null {
@@ -52,9 +68,12 @@ export async function getCheckoutSummary(cart: Cart): Promise<CheckoutSummary> {
       items: [],
       itemCount: 0,
       subtotalCents: 0,
+      listSubtotalCents: 0,
+      savingsCents: 0,
       amount: "0.00",
       currency: "USD",
       missingPriceKeys: [],
+      hasSubscriptions: false,
     };
   }
 
@@ -85,13 +104,23 @@ export async function getCheckoutSummary(cart: Cart): Promise<CheckoutSummary> {
   const missingPriceKeys: string[] = [];
 
   for (const item of cart.items) {
-    const unitPrice = resolveUnitPrice(item, productsById.get(item.productId));
-    if (unitPrice == null) {
+    const unitListPrice = resolveUnitListPrice(
+      item,
+      productsById.get(item.productId),
+    );
+    if (unitListPrice == null) {
       missingPriceKeys.push(item.key);
       continue;
     }
 
+    const isSubscribe = item.purchaseType === "subscribe";
+    const discountPercent = isSubscribe ? SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT : 0;
+    const unitPrice = isSubscribe
+      ? applySubscribeAndSaveDiscount(unitListPrice)
+      : unitListPrice;
+    const unitListPriceCents = dollarsToCents(unitListPrice);
     const unitPriceCents = dollarsToCents(unitPrice);
+
     items.push({
       key: item.key,
       productId: item.productId,
@@ -100,20 +129,35 @@ export async function getCheckoutSummary(cart: Cart): Promise<CheckoutSummary> {
       sku: item.sku,
       variationWooCommerceId: item.variationWooCommerceId,
       quantity: item.quantity,
+      purchaseType: item.purchaseType,
+      subscriptionFrequency: item.subscriptionFrequency,
+      unitListPrice,
+      unitListPriceCents,
       unitPrice,
       unitPriceCents,
+      discountPercent,
       lineTotalCents: unitPriceCents * item.quantity,
+      frequencyLabel: isSubscribe
+        ? formatSubscriptionFrequency(item.subscriptionFrequency)
+        : null,
     });
   }
 
   const subtotalCents = items.reduce((sum, item) => sum + item.lineTotalCents, 0);
+  const listSubtotalCents = items.reduce(
+    (sum, item) => sum + item.unitListPriceCents * item.quantity,
+    0,
+  );
 
   return {
     items,
     itemCount: items.reduce((sum, item) => sum + item.quantity, 0),
     subtotalCents,
+    listSubtotalCents,
+    savingsCents: Math.max(0, listSubtotalCents - subtotalCents),
     amount: centsToDollarString(subtotalCents),
     currency: "USD",
     missingPriceKeys,
+    hasSubscriptions: items.some((item) => item.purchaseType === "subscribe"),
   };
 }

@@ -1,6 +1,6 @@
 import type { Where } from "payload";
 
-import type { Customer, Member, Order, Purchase } from "@/payload-types";
+import type { Customer, Member, Order, Purchase, Subscription } from "@/payload-types";
 
 import { getPayloadClient } from "./client";
 import {
@@ -8,12 +8,14 @@ import {
   mapPortalOrderDetail,
   mapPortalOrderSummary,
   mapPortalPurchase,
+  mapPortalSubscription,
 } from "./commerce-mappers";
 import type {
   PortalMembership,
   PortalOrderDetail,
   PortalOrderSummary,
   PortalPurchase,
+  PortalSubscription,
 } from "./commerce-types";
 import { getRelationId } from "./mappers";
 
@@ -199,6 +201,57 @@ export async function getMembershipsForCustomer(
   });
 
   return (result.docs as Member[]).map(mapPortalMembership);
+}
+
+export async function getSubscriptionsForCustomer(
+  customerId: string,
+  options?: { includeCancelled?: boolean; limit?: number },
+): Promise<PortalSubscription[]> {
+  const payload = await getPayloadClient();
+  const includeCancelled = options?.includeCancelled ?? false;
+  const limit = options?.limit ?? 50;
+
+  const result = await payload.find({
+    collection: "subscriptions",
+    depth: 0,
+    limit,
+    overrideAccess: true,
+    sort: "-startedAt",
+    where: includeCancelled
+      ? { customer: { equals: customerId } }
+      : {
+          and: [
+            { customer: { equals: customerId } },
+            { status: { not_equals: "cancelled" } },
+          ],
+        },
+  });
+
+  return (result.docs as Subscription[]).map(mapPortalSubscription);
+}
+
+export async function getSubscriptionForCustomer(
+  subscriptionId: string,
+  customerId: string,
+): Promise<PortalSubscription | null> {
+  const payload = await getPayloadClient();
+  const subscription = await payload.findByID({
+    collection: "subscriptions",
+    depth: 0,
+    id: subscriptionId,
+    overrideAccess: true,
+  });
+
+  if (!subscription) {
+    return null;
+  }
+
+  const ownerId = getRelationId((subscription as Subscription).customer);
+  if (ownerId !== customerId) {
+    return null;
+  }
+
+  return mapPortalSubscription(subscription as Subscription);
 }
 
 export async function getPurchaseForCustomer(

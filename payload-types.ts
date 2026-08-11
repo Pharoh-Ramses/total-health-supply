@@ -77,6 +77,7 @@ export interface Config {
     'membership-plans': MembershipPlan;
     members: Member;
     purchases: Purchase;
+    subscriptions: Subscription;
     'practice-solutions': PracticeSolution;
     'legal-pages': LegalPage;
     forms: Form;
@@ -98,6 +99,7 @@ export interface Config {
     'membership-plans': MembershipPlansSelect<false> | MembershipPlansSelect<true>;
     members: MembersSelect<false> | MembersSelect<true>;
     purchases: PurchasesSelect<false> | PurchasesSelect<true>;
+    subscriptions: SubscriptionsSelect<false> | SubscriptionsSelect<true>;
     'practice-solutions': PracticeSolutionsSelect<false> | PracticeSolutionsSelect<true>;
     'legal-pages': LegalPagesSelect<false> | LegalPagesSelect<true>;
     forms: FormsSelect<false> | FormsSelect<true>;
@@ -772,6 +774,38 @@ export interface Purchase {
   createdAt: string;
 }
 /**
+ * Subscribe & Save standing orders created at Square checkout.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "subscriptions".
+ */
+export interface Subscription {
+  id: string;
+  subscriptionKey: string;
+  customer: string | Customer;
+  customerEmail?: string | null;
+  product: string | Product;
+  variationWooCommerceId?: number | null;
+  name: string;
+  sku?: string | null;
+  productSlug?: string | null;
+  quantity: number;
+  frequency: 'weekly' | 'biweekly' | 'monthly';
+  status: 'active' | 'paused' | 'cancelled';
+  unitPrice?: number | null;
+  discountPercent?: number | null;
+  termsAcceptedAt?: string | null;
+  termsVersion?: string | null;
+  sourceOrder?: (string | null) | Order;
+  squarePaymentId?: string | null;
+  startedAt: string;
+  nextDeliveryAt?: string | null;
+  pausedAt?: string | null;
+  cancelledAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "practice-solutions".
  */
@@ -1132,6 +1166,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'purchases';
         value: string | Purchase;
+      } | null)
+    | ({
+        relationTo: 'subscriptions';
+        value: string | Subscription;
       } | null)
     | ({
         relationTo: 'practice-solutions';
@@ -1711,6 +1749,35 @@ export interface PurchasesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "subscriptions_select".
+ */
+export interface SubscriptionsSelect<T extends boolean = true> {
+  subscriptionKey?: T;
+  customer?: T;
+  customerEmail?: T;
+  product?: T;
+  variationWooCommerceId?: T;
+  name?: T;
+  sku?: T;
+  productSlug?: T;
+  quantity?: T;
+  frequency?: T;
+  status?: T;
+  unitPrice?: T;
+  discountPercent?: T;
+  termsAcceptedAt?: T;
+  termsVersion?: T;
+  sourceOrder?: T;
+  squarePaymentId?: T;
+  startedAt?: T;
+  nextDeliveryAt?: T;
+  pausedAt?: T;
+  cancelledAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "practice-solutions_select".
  */
 export interface PracticeSolutionsSelect<T extends boolean = true> {
@@ -1996,8 +2063,14 @@ export interface Homepage {
     metaDescription?: string | null;
     focusKeyword?: string | null;
   };
+  /**
+   * Site-wide promo strip above the header. Use for flash sales, shipping notices, or seasonal campaigns.
+   */
   announcement?: {
     enabled?: boolean | null;
+    /**
+     * Keep it short — one line works best.
+     */
     text?: string | null;
     ctaLabel?: string | null;
     ctaHref?: string | null;
@@ -2015,17 +2088,27 @@ export interface Homepage {
     emphasis?: ('standard' | 'featured') | null;
     product?: (string | null) | Product;
     image?: (string | null) | Media;
+    id?: string | null;
   };
   practiceNavHeadline?: string | null;
+  /**
+   * Optional override links under practice navigation. Leave empty to use live practice solution pages.
+   */
   industrySegments?:
     | {
         title: string;
         iconKey: 'surgery' | 'home' | 'urgent' | 'medical-group' | 'nursing' | 'hospice';
+        /**
+         * Internal path (e.g. /urgent-care-solutions) or URL.
+         */
         href?: string | null;
         id?: string | null;
       }[]
     | null;
   promotionsHeadline?: string | null;
+  /**
+   * Additional promo cards below the hero. Featured items span more width.
+   */
   promotions?:
     | {
         enabled?: boolean | null;
@@ -2109,6 +2192,7 @@ export interface HomepageSelect<T extends boolean = true> {
         emphasis?: T;
         product?: T;
         image?: T;
+        id?: T;
       };
   practiceNavHeadline?: T;
   industrySegments?:

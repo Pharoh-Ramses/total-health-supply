@@ -93,19 +93,52 @@ export default async function CheckoutPage() {
                 <p className="mt-1 font-display text-xs text-muted">
                   Qty {item.quantity}
                   {item.sku ? ` · SKU ${item.sku}` : ""}
+                  {item.purchaseType === "subscribe" && item.frequencyLabel
+                    ? ` · Subscribe & Save · ${item.frequencyLabel}`
+                    : ""}
                 </p>
+                {item.discountPercent > 0 ? (
+                  <p className="mt-1 font-display text-xs text-accent">
+                    {item.discountPercent}% Subscribe &amp; Save discount applied
+                  </p>
+                ) : null}
               </div>
-              <p className="font-display text-sm text-ink">
-                {formatMoneyFromCents(item.lineTotalCents)}
-              </p>
+              <div className="text-right">
+                <p className="font-display text-sm text-ink">
+                  {formatMoneyFromCents(item.lineTotalCents)}
+                </p>
+                {item.discountPercent > 0 ? (
+                  <p className="mt-1 font-display text-xs text-muted line-through">
+                    {formatMoneyFromCents(item.unitListPriceCents * item.quantity)}
+                  </p>
+                ) : null}
+              </div>
             </li>
           ))}
         </ul>
-        <div className="flex items-center justify-between border-t border-border bg-surface px-5 py-4">
-          <p className="font-display text-sm font-medium text-ink">Subtotal</p>
-          <p className="font-display text-base font-semibold text-ink">
-            {formatMoneyFromCents(summary.subtotalCents)}
-          </p>
+        <div className="space-y-2 border-t border-border bg-surface px-5 py-4">
+          {summary.savingsCents > 0 ? (
+            <div className="flex items-center justify-between">
+              <p className="font-display text-sm text-ink-secondary">
+                Subscribe &amp; Save discount
+              </p>
+              <p className="font-display text-sm font-medium text-accent">
+                −{formatMoneyFromCents(summary.savingsCents)}
+              </p>
+            </div>
+          ) : null}
+          <div className="flex items-center justify-between">
+            <p className="font-display text-sm font-medium text-ink">Subtotal</p>
+            <p className="font-display text-base font-semibold text-ink">
+              {formatMoneyFromCents(summary.subtotalCents)}
+            </p>
+          </div>
+          {summary.hasSubscriptions ? (
+            <p className="font-display text-xs text-ink-secondary">
+              Recurring items ship on a scheduled delivery day so orders can be
+              grouped. Manage them anytime under Account → Subscriptions.
+            </p>
+          ) : null}
         </div>
       </section>
 
@@ -144,6 +177,7 @@ export default async function CheckoutPage() {
           webPaymentsSdkUrl={squareConfig.webPaymentsSdkUrl}
           amount={summary.amount}
           currency={summary.currency}
+          requireSubscribeTerms={summary.hasSubscriptions}
         />
       ) : (
         <p className="text-sm text-ink-secondary">

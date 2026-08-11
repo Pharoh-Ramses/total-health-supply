@@ -11,6 +11,10 @@ import {
 } from "@/app/actions/cart";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  formatSubscriptionFrequency,
+  SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT,
+} from "@/lib/cart/subscribe";
 import type { CartItem } from "@/lib/cart/types";
 
 type CartLineItemRowProps = {
@@ -20,6 +24,7 @@ type CartLineItemRowProps = {
 export function CartLineItemRow({ item }: CartLineItemRowProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const isSubscribe = item.purchaseType === "subscribe";
 
   return (
     <li className="flex flex-col gap-4 border-b border-border px-5 py-4 last:border-b-0 sm:flex-row sm:items-center sm:justify-between">
@@ -33,6 +38,15 @@ export function CartLineItemRow({ item }: CartLineItemRowProps) {
         {item.sku ? (
           <p className="mt-1 font-display text-xs text-muted">SKU {item.sku}</p>
         ) : null}
+        {isSubscribe ? (
+          <p className="mt-1 font-display text-xs text-accent">
+            Subscribe &amp; Save ·{" "}
+            {formatSubscriptionFrequency(item.subscriptionFrequency)} ·{" "}
+            {SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT}% off
+          </p>
+        ) : (
+          <p className="mt-1 font-display text-xs text-muted">One-time purchase</p>
+        )}
       </div>
 
       <div className="flex items-center gap-3">

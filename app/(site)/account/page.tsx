@@ -6,11 +6,13 @@ import { BuyAgainList } from "@/components/account/buy-again-list";
 import { CustomerUnmatched } from "@/components/account/customer-unmatched";
 import { MembershipSummary } from "@/components/account/membership-summary";
 import { OrderList } from "@/components/account/order-list";
+import { SubscriptionSummary } from "@/components/account/subscription-list";
 import { getCustomerSession } from "@/lib/commerce/customer-session";
 import {
   getMembershipsForCustomer,
   getRecentOrdersForCustomer,
   getRecentPurchasesForCustomer,
+  getSubscriptionsForCustomer,
 } from "@/lib/payload/commerce-queries";
 import { formatPrice } from "@/lib/utils";
 
@@ -33,10 +35,11 @@ export default async function AccountOverviewPage() {
   }
 
   const { customer, email } = session;
-  const [orders, purchases, memberships] = await Promise.all([
+  const [orders, purchases, memberships, subscriptions] = await Promise.all([
     getRecentOrdersForCustomer(customer.id, email, 5),
     getRecentPurchasesForCustomer(customer.id, email, 6),
     getMembershipsForCustomer(customer.id),
+    getSubscriptionsForCustomer(customer.id, { limit: 5 }),
   ]);
 
   const displayName =
@@ -85,6 +88,7 @@ export default async function AccountOverviewPage() {
       </div>
 
       <div className="mt-8 space-y-8">
+        <SubscriptionSummary subscriptions={subscriptions} />
         <MembershipSummary memberships={memberships} />
 
         <section>

@@ -6,6 +6,10 @@ import { useEffect, useRef, useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  SUBSCRIBE_AND_SAVE_TERMS_CHECKBOX_LABEL,
+  SUBSCRIBE_AND_SAVE_TERMS_SUMMARY,
+} from "@/lib/cart/subscribe";
 import type { SquareRuntimeEnvironment } from "@/lib/square/config";
 
 type SquareCardFormProps = {
@@ -15,6 +19,7 @@ type SquareCardFormProps = {
   webPaymentsSdkUrl: string;
   amount: string;
   currency: "USD";
+  requireSubscribeTerms?: boolean;
 };
 
 type BillingFields = {
@@ -31,12 +36,14 @@ export function SquareCardForm({
   webPaymentsSdkUrl,
   amount,
   currency,
+  requireSubscribeTerms = false,
 }: SquareCardFormProps) {
   const router = useRouter();
   const cardRef = useRef<SquareCard | null>(null);
   const [scriptReady, setScriptReady] = useState(false);
   const [cardReady, setCardReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [subscribeTermsAccepted, setSubscribeTermsAccepted] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [billing, setBilling] = useState<BillingFields>({
     givenName: "",
@@ -113,6 +120,12 @@ export function SquareCardForm({
           throw new Error("Enter a first name and email for the test charge.");
         }
 
+        if (requireSubscribeTerms && !subscribeTermsAccepted) {
+          throw new Error(
+            "Accept the Subscribe & Save terms before completing checkout.",
+          );
+        }
+
         const tokenResult = await card.tokenize({
           amount,
           currencyCode: currency,
@@ -139,6 +152,9 @@ export function SquareCardForm({
           body: JSON.stringify({
             sourceId: tokenResult.token,
             idempotencyKey: crypto.randomUUID(),
+            subscribeTermsAccepted: requireSubscribeTerms
+              ? subscribeTermsAccepted
+              : undefined,
             billing: {
               givenName: billing.givenName.trim(),
               familyName: billing.familyName.trim(),
@@ -252,6 +268,34 @@ export function SquareCardForm({
         ) : null}
       </div>
 
+      {requireSubscribeTerms ? (
+        <div className="space-y-3 rounded-md border border-border bg-surface px-4 py-4">
+          <p className="font-display text-sm font-medium text-ink">
+            Subscribe &amp; Save terms
+          </p>
+          <p className="font-display text-xs leading-relaxed text-ink-secondary">
+            {SUBSCRIBE_AND_SAVE_TERMS_SUMMARY}
+          </p>
+          <label
+            htmlFor="checkout-subscribe-terms"
+            className="flex cursor-pointer items-start gap-3"
+          >
+            <input
+              id="checkout-subscribe-terms"
+              type="checkbox"
+              checked={subscribeTermsAccepted}
+              onChange={(event) =>
+                setSubscribeTermsAccepted(event.target.checked)
+              }
+              className="mt-1 size-4 shrink-0 rounded border-border text-primary focus:ring-2 focus:ring-primary/20"
+            />
+            <span className="font-display text-xs leading-relaxed text-ink">
+              {SUBSCRIBE_AND_SAVE_TERMS_CHECKBOX_LABEL}
+            </span>
+          </label>
+        </div>
+      ) : null}
+
       {error ? (
         <p className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-200">
           {error}
@@ -262,7 +306,11 @@ export function SquareCardForm({
         type="button"
         size="lg"
         className="w-full sm:w-auto"
-        disabled={!cardReady || isPending}
+        disabled={
+          !cardReady ||
+          isPending ||
+          (requireSubscribeTerms && !subscribeTermsAccepted)
+        }
         onClick={handlePay}
       >
         {isPending ? "Processing…" : `Pay $${amount}`}
