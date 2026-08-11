@@ -119,7 +119,17 @@ export const Subscriptions: CollectionConfig = {
       name: "discountPercent",
       type: "number",
       label: "Discount percent",
-      defaultValue: 10,
+      defaultValue: 5,
+    },
+    {
+      name: "termsAcceptedAt",
+      type: "date",
+      label: "Terms accepted at",
+    },
+    {
+      name: "termsVersion",
+      type: "text",
+      label: "Terms version",
     },
     {
       name: "sourceOrder",

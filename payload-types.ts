@@ -794,6 +794,8 @@ export interface Subscription {
   status: 'active' | 'paused' | 'cancelled';
   unitPrice?: number | null;
   discountPercent?: number | null;
+  termsAcceptedAt?: string | null;
+  termsVersion?: string | null;
   sourceOrder?: (string | null) | Order;
   squarePaymentId?: string | null;
   startedAt: string;
@@ -1763,6 +1765,8 @@ export interface SubscriptionsSelect<T extends boolean = true> {
   status?: T;
   unitPrice?: T;
   discountPercent?: T;
+  termsAcceptedAt?: T;
+  termsVersion?: T;
   sourceOrder?: T;
   squarePaymentId?: T;
   startedAt?: T;

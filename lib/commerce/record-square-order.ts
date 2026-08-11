@@ -4,6 +4,7 @@ import type { CheckoutSummary } from "@/lib/cart/checkout";
 import {
   getNextDeliveryDate,
   SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT,
+  SUBSCRIBE_AND_SAVE_TERMS_VERSION,
   type SubscriptionFrequency,
 } from "@/lib/cart/subscribe";
 import { ensureCustomerForCheckout } from "@/lib/commerce/ensure-customer";
@@ -243,7 +244,17 @@ export async function recordSquareOrder(
         { key: "square_environment", value: input.environment },
         { key: "square_payment_status", value: input.paymentStatus },
         ...(input.summary.hasSubscriptions
-          ? [{ key: "has_subscribe_and_save", value: true }]
+          ? [
+              { key: "has_subscribe_and_save", value: true },
+              {
+                key: "subscribe_and_save_terms_version",
+                value: SUBSCRIBE_AND_SAVE_TERMS_VERSION,
+              },
+              {
+                key: "subscribe_and_save_terms_accepted_at",
+                value: now,
+              },
+            ]
           : []),
       ],
     },
@@ -352,6 +363,8 @@ async function createOrRefreshSubscription(input: {
       squarePaymentId: input.paymentId,
       startedAt: input.startedAt,
       nextDeliveryAt,
+      termsAcceptedAt: input.startedAt,
+      termsVersion: SUBSCRIBE_AND_SAVE_TERMS_VERSION,
     },
   })) as Subscription;
 }

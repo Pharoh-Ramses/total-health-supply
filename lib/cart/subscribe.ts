@@ -1,4 +1,12 @@
-export const SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT = 10;
+export const SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT = 5;
+
+export const SUBSCRIBE_AND_SAVE_TERMS_VERSION = "2026-08-11";
+
+export const SUBSCRIBE_AND_SAVE_TERMS_SUMMARY =
+  `The ${SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT}% Subscribe & Save discount is offered because recurring orders ship on a scheduled delivery day so we can group shipments and reduce shipping costs. By subscribing, you agree to that consolidated shipping schedule for each delivery.`;
+
+export const SUBSCRIBE_AND_SAVE_TERMS_CHECKBOX_LABEL =
+  `I agree to the Subscribe & Save terms, including the ${SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT}% discount in exchange for shipping on the scheduled delivery day so orders can be grouped.`;
 
 export const SUBSCRIPTION_FREQUENCIES = [
   "weekly",

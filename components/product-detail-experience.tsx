@@ -12,6 +12,8 @@ import {
   formatNextDeliveryDate,
   getNextDeliveryDate,
   SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT,
+  SUBSCRIBE_AND_SAVE_TERMS_CHECKBOX_LABEL,
+  SUBSCRIBE_AND_SAVE_TERMS_SUMMARY,
   SUBSCRIPTION_FREQUENCY_OPTIONS,
   type PurchaseType,
   type SubscriptionFrequency,
@@ -52,6 +54,7 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
   const [purchaseType, setPurchaseType] = useState<PurchaseType>("one_time");
   const [subscriptionFrequency, setSubscriptionFrequency] =
     useState<SubscriptionFrequency>("monthly");
+  const [termsAccepted, setTermsAccepted] = useState(false);
 
   const selectedVariation = useMemo(() => {
     if (!hasVariations) {
@@ -296,7 +299,10 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
               type="button"
               role="radio"
               aria-checked={purchaseType === "one_time"}
-              onClick={() => setPurchaseType("one_time")}
+              onClick={() => {
+                setPurchaseType("one_time");
+                setTermsAccepted(false);
+              }}
               className={[
                 "rounded-md border px-4 py-3 text-left transition-colors",
                 purchaseType === "one_time"
@@ -357,9 +363,25 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
                 ))}
               </select>
               <p className="font-display text-xs text-ink-secondary">
-                First recurring delivery estimated {nextDeliveryLabel}. Cancel or
-                pause anytime from your account.
+                {SUBSCRIBE_AND_SAVE_TERMS_SUMMARY} First recurring delivery
+                estimated {nextDeliveryLabel}. Cancel or pause anytime from your
+                account.
               </p>
+              <label
+                htmlFor="subscribe-terms"
+                className="flex cursor-pointer items-start gap-3"
+              >
+                <input
+                  id="subscribe-terms"
+                  type="checkbox"
+                  checked={termsAccepted}
+                  onChange={(event) => setTermsAccepted(event.target.checked)}
+                  className="mt-1 size-4 shrink-0 rounded border-border text-primary focus:ring-2 focus:ring-primary/20"
+                />
+                <span className="font-display text-xs leading-relaxed text-ink">
+                  {SUBSCRIBE_AND_SAVE_TERMS_CHECKBOX_LABEL}
+                </span>
+              </label>
             </div>
           ) : null}
         </fieldset>
@@ -396,7 +418,11 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
             subscriptionFrequency={
               purchaseType === "subscribe" ? subscriptionFrequency : null
             }
-            disabled={outOfStock || (hasVariations && !selectedVariation)}
+            disabled={
+              outOfStock ||
+              (hasVariations && !selectedVariation) ||
+              (purchaseType === "subscribe" && !termsAccepted)
+            }
             size="lg"
           >
             {outOfStock
@@ -405,6 +431,11 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
                 ? "Subscribe & Save"
                 : "Add to cart"}
           </AddToCartButton>
+          {purchaseType === "subscribe" && !termsAccepted ? (
+            <p className="basis-full font-display text-xs text-muted">
+              Accept the Subscribe &amp; Save terms to continue.
+            </p>
+          ) : null}
           <Button variant="secondary" size="lg">
             Request quote
           </Button>

@@ -14,6 +14,7 @@ export const runtime = "nodejs";
 type PaymentBody = {
   sourceId?: unknown;
   idempotencyKey?: unknown;
+  subscribeTermsAccepted?: unknown;
   billing?: {
     givenName?: unknown;
     familyName?: unknown;
@@ -91,6 +92,16 @@ export async function POST(request: Request) {
           summary.missingPriceKeys.length > 0
             ? "Some cart items are missing prices and cannot be charged."
             : "Cart total must be greater than zero.",
+      },
+      { status: 400 },
+    );
+  }
+
+  if (summary.hasSubscriptions && body.subscribeTermsAccepted !== true) {
+    return NextResponse.json(
+      {
+        error:
+          "Accept the Subscribe & Save terms before completing checkout. The discount is offered because recurring orders ship on a scheduled delivery day so we can group shipments.",
       },
       { status: 400 },
     );

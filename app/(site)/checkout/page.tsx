@@ -135,8 +135,8 @@ export default async function CheckoutPage() {
           </div>
           {summary.hasSubscriptions ? (
             <p className="font-display text-xs text-ink-secondary">
-              Recurring items will continue on the selected schedule. Manage them
-              anytime under Account → Subscriptions.
+              Recurring items ship on a scheduled delivery day so orders can be
+              grouped. Manage them anytime under Account → Subscriptions.
             </p>
           ) : null}
         </div>
@@ -177,6 +177,7 @@ export default async function CheckoutPage() {
           webPaymentsSdkUrl={squareConfig.webPaymentsSdkUrl}
           amount={summary.amount}
           currency={summary.currency}
+          requireSubscribeTerms={summary.hasSubscriptions}
         />
       ) : (
         <p className="text-sm text-ink-secondary">
