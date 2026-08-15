@@ -29,13 +29,13 @@ export default async function AccountAddressesPage() {
   return (
     <AccountShell
       title="Addresses"
-      description="Addresses saved from your previous orders. Checkout will use these once ordering is live."
+      description="Addresses on file for your account. New Square checkouts update billing details automatically."
     >
       <div className="grid gap-6 lg:grid-cols-2">
         <AddressCard
           title="Billing address"
           address={customer.billing}
-          emptyMessage="No billing address on file yet."
+          emptyMessage="No billing address on file yet. Complete a checkout to save one."
         />
         <AddressCard
           title="Shipping address"
@@ -45,8 +45,8 @@ export default async function AccountAddressesPage() {
       </div>
 
       <p className="mt-6 text-sm text-ink-secondary">
-        Need to update an address? Contact support for now — self-service address
-        editing will arrive with checkout.{" "}
+        Need to correct an address? Contact support or place a new order with
+        the updated details.{" "}
         <Link href="/account/orders" className="font-medium text-primary hover:underline">
           View recent orders
         </Link>{" "}

@@ -48,6 +48,10 @@ export type PortalOrderSummary = {
   total: number | null;
   itemCount: number;
   lineItems: PortalOrderLineItem[];
+  paymentMethodTitle: string | null;
+  createdVia: string | null;
+  /** Normalized source for unified history badges. */
+  source: "square" | "square_sandbox" | "woocommerce" | "other";
 };
 
 export type PortalOrderDetail = PortalOrderSummary & {
@@ -100,4 +104,33 @@ export type PortalSubscription = {
   nextDeliveryAt: string | null;
   pausedAt: string | null;
   cancelledAt: string | null;
+};
+
+export type PortalPurchasePattern = {
+  key: string;
+  productId: string | null;
+  productSlug: string | null;
+  name: string;
+  sku: string | null;
+  variationWooCommerceId: number | null;
+  timesOrdered: number;
+  totalQuantity: number;
+  averageQuantity: number;
+  lastOrderedAt: string | null;
+  firstOrderedAt: string | null;
+  lastPurchaseId: string | null;
+  medianDaysBetween: number | null;
+  suggestedFrequency: "weekly" | "biweekly" | "monthly" | null;
+  canReorder: boolean;
+  totalSpent: number;
+};
+
+export type PortalAccountInsights = {
+  orderCount: number;
+  purchaseCount: number;
+  uniqueProducts: number;
+  spentLast90Days: number;
+  ordersLast90Days: number;
+  topPatterns: PortalPurchasePattern[];
+  suggestedRestocks: PortalPurchasePattern[];
 };

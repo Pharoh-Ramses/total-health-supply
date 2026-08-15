@@ -98,6 +98,40 @@ export function mapPortalCustomer(customer: Customer): PortalCustomer {
   };
 }
 
+function resolveOrderSource(order: Order): PortalOrderSummary["source"] {
+  const method = (order.paymentMethodTitle ?? "").toLowerCase();
+  const createdVia = (order.createdVia ?? "").toLowerCase();
+  const paymentMethod = (order.paymentMethod ?? "").toLowerCase();
+
+  if (
+    method.includes("sandbox") ||
+    createdVia.includes("sandbox") ||
+    (paymentMethod === "square" && method.includes("sandbox"))
+  ) {
+    return "square_sandbox";
+  }
+
+  if (
+    paymentMethod === "square" ||
+    createdVia === "square" ||
+    method.includes("square") ||
+    Boolean(order.squarePaymentId)
+  ) {
+    return "square";
+  }
+
+  if (
+    order.wooCommerceId != null ||
+    createdVia.includes("checkout") ||
+    createdVia.includes("admin") ||
+    createdVia.includes("rest-api")
+  ) {
+    return "woocommerce";
+  }
+
+  return "other";
+}
+
 export function mapPortalOrderSummary(order: Order): PortalOrderSummary {
   const lineItems = (order.lineItems ?? []).map(mapLineItem);
 
@@ -109,6 +143,9 @@ export function mapPortalOrderSummary(order: Order): PortalOrderSummary {
     total: order.total ?? null,
     itemCount: lineItems.reduce((sum, item) => sum + item.quantity, 0),
     lineItems,
+    paymentMethodTitle: order.paymentMethodTitle ?? null,
+    createdVia: order.createdVia ?? null,
+    source: resolveOrderSource(order),
   };
 }
 

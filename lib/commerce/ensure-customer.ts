@@ -9,14 +9,16 @@ export type EnsureCustomerInput = {
   firstName?: string | null;
   lastName?: string | null;
   postalCode?: string | null;
+  /** Defaults to true for checkout; account visits create a non-paying stub. */
+  isPayingCustomer?: boolean;
 };
 
 /**
  * Resolve a Payload customer for the signed-in Clerk user.
  * Links an existing Woo/imported customer by email when possible; otherwise
- * creates a Square-native customer so /account can show new orders.
+ * creates a Square-native customer so /account can show orders in one history.
  */
-export async function ensureCustomerForCheckout(
+export async function ensureCustomerForUser(
   input: EnsureCustomerInput,
 ): Promise<Customer | null> {
   const email = input.email?.trim().toLowerCase() || null;
@@ -38,6 +40,7 @@ export async function ensureCustomerForCheckout(
   const lastName = input.lastName?.trim() || undefined;
   const displayName =
     [firstName, lastName].filter(Boolean).join(" ") || email;
+  const isPayingCustomer = input.isPayingCustomer ?? false;
 
   const created = await payload.create({
     collection: "customers",
@@ -51,7 +54,7 @@ export async function ensureCustomerForCheckout(
       username: email,
       role: "customer",
       dateCreated: new Date().toISOString(),
-      isPayingCustomer: true,
+      isPayingCustomer,
       ordersCount: 0,
       totalSpent: 0,
       billing: {
@@ -65,4 +68,13 @@ export async function ensureCustomerForCheckout(
   });
 
   return created as Customer;
+}
+
+/**
+ * Resolve or create a paying customer during Square checkout.
+ */
+export async function ensureCustomerForCheckout(
+  input: EnsureCustomerInput,
+): Promise<Customer | null> {
+  return ensureCustomerForUser({ ...input, isPayingCustomer: true });
 }

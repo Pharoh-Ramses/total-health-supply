@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AccountShell } from "@/components/account/account-shell";
+import { OrderSourceBadge } from "@/components/account/order-source-badge";
 import { OrderStatusBadge } from "@/components/account/order-status-badge";
 import { ReorderLineItemButton } from "@/components/account/reorder-line-item-button";
 import { ReorderButton } from "@/components/account/reorder-button";
@@ -56,6 +57,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
     >
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <OrderStatusBadge status={order.status} />
+        <OrderSourceBadge order={order} />
         {reorderableCount > 0 ? (
           <ReorderButton
             kind="order"

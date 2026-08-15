@@ -21,6 +21,22 @@ export function formatOrderStatus(status: string): string {
     .join(" ");
 }
 
+export function formatOrderSource(
+  source: "square" | "square_sandbox" | "woocommerce" | "other",
+  paymentMethodTitle?: string | null,
+): string {
+  switch (source) {
+    case "square_sandbox":
+      return "Square (Sandbox)";
+    case "square":
+      return "Square";
+    case "woocommerce":
+      return "Store order";
+    default:
+      return paymentMethodTitle?.trim() || "Order";
+  }
+}
+
 export function orderStatusVariant(
   status: string,
 ): "success" | "warning" | "danger" | "neutral" | "default" {

@@ -172,3 +172,42 @@ export async function updateSubscriptionFrequencyAction(
 
   return { ok: true };
 }
+
+export async function updateSubscriptionQuantityAction(
+  subscriptionId: string,
+  quantity: number,
+): Promise<SubscriptionActionResult> {
+  const owned = await requireOwnedSubscription(subscriptionId);
+  if (!owned.ok) {
+    return owned;
+  }
+
+  if (owned.subscription.status === "cancelled") {
+    return {
+      ok: false,
+      error: "Cancelled subscriptions cannot change quantity.",
+    };
+  }
+
+  const nextQuantity = Math.floor(quantity);
+  if (!Number.isFinite(nextQuantity) || nextQuantity < 1) {
+    return { ok: false, error: "Quantity must be at least 1." };
+  }
+
+  if (nextQuantity > 999) {
+    return { ok: false, error: "Quantity cannot exceed 999." };
+  }
+
+  const payload = await getPayloadClient();
+  await payload.update({
+    collection: "subscriptions",
+    id: subscriptionId,
+    overrideAccess: true,
+    data: { quantity: nextQuantity },
+  });
+
+  revalidatePath("/account");
+  revalidatePath("/account/subscriptions");
+
+  return { ok: true };
+}

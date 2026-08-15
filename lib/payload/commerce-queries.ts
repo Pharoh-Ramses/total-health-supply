@@ -2,6 +2,12 @@ import type { Where } from "payload";
 
 import type { Customer, Member, Order, Purchase, Subscription } from "@/payload-types";
 
+import {
+  aggregatePurchasePatterns,
+  buildAccountInsights,
+  type AccountInsights,
+  type PurchasePattern,
+} from "@/lib/commerce/purchase-patterns";
 import { getPayloadClient } from "./client";
 import {
   mapPortalMembership,
@@ -22,6 +28,7 @@ import { getRelationId } from "./mappers";
 const ORDER_LIST_DEPTH = 1;
 const ORDER_DETAIL_DEPTH = 2;
 const PURCHASE_DEPTH = 2;
+const PATTERN_PURCHASE_LIMIT = 250;
 
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -288,4 +295,69 @@ export async function getOrderDetailForReorder(
   email: string,
 ): Promise<PortalOrderDetail | null> {
   return getOrderForCustomer(orderId, customerId, email);
+}
+
+async function loadPurchasesForPatterns(
+  customerId: string,
+  email: string,
+): Promise<PortalPurchase[]> {
+  const payload = await getPayloadClient();
+  const normalizedEmail = normalizeEmail(email);
+
+  const result = await payload.find({
+    collection: "purchases",
+    depth: PURCHASE_DEPTH,
+    limit: PATTERN_PURCHASE_LIMIT,
+    overrideAccess: true,
+    pagination: false,
+    sort: "-datePurchased",
+    where: {
+      or: [
+        { customer: { equals: customerId } },
+        { customerEmail: { equals: normalizedEmail } },
+      ],
+    },
+  });
+
+  return (result.docs as Purchase[]).map(mapPortalPurchase);
+}
+
+/**
+ * Aggregate purchase history into reorder patterns for the account portal.
+ * Square sandbox and imported Woo purchases share the same customer query.
+ */
+export async function getPurchasePatternsForCustomer(
+  customerId: string,
+  email: string,
+): Promise<PurchasePattern[]> {
+  const purchases = await loadPurchasesForPatterns(customerId, email);
+  return aggregatePurchasePatterns(purchases);
+}
+
+export async function getAccountInsightsForCustomer(
+  customerId: string,
+  email: string,
+): Promise<AccountInsights> {
+  const [purchases, orderStats] = await Promise.all([
+    loadPurchasesForPatterns(customerId, email),
+    getOrdersForCustomer(customerId, email, { page: 1, limit: 1 }),
+  ]);
+
+  return buildAccountInsights({
+    purchases,
+    orderCount: orderStats.total,
+  });
+}
+
+/**
+ * Deduplicated buy-again list ranked by frequency, then recency.
+ */
+export async function getBuyAgainPatternsForCustomer(
+  customerId: string,
+  email: string,
+  options: { limit?: number } = {},
+): Promise<PurchasePattern[]> {
+  const limit = options.limit ?? 24;
+  const patterns = await getPurchasePatternsForCustomer(customerId, email);
+  return patterns.filter((pattern) => pattern.canReorder).slice(0, limit);
 }
