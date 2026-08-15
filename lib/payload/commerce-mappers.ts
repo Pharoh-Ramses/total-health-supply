@@ -63,9 +63,23 @@ function canReorderLineItem(
   return product.productType === "simple";
 }
 
+function readLineMeta(
+  line: NonNullable<Order["lineItems"]>[number],
+  key: string,
+): string | null {
+  const entry = line.metaData?.find((item) => item.key === key);
+  if (!entry) {
+    return null;
+  }
+
+  return asString(entry.value);
+}
+
 function mapLineItem(line: NonNullable<Order["lineItems"]>[number]): PortalOrderLineItem {
   const product = getPopulatedProduct(line.product);
   const variationWooCommerceId = line.variationWooCommerceId ?? null;
+  const purchaseTypeRaw = readLineMeta(line, "purchase_type");
+  const frequencyRaw = readLineMeta(line, "subscription_frequency");
 
   return {
     id: line.id ?? (line.wooCommerceLineItemId != null
@@ -81,6 +95,13 @@ function mapLineItem(line: NonNullable<Order["lineItems"]>[number]): PortalOrder
     productType: product?.productType ?? null,
     variationWooCommerceId,
     canReorder: canReorderLineItem(product, variationWooCommerceId),
+    purchaseType: purchaseTypeRaw === "subscribe" ? "subscribe" : purchaseTypeRaw === "one_time" ? "one_time" : null,
+    subscriptionFrequency:
+      frequencyRaw === "weekly" ||
+      frequencyRaw === "biweekly" ||
+      frequencyRaw === "monthly"
+        ? frequencyRaw
+        : null,
   };
 }
 

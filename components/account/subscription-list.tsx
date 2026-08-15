@@ -34,18 +34,26 @@ type SubscriptionListProps = {
 
 export function SubscriptionList({
   subscriptions,
-  emptyMessage = "No Subscribe & Save orders yet.",
+  emptyMessage = "No Subscribe & Save standing orders yet.",
 }: SubscriptionListProps) {
   if (subscriptions.length === 0) {
     return (
       <div className="rounded-lg border border-border bg-surface px-5 py-8 text-center">
         <p className="font-display text-sm text-ink-secondary">{emptyMessage}</p>
-        <Link
-          href="/products"
-          className="mt-4 inline-flex font-display text-sm font-medium text-primary hover:underline"
-        >
-          Browse catalog
-        </Link>
+        <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2">
+          <Link
+            href="/products"
+            className="inline-flex font-display text-sm font-medium text-primary hover:underline"
+          >
+            Browse catalog
+          </Link>
+          <Link
+            href="/account/orders"
+            className="inline-flex font-display text-sm font-medium text-primary hover:underline"
+          >
+            View orders
+          </Link>
+        </div>
       </div>
     );
   }

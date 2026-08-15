@@ -38,6 +38,8 @@ export type PortalOrderLineItem = {
   productType: string | null;
   variationWooCommerceId: number | null;
   canReorder: boolean;
+  purchaseType: "one_time" | "subscribe" | null;
+  subscriptionFrequency: "weekly" | "biweekly" | "monthly" | null;
 };
 
 export type PortalOrderSummary = {

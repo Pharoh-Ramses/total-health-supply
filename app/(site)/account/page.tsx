@@ -43,7 +43,7 @@ export default async function AccountOverviewPage() {
       getRecentOrdersForCustomer(customer.id, email, 5),
       getBuyAgainPatternsForCustomer(customer.id, email, { limit: 6 }),
       getMembershipsForCustomer(customer.id),
-      getSubscriptionsForCustomer(customer.id, { limit: 5 }),
+      getSubscriptionsForCustomer(customer.id, { limit: 5, email }),
       getAccountInsightsForCustomer(customer.id, email),
     ]);
 

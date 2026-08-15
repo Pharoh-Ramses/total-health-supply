@@ -27,6 +27,7 @@ export default async function AccountSubscriptionsPage() {
 
   const subscriptions = await getSubscriptionsForCustomer(session.customer.id, {
     includeCancelled: true,
+    email: session.email,
   });
 
   return (
@@ -35,9 +36,17 @@ export default async function AccountSubscriptionsPage() {
       description="Account settings for recurring orders — change quantity or frequency, pause, resume, or cancel anytime."
     >
       <div className="mb-6 rounded-lg border border-border bg-surface px-5 py-4">
-        <p className="text-sm text-ink-secondary">
+        <p className="font-display text-sm text-ink-secondary">
           Standing orders created at checkout (including Square sandbox) appear
-          here. Looking for restock cadence ideas from one-time orders?{" "}
+          here after you choose Subscribe &amp; Save on a product. One-time
+          purchases stay under{" "}
+          <Link
+            href="/account/orders"
+            className="font-medium text-primary hover:underline"
+          >
+            Orders
+          </Link>
+          . Looking for restock cadence ideas from one-time orders?{" "}
           <Link
             href="/account/patterns"
             className="font-medium text-primary hover:underline"

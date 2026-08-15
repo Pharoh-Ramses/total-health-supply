@@ -13,6 +13,7 @@ import {
   formatAddress,
   formatOrderDate,
 } from "@/lib/commerce/format";
+import { formatSubscriptionFrequency } from "@/lib/cart/subscribe";
 import { getOrderForCustomer } from "@/lib/payload/commerce-queries";
 import { formatPrice } from "@/lib/utils";
 
@@ -75,7 +76,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
         </Link>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
         <section className="overflow-hidden rounded-lg border border-border">
           <div className="border-b border-border bg-surface px-5 py-3">
             <h2 className="font-display text-sm font-semibold text-ink">Items</h2>
@@ -106,6 +107,15 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
                   ) : null}
                   <p className="mt-2 font-display text-xs text-muted">
                     Qty {line.quantity}
+                    {line.purchaseType === "subscribe"
+                      ? ` · Subscribe & Save${
+                          line.subscriptionFrequency
+                            ? ` · ${formatSubscriptionFrequency(line.subscriptionFrequency)}`
+                            : ""
+                        }`
+                      : line.purchaseType === "one_time"
+                        ? " · One-time purchase"
+                        : ""}
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">

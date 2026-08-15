@@ -212,11 +212,21 @@ export async function getMembershipsForCustomer(
 
 export async function getSubscriptionsForCustomer(
   customerId: string,
-  options?: { includeCancelled?: boolean; limit?: number },
+  options?: { includeCancelled?: boolean; limit?: number; email?: string | null },
 ): Promise<PortalSubscription[]> {
   const payload = await getPayloadClient();
   const includeCancelled = options?.includeCancelled ?? false;
   const limit = options?.limit ?? 50;
+  const email = options?.email ? normalizeEmail(options.email) : "";
+
+  const ownerWhere: Where = email
+    ? {
+        or: [
+          { customer: { equals: customerId } },
+          { customerEmail: { equals: email } },
+        ],
+      }
+    : { customer: { equals: customerId } };
 
   const result = await payload.find({
     collection: "subscriptions",
@@ -225,10 +235,10 @@ export async function getSubscriptionsForCustomer(
     overrideAccess: true,
     sort: "-startedAt",
     where: includeCancelled
-      ? { customer: { equals: customerId } }
+      ? ownerWhere
       : {
           and: [
-            { customer: { equals: customerId } },
+            ownerWhere,
             { status: { not_equals: "cancelled" } },
           ],
         },
