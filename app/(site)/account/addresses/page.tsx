@@ -29,7 +29,7 @@ export default async function AccountAddressesPage() {
   return (
     <AccountShell
       title="Addresses"
-      description="Addresses on file for your account. New Square checkouts update billing details automatically."
+      description="Addresses on file for your account. New Square checkouts update billing and shipping details automatically."
     >
       <div className="grid gap-6 lg:grid-cols-2">
         <AddressCard

@@ -7,17 +7,15 @@ import {
   SUBSCRIBE_AND_SAVE_TERMS_VERSION,
   type SubscriptionFrequency,
 } from "@/lib/cart/subscribe";
-import { ensureCustomerForCheckout } from "@/lib/commerce/ensure-customer";
+import type { CheckoutAddress } from "@/lib/checkout/address";
+import { toPayloadAddress } from "@/lib/checkout/address";
+import {
+  ensureCustomerForCheckout,
+  saveCustomerCheckoutAddresses,
+} from "@/lib/commerce/ensure-customer";
 import { formatSquareReceiptNote } from "@/lib/commerce/order-note";
 import { getPayloadClient } from "@/lib/payload/client";
 import { centsToDollarString } from "@/lib/square/money";
-
-export type SquareOrderBilling = {
-  givenName?: string | null;
-  familyName?: string | null;
-  email?: string | null;
-  postalCode?: string | null;
-};
 
 export type RecordSquareOrderInput = {
   clerkUserId: string;
@@ -25,7 +23,9 @@ export type RecordSquareOrderInput = {
   paymentStatus: string | null;
   amountCents: number;
   summary: CheckoutSummary;
-  billing: SquareOrderBilling;
+  email: string;
+  billing: CheckoutAddress;
+  shipping: CheckoutAddress;
   receiptUrl?: string | null;
   environment: "sandbox" | "live";
 };
@@ -142,7 +142,7 @@ async function ensureSubscribeAndSaveSubscriptions(input: {
 export async function recordSquareOrder(
   input: RecordSquareOrderInput,
 ): Promise<RecordedSquareOrder> {
-  const billingEmail = input.billing.email?.trim().toLowerCase() || null;
+  const billingEmail = input.email.trim().toLowerCase() || null;
   const existing = await findOrderBySquarePaymentId(input.paymentId);
 
   if (existing) {
@@ -177,9 +177,9 @@ export async function recordSquareOrder(
   const customer = await ensureCustomerForCheckout({
     clerkUserId: input.clerkUserId,
     email: billingEmail,
-    firstName: input.billing.givenName,
-    lastName: input.billing.familyName,
-    postalCode: input.billing.postalCode,
+    firstName: input.billing.firstName || input.shipping.firstName,
+    lastName: input.billing.lastName || input.shipping.lastName,
+    postalCode: input.billing.postcode || input.shipping.postcode,
   });
 
   if (!customer) {
@@ -196,12 +196,9 @@ export async function recordSquareOrder(
     input.summary.items.map((item) => item.productId),
   );
 
-  const firstName =
-    input.billing.givenName?.trim() || customer.firstName || undefined;
-  const lastName =
-    input.billing.familyName?.trim() || customer.lastName || undefined;
   const email = billingEmail || customer.email || undefined;
-  const postalCode = input.billing.postalCode?.trim() || undefined;
+  const billingAddress = toPayloadAddress(input.billing, email ?? "");
+  const shippingAddress = toPayloadAddress(input.shipping, email ?? "");
 
   const status =
     input.paymentStatus?.toUpperCase() === "COMPLETED"
@@ -274,20 +271,8 @@ export async function recordSquareOrder(
       customerNote: input.receiptUrl
         ? formatSquareReceiptNote(input.receiptUrl)
         : undefined,
-      billing: {
-        firstName,
-        lastName,
-        email,
-        postcode: postalCode,
-        country: "US",
-      },
-      shipping: {
-        firstName,
-        lastName,
-        email,
-        postcode: postalCode,
-        country: "US",
-      },
+      billing: billingAddress,
+      shipping: shippingAddress,
       lineItems,
       metaData: [
         { key: "square_payment_id", value: input.paymentId },
@@ -349,6 +334,12 @@ export async function recordSquareOrder(
     startedAt: now,
   });
 
+  await saveCustomerCheckoutAddresses({
+    customer,
+    email: email ?? "",
+    billing: input.billing,
+    shipping: input.shipping,
+  });
   await bumpCustomerStats(customer, total);
 
   return {

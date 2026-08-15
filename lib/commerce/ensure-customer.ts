@@ -1,5 +1,7 @@
 import type { Customer } from "@/payload-types";
 
+import type { CheckoutAddress } from "@/lib/checkout/address";
+import { toPayloadAddress } from "@/lib/checkout/address";
 import { linkCustomerToClerkUser } from "@/lib/commerce/link-customer";
 import { getPayloadClient } from "@/lib/payload/client";
 
@@ -77,4 +79,45 @@ export async function ensureCustomerForCheckout(
   input: EnsureCustomerInput,
 ): Promise<Customer | null> {
   return ensureCustomerForUser({ ...input, isPayingCustomer: true });
+}
+
+/**
+ * Persist the latest checkout billing and shipping onto the customer record.
+ */
+export async function saveCustomerCheckoutAddresses(input: {
+  customer: Customer;
+  email: string;
+  billing: CheckoutAddress;
+  shipping: CheckoutAddress;
+}): Promise<void> {
+  const payload = await getPayloadClient();
+  const firstName =
+    input.billing.firstName ||
+    input.shipping.firstName ||
+    input.customer.firstName ||
+    undefined;
+  const lastName =
+    input.billing.lastName ||
+    input.shipping.lastName ||
+    input.customer.lastName ||
+    undefined;
+  const displayName =
+    [firstName, lastName].filter(Boolean).join(" ") ||
+    input.email ||
+    input.customer.displayName ||
+    undefined;
+
+  await payload.update({
+    collection: "customers",
+    id: input.customer.id,
+    overrideAccess: true,
+    data: {
+      email: input.email || input.customer.email || undefined,
+      firstName,
+      lastName,
+      displayName,
+      billing: toPayloadAddress(input.billing, input.email),
+      shipping: toPayloadAddress(input.shipping, input.email),
+    },
+  });
 }

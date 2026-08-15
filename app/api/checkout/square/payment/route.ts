@@ -4,6 +4,14 @@ import { SquareError } from "square";
 import { getAuthUser, getAuthUserId } from "@/lib/auth";
 import { getCheckoutSummary } from "@/lib/cart/checkout";
 import { clearCart, getCart } from "@/lib/cart/store";
+import {
+  firstCheckoutAddressError,
+  normalizePhoneForSquare,
+  parseCheckoutAddress,
+  toSquareAddress,
+  validateCheckoutAddress,
+  validateCheckoutEmail,
+} from "@/lib/checkout/address";
 import { recordSquareOrder } from "@/lib/commerce/record-square-order";
 import { getSquareClient } from "@/lib/square/client";
 import { getSquareServerConfig } from "@/lib/square/config";
@@ -15,12 +23,9 @@ type PaymentBody = {
   sourceId?: unknown;
   idempotencyKey?: unknown;
   subscribeTermsAccepted?: unknown;
-  billing?: {
-    givenName?: unknown;
-    familyName?: unknown;
-    email?: unknown;
-    postalCode?: unknown;
-  };
+  email?: unknown;
+  shipping?: unknown;
+  billing?: unknown;
 };
 
 function readString(value: unknown): string | null {
@@ -53,19 +58,41 @@ export async function POST(request: Request) {
 
   const sourceId = readString(body.sourceId);
   const idempotencyKey = readString(body.idempotencyKey);
-  const billing = {
-    givenName: readString(body.billing?.givenName),
-    familyName: readString(body.billing?.familyName),
-    email:
-      readString(body.billing?.email) ||
-      user?.primaryEmailAddress?.emailAddress ||
-      null,
-    postalCode: readString(body.billing?.postalCode),
-  };
+  const email =
+    readString(body.email) ||
+    user?.primaryEmailAddress?.emailAddress ||
+    null;
+  const shipping = parseCheckoutAddress(body.shipping);
+  const billing = parseCheckoutAddress(body.billing) ?? shipping;
 
   if (!sourceId || !idempotencyKey) {
     return NextResponse.json(
       { error: "sourceId and idempotencyKey are required." },
+      { status: 400 },
+    );
+  }
+
+  const emailError = validateCheckoutEmail(email ?? "");
+  if (emailError) {
+    return NextResponse.json({ error: emailError }, { status: 400 });
+  }
+
+  if (!shipping || !billing) {
+    return NextResponse.json(
+      { error: "Shipping and billing addresses are required." },
+      { status: 400 },
+    );
+  }
+
+  const shippingError = firstCheckoutAddressError(
+    validateCheckoutAddress(shipping),
+  );
+  const billingError = firstCheckoutAddressError(
+    validateCheckoutAddress(billing),
+  );
+  if (shippingError || billingError) {
+    return NextResponse.json(
+      { error: shippingError || billingError },
       { status: 400 },
     );
   }
@@ -122,7 +149,10 @@ export async function POST(request: Request) {
         ? "Total Health Supply checkout (includes Subscribe & Save)"
         : "Total Health Supply checkout",
       referenceId: userId.slice(0, 40),
-      buyerEmailAddress: billing.email ?? undefined,
+      buyerEmailAddress: email ?? undefined,
+      buyerPhoneNumber: normalizePhoneForSquare(shipping.phone) ?? undefined,
+      billingAddress: toSquareAddress(billing),
+      shippingAddress: toSquareAddress(shipping),
     });
 
     const payment = response.payment;
@@ -141,7 +171,9 @@ export async function POST(request: Request) {
         paymentStatus: payment.status ?? null,
         amountCents: summary.subtotalCents,
         summary,
+        email: email!,
         billing,
+        shipping,
         receiptUrl: payment.receiptUrl ?? null,
         environment: config.environment,
       });
