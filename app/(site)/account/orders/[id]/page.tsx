@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AccountShell } from "@/components/account/account-shell";
+import { OrderNote } from "@/components/account/order-note";
 import { OrderSourceBadge } from "@/components/account/order-source-badge";
 import { OrderStatusBadge } from "@/components/account/order-status-badge";
 import { ReorderLineItemButton } from "@/components/account/reorder-line-item-button";
@@ -127,7 +128,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
           </ul>
         </section>
 
-        <aside className="space-y-4">
+        <aside className="min-w-0 space-y-4">
           <section className="rounded-lg border border-border bg-bg p-5">
             <h2 className="font-display text-sm font-semibold text-ink">Summary</h2>
             <dl className="mt-4 space-y-2 font-display text-sm">
@@ -181,14 +182,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
             </section>
           ) : null}
 
-          {order.customerNote ? (
-            <section className="rounded-lg border border-border bg-bg p-5">
-              <h2 className="font-display text-sm font-semibold text-ink">
-                Order note
-              </h2>
-              <p className="mt-3 text-sm text-ink-secondary">{order.customerNote}</p>
-            </section>
-          ) : null}
+          {order.customerNote ? <OrderNote note={order.customerNote} /> : null}
         </aside>
       </div>
     </AccountShell>
