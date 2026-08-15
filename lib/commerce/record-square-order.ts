@@ -102,27 +102,76 @@ async function bumpCustomerStats(
 }
 
 /**
+ * Persist Subscribe & Save standing orders for checkout lines.
+ * Safe to call on payment retries: keys are unique and existing rows are reused.
+ */
+async function ensureSubscribeAndSaveSubscriptions(input: {
+  paymentId: string;
+  orderId: string;
+  customerId: string;
+  customerEmail: string | null;
+  summary: CheckoutSummary;
+  startedAt: string;
+}): Promise<void> {
+  if (!input.summary.hasSubscriptions || !input.customerId) {
+    return;
+  }
+
+  for (const [index, item] of input.summary.items.entries()) {
+    if (item.purchaseType !== "subscribe" || !item.subscriptionFrequency) {
+      continue;
+    }
+
+    await createOrRefreshSubscription({
+      paymentId: input.paymentId,
+      index,
+      customerId: input.customerId,
+      customerEmail: input.customerEmail,
+      orderId: input.orderId,
+      item,
+      startedAt: input.startedAt,
+    });
+  }
+}
+
+/**
  * Persist a successful Square payment as a Payload order (+ purchase rows)
  * so it appears under /account for the Clerk-linked customer.
  */
 export async function recordSquareOrder(
   input: RecordSquareOrderInput,
 ): Promise<RecordedSquareOrder> {
+  const billingEmail = input.billing.email?.trim().toLowerCase() || null;
   const existing = await findOrderBySquarePaymentId(input.paymentId);
+
   if (existing) {
     const customerId =
       typeof existing.customer === "string"
         ? existing.customer
-        : existing.customer?.id;
+        : existing.customer?.id ?? "";
+    const customerEmail =
+      billingEmail ||
+      existing.customerEmail?.trim().toLowerCase() ||
+      null;
+    const startedAt = existing.dateCreated ?? new Date().toISOString();
+
+    // Idempotent retries must still create any missing Subscribe & Save rows
+    // if the first attempt saved the order but failed during subscription inserts.
+    await ensureSubscribeAndSaveSubscriptions({
+      paymentId: input.paymentId,
+      orderId: existing.id,
+      customerId,
+      customerEmail,
+      summary: input.summary,
+      startedAt,
+    });
 
     return {
       orderId: existing.id,
       orderNumber: existing.orderNumber ?? buildOrderNumber(input.paymentId),
-      customerId: customerId ?? "",
+      customerId,
     };
   }
-
-  const billingEmail = input.billing.email?.trim().toLowerCase() || null;
 
   const customer = await ensureCustomerForCheckout({
     clerkUserId: input.clerkUserId,
@@ -290,21 +339,14 @@ export async function recordSquareOrder(
     });
   }
 
-  for (const [index, item] of input.summary.items.entries()) {
-    if (item.purchaseType !== "subscribe" || !item.subscriptionFrequency) {
-      continue;
-    }
-
-    await createOrRefreshSubscription({
-      paymentId: input.paymentId,
-      index,
-      customerId: customer.id,
-      customerEmail: email ?? null,
-      orderId: order.id,
-      item,
-      startedAt: now,
-    });
-  }
+  await ensureSubscribeAndSaveSubscriptions({
+    paymentId: input.paymentId,
+    orderId: order.id,
+    customerId: customer.id,
+    customerEmail: email ?? null,
+    summary: input.summary,
+    startedAt: now,
+  });
 
   await bumpCustomerStats(customer, total);
 
