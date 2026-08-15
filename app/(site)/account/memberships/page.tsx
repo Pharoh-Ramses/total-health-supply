@@ -33,7 +33,7 @@ export default async function AccountMembershipsPage() {
       description="Practice and wholesale membership plans tied to this account."
     >
       {memberships.length > 0 ? (
-        <MembershipSummary memberships={memberships} />
+        <MembershipSummary memberships={memberships} showManageLink={false} />
       ) : (
         <div className="rounded-lg border border-border bg-surface px-6 py-10 text-center">
           <p className="font-display text-sm text-ink-secondary">
