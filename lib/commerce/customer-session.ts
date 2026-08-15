@@ -1,5 +1,5 @@
 import { getAuthUser, getAuthUserId } from "@/lib/auth";
-import { linkCustomerToClerkUser } from "@/lib/commerce/link-customer";
+import { ensureCustomerForUser } from "@/lib/commerce/ensure-customer";
 import { getCustomerByClerkUserId } from "@/lib/payload/commerce-queries";
 import type { PortalCustomer } from "@/lib/payload/commerce-types";
 import { mapPortalCustomer } from "@/lib/payload/commerce-mappers";
@@ -17,9 +17,16 @@ export type CustomerSession =
       clerkUserId: string | null;
     };
 
+/**
+ * Resolve the signed-in Clerk user to a Payload customer.
+ * Creates a storefront customer stub when needed so Square sandbox orders,
+ * Woo imports, and empty new accounts all share one /account history.
+ */
 export async function getCustomerSession(): Promise<CustomerSession> {
   const [user, clerkUserId] = await Promise.all([getAuthUser(), getAuthUserId()]);
   const email = user?.primaryEmailAddress?.emailAddress?.trim().toLowerCase() ?? null;
+  const firstName = user?.firstName?.trim() || null;
+  const lastName = user?.lastName?.trim() || null;
 
   if (!clerkUserId) {
     return { matched: false, email, clerkUserId: null };
@@ -28,7 +35,13 @@ export async function getCustomerSession(): Promise<CustomerSession> {
   let customer = await getCustomerByClerkUserId(clerkUserId);
 
   if (!customer) {
-    customer = await linkCustomerToClerkUser({ clerkUserId, email });
+    customer = await ensureCustomerForUser({
+      clerkUserId,
+      email,
+      firstName,
+      lastName,
+      isPayingCustomer: false,
+    });
   }
 
   if (!customer) {

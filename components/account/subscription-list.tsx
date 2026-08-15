@@ -9,6 +9,7 @@ import {
   pauseSubscriptionAction,
   resumeSubscriptionAction,
   updateSubscriptionFrequencyAction,
+  updateSubscriptionQuantityAction,
 } from "@/app/actions/subscriptions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -142,6 +143,35 @@ function SubscriptionCard({
 
       {!isCancelled ? (
         <div className="mt-4 flex flex-wrap items-center gap-3">
+          <label className="sr-only" htmlFor={`qty-${subscription.id}`}>
+            Quantity for {subscription.name}
+          </label>
+          <div className="flex items-center gap-2">
+            <span className="font-display text-xs text-muted">Qty</span>
+            <input
+              id={`qty-${subscription.id}`}
+              type="number"
+              min={1}
+              max={999}
+              defaultValue={subscription.quantity}
+              disabled={isPending}
+              className="h-10 w-20 rounded-md border border-border bg-bg px-3 font-display text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              onBlur={(event) => {
+                const quantity = Number.parseInt(event.target.value, 10);
+                if (
+                  !Number.isFinite(quantity) ||
+                  quantity === subscription.quantity
+                ) {
+                  event.target.value = String(subscription.quantity);
+                  return;
+                }
+                runAction(() =>
+                  updateSubscriptionQuantityAction(subscription.id, quantity),
+                );
+              }}
+            />
+          </div>
+
           <label className="sr-only" htmlFor={`freq-${subscription.id}`}>
             Delivery frequency for {subscription.name}
           </label>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { OrderSourceBadge } from "@/components/account/order-source-badge";
 import { OrderStatusBadge } from "@/components/account/order-status-badge";
 import { ReorderButton } from "@/components/account/reorder-button";
 import { formatOrderDate } from "@/lib/commerce/format";
@@ -53,6 +54,7 @@ export function OrderList({
                     Order {order.orderNumber ?? order.id.slice(0, 8)}
                   </Link>
                   <OrderStatusBadge status={order.status} />
+                  <OrderSourceBadge order={order} />
                 </div>
                 <p className="font-display text-xs text-muted">
                   {formatOrderDate(order.dateCreated)} · {order.itemCount}{" "}

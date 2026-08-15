@@ -21,6 +21,12 @@ export function MembershipSummary({ memberships }: MembershipSummaryProps) {
     <section className="rounded-lg border border-border bg-bg p-5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-display text-lg font-semibold text-ink">Memberships</h2>
+        <Link
+          href="/account/memberships"
+          className="font-display text-sm font-medium text-primary hover:underline"
+        >
+          View all
+        </Link>
       </div>
       <ul className="mt-4 space-y-3">
         {memberships.map((membership) => (
