@@ -8,6 +8,7 @@ import {
   type SubscriptionFrequency,
 } from "@/lib/cart/subscribe";
 import { ensureCustomerForCheckout } from "@/lib/commerce/ensure-customer";
+import { formatSquareReceiptNote } from "@/lib/commerce/order-note";
 import { getPayloadClient } from "@/lib/payload/client";
 import { centsToDollarString } from "@/lib/square/money";
 
@@ -271,7 +272,7 @@ export async function recordSquareOrder(
         input.environment === "sandbox" ? "Square (Sandbox)" : "Square",
       transactionId: input.paymentId,
       customerNote: input.receiptUrl
-        ? `Square receipt: ${input.receiptUrl}`
+        ? formatSquareReceiptNote(input.receiptUrl)
         : undefined,
       billing: {
         firstName,
