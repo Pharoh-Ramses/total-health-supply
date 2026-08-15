@@ -1,5 +1,8 @@
 import type { ArrayField, CollectionConfig } from "payload";
 
+import { ORDER_STATUS_OPTIONS } from "@/lib/commerce/order-status";
+import { syncOrderToShipStationHook } from "@/lib/shipstation/sync-order";
+
 import { authenticated } from "./access";
 import { addressFields, metaDataFields } from "./Customers";
 
@@ -47,18 +50,22 @@ export const Orders: CollectionConfig = {
       "status",
       "customerEmail",
       "total",
+      "trackingNumber",
       "paymentMethodTitle",
       "dateCreated",
     ],
     group: "Commerce",
     description:
-      "Storefront order records. Heavy WooCommerce import metadata is hidden in admin to keep edit views usable.",
+      "Storefront order records. Paid Square orders sync to ShipStation for warehouse label printing. Tracking returns via webhook.",
   },
   access: {
     read: authenticated,
     create: authenticated,
     update: authenticated,
     delete: authenticated,
+  },
+  hooks: {
+    afterChange: [syncOrderToShipStationHook],
   },
   fields: [
     {
@@ -79,9 +86,10 @@ export const Orders: CollectionConfig = {
                 },
                 {
                   name: "status",
-                  type: "text",
+                  type: "select",
                   required: true,
                   index: true,
+                  options: [...ORDER_STATUS_OPTIONS],
                   admin: { width: "33%" },
                 },
                 {
@@ -379,6 +387,148 @@ export const Orders: CollectionConfig = {
         {
           label: "Fulfillment",
           fields: [
+            {
+              type: "row",
+              fields: [
+                {
+                  name: "trackingNumber",
+                  type: "text",
+                  label: "Tracking number",
+                  index: true,
+                  admin: { width: "33%" },
+                },
+                {
+                  name: "carrier",
+                  type: "text",
+                  label: "Carrier",
+                  admin: { width: "33%" },
+                },
+                {
+                  name: "serviceCode",
+                  type: "text",
+                  label: "Service",
+                  admin: { width: "33%" },
+                },
+              ],
+            },
+            {
+              type: "row",
+              fields: [
+                {
+                  name: "trackingUrl",
+                  type: "text",
+                  label: "Tracking URL",
+                  admin: { width: "50%" },
+                },
+                {
+                  name: "shippedAt",
+                  type: "date",
+                  label: "Shipped at",
+                  admin: {
+                    width: "50%",
+                    date: { displayFormat: "MMM d, yyyy h:mm a" },
+                  },
+                },
+              ],
+            },
+            {
+              name: "shipments",
+              type: "array",
+              label: "Shipments",
+              labels: { singular: "Shipment", plural: "Shipments" },
+              admin: {
+                description: "Filled from ShipStation when a label is printed.",
+                initCollapsed: true,
+              },
+              fields: [
+                {
+                  name: "trackingNumber",
+                  type: "text",
+                  required: true,
+                  label: "Tracking number",
+                },
+                {
+                  type: "row",
+                  fields: [
+                    {
+                      name: "carrier",
+                      type: "text",
+                      admin: { width: "33%" },
+                    },
+                    {
+                      name: "serviceCode",
+                      type: "text",
+                      label: "Service",
+                      admin: { width: "33%" },
+                    },
+                    {
+                      name: "shipstationShipmentId",
+                      type: "number",
+                      label: "ShipStation shipment ID",
+                      admin: { width: "33%", readOnly: true },
+                    },
+                  ],
+                },
+                {
+                  type: "row",
+                  fields: [
+                    {
+                      name: "trackingUrl",
+                      type: "text",
+                      label: "Tracking URL",
+                      admin: { width: "50%" },
+                    },
+                    {
+                      name: "shippedAt",
+                      type: "date",
+                      label: "Shipped at",
+                      admin: {
+                        width: "50%",
+                        date: { displayFormat: "MMM d, yyyy h:mm a" },
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              type: "row",
+              fields: [
+                {
+                  name: "shipstationOrderId",
+                  type: "number",
+                  label: "ShipStation order ID",
+                  unique: true,
+                  index: true,
+                  admin: {
+                    width: "33%",
+                    readOnly: true,
+                    description: "Assigned when the order is pushed to ShipStation.",
+                  },
+                },
+                {
+                  name: "shipstationSyncedAt",
+                  type: "date",
+                  label: "ShipStation synced at",
+                  admin: {
+                    width: "33%",
+                    readOnly: true,
+                    date: { displayFormat: "MMM d, yyyy h:mm a" },
+                  },
+                },
+                {
+                  name: "shipstationSyncError",
+                  type: "textarea",
+                  label: "ShipStation sync error",
+                  admin: {
+                    width: "33%",
+                    readOnly: true,
+                    description:
+                      "Save the order to retry a failed sync. Warehouse prints labels in ShipStation.",
+                  },
+                },
+              ],
+            },
             {
               type: "row",
               fields: [

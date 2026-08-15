@@ -42,8 +42,10 @@ export function orderStatusVariant(
 ): "success" | "warning" | "danger" | "neutral" | "default" {
   switch (status) {
     case "completed":
+    case "shipped":
       return "success";
     case "processing":
+    case "packed":
     case "on-hold":
       return "warning";
     case "cancelled":

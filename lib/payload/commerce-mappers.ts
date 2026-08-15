@@ -146,6 +146,8 @@ export function mapPortalOrderSummary(order: Order): PortalOrderSummary {
     paymentMethodTitle: order.paymentMethodTitle ?? null,
     createdVia: order.createdVia ?? null,
     source: resolveOrderSource(order),
+    trackingNumber: order.trackingNumber ?? null,
+    trackingUrl: order.trackingUrl ?? null,
   };
 }
 
@@ -155,6 +157,30 @@ export function mapPortalOrderDetail(order: Order): PortalOrderDetail {
     (sum, item) => sum + (item.total ?? 0),
     0,
   );
+  const shipments = (order.shipments ?? [])
+    .map((row) => {
+      const trackingNumber = row.trackingNumber?.trim();
+      if (!trackingNumber) {
+        return null;
+      }
+
+      return {
+        trackingNumber,
+        trackingUrl: row.trackingUrl ?? summary.trackingUrl,
+        carrier: row.carrier ?? null,
+        shippedAt: row.shippedAt ?? null,
+      };
+    })
+    .filter((row): row is NonNullable<typeof row> => row != null);
+
+  if (shipments.length === 0 && summary.trackingNumber) {
+    shipments.push({
+      trackingNumber: summary.trackingNumber,
+      trackingUrl: summary.trackingUrl,
+      carrier: order.carrier ?? null,
+      shippedAt: order.shippedAt ?? null,
+    });
+  }
 
   return {
     ...summary,
@@ -166,6 +192,9 @@ export function mapPortalOrderDetail(order: Order): PortalOrderDetail {
     customerNote: order.customerNote ?? null,
     billing: mapAddress(order.billing),
     shipping: mapAddress(order.shipping),
+    shipments,
+    carrier: order.carrier ?? null,
+    shippedAt: order.shippedAt ?? null,
   };
 }
 

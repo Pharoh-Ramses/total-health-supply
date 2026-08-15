@@ -8,6 +8,7 @@ import { OrderSourceBadge } from "@/components/account/order-source-badge";
 import { OrderStatusBadge } from "@/components/account/order-status-badge";
 import { ReorderLineItemButton } from "@/components/account/reorder-line-item-button";
 import { ReorderButton } from "@/components/account/reorder-button";
+import { ShipmentTracking } from "@/components/account/shipment-tracking";
 import { getCustomerSession } from "@/lib/commerce/customer-session";
 import {
   formatAddress,
@@ -155,6 +156,10 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
               </p>
             ) : null}
           </section>
+
+          {order.shipments.length > 0 ? (
+            <ShipmentTracking shipments={order.shipments} />
+          ) : null}
 
           {shippingLines.length > 0 ? (
             <section className="rounded-lg border border-border bg-bg p-5">
