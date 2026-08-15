@@ -57,7 +57,7 @@ export default async function AccountOverviewPage() {
       title={`Welcome back${displayName ? `, ${displayName}` : ""}`}
       description="One order history for every checkout — including Square sandbox — plus reorder, patterns, and Subscribe & Save."
     >
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid items-start gap-6 lg:grid-cols-3">
         <section className="rounded-lg border border-border bg-surface p-5 lg:col-span-1">
           <p className="font-display text-xs font-medium uppercase tracking-wide text-muted">
             Lifetime value
