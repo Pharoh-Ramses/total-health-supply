@@ -12,7 +12,6 @@
   --color-primary: oklch(0.69 0.12 238);
   --color-primary-hover: oklch(0.63 0.13 238);
   --color-primary-subtle: oklch(0.94 0.03 238);
-  --color-logo-gray: oklch(0.67 0 0);
   --color-accent: oklch(0.58 0.16 162);
   --color-accent-subtle: oklch(0.93 0.04 162);
   --color-success-ink: oklch(0.35 0.1 162);
@@ -50,7 +49,6 @@
   --color-primary: oklch(0.72 0.12 238);
   --color-primary-hover: oklch(0.76 0.11 238);
   --color-primary-subtle: oklch(0.26 0.04 238);
-  --color-logo-gray: oklch(0.55 0 0);
   --color-accent: oklch(0.65 0.15 162);
   --color-accent-subtle: oklch(0.28 0.05 162);
   --color-success-ink: oklch(0.78 0.1 162);
@@ -74,7 +72,6 @@
   --color-primary: var(--color-primary);
   --color-primary-hover: var(--color-primary-hover);
   --color-primary-subtle: var(--color-primary-subtle);
-  --color-logo-gray: var(--color-logo-gray);
   --color-accent: var(--color-accent);
   --color-accent-subtle: var(--color-accent-subtle);
   --color-success-ink: var(--color-success-ink);

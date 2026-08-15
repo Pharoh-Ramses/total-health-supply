@@ -26,7 +26,7 @@ export function organizationJsonLd(): JsonLd {
     "@type": "Organization",
     name: SITE_NAME,
     url: siteUrl,
-    logo: absoluteUrl("/icon.svg"),
+    logo: absoluteUrl("/android-chrome-512x512.png"),
     description: SITE_DEFAULT_DESCRIPTION,
     email: CONTACT_EMAIL,
     telephone: organizationTelephone(),
