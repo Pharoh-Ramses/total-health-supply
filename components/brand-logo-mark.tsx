@@ -1,7 +1,7 @@
 import {
-  BRAND_LOGO_ARMS,
-  BRAND_LOGO_BASE_ARM,
-  BRAND_LOGO_CENTER,
+  BRAND_LOGO_LINKS,
+  BRAND_LOGO_OVERPASSES,
+  BRAND_LOGO_STROKE_WIDTH,
   brandLogoColor,
 } from "@/lib/brand-logo-geometry";
 
@@ -18,30 +18,24 @@ export function BrandLogoMark({ className = "size-10" }: BrandLogoMarkProps) {
       className={className}
       aria-hidden="true"
     >
-      {BRAND_LOGO_ARMS.map(({ color, rotate }) => {
-        const stroke = brandLogoColor(color);
-
-        return (
-          <g
-            key={rotate}
-            transform={`rotate(${rotate} ${BRAND_LOGO_CENTER} ${BRAND_LOGO_CENTER})`}
-          >
-            <path
-              d={BRAND_LOGO_BASE_ARM.path}
-              stroke={stroke}
-              strokeWidth="4.25"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <circle
-              cx={BRAND_LOGO_BASE_ARM.dot.cx}
-              cy={BRAND_LOGO_BASE_ARM.dot.cy}
-              r={BRAND_LOGO_BASE_ARM.dot.r}
-              fill={stroke}
-            />
-          </g>
-        );
-      })}
+      {BRAND_LOGO_LINKS.map((link) => (
+        <path
+          key={link.d}
+          d={link.d}
+          stroke={brandLogoColor(link.color)}
+          strokeWidth={BRAND_LOGO_STROKE_WIDTH}
+          strokeLinejoin="round"
+        />
+      ))}
+      {BRAND_LOGO_OVERPASSES.map((overpass) => (
+        <path
+          key={overpass.d}
+          d={overpass.d}
+          stroke={brandLogoColor(overpass.color)}
+          strokeWidth={BRAND_LOGO_STROKE_WIDTH}
+          strokeLinecap="butt"
+        />
+      ))}
     </svg>
   );
 }
