@@ -10,7 +10,7 @@ export function SiteLogo({ compact = false }: { compact?: boolean }) {
       className="inline-flex shrink-0 items-center gap-2.5 sm:gap-3"
       aria-label={LOGO_ALT}
     >
-      <BrandLogoMark className={compact ? "size-9" : "size-10 sm:size-11"} />
+      <BrandLogoMark className={compact ? "size-11" : "size-12 sm:size-14"} />
       <span className="flex flex-col gap-0 leading-none">
         <span
           className={[
