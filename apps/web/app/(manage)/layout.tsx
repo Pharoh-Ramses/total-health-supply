@@ -24,9 +24,9 @@ export default function ManageLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${bricolage.variable} ${literata.variable} h-full antialiased`}>
       <body className="min-h-full">
         <ThemeProvider>
-          <ConvexClientProvider>
-            <ManageShell>{children}</ManageShell>
-          </ConvexClientProvider>
+          <ManageShell>
+            <ConvexClientProvider>{children}</ConvexClientProvider>
+          </ManageShell>
         </ThemeProvider>
       </body>
     </html>

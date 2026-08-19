@@ -28,9 +28,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${bricolage.variable} ${literata.variable} h-full antialiased`}>
       <body className="min-h-full">
-        <ConvexClientProvider>
-          <WmsShell>{children}</WmsShell>
-        </ConvexClientProvider>
+        <WmsShell>
+          <ConvexClientProvider>{children}</ConvexClientProvider>
+        </WmsShell>
       </body>
     </html>
   );

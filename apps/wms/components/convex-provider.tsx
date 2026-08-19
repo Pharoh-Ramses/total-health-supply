@@ -17,10 +17,11 @@ export function ConvexClientProvider({ children }: { children: ReactNode }) {
         <h1 className="mt-3 font-display text-3xl font-semibold text-ink">
           Convex is not configured
         </h1>
-        <p className="mt-4 text-ink-secondary">
-          From <code>packages/backend</code> run <code>npx convex dev</code>,
-          then set <code>NEXT_PUBLIC_CONVEX_URL</code> in{" "}
-          <code>apps/wms/.env.local</code>.
+        <p className="mt-4 text-sm leading-6 text-ink-secondary">
+          From <code className="rounded bg-surface px-1.5 py-0.5">packages/backend</code>{" "}
+          run <code className="rounded bg-surface px-1.5 py-0.5">npm run dev:backend</code>,
+          then set <code className="rounded bg-surface px-1.5 py-0.5">NEXT_PUBLIC_CONVEX_URL</code>{" "}
+          in <code className="rounded bg-surface px-1.5 py-0.5">apps/wms/.env.local</code>.
         </p>
       </div>
     );
