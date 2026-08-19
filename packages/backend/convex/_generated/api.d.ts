@@ -12,6 +12,7 @@ import type * as channels from "../channels.js";
 import type * as clients from "../clients.js";
 import type * as fulfillment from "../fulfillment.js";
 import type * as inventory from "../inventory.js";
+import type * as lib_domain from "../lib/domain.js";
 import type * as promotions from "../promotions.js";
 import type * as seed from "../seed.js";
 import type * as skus from "../skus.js";
@@ -28,18 +29,37 @@ declare const fullApi: ApiFromModules<{
   clients: typeof clients;
   fulfillment: typeof fulfillment;
   inventory: typeof inventory;
+  "lib/domain": typeof lib_domain;
   promotions: typeof promotions;
   seed: typeof seed;
   skus: typeof skus;
   storefronts: typeof storefronts;
 }>;
 
+/**
+ * A utility for referencing Convex functions in your app's public API.
+ *
+ * Usage:
+ * ```js
+ * const myFunctionReference = api.myModule.myFunction;
+ * ```
+ */
 export declare const api: FilterApi<
   typeof fullApi,
   FunctionReference<any, "public">
 >;
+
+/**
+ * A utility for referencing Convex functions in your app's internal API.
+ *
+ * Usage:
+ * ```js
+ * const myFunctionReference = internal.myModule.myFunction;
+ * ```
+ */
 export declare const internal: FilterApi<
   typeof fullApi,
   FunctionReference<any, "internal">
 >;
+
 export declare const components: {};
