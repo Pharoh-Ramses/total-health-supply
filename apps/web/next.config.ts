@@ -49,6 +49,7 @@ const PRACTICE_REDIRECT_SLUGS = [
  * than hand-maintaining tens of thousands of rules in this file.
  */
 const nextConfig: NextConfig = {
+  transpilePackages: ["@ths/backend"],
   images: {
     qualities: [75],
     remotePatterns: [

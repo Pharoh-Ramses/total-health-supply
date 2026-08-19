@@ -1,36 +1,40 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Total Health Supply
 
-## Getting Started
+Turborepo with three surfaces sharing one Convex backend:
 
-First, run the development server:
+- `apps/web` — THS ecommerce site (Square checkout) plus `/manage` merchandising (retail prices, promotions). Payload still serves the legacy 68k-product catalog during cutover.
+- `apps/wms` — warehouse: SKUs, inventory, wholesale clients, fulfillment.
+- `packages/backend` — Convex schema and functions (the database).
+
+Each wholesale client runs their own storefront. They take payment themselves and set their own retail. The WMS sells to them at wholesale and ships, white-label when asked.
+
+Marketplace adapters (Amazon, eBay, Walmart) are **not assigned** yet. Channel *policy* (OTC vs provider-only) lives in Convex; no marketplace APIs are called.
+
+## Develop
 
 ```bash
+npm install
+# in another terminal:
+npm run dev:backend
+# copy the deployment URL into apps/web/.env.local and apps/wms/.env.local
+# as NEXT_PUBLIC_CONVEX_URL
+
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- THS site: http://localhost:3000
+- Merchandising: http://localhost:3000/manage
+- WMS: http://localhost:3001
+- Payload CMS (legacy catalog): http://localhost:3000/admin
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Load the demo warehouse from either `/manage` or the WMS overview.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Vercel: set the project Root Directory to `apps/web` for the storefront. The WMS is a second Next app (`apps/wms`) and should be a separate project when it is deployed.
 
-## Learn More
+## Test
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm test
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Architecture notes: `docs/architecture-wms.md`.
