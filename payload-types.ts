@@ -411,7 +411,7 @@ export interface Customer {
   createdAt: string;
 }
 /**
- * Storefront order records. Heavy WooCommerce import metadata is hidden in admin to keep edit views usable.
+ * Storefront order records. Paid Square orders sync to ShipStation for warehouse label printing. Tracking returns via webhook.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "orders".
@@ -419,7 +419,17 @@ export interface Customer {
 export interface Order {
   id: string;
   orderNumber?: string | null;
-  status: string;
+  status:
+    | 'pending'
+    | 'processing'
+    | 'packed'
+    | 'shipped'
+    | 'completed'
+    | 'on-hold'
+    | 'cancelled'
+    | 'refunded'
+    | 'failed'
+    | 'trash';
   currency?: string | null;
   customer?: (string | null) | Customer;
   customerEmail?: string | null;
@@ -507,6 +517,34 @@ export interface Order {
     email?: string | null;
     phone?: string | null;
   };
+  trackingNumber?: string | null;
+  carrier?: string | null;
+  serviceCode?: string | null;
+  trackingUrl?: string | null;
+  shippedAt?: string | null;
+  /**
+   * Filled from ShipStation when a label is printed.
+   */
+  shipments?:
+    | {
+        trackingNumber: string;
+        carrier?: string | null;
+        serviceCode?: string | null;
+        shipstationShipmentId?: number | null;
+        trackingUrl?: string | null;
+        shippedAt?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Assigned when the order is pushed to ShipStation.
+   */
+  shipstationOrderId?: number | null;
+  shipstationSyncedAt?: string | null;
+  /**
+   * Save the order to retry a failed sync. Warehouse prints labels in ShipStation.
+   */
+  shipstationSyncError?: string | null;
   shippingTax?: number | null;
   discountTax?: number | null;
   cartTax?: number | null;
@@ -1559,6 +1597,25 @@ export interface OrdersSelect<T extends boolean = true> {
         email?: T;
         phone?: T;
       };
+  trackingNumber?: T;
+  carrier?: T;
+  serviceCode?: T;
+  trackingUrl?: T;
+  shippedAt?: T;
+  shipments?:
+    | T
+    | {
+        trackingNumber?: T;
+        carrier?: T;
+        serviceCode?: T;
+        shipstationShipmentId?: T;
+        trackingUrl?: T;
+        shippedAt?: T;
+        id?: T;
+      };
+  shipstationOrderId?: T;
+  shipstationSyncedAt?: T;
+  shipstationSyncError?: T;
   shippingTax?: T;
   discountTax?: T;
   cartTax?: T;

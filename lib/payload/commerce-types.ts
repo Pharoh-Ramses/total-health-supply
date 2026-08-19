@@ -54,6 +54,15 @@ export type PortalOrderSummary = {
   createdVia: string | null;
   /** Normalized source for unified history badges. */
   source: "square" | "square_sandbox" | "woocommerce" | "other";
+  trackingNumber: string | null;
+  trackingUrl: string | null;
+};
+
+export type PortalShipment = {
+  trackingNumber: string;
+  trackingUrl: string | null;
+  carrier: string | null;
+  shippedAt: string | null;
 };
 
 export type PortalOrderDetail = PortalOrderSummary & {
@@ -65,6 +74,9 @@ export type PortalOrderDetail = PortalOrderSummary & {
   customerNote: string | null;
   billing: PortalAddress | null;
   shipping: PortalAddress | null;
+  shipments: PortalShipment[];
+  carrier: string | null;
+  shippedAt: string | null;
 };
 
 export type PortalPurchase = {

@@ -59,6 +59,7 @@ export function OrderList({
                 <p className="font-display text-xs text-muted">
                   {formatOrderDate(order.dateCreated)} · {order.itemCount}{" "}
                   {order.itemCount === 1 ? "item" : "items"}
+                  {order.trackingNumber ? ` · ${order.trackingNumber}` : ""}
                 </p>
                 <p className="line-clamp-2 text-sm text-ink-secondary">
                   {order.lineItems
