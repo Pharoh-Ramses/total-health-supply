@@ -1,8 +1,8 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
-/.pnp
+node_modules
+.pnp
 .pnp.*
 .yarn/*
 !.yarn/patches
@@ -11,20 +11,28 @@
 !.yarn/versions
 
 # testing
-/coverage
+coverage
 
-# next.js
-/.next/
-/out/
+# next.js / turbo
+.next/
+out/
+.turbo/
+**/next-env.d.ts
 
-# production
+# Convex local deployment
+.convex/
+
+# [REDACTED]
 /build
+apps/*/.vercel
 
 # woo import data
 /data/
+apps/web/data/
 
 # Payload local uploads
 /media/
+apps/web/media/
 
 # misc
 .DS_Store
@@ -39,10 +47,10 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 !.env.example
+!**/.env.example
 
 # vercel
 .vercel
 
 # typescript
 *.tsbuildinfo
-next-env.d.ts

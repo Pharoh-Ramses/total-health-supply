@@ -9,6 +9,7 @@ import { PromotionsSection } from "@/components/home/promotions-section";
 import { TestimonialsSection } from "@/components/home/testimonials-section";
 import { TrustSection } from "@/components/home/trust-section";
 import { getHomepageData } from "@/lib/payload/get-homepage-data";
+import { getThsPromotions } from "@/lib/convex/promotions";
 import {
   itemListJsonLd,
   serializeJsonLd,
@@ -52,7 +53,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function HomePage() {
-  const { content, stats } = await getHomepageData();
+  const [{ content, stats }, convexPromotions] = await Promise.all([
+    getHomepageData(),
+    getThsPromotions(),
+  ]);
 
   const pageTitle = content.seo.metaTitle?.trim() || SITE_DEFAULT_TITLE;
   const pageDescription =
@@ -104,7 +108,9 @@ export default async function HomePage() {
       />
       <PromotionsSection
         headline={content.promotionsHeadline}
-        promotions={content.promotions}
+        promotions={
+          convexPromotions.length > 0 ? convexPromotions : content.promotions
+        }
       />
       <TrustSection
         headline={content.trustHeadline}
