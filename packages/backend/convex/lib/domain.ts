@@ -27,8 +27,18 @@ export function applyMovement(
   type: MovementType,
   quantity: number,
 ): { level: InventoryLevel; error?: string } {
-  if (!Number.isFinite(quantity) || quantity <= 0) {
+  if (!Number.isFinite(quantity)) {
+    return { level, error: "Quantity must be a valid number." };
+  }
+
+  // For adjust, quantity is the new on-hand value (can be 0)
+  // For other types, quantity is a delta (must be positive)
+  if (type !== "adjust" && quantity <= 0) {
     return { level, error: "Quantity must be a positive number." };
+  }
+
+  if (type === "adjust" && quantity < 0) {
+    return { level, error: "On-hand quantity cannot be negative." };
   }
 
   const next = { ...level };

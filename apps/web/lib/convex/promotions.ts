@@ -18,8 +18,14 @@ export async function getThsPromotions(): Promise<PromoCard[]> {
       storefrontSlug: "ths",
     });
 
+    const now = Date.now();
     return promotions
-      .filter((promo) => promo.enabled)
+      .filter((promo) => {
+        if (!promo.enabled) return false;
+        if (promo.startsAt > now) return false;
+        if (promo.endsAt != null && promo.endsAt < now) return false;
+        return true;
+      })
       .map((promo) => ({
         enabled: true,
         eyebrow: "Sale",

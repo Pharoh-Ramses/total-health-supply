@@ -103,16 +103,24 @@ export const submit = mutation({
       .unique();
     if (!location) throw new Error("MAIN warehouse location is missing.");
 
-    const resolved = [];
+    // Group items by SKU to handle duplicate SKUs correctly
+    const itemsBySku = new Map<string, number>();
     for (const item of args.items) {
       if (item.quantity <= 0) {
         throw new Error(`Invalid quantity for ${item.sku}`);
       }
+      const trimmedSku = item.sku.trim();
+      const existing = itemsBySku.get(trimmedSku) ?? 0;
+      itemsBySku.set(trimmedSku, existing + item.quantity);
+    }
+
+    const resolved = [];
+    for (const [skuCode, totalQuantity] of itemsBySku.entries()) {
       const sku = await ctx.db
         .query("skus")
-        .withIndex("by_sku", (q) => q.eq("sku", item.sku.trim()))
+        .withIndex("by_sku", (q) => q.eq("sku", skuCode))
         .unique();
-      if (!sku) throw new Error(`Unknown SKU ${item.sku}`);
+      if (!sku) throw new Error(`Unknown SKU ${skuCode}`);
 
       const listing = await ctx.db
         .query("storefrontListings")
@@ -141,11 +149,11 @@ export const submit = mutation({
         )
         .unique();
       const current = level ?? { onHand: 0, reserved: 0 };
-      if (availableQuantity(current) < item.quantity) {
+      if (availableQuantity(current) < totalQuantity) {
         throw new Error(`Insufficient stock for ${sku.sku}.`);
       }
 
-      resolved.push({ sku, listing, wholesale, level, quantity: item.quantity });
+      resolved.push({ sku, listing, wholesale, level, quantity: totalQuantity });
     }
 
     const slip = packingSlipName({
@@ -174,6 +182,7 @@ export const submit = mutation({
       packingSlipName: slip.soldBy,
     });
 
+    // Reserve inventory once per unique SKU with total quantity
     for (const row of resolved) {
       const current = row.level ?? { onHand: 0, reserved: 0 };
       const next = applyMovement(current, "reserve", row.quantity);
@@ -196,11 +205,17 @@ export const submit = mutation({
         quantity: row.quantity,
         fulfillmentOrderId: orderId,
       });
+    }
+
+    // Create fulfillment lines for original items structure
+    for (const item of args.items) {
+      const row = resolved.find((r) => r.sku.sku === item.sku.trim());
+      if (!row) continue;
 
       await ctx.db.insert("fulfillmentLines", {
         orderId,
         skuId: row.sku._id,
-        quantity: row.quantity,
+        quantity: item.quantity,
         wholesaleUnitPrice: row.wholesale.unitPrice,
       });
     }
