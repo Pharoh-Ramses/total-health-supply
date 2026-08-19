@@ -75,7 +75,7 @@ export async function applyShipStationShipment(
     where.push({ shipstationOrderId: { equals: shipment.orderId } });
   }
   if (shipment.orderKey?.trim()) {
-    where.push({ orderKey: { equals: shipment.orderKey.trim() } });
+    where.push({ orderKey: { like: `${shipment.orderKey.trim()}%` } });
   }
   if (shipment.orderNumber?.trim()) {
     where.push({ orderNumber: { equals: shipment.orderNumber.trim() } });

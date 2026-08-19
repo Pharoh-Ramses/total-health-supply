@@ -75,6 +75,8 @@ export type ShipStationShipment = {
 
 export type ShipStationShipmentList = {
   shipments?: ShipStationShipment[];
+  page?: number;
+  pages?: number;
 };
 
 export type ShipStationWebhookBody = {

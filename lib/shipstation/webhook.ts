@@ -71,11 +71,24 @@ export async function processShipStationWebhook(
     throw new Error("ShipStation resource URL is not allowed.");
   }
 
-  const list = await getShipStationJson<ShipStationShipmentList>(body.resource_url);
-  const shipments = list.shipments ?? [];
-  let applied = 0;
+  const allShipments: ShipStationShipmentList["shipments"] = [];
+  const baseUrl = new URL(body.resource_url);
+  let currentPage = 1;
+  let totalPages = 1;
 
-  for (const shipment of shipments) {
+  do {
+    baseUrl.searchParams.set("page", String(currentPage));
+    const list = await getShipStationJson<ShipStationShipmentList>(baseUrl.toString());
+    allShipments.push(...(list.shipments ?? []));
+    
+    if (typeof list.pages === "number" && list.pages > 0) {
+      totalPages = list.pages;
+    }
+    currentPage += 1;
+  } while (currentPage <= totalPages);
+
+  let applied = 0;
+  for (const shipment of allShipments) {
     const result = await applyShipStationShipment(payload, shipment);
     if (result) {
       applied += 1;
