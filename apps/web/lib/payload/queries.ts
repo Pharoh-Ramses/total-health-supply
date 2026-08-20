@@ -258,29 +258,34 @@ export const getProductBySlug = cachePayloadQuery(
 
 export const getCategoriesWithProductCounts = cachePayloadQuery(
   async (): Promise<CategoryItem[]> => {
-    const payload = await getPayloadClient();
-    const [result, counts] = await Promise.all([
-      payload.find({
-        collection: "product-categories",
-        depth: 0,
-        limit: 1000,
-        overrideAccess: true,
-        pagination: false,
-        select: {
-          title: true,
-          slug: true,
-        },
-        sort: "title",
-      }),
-      getCatalogRelationCounts(),
-    ]);
+    try {
+      const payload = await getPayloadClient();
+      const [result, counts] = await Promise.all([
+        payload.find({
+          collection: "product-categories",
+          depth: 0,
+          limit: 1000,
+          overrideAccess: true,
+          pagination: false,
+          select: {
+            title: true,
+            slug: true,
+          },
+          sort: "title",
+        }),
+        getCatalogRelationCounts(),
+      ]);
 
-    return result.docs
-      .map((doc) => {
-        const id = getRelationId(doc);
-        return mapCategoryItem(doc, id ? (counts.categoryCounts[id] ?? 0) : 0);
-      })
-      .filter((item) => item.productCount > 0);
+      return result.docs
+        .map((doc) => {
+          const id = getRelationId(doc);
+          return mapCategoryItem(doc, id ? (counts.categoryCounts[id] ?? 0) : 0);
+        })
+        .filter((item) => item.productCount > 0);
+    } catch (error) {
+      console.error("[catalog] categories unavailable", error);
+      return [];
+    }
   },
   ["categories-with-product-counts"],
   {
@@ -291,29 +296,34 @@ export const getCategoriesWithProductCounts = cachePayloadQuery(
 
 export const getBrandsWithProductCounts = cachePayloadQuery(
   async (): Promise<BrandItem[]> => {
-    const payload = await getPayloadClient();
-    const [result, counts] = await Promise.all([
-      payload.find({
-        collection: "brands",
-        depth: 0,
-        limit: 1000,
-        overrideAccess: true,
-        pagination: false,
-        select: {
-          title: true,
-          slug: true,
-        },
-        sort: "title",
-      }),
-      getCatalogRelationCounts(),
-    ]);
+    try {
+      const payload = await getPayloadClient();
+      const [result, counts] = await Promise.all([
+        payload.find({
+          collection: "brands",
+          depth: 0,
+          limit: 1000,
+          overrideAccess: true,
+          pagination: false,
+          select: {
+            title: true,
+            slug: true,
+          },
+          sort: "title",
+        }),
+        getCatalogRelationCounts(),
+      ]);
 
-    return result.docs
-      .map((doc) => {
-        const id = getRelationId(doc);
-        return mapBrandItem(doc, id ? (counts.brandCounts[id] ?? 0) : 0);
-      })
-      .filter((item) => item.productCount > 0);
+      return result.docs
+        .map((doc) => {
+          const id = getRelationId(doc);
+          return mapBrandItem(doc, id ? (counts.brandCounts[id] ?? 0) : 0);
+        })
+        .filter((item) => item.productCount > 0);
+    } catch (error) {
+      console.error("[catalog] brands unavailable", error);
+      return [];
+    }
   },
   ["brands-with-product-counts"],
   {

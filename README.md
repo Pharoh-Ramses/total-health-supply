@@ -29,7 +29,31 @@ npm run dev
 
 Load the demo warehouse from either `/manage` or the WMS overview.
 
-Vercel: set the project Root Directory to `apps/web` for the storefront. The WMS is a second Next app (`apps/wms`) and should be a separate project when it is deployed.
+## Vercel
+
+Two projects (team `rume-health`):
+
+| Project | Root Directory | URL |
+| --- | --- | --- |
+| `total-health-supply` | `apps/web` | https://total-health-supply.vercel.app |
+| `total-health-supply-wms` | `apps/wms` | https://total-health-supply-wms.vercel.app |
+
+`apps/web/vercel.json` installs from the monorepo root (`bun install`) so `@ths/backend` resolves.
+
+### Required env (Vercel → Environment Variables → all targets) for `total-health-supply`
+
+Copy from `apps/web/.env.example`. At minimum:
+
+- `DATABASE_URL` — Neon **pooled** connection string (`…-pooler…`, `sslmode=require`)
+- `PAYLOAD_SECRET`
+- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` / `CLERK_SECRET_KEY`
+- `NEXT_PUBLIC_SITE_URL` — public origin (no trailing slash), e.g. `https://total-health-supply.vercel.app`
+
+Optional but recommended: `NEXT_PUBLIC_CONVEX_URL`, Square, ShipStation, SendGrid, S3/Tigris.
+
+After changing env vars, redeploy. Check `GET /api/health` — it returns which required keys are missing without exposing secrets.
+
+A site-wide HTML 500 with `x-matched-path: /500` usually means serverless functions cannot boot (almost always missing `DATABASE_URL` / Payload DB connectivity after the Turborepo move).
 
 ## Test
 

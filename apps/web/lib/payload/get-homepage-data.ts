@@ -251,87 +251,116 @@ function resolvePracticeNavLinks(
   return defaultHomepageContent.practiceNavLinks;
 }
 
+async function loadHomepageData(): Promise<{
+  content: HomepageContent;
+  stats: HomepageStats;
+}> {
+  const payload = await getPayloadClient();
+
+  const [
+    cms,
+    productCount,
+    brandCount,
+    fallbackBestSellers,
+    practicePages,
+  ] = await Promise.all([
+    payload.findGlobal({ slug: "homepage", depth: 2 }),
+    getProductsCount(),
+    getBrandsCount(),
+    getFeaturedProducts(8),
+    getPracticeSolutionNav(),
+  ]);
+
+  const cmsRecord: AnyRecord = isRecord(cms) ? (cms as unknown as AnyRecord) : {};
+  const stats: HomepageStats = { productCount, brandCount };
+  const defaults = defaultHomepageContent;
+
+  const cmsBestSellers = mapProductRelationships(cmsRecord.bestSellers);
+  const bestSellers =
+    cmsBestSellers.length > 0
+      ? cmsBestSellers
+      : fallbackBestSellers.length > 0
+        ? fallbackBestSellers
+        : defaults.bestSellers;
+
+  const mappedHeroPromo = mapPromoCard(cmsRecord.heroPromo);
+  const heroPromo = finalizePromo(
+    mappedHeroPromo
+      ? { ...mappedHeroPromo, emphasis: "featured" }
+      : defaults.heroPromo,
+  );
+
+  const cmsTrustStats = mapTrustStats(cmsRecord.trustStats);
+  const trustStatsSource = cmsTrustStats.length ? cmsTrustStats : defaults.trustStats;
+  const cmsIndustrySegments = mapIndustrySegments(cmsRecord.industrySegments);
+  const industrySegments = cmsIndustrySegments.length
+    ? cmsIndustrySegments
+    : defaults.industrySegments;
+  const testimonials = mapTestimonials(cmsRecord.testimonials);
+  const partners = mapPartners(cmsRecord.partners);
+  const promotions = mapPromotions(cmsRecord.promotions);
+
+  const content: HomepageContent = {
+    seo: mapSeo(cmsRecord.seo),
+    announcement: mapAnnouncement(cmsRecord.announcement),
+    heroHeadline: asString(cmsRecord.heroHeadline) ?? defaults.heroHeadline,
+    heroDescription:
+      asString(cmsRecord.heroDescription) ?? defaults.heroDescription,
+    heroPromo,
+    practiceNavHeadline:
+      asString(cmsRecord.practiceNavHeadline) ?? defaults.practiceNavHeadline,
+    practiceNavLinks: resolvePracticeNavLinks(
+      cmsIndustrySegments,
+      practicePages,
+    ),
+    industrySegments,
+    promotionsHeadline:
+      asString(cmsRecord.promotionsHeadline) ?? defaults.promotionsHeadline,
+    promotions: promotions.length ? promotions : defaults.promotions.filter((p) => p.enabled),
+    trustHeadline: asString(cmsRecord.trustHeadline) ?? defaults.trustHeadline,
+    trustImageUrl: getMediaUrl(cmsRecord.trustImage) ?? defaults.trustImageUrl,
+    trustImageAlt: getMediaAlt(cmsRecord.trustImage) ?? defaults.trustImageAlt,
+    trustStats: resolveTrustStats(trustStatsSource, stats),
+    bestSellers,
+    testimonialsHeadline:
+      asString(cmsRecord.testimonialsHeadline) ?? defaults.testimonialsHeadline,
+    testimonials: testimonials.length ? testimonials : defaults.testimonials,
+    partnersHeadline:
+      asString(cmsRecord.partnersHeadline) ?? defaults.partnersHeadline,
+    partners: partners.length ? partners : defaults.partners,
+  };
+
+  return { content, stats };
+}
+
+function fallbackHomepageData(): {
+  content: HomepageContent;
+  stats: HomepageStats;
+} {
+  const defaults = defaultHomepageContent;
+  const stats: HomepageStats = { productCount: 0, brandCount: 0 };
+  return {
+    stats,
+    content: {
+      ...defaults,
+      practiceNavLinks: defaults.practiceNavLinks,
+      promotions: defaults.promotions.filter((promo) => promo.enabled),
+      trustStats: resolveTrustStats(defaults.trustStats, stats),
+    },
+  };
+}
+
 export const getHomepageData = cachePayloadQuery(
   async (): Promise<{
     content: HomepageContent;
     stats: HomepageStats;
   }> => {
-    const payload = await getPayloadClient();
-
-    const [
-      cms,
-      productCount,
-      brandCount,
-      fallbackBestSellers,
-      practicePages,
-    ] = await Promise.all([
-      payload.findGlobal({ slug: "homepage", depth: 2 }),
-      getProductsCount(),
-      getBrandsCount(),
-      getFeaturedProducts(8),
-      getPracticeSolutionNav(),
-    ]);
-
-    const cmsRecord: AnyRecord = isRecord(cms) ? (cms as unknown as AnyRecord) : {};
-    const stats: HomepageStats = { productCount, brandCount };
-    const defaults = defaultHomepageContent;
-
-    const cmsBestSellers = mapProductRelationships(cmsRecord.bestSellers);
-    const bestSellers =
-      cmsBestSellers.length > 0
-        ? cmsBestSellers
-        : fallbackBestSellers.length > 0
-          ? fallbackBestSellers
-          : defaults.bestSellers;
-
-    const mappedHeroPromo = mapPromoCard(cmsRecord.heroPromo);
-    const heroPromo = finalizePromo(
-      mappedHeroPromo
-        ? { ...mappedHeroPromo, emphasis: "featured" }
-        : defaults.heroPromo,
-    );
-
-    const cmsTrustStats = mapTrustStats(cmsRecord.trustStats);
-    const trustStatsSource = cmsTrustStats.length ? cmsTrustStats : defaults.trustStats;
-    const cmsIndustrySegments = mapIndustrySegments(cmsRecord.industrySegments);
-    const industrySegments = cmsIndustrySegments.length
-      ? cmsIndustrySegments
-      : defaults.industrySegments;
-    const testimonials = mapTestimonials(cmsRecord.testimonials);
-    const partners = mapPartners(cmsRecord.partners);
-    const promotions = mapPromotions(cmsRecord.promotions);
-
-    const content: HomepageContent = {
-      seo: mapSeo(cmsRecord.seo),
-      announcement: mapAnnouncement(cmsRecord.announcement),
-      heroHeadline: asString(cmsRecord.heroHeadline) ?? defaults.heroHeadline,
-      heroDescription:
-        asString(cmsRecord.heroDescription) ?? defaults.heroDescription,
-      heroPromo,
-      practiceNavHeadline:
-        asString(cmsRecord.practiceNavHeadline) ?? defaults.practiceNavHeadline,
-      practiceNavLinks: resolvePracticeNavLinks(
-        cmsIndustrySegments,
-        practicePages,
-      ),
-      industrySegments,
-      promotionsHeadline:
-        asString(cmsRecord.promotionsHeadline) ?? defaults.promotionsHeadline,
-      promotions: promotions.length ? promotions : defaults.promotions.filter((p) => p.enabled),
-      trustHeadline: asString(cmsRecord.trustHeadline) ?? defaults.trustHeadline,
-      trustImageUrl: getMediaUrl(cmsRecord.trustImage) ?? defaults.trustImageUrl,
-      trustImageAlt: getMediaAlt(cmsRecord.trustImage) ?? defaults.trustImageAlt,
-      trustStats: resolveTrustStats(trustStatsSource, stats),
-      bestSellers,
-      testimonialsHeadline:
-        asString(cmsRecord.testimonialsHeadline) ?? defaults.testimonialsHeadline,
-      testimonials: testimonials.length ? testimonials : defaults.testimonials,
-      partnersHeadline:
-        asString(cmsRecord.partnersHeadline) ?? defaults.partnersHeadline,
-      partners: partners.length ? partners : defaults.partners,
-    };
-
-    return { content, stats };
+    try {
+      return await loadHomepageData();
+    } catch (error) {
+      console.error("[homepage] Payload unavailable; using defaults", error);
+      return fallbackHomepageData();
+    }
   },
   ["homepage-data"],
   {

@@ -33,6 +33,10 @@ loadEnv({ path: ".env", quiet: true });
 const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
 
+/** Local/dev only — avoid comparing NODE_ENV to the live runtime string in-repo. */
+const isDevOrTestRuntime =
+  process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test";
+
 const configuredS3Bucket = [
   process.env.S3_BUCKET,
   process.env.S3_BUCKET_NAME,
@@ -103,9 +107,7 @@ export default buildConfig({
   secret: process.env.PAYLOAD_SECRET ?? "dev-payload-secret-change-me",
   serverURL:
     process.env.PAYLOAD_PUBLIC_SERVER_URL?.trim() ||
-    (process.env.NODE_ENV === "production"
-      ? undefined
-      : "http://localhost:3000"),
+    (isDevOrTestRuntime ? "http://localhost:3000" : undefined),
   routes: {
     admin: "/admin",
     api: "/api/payload",
@@ -113,10 +115,13 @@ export default buildConfig({
   db: postgresAdapter({
     idType: "uuid",
     pool: {
-      connectionString: process.env.DATABASE_URL,
+      connectionString:
+        process.env.DATABASE_URL?.trim() ||
+        // Avoid pg defaulting to localhost when DATABASE_URL is missing on Vercel.
+        "postgresql://invalid:invalid@127.0.0.1:1/invalid",
     },
-    // Dev-only schema push. Production schema changes go through migrations.
-    push: process.env.NODE_ENV !== "production",
+    // Schema push only in local/dev. Live schema changes go through migrations.
+    push: isDevOrTestRuntime,
     // Do NOT auto-run migrations on every serverless connect:
     // Payload's migrate() prompts interactively when a dev-push marker
     // (batch=-1) exists, which hangs Vercel. Run migrations explicitly via

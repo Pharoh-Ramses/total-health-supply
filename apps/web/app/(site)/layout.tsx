@@ -77,14 +77,25 @@ export default async function SiteLayout({
           }}
         />
         <ThemeProvider>
-          <ClerkProvider>
-            <SkipToContent />
-            <SiteHeader items={navItems} cartItemCount={cartItemCount} />
-            <main id="main-content" className="flex flex-1 flex-col">
-              {children}
-            </main>
-            <SiteFooter />
-          </ClerkProvider>
+          {process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() ? (
+            <ClerkProvider>
+              <SkipToContent />
+              <SiteHeader items={navItems} cartItemCount={cartItemCount} />
+              <main id="main-content" className="flex flex-1 flex-col">
+                {children}
+              </main>
+              <SiteFooter />
+            </ClerkProvider>
+          ) : (
+            <>
+              <SkipToContent />
+              <SiteHeader items={navItems} cartItemCount={cartItemCount} />
+              <main id="main-content" className="flex flex-1 flex-col">
+                {children}
+              </main>
+              <SiteFooter />
+            </>
+          )}
         </ThemeProvider>
       </body>
     </html>

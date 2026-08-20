@@ -30,20 +30,25 @@ export async function getCatalogPageData(
   total: number;
   totalPages: number;
 }> {
-  const filterIds = await resolveFilterIds(params);
-  const start = (params.page - 1) * pageSize;
-  const end = start + pageSize;
+  try {
+    const filterIds = await resolveFilterIds(params);
+    const start = (params.page - 1) * pageSize;
+    const end = start + pageSize;
 
-  const { products, total } = await fetchFilteredProductsResult(
-    filterIds,
-    params.sort,
-    start,
-    end,
-  );
+    const { products, total } = await fetchFilteredProductsResult(
+      filterIds,
+      params.sort,
+      start,
+      end,
+    );
 
-  return {
-    products,
-    total,
-    totalPages: Math.max(1, Math.ceil(total / pageSize)),
-  };
+    return {
+      products,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    };
+  } catch (error) {
+    console.error("[catalog] Payload unavailable", error);
+    return { products: [], total: 0, totalPages: 1 };
+  }
 }

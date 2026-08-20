@@ -16,14 +16,22 @@ export async function GET(request: Request) {
     return NextResponse.json({ results: [], query: q });
   }
 
-  const results = await searchProducts(q, limit);
+  try {
+    const results = await searchProducts(q, limit);
 
-  return NextResponse.json(
-    { results, query: q },
-    {
-      headers: {
-        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+    return NextResponse.json(
+      { results, query: q },
+      {
+        headers: {
+          "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+        },
       },
-    },
-  );
+    );
+  } catch (error) {
+    console.error("[search] Payload query failed", error);
+    return NextResponse.json(
+      { results: [], query: q, error: "Search temporarily unavailable" },
+      { status: 503 },
+    );
+  }
 }
