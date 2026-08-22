@@ -38,7 +38,9 @@ Two projects (team `rume-health`):
 | `total-health-supply` | `apps/web` | https://total-health-supply.vercel.app |
 | `total-health-supply-wms` | `apps/wms` | https://total-health-supply-wms.vercel.app |
 
-`apps/web/vercel.json` installs from the monorepo root (`bun install`) so `@ths/backend` resolves.
+`apps/web/vercel.json` installs from the monorepo root with `bun install --os linux --cpu x64` so `@ths/backend` resolves and sharp’s linux-x64 + libvips binaries are present for Vercel’s Node runtime.
+
+`apps/web/next.config.ts` also sets `outputFileTracingIncludes` for `@img/sharp-libvips-linux-x64` (and related packages) so Next’s file tracer packs `libvips-cpp.so` into serverless functions. Without that, Payload’s `sharp` import fails at runtime with `ERR_DLOPEN_FAILED`.
 
 ### Required env (Vercel → Environment Variables → all targets) for `total-health-supply`
 
@@ -53,7 +55,7 @@ Optional but recommended: `NEXT_PUBLIC_CONVEX_URL`, Square, ShipStation, SendGri
 
 After changing env vars, redeploy. Check `GET /api/health` — it returns which required keys are missing without exposing secrets.
 
-A site-wide HTML 500 with `x-matched-path: /500` usually means serverless functions cannot boot (almost always missing `DATABASE_URL` / Payload DB connectivity after the Turborepo move).
+A site-wide HTML 500 with `x-matched-path: /500` is usually a serverless boot failure: missing `DATABASE_URL` / Payload connectivity, or (on sharp 0.35+) missing traced `libvips` native binaries — check Vercel runtime logs for `Could not load the "sharp" module`.
 
 ## Test
 

@@ -1,5 +1,9 @@
 import { withPayload } from "@payloadcms/next/withPayload";
 import type { NextConfig } from "next";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const monorepoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 const s3EndpointHostname = process.env.AWS_ENDPOINT_URL_S3
   ? new URL(process.env.AWS_ENDPOINT_URL_S3).hostname
@@ -50,6 +54,18 @@ const PRACTICE_REDIRECT_SLUGS = [
  */
 const nextConfig: NextConfig = {
   transpilePackages: ["@ths/backend"],
+  // sharp@0.35 loads libvips from a sibling optional package that NFT often
+  // omits on Vercel (ERR_DLOPEN_FAILED: libvips-cpp.so.*). Trace monorepo-root
+  // linux-x64 binaries into every serverless function that may import Payload.
+  outputFileTracingRoot: monorepoRoot,
+  outputFileTracingIncludes: {
+    "/*": [
+      "../../node_modules/@img/sharp-libvips-linux-x64/**/*",
+      "../../node_modules/@img/sharp-linux-x64/**/*",
+      "../../node_modules/sharp/**/*",
+    ],
+  },
+  serverExternalPackages: ["sharp", "@img/sharp-libvips-linux-x64", "@img/sharp-linux-x64"],
   images: {
     qualities: [75],
     remotePatterns: [

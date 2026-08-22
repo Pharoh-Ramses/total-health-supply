@@ -46,6 +46,10 @@
         "tsx": "^4.20.5",
         "typescript": "^5",
       },
+      "optionalDependencies": {
+        "@img/sharp-libvips-linux-x64": "1.3.1",
+        "@img/sharp-linux-x64": "0.35.2",
+      },
     },
     "apps/wms": {
       "name": "@ths/wms",
