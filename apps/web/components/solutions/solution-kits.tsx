@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import type { SolutionKit } from "@/lib/payload/practice-solution-types";
+import type { SolutionKit } from "@/lib/content/practice-solution-types";
 
 type SolutionKitsProps = {
   headline: string;

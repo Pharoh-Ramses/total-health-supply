@@ -4,7 +4,7 @@ import { IndustryIcon } from "@/components/home/industry-icons";
 import type {
   IndustryIconKey,
   PracticeNavLink,
-} from "@/lib/payload/homepage-types";
+} from "@/lib/content/homepage-types";
 
 type PracticeNavSectionProps = {
   headline: string;

@@ -1,4 +1,4 @@
-import type { PortalAddress } from "@/lib/payload/commerce-types";
+import type { PortalAddress } from "@/lib/commerce/types";
 import { formatAddress } from "@/lib/commerce/format";
 
 type AddressCardProps = {

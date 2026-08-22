@@ -13,11 +13,11 @@ import {
   hasActiveCatalogFilters,
   parseCatalogParams,
 } from "@/lib/catalog-params";
-import { getCatalogPageData } from "@/lib/payload/get-catalog-page";
+import { getCatalogPageData } from "@/lib/catalog/get-catalog-page";
 import {
   getBrandsWithProductCounts,
   getCategoriesWithProductCounts,
-} from "@/lib/payload/queries";
+} from "@/lib/catalog/queries";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 export const revalidate = 3600;

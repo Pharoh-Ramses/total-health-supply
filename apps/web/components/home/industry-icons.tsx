@@ -1,4 +1,4 @@
-import type { IndustryIconKey } from "@/lib/payload/homepage-types";
+import type { IndustryIconKey } from "@/lib/content/homepage-types";
 
 const iconClass = "size-6";
 

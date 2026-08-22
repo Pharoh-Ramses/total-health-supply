@@ -1,4 +1,4 @@
-import { getPracticeSolutionNav } from "@/lib/payload/get-practice-solution";
+import { getPracticeSolutionNav } from "@/lib/content/get-practice-solution";
 import type { NavItem } from "@/lib/nav-config";
 
 export async function getPrimaryNav(): Promise<NavItem[]> {

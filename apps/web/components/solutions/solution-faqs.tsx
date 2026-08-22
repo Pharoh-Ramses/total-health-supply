@@ -1,4 +1,4 @@
-import type { SolutionFaq } from "@/lib/payload/practice-solution-types";
+import type { SolutionFaq } from "@/lib/content/practice-solution-types";
 
 type SolutionFaqsProps = {
   headline: string;

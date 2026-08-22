@@ -3,12 +3,12 @@ import { notFound } from "next/navigation";
 
 import { LegalPageContent } from "@/components/legal-page-content";
 import { SolutionPage } from "@/components/solutions/solution-page";
-import { getLegalPage } from "@/lib/payload/get-legal-page";
+import { getLegalPage } from "@/lib/content/get-legal-page";
 import {
   getPracticeSolution,
   isKnownPracticeSolutionSlug,
-} from "@/lib/payload/get-practice-solution";
-import { defaultPracticeSolutionSlugs } from "@/lib/payload/practice-solution-defaults";
+} from "@/lib/content/get-practice-solution";
+import { defaultPracticeSolutionSlugs } from "@/lib/content/practice-solution-defaults";
 import { faqJsonLd, serializeJsonLd } from "@/lib/seo/json-ld";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 

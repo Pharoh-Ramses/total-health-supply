@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { formatOrderSource } from "@/lib/commerce/format";
-import type { PortalOrderSummary } from "@/lib/payload/commerce-types";
+import type { PortalOrderSummary } from "@/lib/commerce/types";
 
 export function OrderSourceBadge({
   order,

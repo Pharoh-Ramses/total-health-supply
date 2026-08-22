@@ -8,7 +8,7 @@ import { getCustomerSession } from "@/lib/commerce/customer-session";
 import {
   getAccountInsightsForCustomer,
   getPurchasePatternsForCustomer,
-} from "@/lib/payload/commerce-queries";
+} from "@/lib/commerce/queries";
 import { formatPrice } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -30,8 +30,8 @@ export default async function AccountPatternsPage() {
   }
 
   const [patterns, insights] = await Promise.all([
-    getPurchasePatternsForCustomer(session.customer.id, session.email),
-    getAccountInsightsForCustomer(session.customer.id, session.email),
+    getPurchasePatternsForCustomer(session.clerkUserId, session.email),
+    getAccountInsightsForCustomer(session.clerkUserId, session.email),
   ]);
 
   const restocks = insights.suggestedRestocks;

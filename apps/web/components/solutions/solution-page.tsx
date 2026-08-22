@@ -5,7 +5,7 @@ import { SolutionHero } from "@/components/solutions/solution-hero";
 import { SolutionKits } from "@/components/solutions/solution-kits";
 import { SolutionProducts } from "@/components/solutions/solution-products";
 import { SolutionWhoItsFor } from "@/components/solutions/solution-who-its-for";
-import type { PracticeSolutionPage } from "@/lib/payload/practice-solution-types";
+import type { PracticeSolutionPage } from "@/lib/content/practice-solution-types";
 
 export function SolutionPage({ page }: { page: PracticeSolutionPage }) {
   return (

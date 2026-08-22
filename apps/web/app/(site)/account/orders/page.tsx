@@ -5,7 +5,7 @@ import { CustomerUnmatched } from "@/components/account/customer-unmatched";
 import { OrderList } from "@/components/account/order-list";
 import { OrderSourceLegend } from "@/components/account/order-source-badge";
 import { getCustomerSession } from "@/lib/commerce/customer-session";
-import { getOrdersForCustomer } from "@/lib/payload/commerce-queries";
+import { getOrdersForCustomer } from "@/lib/commerce/queries";
 import Link from "next/link";
 
 export const metadata: Metadata = {
@@ -33,7 +33,7 @@ export default async function AccountOrdersPage({ searchParams }: OrdersPageProp
   }
 
   const { orders, total, totalPages } = await getOrdersForCustomer(
-    session.customer.id,
+    session.clerkUserId,
     session.email,
     { page, limit: 10 },
   );

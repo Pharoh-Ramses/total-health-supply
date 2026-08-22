@@ -7,7 +7,11 @@ import { api } from "@ths/backend/api";
 
 export default function ManageHomePage() {
   const seed = useMutation(api.seed.demo);
-  const catalog = useQuery(api.storefronts.catalog, { storefrontSlug: "ths" });
+  const [now] = useState(() => Date.now());
+  const catalog = useQuery(api.storefronts.catalog, {
+    storefrontSlug: "ths",
+    now,
+  });
   const promotions = useQuery(api.promotions.listForStorefront, {
     storefrontSlug: "ths",
   });

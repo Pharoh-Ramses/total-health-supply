@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import type { Partner } from "@/lib/payload/homepage-types";
+import type { Partner } from "@/lib/content/homepage-types";
 
 type PartnersSectionProps = {
   headline: string;

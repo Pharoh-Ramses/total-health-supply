@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { getCategoriesWithProductCounts } from "@/lib/payload/queries";
-import type { CategoryItem } from "@/lib/payload/types";
+import { getCategoriesWithProductCounts } from "@/lib/catalog/queries";
+import type { CategoryItem } from "@/lib/catalog/types";
 
 export const revalidate = 3600;
 

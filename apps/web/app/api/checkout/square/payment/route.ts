@@ -1,4 +1,4 @@
-import { NextResponse, after } from "next/server";
+import { NextResponse } from "next/server";
 import { SquareError } from "square";
 
 import { getAuthUser, getAuthUserId } from "@/lib/auth";
@@ -13,9 +13,6 @@ import {
   validateCheckoutEmail,
 } from "@/lib/checkout/address";
 import { recordSquareOrder } from "@/lib/commerce/record-square-order";
-import { getPayloadClient } from "@/lib/payload/client";
-import { isShipStationConfigured } from "@/lib/shipstation/config";
-import { syncOrderToShipStation } from "@/lib/shipstation/sync-order";
 import { getSquareClient } from "@/lib/square/client";
 import { getSquareServerConfig } from "@/lib/square/config";
 import { formatMoneyFromCents } from "@/lib/square/money";
@@ -198,14 +195,6 @@ export async function POST(request: Request) {
     }
 
     await clearCart();
-
-    if (isShipStationConfigured()) {
-      const orderId = recorded.orderId;
-      after(async () => {
-        const payload = await getPayloadClient();
-        await syncOrderToShipStation(payload, orderId);
-      });
-    }
 
     return NextResponse.json({
       ok: true,

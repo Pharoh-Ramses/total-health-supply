@@ -1,6 +1,6 @@
 import { formatCarrierLabel } from "@/lib/shipstation/tracking";
 import { formatOrderDate } from "@/lib/commerce/format";
-import type { PortalShipment } from "@/lib/payload/commerce-types";
+import type { PortalShipment } from "@/lib/commerce/types";
 
 export function ShipmentTracking({
   shipments,

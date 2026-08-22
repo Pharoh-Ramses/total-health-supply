@@ -1,4 +1,4 @@
-import type { StockStatus } from "@/lib/payload/types";
+import type { StockStatus } from "@/lib/catalog/types";
 
 export const CATALOG_PAGE_SIZE = 48;
 

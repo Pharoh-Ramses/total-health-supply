@@ -9,7 +9,7 @@ import {
   buildAccountInsights,
   suggestFrequencyFromMedianDays,
 } from "../lib/commerce/purchase-patterns";
-import type { PortalPurchase } from "../lib/payload/commerce-types";
+import type { PortalPurchase } from "../lib/commerce/types";
 
 function purchase(
   overrides: Partial<PortalPurchase> & Pick<PortalPurchase, "id" | "name">,

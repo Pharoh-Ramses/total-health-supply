@@ -10,8 +10,10 @@ test("demo seed, client catalog, and white-label fulfillment", async () => {
   const t = convexTest(schema, modules);
   await t.mutation(api.seed.demo, {});
 
+  const now = Date.now();
   const catalog = await t.query(api.storefronts.catalog, {
     storefrontSlug: "northside",
+    now,
   });
   const gloves = catalog.find((row) => row.sku === "GLV-NIT-300");
   expect(gloves).toMatchObject({
@@ -22,6 +24,7 @@ test("demo seed, client catalog, and white-label fulfillment", async () => {
 
   const thsCatalog = await t.query(api.storefronts.catalog, {
     storefrontSlug: "ths",
+    now,
   });
   const thsGloves = thsCatalog.find((row) => row.sku === "GLV-NIT-300");
   expect(thsGloves?.advertisedPrice).toBeCloseTo(11.57, 1);

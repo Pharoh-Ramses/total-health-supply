@@ -1,6 +1,6 @@
 /**
  * Curated SEO copy for high-traffic product categories.
- * Overlay at query/page time when the CMS description is empty — no DB seed required.
+ * Overlay at query/page time when the category description is empty — no DB seed required.
  *
  * Map covers root departments plus selected high-count child categories
  * (e.g. needles-syringes, wound-closure, orthopedic-soft-goods).
@@ -14,7 +14,7 @@ export type CategorySeoContent = {
 };
 
 /**
- * Keyed by category slug as stored in WooCommerce / Payload (`product-categories.slug`).
+ * Keyed by category slug (WMS distribution class or brand slug).
  */
 export const CATEGORY_SEO_CONTENT: Record<string, CategorySeoContent> = {
   "wound-care": {

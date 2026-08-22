@@ -5,8 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { ProductCommerceCard } from "@/components/product-commerce-card";
 import { ProductSearch } from "@/components/product-search";
 import { Button } from "@/components/ui/button";
-import type { SolutionProductCollection } from "@/lib/payload/practice-solution-types";
-import type { SolutionProductListItem } from "@/lib/payload/types";
+import type { SolutionProductCollection } from "@/lib/content/practice-solution-types";
+import type { SolutionProductListItem } from "@/lib/catalog/types";
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 12;
@@ -189,8 +189,7 @@ export function SolutionProducts({
               Products coming soon
             </p>
             <p className="mt-2 text-sm text-ink-secondary">
-              Link categories or featured products to this solution page in
-              Payload CMS to populate this section.
+              Assign SKUs in the WMS catalog to populate this section.
             </p>
           </div>
         )}

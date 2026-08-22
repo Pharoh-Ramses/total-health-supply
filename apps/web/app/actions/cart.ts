@@ -13,8 +13,8 @@ import {
 import {
   getOrderDetailForReorder,
   getPurchaseForCustomer,
-} from "@/lib/payload/commerce-queries";
-import type { PortalOrderLineItem, PortalPurchase } from "@/lib/payload/commerce-types";
+} from "@/lib/commerce/queries";
+import type { PortalOrderLineItem, PortalPurchase } from "@/lib/commerce/types";
 
 export type CartActionResult =
   | { ok: true; itemCount: number; added: number }
@@ -104,7 +104,7 @@ export async function reorderPurchaseAction(
 
   const purchase = await getPurchaseForCustomer(
     purchaseId,
-    session.customer.id,
+    session.clerkUserId,
     session.email,
   );
 
@@ -133,7 +133,7 @@ export async function reorderOrderAction(
 
   const order = await getOrderDetailForReorder(
     orderId,
-    session.customer.id,
+    session.clerkUserId,
     session.email,
   );
 

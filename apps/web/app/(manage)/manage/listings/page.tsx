@@ -6,7 +6,11 @@ import { FormEvent, useState } from "react";
 import { api } from "@ths/backend/api";
 
 export default function ListingsPage() {
-  const catalog = useQuery(api.storefronts.catalog, { storefrontSlug: "ths" });
+  const [now] = useState(() => Date.now());
+  const catalog = useQuery(api.storefronts.catalog, {
+    storefrontSlug: "ths",
+    now,
+  });
   const upsert = useMutation(api.storefronts.upsertListing);
   const [status, setStatus] = useState<string | null>(null);
 

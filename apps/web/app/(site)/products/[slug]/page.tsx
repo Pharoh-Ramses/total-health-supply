@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ProductDetailExperience } from "@/components/product-detail-experience";
-import { getProductBySlug } from "@/lib/payload/queries";
+import { getProductBySlug } from "@/lib/catalog/queries";
 import {
   breadcrumbJsonLd,
   productJsonLd,

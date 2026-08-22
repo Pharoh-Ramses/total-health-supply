@@ -5,7 +5,7 @@ import { AccountShell } from "@/components/account/account-shell";
 import { CustomerUnmatched } from "@/components/account/customer-unmatched";
 import { MembershipSummary } from "@/components/account/membership-summary";
 import { getCustomerSession } from "@/lib/commerce/customer-session";
-import { getMembershipsForCustomer } from "@/lib/payload/commerce-queries";
+import { getMembershipsForCustomer } from "@/lib/commerce/queries";
 
 export const metadata: Metadata = {
   title: "Memberships",
@@ -25,7 +25,7 @@ export default async function AccountMembershipsPage() {
     );
   }
 
-  const memberships = await getMembershipsForCustomer(session.customer.id);
+  const memberships = await getMembershipsForCustomer(session.clerkUserId);
 
   return (
     <AccountShell

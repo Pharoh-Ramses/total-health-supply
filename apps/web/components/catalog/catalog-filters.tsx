@@ -9,8 +9,8 @@ import {
   toggleCatalogSlug,
   type CatalogParams,
 } from "@/lib/catalog-params";
-import type { BrandItem, CategoryItem } from "@/lib/payload/types";
-import type { StockStatus } from "@/lib/payload/types";
+import type { BrandItem, CategoryItem } from "@/lib/catalog/types";
+import type { StockStatus } from "@/lib/catalog/types";
 
 const STOCK_OPTIONS: Array<{ value: StockStatus; label: string }> = [
   { value: "instock", label: "In stock" },

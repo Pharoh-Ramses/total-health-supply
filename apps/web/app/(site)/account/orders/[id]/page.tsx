@@ -15,7 +15,7 @@ import {
   formatOrderDate,
 } from "@/lib/commerce/format";
 import { formatSubscriptionFrequency } from "@/lib/cart/subscribe";
-import { getOrderForCustomer } from "@/lib/payload/commerce-queries";
+import { getOrderForCustomer } from "@/lib/commerce/queries";
 import { formatPrice } from "@/lib/utils";
 
 type OrderDetailPageProps = {
@@ -41,7 +41,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
 
   const order = await getOrderForCustomer(
     id,
-    session.customer.id,
+    session.clerkUserId,
     session.email,
   );
 

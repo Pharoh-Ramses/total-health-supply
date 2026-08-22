@@ -1,4 +1,4 @@
-import type { StockStatus } from "@/lib/payload/types";
+import type { StockStatus } from "@/lib/catalog/types";
 
 type BadgeVariant = "default" | "success" | "warning" | "danger" | "neutral";
 

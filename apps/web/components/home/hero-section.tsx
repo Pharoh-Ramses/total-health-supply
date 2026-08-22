@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { ProductSearch } from "@/components/product-search";
 import { SITE_NAME } from "@/lib/seo/metadata";
-import type { HomepageContent } from "@/lib/payload/homepage-types";
+import type { HomepageContent } from "@/lib/content/homepage-types";
 
 type HeroSectionProps = {
   content: Pick<

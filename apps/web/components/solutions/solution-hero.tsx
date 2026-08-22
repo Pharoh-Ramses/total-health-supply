@@ -4,7 +4,7 @@ import Link from "next/link";
 import type {
   PracticeSolutionPage,
   SolutionCta,
-} from "@/lib/payload/practice-solution-types";
+} from "@/lib/content/practice-solution-types";
 
 type SolutionHeroProps = Pick<
   PracticeSolutionPage,

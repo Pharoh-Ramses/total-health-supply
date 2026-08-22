@@ -24,7 +24,7 @@ import {
   formatOrderStatus,
   membershipStatusVariant,
 } from "@/lib/commerce/format";
-import type { PortalSubscription } from "@/lib/payload/commerce-types";
+import type { PortalSubscription } from "@/lib/commerce/types";
 import { formatPrice } from "@/lib/utils";
 
 type SubscriptionListProps = {

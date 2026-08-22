@@ -4,7 +4,7 @@ import { OrderSourceBadge } from "@/components/account/order-source-badge";
 import { OrderStatusBadge } from "@/components/account/order-status-badge";
 import { ReorderButton } from "@/components/account/reorder-button";
 import { formatOrderDate } from "@/lib/commerce/format";
-import type { PortalOrderSummary } from "@/lib/payload/commerce-types";
+import type { PortalOrderSummary } from "@/lib/commerce/types";
 import { formatPrice } from "@/lib/utils";
 
 type OrderListProps = {

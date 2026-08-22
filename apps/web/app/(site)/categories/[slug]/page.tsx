@@ -5,7 +5,7 @@ import { ProductCard } from "@/components/product-card";
 import {
   getCategoryBySlug,
   getProductsByCategoryPage,
-} from "@/lib/payload/queries";
+} from "@/lib/catalog/queries";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { truncate } from "@/lib/utils";
 

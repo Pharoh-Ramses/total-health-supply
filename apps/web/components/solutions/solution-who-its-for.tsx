@@ -1,4 +1,4 @@
-import type { SolutionWhoItsForItem } from "@/lib/payload/practice-solution-types";
+import type { SolutionWhoItsForItem } from "@/lib/content/practice-solution-types";
 
 type SolutionWhoItsForProps = {
   headline: string;

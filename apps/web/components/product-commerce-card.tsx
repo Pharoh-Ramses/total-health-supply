@@ -13,8 +13,8 @@ import {
   formatListPrice,
   formatVariationCountLabel,
   isVariableProduct,
-} from "@/lib/payload/product-variants";
-import type { ProductListItem } from "@/lib/payload/types";
+} from "@/lib/catalog/product-variants";
+import type { ProductListItem } from "@/lib/catalog/types";
 import { formatPrice } from "@/lib/utils";
 
 type ProductCommerceCardProps = {

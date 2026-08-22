@@ -4,7 +4,7 @@ import { AccountShell } from "@/components/account/account-shell";
 import { BuyAgainPatternsList } from "@/components/account/buy-again-patterns-list";
 import { CustomerUnmatched } from "@/components/account/customer-unmatched";
 import { getCustomerSession } from "@/lib/commerce/customer-session";
-import { getBuyAgainPatternsForCustomer } from "@/lib/payload/commerce-queries";
+import { getBuyAgainPatternsForCustomer } from "@/lib/commerce/queries";
 
 export const metadata: Metadata = {
   title: "Buy again",
@@ -25,7 +25,7 @@ export default async function BuyAgainPage() {
   }
 
   const patterns = await getBuyAgainPatternsForCustomer(
-    session.customer.id,
+    session.clerkUserId,
     session.email,
     { limit: 48 },
   );

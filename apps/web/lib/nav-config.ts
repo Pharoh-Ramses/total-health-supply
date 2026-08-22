@@ -1,7 +1,7 @@
 import {
   defaultPracticeSolutionSlugs,
   getDefaultPracticeSolution,
-} from "@/lib/payload/practice-solution-defaults";
+} from "@/lib/content/practice-solution-defaults";
 
 export type NavLink = {
   label: string;

@@ -2,7 +2,7 @@
 
 Turborepo with three surfaces sharing one Convex backend:
 
-- `apps/web` — THS ecommerce site (Square checkout) plus `/manage` merchandising (retail prices, promotions). Payload still serves the legacy 68k-product catalog during cutover.
+- `apps/web` — THS ecommerce site (Square checkout) plus `/manage` merchandising (retail prices, promotions). The public catalog is Convex storefront listings from the WMS.
 - `apps/wms` — warehouse: SKUs, inventory, wholesale clients, fulfillment.
 - `packages/backend` — Convex schema and functions (the database).
 
@@ -25,7 +25,6 @@ npm run dev
 - THS site: http://localhost:3000
 - Merchandising: http://localhost:3000/manage
 - WMS: http://localhost:3001
-- Payload CMS (legacy catalog): http://localhost:3000/admin
 
 Load the demo warehouse from either `/manage` or the WMS overview.
 

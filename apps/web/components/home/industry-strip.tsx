@@ -1,5 +1,5 @@
 import { IndustryIcon } from "@/components/home/industry-icons";
-import type { IndustrySegment } from "@/lib/payload/homepage-types";
+import type { IndustrySegment } from "@/lib/content/homepage-types";
 
 type IndustryStripProps = {
   segments: IndustrySegment[];

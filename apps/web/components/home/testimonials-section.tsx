@@ -1,4 +1,4 @@
-import type { Testimonial } from "@/lib/payload/homepage-types";
+import type { Testimonial } from "@/lib/content/homepage-types";
 
 type TestimonialsSectionProps = {
   headline: string;

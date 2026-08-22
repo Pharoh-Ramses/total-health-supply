@@ -16,7 +16,7 @@ import {
   getMembershipsForCustomer,
   getRecentOrdersForCustomer,
   getSubscriptionsForCustomer,
-} from "@/lib/payload/commerce-queries";
+} from "@/lib/commerce/queries";
 import { formatPrice } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -37,14 +37,14 @@ export default async function AccountOverviewPage() {
     );
   }
 
-  const { customer, email } = session;
+  const { customer, email, clerkUserId } = session;
   const [orders, buyAgain, memberships, subscriptions, insights] =
     await Promise.all([
-      getRecentOrdersForCustomer(customer.id, email, 5),
-      getBuyAgainPatternsForCustomer(customer.id, email, { limit: 6 }),
-      getMembershipsForCustomer(customer.id),
-      getSubscriptionsForCustomer(customer.id, { limit: 5, email }),
-      getAccountInsightsForCustomer(customer.id, email),
+      getRecentOrdersForCustomer(clerkUserId, email, 5),
+      getBuyAgainPatternsForCustomer(clerkUserId, email, { limit: 6 }),
+      getMembershipsForCustomer(clerkUserId),
+      getSubscriptionsForCustomer(clerkUserId, { limit: 5, email }),
+      getAccountInsightsForCustomer(clerkUserId, email),
     ]);
 
   const displayName =

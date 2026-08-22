@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 
 import { addToCartAction } from "@/app/actions/cart";
 import { Button } from "@/components/ui/button";
-import type { PortalOrderLineItem } from "@/lib/payload/commerce-types";
+import type { PortalOrderLineItem } from "@/lib/commerce/types";
 
 type ReorderLineItemButtonProps = {
   line: PortalOrderLineItem;

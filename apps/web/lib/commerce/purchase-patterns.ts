@@ -1,5 +1,5 @@
 import type { SubscriptionFrequency } from "@/lib/cart/subscribe";
-import type { PortalPurchase } from "@/lib/payload/commerce-types";
+import type { PortalPurchase } from "@/lib/commerce/types";
 
 export type PurchasePattern = {
   key: string;

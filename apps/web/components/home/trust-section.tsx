@@ -1,6 +1,6 @@
 import Image from "next/image";
 
-import type { HomepageContent } from "@/lib/payload/homepage-types";
+import type { HomepageContent } from "@/lib/content/homepage-types";
 
 type TrustSectionProps = {
   headline: string;

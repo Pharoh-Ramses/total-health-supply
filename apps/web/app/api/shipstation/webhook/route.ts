@@ -1,15 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { getPayloadClient } from "@/lib/payload/client";
 import { getShipStationConfig } from "@/lib/shipstation/config";
 import {
   parseShipStationWebhookBody,
-  processShipStationWebhook,
   webhookSecretMatches,
 } from "@/lib/shipstation/webhook";
 
 export const runtime = "nodejs";
-export const maxDuration = 30;
 
 function readSecret(request: NextRequest): string | null {
   const fromQuery = request.nextUrl.searchParams.get("secret")?.trim();
@@ -67,7 +64,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
 
-  if (raw == null || (typeof raw === "object" && raw !== null && Object.keys(raw as object).length === 0)) {
+  if (
+    raw == null ||
+    (typeof raw === "object" &&
+      raw !== null &&
+      Object.keys(raw as object).length === 0)
+  ) {
     return NextResponse.json({ ok: true, ignored: true });
   }
 
@@ -76,13 +78,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid webhook payload." }, { status: 400 });
   }
 
-  try {
-    const payload = await getPayloadClient();
-    const result = await processShipStationWebhook(body, payload);
-    return NextResponse.json({ ok: true, ...result });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Webhook failed.";
-    console.error("[shipstation] webhook failed", message);
-    return NextResponse.json({ error: message }, { status: 502 });
-  }
+  // Fulfillment tracking now lives in the WMS. Acknowledge the webhook so
+  // ShipStation does not retry while that cutover finishes.
+  console.info("[shipstation] webhook received", body.resource_type);
+  return NextResponse.json({ ok: true, ignored: true });
 }

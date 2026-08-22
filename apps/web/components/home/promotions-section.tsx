@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import type { PromoCard } from "@/lib/payload/homepage-types";
+import type { PromoCard } from "@/lib/content/homepage-types";
 
 type PromotionsSectionProps = {
   headline: string;

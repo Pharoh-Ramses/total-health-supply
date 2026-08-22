@@ -56,6 +56,33 @@ export const adapterOwner = v.union(
   v.literal("storefront"),
 );
 
+export const storefrontAddress = v.object({
+  firstName: v.string(),
+  lastName: v.string(),
+  company: v.optional(v.string()),
+  address1: v.string(),
+  address2: v.optional(v.string()),
+  city: v.string(),
+  state: v.string(),
+  postcode: v.string(),
+  country: v.string(),
+  email: v.optional(v.string()),
+  phone: v.optional(v.string()),
+});
+
+export const storefrontOrderLine = v.object({
+  sku: v.string(),
+  title: v.string(),
+  slug: v.string(),
+  quantity: v.number(),
+  unitPrice: v.number(),
+  lineTotal: v.number(),
+  purchaseType: v.union(v.literal("one_time"), v.literal("subscribe")),
+  subscriptionFrequency: v.optional(
+    v.union(v.literal("weekly"), v.literal("biweekly"), v.literal("monthly")),
+  ),
+});
+
 export default defineSchema({
   locations: defineTable({
     code: v.string(),
@@ -187,4 +214,42 @@ export default defineSchema({
     adapterOwner: adapterOwner,
     notes: v.optional(v.string()),
   }).index("by_slug", ["slug"]),
+
+  storefrontCustomers: defineTable({
+    storefrontId: v.id("storefronts"),
+    clerkUserId: v.string(),
+    email: v.string(),
+    firstName: v.optional(v.string()),
+    lastName: v.optional(v.string()),
+    billing: v.optional(storefrontAddress),
+    shipping: v.optional(storefrontAddress),
+    ordersCount: v.number(),
+    totalSpent: v.number(),
+  })
+    .index("by_storefront_clerk", ["storefrontId", "clerkUserId"])
+    .index("by_clerk", ["clerkUserId"])
+    .index("by_email", ["email"]),
+
+  storefrontOrders: defineTable({
+    storefrontId: v.id("storefronts"),
+    customerId: v.id("storefrontCustomers"),
+    clerkUserId: v.string(),
+    squarePaymentId: v.string(),
+    orderNumber: v.string(),
+    status: v.string(),
+    email: v.string(),
+    total: v.number(),
+    currency: v.string(),
+    environment: v.union(v.literal("sandbox"), v.literal("live")),
+    receiptUrl: v.optional(v.string()),
+    fulfillmentOrderId: v.optional(v.id("fulfillmentOrders")),
+    billing: storefrontAddress,
+    shipping: storefrontAddress,
+    lineItems: v.array(storefrontOrderLine),
+    createdAt: v.number(),
+  })
+    .index("by_storefront", ["storefrontId"])
+    .index("by_customer", ["customerId"])
+    .index("by_clerk", ["clerkUserId"])
+    .index("by_square_payment", ["squarePaymentId"]),
 });

@@ -1,4 +1,3 @@
-import { withPayload } from "@payloadcms/next/withPayload";
 import type { NextConfig } from "next";
 
 const s3EndpointHostname = process.env.AWS_ENDPOINT_URL_S3
@@ -10,7 +9,7 @@ const s3EndpointHostname = process.env.AWS_ENDPOINT_URL_S3
  *
  * Baseline seed / `defaultPracticeSolutionSlugs` (this stack): medspa, obgyn, sud,
  * assisted-living, concierge-medical, laboratory. Content PRs earlier in the full
- * merge order add peptides-iv, urgent-care, and DPC to defaults/seed — keep those
+ * merge order add peptides-iv, urgent-care, and DPC to defaults — keep those
  * redirects here so trailing-slash legacy hits stay correct once those pages ship.
  *
  * Explicit `/{slug}/` → `/{slug}` rules below are intentional (SEO contract +
@@ -19,7 +18,7 @@ const s3EndpointHostname = process.env.AWS_ENDPOINT_URL_S3
  * next to cross-path maps like `/shop` → `/products`.
  */
 const PRACTICE_REDIRECT_SLUGS = [
-  // Baseline defaults / seed
+  // Baseline defaults
   "medspa-solutions",
   "obgyn-solutions",
   "sud-solutions",
@@ -39,14 +38,14 @@ const PRACTICE_REDIRECT_SLUGS = [
  * When product redirects are ready, generate entries from a Woo export map, e.g.:
  *
  *   {
- *     source: "/product/:legacySlug",       // or "/product/:slug/"
- *     destination: "/products/:nextSlug",   // mapped Next catalog slug
+ *     source: "/product/:legacySlug",
+ *     destination: "/products/:nextSlug",
  *     permanent: true,
  *   }
  *
- * Prefer building that list from `woocommerce-export.json` (or a dedicated CSV)
- * via a script that emits a typed module imported into `redirects()`, rather
- * than hand-maintaining tens of thousands of rules in this file.
+ * Prefer building that list from a catalog export via a script that emits a typed
+ * module imported into `redirects()`, rather than hand-maintaining tens of
+ * thousands of rules in this file.
  */
 const nextConfig: NextConfig = {
   transpilePackages: ["@ths/backend"],
@@ -119,4 +118,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withPayload(nextConfig);
+export default nextConfig;

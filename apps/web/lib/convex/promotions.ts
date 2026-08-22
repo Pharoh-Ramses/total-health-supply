@@ -1,13 +1,7 @@
-import { ConvexHttpClient } from "convex/browser";
-
 import { api } from "@ths/backend/api";
-import type { PromoCard } from "@/lib/payload/homepage-types";
-
-export function getConvexHttpClient() {
-  const url = process.env.NEXT_PUBLIC_CONVEX_URL?.trim();
-  if (!url) return null;
-  return new ConvexHttpClient(url);
-}
+import type { PromoCard } from "@/lib/content/homepage-types";
+import { getConvexHttpClient } from "@/lib/convex/client";
+import { THS_STOREFRONT_SLUG } from "@/lib/catalog/storefront";
 
 export async function getThsPromotions(): Promise<PromoCard[]> {
   const client = getConvexHttpClient();
@@ -15,7 +9,7 @@ export async function getThsPromotions(): Promise<PromoCard[]> {
 
   try {
     const promotions = await client.query(api.promotions.listForStorefront, {
-      storefrontSlug: "ths",
+      storefrontSlug: THS_STOREFRONT_SLUG,
     });
 
     return promotions
@@ -26,7 +20,9 @@ export async function getThsPromotions(): Promise<PromoCard[]> {
         headline: promo.headline,
         description: promo.description ?? undefined,
         ctaLabel: "Shop now",
-        ctaHref: promo.skuCode ? `/search?q=${encodeURIComponent(promo.skuCode)}` : "/products",
+        ctaHref: promo.skuCode
+          ? `/search?q=${encodeURIComponent(promo.skuCode)}`
+          : "/products",
         emphasis: "featured" as const,
       }));
   } catch (error) {

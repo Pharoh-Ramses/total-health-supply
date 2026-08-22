@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { ReorderButton } from "@/components/account/reorder-button";
 import { formatOrderDate } from "@/lib/commerce/format";
-import type { PortalPurchase } from "@/lib/payload/commerce-types";
+import type { PortalPurchase } from "@/lib/commerce/types";
 import { formatPrice } from "@/lib/utils";
 
 type BuyAgainListProps = {

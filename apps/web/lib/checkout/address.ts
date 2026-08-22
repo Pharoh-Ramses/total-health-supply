@@ -1,6 +1,6 @@
 import type { Address as SquareAddress } from "square";
 
-import type { PortalAddress } from "@/lib/payload/commerce-types";
+import type { PortalAddress } from "@/lib/commerce/types";
 
 export type CheckoutAddress = {
   firstName: string;
@@ -319,7 +319,7 @@ export function checkoutAddressFieldId(
   return `${prefix}-${suffixes[key]}`;
 }
 
-export function toPayloadAddress(address: CheckoutAddress, email: string) {
+export function toStorefrontAddress(address: CheckoutAddress, email: string) {
   return {
     firstName: address.firstName,
     lastName: address.lastName,

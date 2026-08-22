@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useId, useState, useSyncExternalStore } from "react";
 
-import type { HomepageAnnouncement } from "@/lib/payload/homepage-types";
+import type { HomepageAnnouncement } from "@/lib/content/homepage-types";
 
 const STORAGE_KEY = "ths-announcement-dismissed";
 

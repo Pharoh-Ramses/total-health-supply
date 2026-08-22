@@ -6,9 +6,8 @@ import {
   type PurchaseType,
   type SubscriptionFrequency,
 } from "@/lib/cart/subscribe";
-import { getPayloadClient } from "@/lib/payload/client";
-import { mapProductDetail } from "@/lib/payload/mappers";
-import type { ProductDetail } from "@/lib/payload/types";
+import { getProductsByIds } from "@/lib/catalog/queries";
+import type { ProductDetail } from "@/lib/catalog/types";
 import { centsToDollarString, dollarsToCents } from "@/lib/square/money";
 
 export type CheckoutLineItem = {
@@ -78,25 +77,12 @@ export async function getCheckoutSummary(cart: Cart): Promise<CheckoutSummary> {
   }
 
   const productIds = Array.from(new Set(cart.items.map((item) => item.productId)));
-  const payload = await getPayloadClient();
-  const result = await payload.find({
-    collection: "products",
-    depth: 1,
-    limit: productIds.length,
-    overrideAccess: true,
-    pagination: false,
-    where: {
-      id: {
-        in: productIds,
-      },
-    },
-  });
-
+  const products = await getProductsByIds(productIds);
   const productsById = new Map<string, ProductDetail>();
-  for (const doc of result.docs) {
-    const product = mapProductDetail(doc);
-    if (product._id) {
-      productsById.set(product._id, product);
+  for (const product of products) {
+    productsById.set(product._id, product);
+    if (product.sku) {
+      productsById.set(product.sku, product);
     }
   }
 

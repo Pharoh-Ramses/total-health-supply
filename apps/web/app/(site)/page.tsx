@@ -8,7 +8,7 @@ import { PracticeNavSection } from "@/components/home/practice-nav-section";
 import { PromotionsSection } from "@/components/home/promotions-section";
 import { TestimonialsSection } from "@/components/home/testimonials-section";
 import { TrustSection } from "@/components/home/trust-section";
-import { getHomepageData } from "@/lib/payload/get-homepage-data";
+import { getHomepageData } from "@/lib/content/get-homepage-data";
 import { getThsPromotions } from "@/lib/convex/promotions";
 import {
   itemListJsonLd,

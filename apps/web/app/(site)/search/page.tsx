@@ -3,8 +3,8 @@ import Link from "next/link";
 
 import { ProductCard } from "@/components/product-card";
 import { ProductSearch } from "@/components/product-search";
-import { searchProducts } from "@/lib/payload/queries";
-import type { SearchResult } from "@/lib/payload/types";
+import { searchProducts } from "@/lib/catalog/queries";
+import type { SearchResult } from "@/lib/catalog/types";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 export const dynamic = "force-dynamic";

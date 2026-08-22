@@ -6,7 +6,7 @@ import {
   formatOrderStatus,
   membershipStatusVariant,
 } from "@/lib/commerce/format";
-import type { PortalMembership } from "@/lib/payload/commerce-types";
+import type { PortalMembership } from "@/lib/commerce/types";
 
 type MembershipSummaryProps = {
   memberships: PortalMembership[];

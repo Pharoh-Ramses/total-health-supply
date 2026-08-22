@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { searchProducts } from "@/lib/payload/queries";
+import { searchProducts } from "@/lib/catalog/queries";
 
 export const runtime = "nodejs";
 

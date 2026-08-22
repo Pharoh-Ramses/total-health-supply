@@ -1,4 +1,4 @@
-import type { SolutionBenefit } from "@/lib/payload/practice-solution-types";
+import type { SolutionBenefit } from "@/lib/content/practice-solution-types";
 
 type SolutionBenefitsProps = {
   headline: string;

@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { ProductCommerceCard } from "@/components/product-commerce-card";
-import type { ProductListItem } from "@/lib/payload/types";
+import type { ProductListItem } from "@/lib/catalog/types";
 
 type BestSellersSectionProps = {
   products: ProductListItem[];

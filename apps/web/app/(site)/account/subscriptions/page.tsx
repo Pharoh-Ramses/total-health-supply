@@ -4,7 +4,7 @@ import { AccountShell } from "@/components/account/account-shell";
 import { CustomerUnmatched } from "@/components/account/customer-unmatched";
 import { SubscriptionList } from "@/components/account/subscription-list";
 import { getCustomerSession } from "@/lib/commerce/customer-session";
-import { getSubscriptionsForCustomer } from "@/lib/payload/commerce-queries";
+import { getSubscriptionsForCustomer } from "@/lib/commerce/queries";
 import Link from "next/link";
 
 export const metadata: Metadata = {
@@ -25,8 +25,7 @@ export default async function AccountSubscriptionsPage() {
     );
   }
 
-  const subscriptions = await getSubscriptionsForCustomer(session.customer.id, {
-    includeCancelled: true,
+  const subscriptions = await getSubscriptionsForCustomer(session.clerkUserId, {
     email: session.email,
   });
 

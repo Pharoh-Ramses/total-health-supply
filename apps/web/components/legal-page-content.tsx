@@ -1,4 +1,4 @@
-import type { LegalPage } from "@/lib/payload/legal-page-types";
+import type { LegalPage } from "@/lib/content/legal-page-types";
 
 export function LegalPageContent({ page }: { page: LegalPage }) {
   return (

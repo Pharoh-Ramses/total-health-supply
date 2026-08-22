@@ -20,11 +20,10 @@ async function main(): Promise<void> {
     throw new Error("Set SHIPSTATION_WEBHOOK_SECRET (query token on the webhook URL).");
   }
 
-  const site = (
-    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-    process.env.PAYLOAD_PUBLIC_SERVER_URL?.trim() ||
-    ""
-  ).replace(/\/$/, "");
+  const site = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || "").replace(
+    /\/$/,
+    "",
+  );
 
   if (!site.startsWith("https://")) {
     throw new Error("Set NEXT_PUBLIC_SITE_URL to the public https origin.");

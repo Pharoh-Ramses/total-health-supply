@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { ContactDetails } from "@/components/contact/contact-details";
 import { ContactForm } from "@/components/contact/contact-form";
 import { CONTACT_HEADLINE, CONTACT_INTRO } from "@/lib/contact-config";
-import { getContactForm } from "@/lib/payload/get-contact-form";
+import { getContactForm } from "@/lib/content/get-contact-form";
 
 export const metadata: Metadata = {
   title: "Contact Us",
