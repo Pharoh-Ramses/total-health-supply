@@ -9,6 +9,8 @@ export async function getCatalogPageData(
   products: ProductListItem[];
   total: number;
   totalPages: number;
+  continueCursor: string | null;
+  isDone: boolean;
 }> {
   return await getFilteredCatalogPage(params, pageSize);
 }

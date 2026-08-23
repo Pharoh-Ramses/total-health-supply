@@ -7,6 +7,8 @@ type CatalogPaginationProps = {
   params: CatalogParams;
   page: number;
   totalPages: number;
+  continueCursor?: string | null;
+  isDone?: boolean;
 };
 
 const WINDOW = 2;
@@ -41,7 +43,35 @@ export function CatalogPagination({
   params,
   page,
   totalPages,
+  continueCursor = null,
+  isDone = true,
 }: CatalogPaginationProps) {
+  if (params.sort.startsWith("price-")) {
+    const hasPrev = Boolean(params.cursor);
+    const hasNext = Boolean(continueCursor) && !isDone;
+    if (!hasPrev && !hasNext) return null;
+
+    return (
+      <nav
+        className="mt-10 flex items-center justify-center gap-2"
+        aria-label="Pagination"
+      >
+        {hasPrev ? (
+          <PaginationButton
+            href={buildCatalogUrl(params, { cursor: null, page: 1 })}
+            label="First"
+          />
+        ) : null}
+        {hasNext && continueCursor ? (
+          <PaginationButton
+            href={buildCatalogUrl(params, { cursor: continueCursor, page: 1 })}
+            label="Next"
+          />
+        ) : null}
+      </nav>
+    );
+  }
+
   if (totalPages <= 1) return null;
 
   const items = pageRange(page, totalPages);
@@ -58,7 +88,7 @@ export function CatalogPagination({
       <div className="flex flex-wrap items-center justify-center gap-1">
         {page > 1 && (
           <PaginationButton
-            href={buildCatalogUrl(params, { page: page - 1 })}
+            href={buildCatalogUrl(params, { page: page - 1, cursor: null })}
             label="Previous"
           />
         )}
@@ -76,7 +106,7 @@ export function CatalogPagination({
             ) : (
               <li key={item}>
                 <Link
-                  href={buildCatalogUrl(params, { page: item })}
+                  href={buildCatalogUrl(params, { page: item, cursor: null })}
                   className={cn(
                     "inline-flex min-h-10 min-w-10 items-center justify-center rounded-md border px-3 font-display text-sm font-medium transition-colors",
                     item === page
@@ -94,7 +124,7 @@ export function CatalogPagination({
 
         {page < totalPages && (
           <PaginationButton
-            href={buildCatalogUrl(params, { page: page + 1 })}
+            href={buildCatalogUrl(params, { page: page + 1, cursor: null })}
             label="Next"
           />
         )}

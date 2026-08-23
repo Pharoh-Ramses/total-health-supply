@@ -1,4 +1,12 @@
 import { mutation } from "./_generated/server";
+import {
+  assignDenseCategoryIndexes,
+  assignDenseListIndexes,
+  attachSkuToCategory,
+  ensureBrand,
+  ensureCategory,
+  writeListing,
+} from "./lib/listings";
 
 export const demo = mutation({
   args: {},
@@ -148,7 +156,13 @@ export const demo = mutation({
         await ctx.db.patch(existing._id, { ...input, status: "active" });
         return existing._id;
       }
-      return await ctx.db.insert("storefronts", { ...input, status: "active" });
+      return await ctx.db.insert("storefronts", {
+        ...input,
+        status: "active",
+        activeListingCount: 0,
+        inStockListingCount: 0,
+        nextListIndex: 0,
+      });
     }
 
     const thsStore = await ensureStorefront({
@@ -189,24 +203,38 @@ export const demo = mutation({
     await wholesale(northside, gauze, 3.4);
     await wholesale(northside, lido, 19.5);
 
+    const woundCare = await ensureCategory(ctx, {
+      slug: "wound-care",
+      title: "Wound Care",
+      isRoot: true,
+    });
+    const pharmacy = await ensureCategory(ctx, {
+      slug: "pharmacy",
+      title: "Pharmacy",
+      isRoot: true,
+    });
+    await attachSkuToCategory(ctx, gloves, woundCare);
+    await attachSkuToCategory(ctx, gauze, woundCare);
+    await attachSkuToCategory(ctx, lido, pharmacy);
+    await assignDenseCategoryIndexes(ctx, woundCare);
+    await assignDenseCategoryIndexes(ctx, pharmacy);
+
+    await ensureBrand(ctx, { title: "THS" });
+    await ensureBrand(ctx, { title: "Hospira" });
+
     async function listing(
       storefrontId: typeof thsStore,
       skuId: typeof gloves,
       retailPrice: number,
     ) {
-      const existing = await ctx.db
-        .query("storefrontListings")
-        .withIndex("by_storefront_sku", (q) =>
-          q.eq("storefrontId", storefrontId).eq("skuId", skuId),
-        )
-        .unique();
-      if (existing) {
-        await ctx.db.patch(existing._id, { retailPrice, active: true });
-        return;
+      const storefront = await ctx.db.get(storefrontId);
+      const sku = await ctx.db.get(skuId);
+      if (!storefront || !sku) {
+        throw new Error("Missing storefront or SKU while seeding listings.");
       }
-      await ctx.db.insert("storefrontListings", {
-        storefrontId,
-        skuId,
+      await writeListing(ctx, {
+        storefront,
+        sku,
         retailPrice,
         active: true,
       });
@@ -218,12 +246,14 @@ export const demo = mutation({
     await listing(northStore, gloves, 14.99);
     await listing(northStore, gauze, 7.25);
     await listing(northStore, lido, 32);
+    await assignDenseListIndexes(ctx, thsStore);
+    await assignDenseListIndexes(ctx, northStore);
 
     const existingPromo = (
       await ctx.db
         .query("promotions")
         .withIndex("by_storefront", (q) => q.eq("storefrontId", thsStore))
-        .collect()
+        .take(32)
     ).find((promo) => promo.name === "Glove sale");
 
     if (!existingPromo) {

@@ -2,11 +2,13 @@ import { v } from "convex/values";
 
 import { mutation, query } from "./_generated/server";
 import { applyMovement, availableQuantity, packingSlipName } from "./lib/domain";
+import { syncListingsForSku } from "./lib/listings";
+import type { Id } from "./_generated/dataModel";
 
 export const list = query({
   args: {},
   handler: async (ctx) => {
-    const orders = await ctx.db.query("fulfillmentOrders").collect();
+    const orders = await ctx.db.query("fulfillmentOrders").take(100);
     const rows = await Promise.all(
       orders.map(async (order) => {
         const storefront = await ctx.db.get(order.storefrontId);
@@ -205,6 +207,11 @@ export const submit = mutation({
       });
     }
 
+    const touched = new Set(resolved.map((row) => row.sku._id));
+    for (const skuId of touched) {
+      await syncListingsForSku(ctx, skuId);
+    }
+
     return orderId;
   },
 });
@@ -230,6 +237,7 @@ export const ship = mutation({
       .withIndex("by_order", (q) => q.eq("orderId", order._id))
       .collect();
 
+    const touched = new Set<Id<"skus">>();
     for (const line of lines) {
       const level = await ctx.db
         .query("inventoryLevels")
@@ -248,6 +256,11 @@ export const ship = mutation({
         quantity: line.quantity,
         fulfillmentOrderId: order._id,
       });
+      touched.add(line.skuId);
+    }
+
+    for (const skuId of touched) {
+      await syncListingsForSku(ctx, skuId);
     }
 
     await ctx.db.patch(order._id, { status: "shipped" });
@@ -275,6 +288,7 @@ export const cancel = mutation({
       .withIndex("by_order", (q) => q.eq("orderId", order._id))
       .collect();
 
+    const touched = new Set<Id<"skus">>();
     for (const line of lines) {
       const level = await ctx.db
         .query("inventoryLevels")
@@ -293,6 +307,11 @@ export const cancel = mutation({
         quantity: line.quantity,
         fulfillmentOrderId: order._id,
       });
+      touched.add(line.skuId);
+    }
+
+    for (const skuId of touched) {
+      await syncListingsForSku(ctx, skuId);
     }
 
     await ctx.db.patch(order._id, { status: "cancelled" });

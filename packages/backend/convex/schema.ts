@@ -102,10 +102,18 @@ export default defineSchema({
     qboItemId: v.optional(v.string()),
     weightOz: v.optional(v.number()),
     imageUrl: v.optional(v.string()),
+    wooCommerceId: v.optional(v.number()),
+    wooRetailPrice: v.optional(v.number()),
+    wooCategoryIds: v.optional(v.array(v.number())),
+    mergedWooCommerceIds: v.optional(v.array(v.number())),
+    importListIndex: v.optional(v.number()),
   })
     .index("by_sku", ["sku"])
     .index("by_slug", ["slug"])
-    .index("by_distribution_class", ["distributionClass"]),
+    .index("by_distribution_class", ["distributionClass"])
+    .index("by_brand", ["brand"])
+    .index("by_woo_commerce_id", ["wooCommerceId"])
+    .index("by_import_list_index", ["importListIndex"]),
 
   inventoryLevels: defineTable({
     skuId: v.id("skus"),
@@ -143,6 +151,9 @@ export default defineSchema({
     clientId: v.id("clients"),
     status: clientStatus,
     paymentNote: v.optional(v.string()),
+    activeListingCount: v.optional(v.number()),
+    inStockListingCount: v.optional(v.number()),
+    nextListIndex: v.optional(v.number()),
   })
     .index("by_slug", ["slug"])
     .index("by_client", ["clientId"]),
@@ -159,12 +170,91 @@ export default defineSchema({
   storefrontListings: defineTable({
     storefrontId: v.id("storefronts"),
     skuId: v.id("skus"),
+    sku: v.string(),
+    slug: v.string(),
+    title: v.string(),
+    brand: v.optional(v.string()),
+    brandSlug: v.string(),
+    imageUrl: v.optional(v.string()),
+    distributionClass: distributionClass,
+    searchText: v.string(),
     retailPrice: v.number(),
+    onHand: v.number(),
+    reserved: v.number(),
+    available: v.number(),
+    inStock: v.boolean(),
+    listIndex: v.number(),
+    categories: v.array(
+      v.object({
+        slug: v.string(),
+        title: v.string(),
+      }),
+    ),
     active: v.boolean(),
   })
     .index("by_storefront", ["storefrontId"])
     .index("by_sku", ["skuId"])
-    .index("by_storefront_sku", ["storefrontId", "skuId"]),
+    .index("by_storefront_sku", ["storefrontId", "skuId"])
+    .index("by_storefront_and_slug", ["storefrontId", "slug"])
+    .index("by_storefront_and_active_and_list_index", [
+      "storefrontId",
+      "active",
+      "listIndex",
+    ])
+    .index("by_storefront_and_active_and_retail_price", [
+      "storefrontId",
+      "active",
+      "retailPrice",
+    ])
+    .index("by_storefront_and_brand_slug_and_list_index", [
+      "storefrontId",
+      "brandSlug",
+      "listIndex",
+    ])
+    .index("by_storefront_and_active_and_in_stock_and_list_index", [
+      "storefrontId",
+      "active",
+      "inStock",
+      "listIndex",
+    ])
+    .searchIndex("search_listings", {
+      searchField: "searchText",
+      filterFields: ["storefrontId", "active"],
+    }),
+
+  categories: defineTable({
+    slug: v.string(),
+    title: v.string(),
+    parentId: v.optional(v.id("categories")),
+    isRoot: v.boolean(),
+    description: v.optional(v.string()),
+    wooCommerceId: v.optional(v.number()),
+    parentWooCommerceId: v.optional(v.number()),
+    productCount: v.number(),
+  })
+    .index("by_slug", ["slug"])
+    .index("by_parent_id", ["parentId"])
+    .index("by_is_root", ["isRoot"])
+    .index("by_woo_commerce_id", ["wooCommerceId"]),
+
+  skuCategories: defineTable({
+    skuId: v.id("skus"),
+    categoryId: v.id("categories"),
+    listIndex: v.number(),
+  })
+    .index("by_sku", ["skuId"])
+    .index("by_category_id", ["categoryId"])
+    .index("by_sku_id_and_category_id", ["skuId", "categoryId"])
+    .index("by_category_id_and_list_index", ["categoryId", "listIndex"]),
+
+  brands: defineTable({
+    slug: v.string(),
+    title: v.string(),
+    wooCommerceId: v.optional(v.number()),
+    productCount: v.number(),
+  })
+    .index("by_slug", ["slug"])
+    .index("by_woo_commerce_id", ["wooCommerceId"]),
 
   promotions: defineTable({
     storefrontId: v.id("storefronts"),

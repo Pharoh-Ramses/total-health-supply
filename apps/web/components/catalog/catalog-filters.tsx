@@ -85,6 +85,7 @@ export function CatalogFilters({
                 href={buildCatalogUrl(params, {
                   stock: active ? null : option.value,
                   page: 1,
+                  cursor: null,
                 })}
                 label={option.label}
                 active={active}

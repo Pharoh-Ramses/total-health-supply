@@ -7,10 +7,8 @@ import { api } from "@ths/backend/api";
 
 export default function ManageHomePage() {
   const seed = useMutation(api.seed.demo);
-  const [now] = useState(() => Date.now());
-  const catalog = useQuery(api.storefronts.catalog, {
+  const stats = useQuery(api.storefronts.stats, {
     storefrontSlug: "ths",
-    now,
   });
   const promotions = useQuery(api.promotions.listForStorefront, {
     storefrontSlug: "ths",
@@ -46,7 +44,9 @@ export default function ManageHomePage() {
       <ul className="grid gap-4 sm:grid-cols-2">
         <li className="rounded-lg border border-border bg-surface p-5">
           <p className="font-display text-xs uppercase tracking-wide text-muted">Listings</p>
-          <p className="mt-2 font-display text-3xl font-semibold">{catalog?.length ?? "—"}</p>
+          <p className="mt-2 font-display text-3xl font-semibold">
+            {stats?.listingCount ?? "—"}
+          </p>
         </li>
         <li className="rounded-lg border border-border bg-surface p-5">
           <p className="font-display text-xs uppercase tracking-wide text-muted">Promotions</p>

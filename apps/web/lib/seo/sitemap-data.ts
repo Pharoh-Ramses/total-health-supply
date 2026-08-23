@@ -9,7 +9,7 @@ import { getPracticeSolutionNav } from "@/lib/content/get-practice-solution";
 import { defaultPracticeSolutionSlugs } from "@/lib/content/practice-solution-defaults";
 import { absoluteUrl } from "@/lib/seo/site";
 
-export const PRODUCTS_PER_SITEMAP = 10_000;
+export const PRODUCTS_PER_SITEMAP = 4_000;
 
 export const LEGAL_SITEMAP_PATHS = [
   "/privacy-policy",

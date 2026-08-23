@@ -38,7 +38,8 @@ export async function generateMetadata({
   const isDefaultCatalog =
     !hasActiveCatalogFilters(params) &&
     params.page === 1 &&
-    params.sort === "title-asc";
+    params.sort === "title-asc" &&
+    !params.cursor;
 
   return buildPageMetadata({
     title: CATALOG_TITLE,
@@ -58,7 +59,7 @@ export default async function ProductsPage({ searchParams }: PageProps) {
     getCatalogPageData(params, CATALOG_PAGE_SIZE),
   ]);
 
-  const { products, total, totalPages } = catalog;
+  const { products, total, totalPages, continueCursor, isDone } = catalog;
   const activeFilterCount =
     params.categories.length + params.brands.length + (params.stock ? 1 : 0);
   const showingFrom = total === 0 ? 0 : (params.page - 1) * CATALOG_PAGE_SIZE + 1;
@@ -141,6 +142,8 @@ export default async function ProductsPage({ searchParams }: PageProps) {
             params={params}
             page={params.page}
             totalPages={totalPages}
+            continueCursor={continueCursor}
+            isDone={isDone}
           />
         </div>
       </div>

@@ -4,7 +4,7 @@ import { canListDistributionClass } from "./lib/domain";
 export const listPolicies = query({
   args: {},
   handler: async (ctx) => {
-    const policies = await ctx.db.query("channelPolicies").collect();
+    const policies = await ctx.db.query("channelPolicies").take(32);
     return policies.sort((a, b) => a.name.localeCompare(b.name));
   },
 });
@@ -12,16 +12,28 @@ export const listPolicies = query({
 export const eligibleSkus = query({
   args: {},
   handler: async (ctx) => {
-    const [policies, skus] = await Promise.all([
-      ctx.db.query("channelPolicies").collect(),
-      ctx.db.query("skus").collect(),
+    const [policies, otc, providerOnly] = await Promise.all([
+      ctx.db.query("channelPolicies").take(32),
+      ctx.db
+        .query("skus")
+        .withIndex("by_distribution_class", (q) => q.eq("distributionClass", "otc"))
+        .take(32),
+      ctx.db
+        .query("skus")
+        .withIndex("by_distribution_class", (q) =>
+          q.eq("distributionClass", "provider_only"),
+        )
+        .take(32),
     ]);
+
+    const sample = [...otc, ...providerOnly].filter(
+      (sku) => sku.status === "active",
+    );
 
     return policies
       .map((policy) => ({
         ...policy,
-        eligibleSkus: skus
-          .filter((sku) => sku.status === "active")
+        eligibleSkus: sample
           .filter(
             (sku) =>
               canListDistributionClass(sku.distributionClass, {

@@ -1,13 +1,33 @@
 import { v } from "convex/values";
 
 import { mutation, query } from "./_generated/server";
-import { catalogItemValidator, loadStorefrontCatalog } from "./lib/catalog";
+import {
+  catalogItemValidator,
+  catalogPageValidator,
+  catalogSortValidator,
+  loadCatalogPage,
+  loadCatalogStats,
+  loadFacets,
+  loadFeaturedListings,
+  loadListingBySlug,
+  loadListingsByIds,
+  loadSitemapListings,
+  searchListings,
+  stockFilterValidator,
+} from "./lib/catalog";
 import { canListDistributionClass } from "./lib/domain";
+import { writeListing } from "./lib/listings";
+
+const facetItemValidator = v.object({
+  slug: v.string(),
+  title: v.string(),
+  productCount: v.number(),
+});
 
 export const list = query({
   args: {},
   handler: async (ctx) => {
-    const storefronts = await ctx.db.query("storefronts").collect();
+    const storefronts = await ctx.db.query("storefronts").take(64);
     const rows = await Promise.all(
       storefronts.map(async (storefront) => {
         const client = await ctx.db.get(storefront.clientId);
@@ -32,6 +52,18 @@ export const getBySlug = query({
     if (!storefront) return null;
     const client = await ctx.db.get(storefront.clientId);
     return { ...storefront, client };
+  },
+});
+
+export const stats = query({
+  args: { storefrontSlug: v.string() },
+  returns: v.object({
+    listingCount: v.number(),
+    inStockCount: v.number(),
+    brandCount: v.number(),
+  }),
+  handler: async (ctx, args) => {
+    return await loadCatalogStats(ctx, args.storefrontSlug);
   },
 });
 
@@ -69,7 +101,12 @@ export const upsert = mutation({
       return existing._id;
     }
 
-    return await ctx.db.insert("storefronts", fields);
+    return await ctx.db.insert("storefronts", {
+      ...fields,
+      activeListingCount: 0,
+      inStockListingCount: 0,
+      nextListIndex: 0,
+    });
   },
 });
 
@@ -111,37 +148,42 @@ export const upsertListing = mutation({
       throw new Error(allowed.reason);
     }
 
-    const existing = await ctx.db
-      .query("storefrontListings")
-      .withIndex("by_storefront_sku", (q) =>
-        q.eq("storefrontId", storefront._id).eq("skuId", sku._id),
-      )
-      .unique();
-
-    const fields = {
-      storefrontId: storefront._id,
-      skuId: sku._id,
+    return await writeListing(ctx, {
+      storefront,
+      sku,
       retailPrice: args.retailPrice,
       active: args.active,
-    };
-
-    if (existing) {
-      await ctx.db.patch(existing._id, fields);
-      return existing._id;
-    }
-
-    return await ctx.db.insert("storefrontListings", fields);
+    });
   },
 });
 
-export const catalog = query({
+export const catalogPage = query({
   args: {
     storefrontSlug: v.string(),
     now: v.number(),
+    page: v.optional(v.number()),
+    pageSize: v.optional(v.number()),
+    sort: v.optional(catalogSortValidator),
+    categorySlug: v.optional(v.string()),
+    brandSlug: v.optional(v.string()),
+    stock: v.optional(stockFilterValidator),
+    cursor: v.optional(v.union(v.string(), v.null())),
+    includeWholesale: v.optional(v.boolean()),
   },
-  returns: v.array(catalogItemValidator),
+  returns: catalogPageValidator,
   handler: async (ctx, args) => {
-    return await loadStorefrontCatalog(ctx, args.storefrontSlug, args.now);
+    return await loadCatalogPage(ctx, {
+      storefrontSlug: args.storefrontSlug,
+      now: args.now,
+      page: args.page ?? 1,
+      pageSize: args.pageSize ?? 48,
+      sort: args.sort ?? "title-asc",
+      categorySlug: args.categorySlug,
+      brandSlug: args.brandSlug,
+      stock: args.stock,
+      cursor: args.cursor,
+      includeWholesale: args.includeWholesale,
+    });
   },
 });
 
@@ -153,8 +195,12 @@ export const getListingBySlug = query({
   },
   returns: v.union(catalogItemValidator, v.null()),
   handler: async (ctx, args) => {
-    const rows = await loadStorefrontCatalog(ctx, args.storefrontSlug, args.now);
-    return rows.find((row) => row.slug === args.slug) ?? null;
+    return await loadListingBySlug(
+      ctx,
+      args.storefrontSlug,
+      args.slug,
+      args.now,
+    );
   },
 });
 
@@ -166,9 +212,12 @@ export const getListingsByIds = query({
   },
   returns: v.array(catalogItemValidator),
   handler: async (ctx, args) => {
-    const wanted = new Set(args.skuIds);
-    const rows = await loadStorefrontCatalog(ctx, args.storefrontSlug, args.now);
-    return rows.filter((row) => wanted.has(row.skuId));
+    return await loadListingsByIds(
+      ctx,
+      args.storefrontSlug,
+      args.skuIds,
+      args.now,
+    );
   },
 });
 
@@ -181,27 +230,14 @@ export const search = query({
   },
   returns: v.array(catalogItemValidator),
   handler: async (ctx, args) => {
-    const needle = args.query.trim().toLowerCase();
-    if (needle.length < 2) return [];
-
-    const rows = await loadStorefrontCatalog(ctx, args.storefrontSlug, args.now);
-    return rows
-      .filter((row) => {
-        return (
-          row.title.toLowerCase().includes(needle) ||
-          row.sku.toLowerCase().includes(needle) ||
-          (row.brand ?? "").toLowerCase().includes(needle) ||
-          row.slug.toLowerCase().includes(needle)
-        );
-      })
-      .slice(0, Math.min(Math.max(args.limit, 1), 48));
+    return await searchListings(
+      ctx,
+      args.storefrontSlug,
+      args.query,
+      args.limit,
+      args.now,
+    );
   },
-});
-
-const facetItemValidator = v.object({
-  slug: v.string(),
-  title: v.string(),
-  productCount: v.number(),
 });
 
 export const facets = query({
@@ -210,51 +246,41 @@ export const facets = query({
     brands: v.array(facetItemValidator),
     categories: v.array(facetItemValidator),
   }),
-  handler: async (ctx, args) => {
-    const rows = await loadStorefrontCatalog(ctx, args.storefrontSlug, args.now);
-    const brands = new Map<string, { title: string; productCount: number }>();
-    const categories = new Map<string, { title: string; productCount: number }>();
-
-    for (const row of rows) {
-      if (row.brand) {
-        const slug = slugifyFacet(row.brand);
-        const current = brands.get(slug);
-        brands.set(slug, {
-          title: row.brand,
-          productCount: (current?.productCount ?? 0) + 1,
-        });
-      }
-
-      if (row.distributionClass === "unclassified") continue;
-      const slug =
-        row.distributionClass === "provider_only" ? "provider-only" : "otc";
-      const title =
-        row.distributionClass === "provider_only"
-          ? "Provider-only"
-          : "Over-the-counter";
-      const current = categories.get(slug);
-      categories.set(slug, {
-        title,
-        productCount: (current?.productCount ?? 0) + 1,
-      });
-    }
-
-    return {
-      brands: [...brands.entries()]
-        .map(([slug, value]) => ({ slug, ...value }))
-        .sort((a, b) => a.title.localeCompare(b.title)),
-      categories: [...categories.entries()]
-        .map(([slug, value]) => ({ slug, ...value }))
-        .sort((a, b) => a.title.localeCompare(b.title)),
-    };
+  handler: async (ctx) => {
+    return await loadFacets(ctx);
   },
 });
 
-function slugifyFacet(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/&/g, "and")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
-}
+export const featured = query({
+  args: {
+    storefrontSlug: v.string(),
+    now: v.number(),
+    limit: v.optional(v.number()),
+  },
+  returns: v.array(catalogItemValidator),
+  handler: async (ctx, args) => {
+    return await loadFeaturedListings(
+      ctx,
+      args.storefrontSlug,
+      args.limit ?? 8,
+      args.now,
+    );
+  },
+});
+
+export const sitemapPage = query({
+  args: {
+    storefrontSlug: v.string(),
+    pageIndex: v.number(),
+    pageSize: v.number(),
+  },
+  returns: v.array(v.object({ slug: v.string() })),
+  handler: async (ctx, args) => {
+    return await loadSitemapListings(
+      ctx,
+      args.storefrontSlug,
+      args.pageIndex,
+      args.pageSize,
+    );
+  },
+});

@@ -20,6 +20,7 @@ export type CatalogParams = {
   sort: CatalogSort;
   view: CatalogView;
   page: number;
+  cursor: string | null;
 };
 
 const VALID_SORT = new Set<CatalogSort>(
@@ -60,12 +61,13 @@ export function parseCatalogParams(
   const viewParam = String(searchParams.view ?? "list");
 
   return {
-    categories: parseList(searchParams.category),
-    brands: parseList(searchParams.brand),
+    categories: parseList(searchParams.category).slice(0, 1),
+    brands: parseList(searchParams.brand).slice(0, 1),
     stock,
     sort,
     view: viewParam === "grid" ? "grid" : "list",
     page,
+    cursor: searchParams.cursor ? String(searchParams.cursor) : null,
   };
 }
 
@@ -77,6 +79,7 @@ export function buildCatalogUrl(
     ...params,
     ...overrides,
     page: overrides.page ?? params.page,
+    cursor: overrides.cursor === undefined ? params.cursor : overrides.cursor,
   };
 
   const query = new URLSearchParams();
@@ -96,7 +99,11 @@ export function buildCatalogUrl(
   if (next.view === "grid") {
     query.set("view", "grid");
   }
-  if (next.page > 1) {
+  if (next.sort.startsWith("price-")) {
+    if (next.cursor) {
+      query.set("cursor", next.cursor);
+    }
+  } else if (next.page > 1) {
     query.set("page", String(next.page));
   }
 
@@ -109,12 +116,10 @@ export function toggleCatalogSlug(
   key: "categories" | "brands",
   slug: string,
 ): string {
-  const current = params[key];
-  const next = current.includes(slug)
-    ? current.filter((item) => item !== slug)
-    : [...current, slug];
+  const current = params[key][0];
+  const next = current === slug ? [] : [slug];
 
-  return buildCatalogUrl(params, { [key]: next, page: 1 });
+  return buildCatalogUrl(params, { [key]: next, page: 1, cursor: null });
 }
 
 export function clearCatalogFilters(params: CatalogParams): string {
@@ -125,6 +130,7 @@ export function clearCatalogFilters(params: CatalogParams): string {
     sort: params.sort,
     view: params.view,
     page: 1,
+    cursor: null,
   });
 }
 

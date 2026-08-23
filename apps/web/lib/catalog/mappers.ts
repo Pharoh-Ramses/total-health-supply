@@ -18,6 +18,7 @@ type CatalogRow = {
   retailPrice: number;
   advertisedPrice: number;
   available: number;
+  categories?: Array<{ slug: string; title: string }>;
 };
 
 export function slugifyFacet(value: string): string {
@@ -43,6 +44,7 @@ function escapeHtml(value: string): string {
 
 function descriptionHtml(description: string | null): string | null {
   if (!description?.trim()) return null;
+  if (/<[a-z][\s\S]*>/i.test(description)) return description;
   return `<p>${escapeHtml(description.trim())}</p>`;
 }
 
@@ -71,57 +73,30 @@ export function mapCatalogListItem(row: CatalogRow): ProductListItem {
 
 export function mapCatalogDetail(row: CatalogRow): ProductDetail {
   const list = mapCatalogListItem(row);
-  const category = categoryFromDistribution(row.distributionClass);
   const html = descriptionHtml(row.description);
+  const categories = (row.categories ?? []).map((category) => ({
+    _id: category.slug,
+    title: category.title,
+    slug: category.slug,
+    productCount: 0,
+  }));
 
   return {
     ...list,
     shortDescriptionHtml: html,
     descriptionHtml: html,
     productType: "simple",
-    manageStock: true,
+    manageStock: row.available > 0,
     stockQuantity: row.available,
     weight: null,
     tags: [],
     attributes: [],
     variations: [],
-    categories: category ? [category] : [],
+    categories,
     brand: row.brand
       ? { _id: slugifyFacet(row.brand), title: row.brand }
       : null,
   };
-}
-
-export function categoryFromDistribution(
-  distributionClass: CatalogRow["distributionClass"],
-): CategoryItem | null {
-  if (distributionClass === "otc") {
-    return {
-      _id: "otc",
-      title: "Over-the-counter",
-      slug: "otc",
-      productCount: 0,
-    };
-  }
-  if (distributionClass === "provider_only") {
-    return {
-      _id: "provider-only",
-      title: "Provider-only",
-      slug: "provider-only",
-      productCount: 0,
-    };
-  }
-  return null;
-}
-
-export function categoryDescription(slug: string): string | null {
-  if (slug === "otc") {
-    return "Marketplace-eligible OTC supplies for clinics and care teams.";
-  }
-  if (slug === "provider-only") {
-    return "Provider-only products. Not listed on consumer marketplaces.";
-  }
-  return null;
 }
 
 export function mapFacetBrand(facet: {

@@ -7,9 +7,14 @@ import { api } from "@ths/backend/api";
 
 export default function ListingsPage() {
   const [now] = useState(() => Date.now());
-  const catalog = useQuery(api.storefronts.catalog, {
+  const [page, setPage] = useState(1);
+  const catalog = useQuery(api.storefronts.catalogPage, {
     storefrontSlug: "ths",
     now,
+    page,
+    pageSize: 48,
+    sort: "title-asc",
+    includeWholesale: true,
   });
   const upsert = useMutation(api.storefronts.upsertListing);
   const [status, setStatus] = useState<string | null>(null);
@@ -59,7 +64,7 @@ export default function ListingsPage() {
           </tr>
         </thead>
         <tbody>
-          {(catalog ?? []).map((row) => (
+          {(catalog?.products ?? []).map((row) => (
             <tr key={row.sku} className="border-b border-border">
               <td className="py-3 pr-4 font-medium">{row.sku}</td>
               <td className="py-3 pr-4">{row.title}</td>
@@ -72,6 +77,29 @@ export default function ListingsPage() {
           ))}
         </tbody>
       </table>
+      {catalog && catalog.totalPages > 1 ? (
+        <div className="flex items-center gap-3 font-display text-sm">
+          <button
+            type="button"
+            className="rounded-md border border-border px-3 py-2 disabled:opacity-50"
+            disabled={page <= 1}
+            onClick={() => setPage((current) => Math.max(1, current - 1))}
+          >
+            Previous
+          </button>
+          <span className="text-muted">
+            Page {page} of {catalog.totalPages}
+          </span>
+          <button
+            type="button"
+            className="rounded-md border border-border px-3 py-2 disabled:opacity-50"
+            disabled={page >= catalog.totalPages}
+            onClick={() => setPage((current) => current + 1)}
+          >
+            Next
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

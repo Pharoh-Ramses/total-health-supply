@@ -6,7 +6,7 @@ import { api } from "@ths/backend/api";
 import { SeedDemoButton } from "@/components/seed-demo-button";
 
 export default function WmsHomePage() {
-  const skus = useQuery(api.skus.list, {});
+  const stats = useQuery(api.storefronts.stats, { storefrontSlug: "ths" });
   const levels = useQuery(api.inventory.listLevels, {});
   const orders = useQuery(api.fulfillment.list, {});
   const clients = useQuery(api.clients.list, {});
@@ -27,7 +27,7 @@ export default function WmsHomePage() {
       </div>
       <SeedDemoButton />
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="SKUs" value={skus?.length ?? "—"} />
+        <Stat label="SKUs" value={stats?.listingCount ?? "—"} />
         <Stat label="Low stock" value={levels ? lowStock : "—"} />
         <Stat label="Open fulfillment" value={orders ? openOrders : "—"} />
         <Stat label="Wholesale clients" value={clients?.length ?? "—"} />

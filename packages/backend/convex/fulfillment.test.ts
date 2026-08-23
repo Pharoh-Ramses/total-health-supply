@@ -11,23 +11,59 @@ test("demo seed, client catalog, and white-label fulfillment", async () => {
   await t.mutation(api.seed.demo, {});
 
   const now = Date.now();
-  const catalog = await t.query(api.storefronts.catalog, {
+  const catalog = await t.query(api.storefronts.catalogPage, {
     storefrontSlug: "northside",
     now,
+    page: 1,
+    pageSize: 48,
+    sort: "title-asc",
+    includeWholesale: true,
   });
-  const gloves = catalog.find((row) => row.sku === "GLV-NIT-300");
+  const gloves = catalog.products.find((row) => row.sku === "GLV-NIT-300");
   expect(gloves).toMatchObject({
     wholesalePrice: 9.1,
     retailPrice: 14.99,
   });
   expect(gloves?.advertisedPrice).toBe(14.99);
+  expect(gloves?.categories.some((category) => category.slug === "wound-care")).toBe(
+    true,
+  );
 
-  const thsCatalog = await t.query(api.storefronts.catalog, {
+  const thsCatalog = await t.query(api.storefronts.catalogPage, {
     storefrontSlug: "ths",
     now,
+    page: 1,
+    pageSize: 48,
+    sort: "title-asc",
+    includeWholesale: true,
   });
-  const thsGloves = thsCatalog.find((row) => row.sku === "GLV-NIT-300");
+  const thsGloves = thsCatalog.products.find((row) => row.sku === "GLV-NIT-300");
   expect(thsGloves?.advertisedPrice).toBeCloseTo(11.57, 1);
+
+  const stats = await t.query(api.storefronts.stats, { storefrontSlug: "ths" });
+  expect(stats.listingCount).toBe(3);
+  expect(stats.brandCount).toBe(2);
+
+  const woundCare = await t.query(api.storefronts.catalogPage, {
+    storefrontSlug: "ths",
+    now,
+    categorySlug: "wound-care",
+    page: 1,
+    pageSize: 48,
+    sort: "title-asc",
+  });
+  expect(woundCare.products.map((row) => row.sku)).toEqual([
+    "GAU-4X4-100",
+    "GLV-NIT-300",
+  ]);
+
+  const department = await t.query(api.categories.getBySlug, {
+    slug: "wound-care",
+  });
+  expect(department).toMatchObject({
+    title: "Wound Care",
+    productCount: 2,
+  });
 
   const channels = await t.query(api.channels.eligibleSkus, {});
   const amazon = channels.find((row) => row.slug === "amazon");

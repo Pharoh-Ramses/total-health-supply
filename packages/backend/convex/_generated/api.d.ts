@@ -8,13 +8,16 @@
  * @module
  */
 
+import type * as categories from "../categories.js";
 import type * as channels from "../channels.js";
 import type * as clients from "../clients.js";
 import type * as commerce from "../commerce.js";
 import type * as fulfillment from "../fulfillment.js";
+import type * as importWoo from "../importWoo.js";
 import type * as inventory from "../inventory.js";
 import type * as lib_catalog from "../lib/catalog.js";
 import type * as lib_domain from "../lib/domain.js";
+import type * as lib_listings from "../lib/listings.js";
 import type * as promotions from "../promotions.js";
 import type * as seed from "../seed.js";
 import type * as skus from "../skus.js";
@@ -27,13 +30,16 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  categories: typeof categories;
   channels: typeof channels;
   clients: typeof clients;
   commerce: typeof commerce;
   fulfillment: typeof fulfillment;
+  importWoo: typeof importWoo;
   inventory: typeof inventory;
   "lib/catalog": typeof lib_catalog;
   "lib/domain": typeof lib_domain;
+  "lib/listings": typeof lib_listings;
   promotions: typeof promotions;
   seed: typeof seed;
   skus: typeof skus;

@@ -51,7 +51,7 @@ export function CatalogActiveFilters({
       {params.stock && (
         <FilterChip
           label={STOCK_LABELS[params.stock]}
-          href={buildCatalogUrl(params, { stock: null, page: 1 })}
+          href={buildCatalogUrl(params, { stock: null, page: 1, cursor: null })}
         />
       )}
     </div>

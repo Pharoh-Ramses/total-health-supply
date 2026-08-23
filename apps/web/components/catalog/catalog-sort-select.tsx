@@ -27,6 +27,7 @@ export function CatalogSortSelect({ params, className = "" }: CatalogSortSelectP
             buildCatalogUrl(params, {
               sort: event.target.value as CatalogParams["sort"],
               page: 1,
+              cursor: null,
             }),
           );
         }}

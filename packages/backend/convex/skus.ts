@@ -2,15 +2,7 @@ import { v } from "convex/values";
 
 import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-
-function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/&/g, "and")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
-}
+import { slugify, syncListingsForSku } from "./lib/listings";
 
 export const list = query({
   args: {
@@ -21,16 +13,18 @@ export const list = query({
         v.literal("unclassified"),
       ),
     ),
+    limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
+    const limit = Math.min(Math.max(args.limit ?? 100, 1), 200);
     const docs = args.distributionClass
       ? await ctx.db
           .query("skus")
           .withIndex("by_distribution_class", (q) =>
             q.eq("distributionClass", args.distributionClass!),
           )
-          .collect()
-      : await ctx.db.query("skus").collect();
+          .take(limit)
+      : await ctx.db.query("skus").take(limit);
 
     return docs.sort((a, b) => a.sku.localeCompare(b.sku));
   },
@@ -63,6 +57,7 @@ export const upsert = mutation({
     ),
     qboItemId: v.optional(v.string()),
     imageUrl: v.optional(v.string()),
+    wooCommerceId: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const sku = args.sku.trim();
@@ -81,10 +76,12 @@ export const upsert = mutation({
       status: args.status ?? "active",
       qboItemId: args.qboItemId,
       imageUrl: args.imageUrl,
+      wooCommerceId: args.wooCommerceId,
     };
 
     if (existing) {
       await ctx.db.patch(existing._id, fields);
+      await syncListingsForSku(ctx, existing._id);
       return existing._id;
     }
 
@@ -105,5 +102,6 @@ export const setDistributionClass = mutation({
     await ctx.db.patch(args.skuId as Id<"skus">, {
       distributionClass: args.distributionClass,
     });
+    await syncListingsForSku(ctx, args.skuId);
   },
 });

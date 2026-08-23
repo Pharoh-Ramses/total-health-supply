@@ -71,7 +71,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
   if (!category) notFound();
 
   const { products, total } = await getProductsByCategoryPage(
-    category._id,
+    category.slug,
     page,
     PAGE_SIZE,
   );
@@ -93,6 +93,20 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
           {total.toLocaleString()} products
           {totalPages > 1 && ` · Page ${page} of ${totalPages}`}
         </p>
+        {category.children.length > 0 && (
+          <ul className="mt-4 flex flex-wrap gap-2">
+            {category.children.map((child) => (
+              <li key={child.slug}>
+                <a
+                  href={`/categories/${child.slug}`}
+                  className="rounded-md border border-border px-3 py-1.5 font-display text-sm text-ink transition-colors hover:bg-surface"
+                >
+                  {child.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
       </header>
 
       <div className="divide-y divide-border">

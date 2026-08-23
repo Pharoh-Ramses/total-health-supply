@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import type { MutationCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { applyMovement, availableQuantity } from "./lib/domain";
+import { syncListingsForSku } from "./lib/listings";
 
 async function defaultLocation(ctx: MutationCtx) {
   const main = await ctx.db
@@ -19,32 +20,29 @@ async function defaultLocation(ctx: MutationCtx) {
 }
 
 export const listLevels = query({
-  args: {},
-  handler: async (ctx) => {
-    const [levels, skus, locations] = await Promise.all([
-      ctx.db.query("inventoryLevels").collect(),
-      ctx.db.query("skus").collect(),
-      ctx.db.query("locations").collect(),
-    ]);
+  args: {
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const limit = Math.min(Math.max(args.limit ?? 100, 1), 200);
+    const levels = await ctx.db.query("inventoryLevels").take(limit);
 
-    const skuById = new Map(skus.map((sku) => [sku._id, sku]));
-    const locationById = new Map(locations.map((location) => [location._id, location]));
+    const rows = [];
+    for (const level of levels) {
+      const sku = await ctx.db.get(level.skuId);
+      const location = await ctx.db.get(level.locationId);
+      rows.push({
+        ...level,
+        available: availableQuantity(level),
+        sku: sku?.sku ?? "unknown",
+        title: sku?.title ?? "Unknown SKU",
+        distributionClass: sku?.distributionClass ?? "unclassified",
+        locationCode: location?.code ?? "unknown",
+        locationName: location?.name ?? "Unknown location",
+      });
+    }
 
-    return levels
-      .map((level) => {
-        const sku = skuById.get(level.skuId);
-        const location = locationById.get(level.locationId);
-        return {
-          ...level,
-          available: availableQuantity(level),
-          sku: sku?.sku ?? "unknown",
-          title: sku?.title ?? "Unknown SKU",
-          distributionClass: sku?.distributionClass ?? "unclassified",
-          locationCode: location?.code ?? "unknown",
-          locationName: location?.name ?? "Unknown location",
-        };
-      })
-      .sort((a, b) => a.sku.localeCompare(b.sku));
+    return rows.sort((a, b) => a.sku.localeCompare(b.sku));
   },
 });
 
@@ -114,6 +112,8 @@ export const receive = mutation({
       note: args.note,
     });
 
+    await syncListingsForSku(ctx, sku._id);
+
     return { levelId, ...next.level, available: availableQuantity(next.level) };
   },
 });
@@ -160,6 +160,8 @@ export const adjust = mutation({
       quantity: args.onHand,
       note: args.note,
     });
+
+    await syncListingsForSku(ctx, sku._id);
 
     return { ...next.level, available: availableQuantity(next.level) };
   },

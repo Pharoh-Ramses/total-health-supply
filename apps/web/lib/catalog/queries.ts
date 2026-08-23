@@ -2,7 +2,6 @@ import { api } from "@ths/backend/api";
 
 import type { CatalogSort } from "@/lib/catalog-params";
 import {
-  categoryDescription,
   mapCatalogDetail,
   mapCatalogListItem,
   mapFacetBrand,
@@ -17,18 +16,10 @@ import type {
   SearchResult,
 } from "@/lib/catalog/types";
 import { getConvexHttpClient } from "@/lib/convex/client";
+import { getCategorySeoContent } from "@/lib/seo/category-content";
 
 function now() {
   return Date.now();
-}
-
-async function loadCatalog() {
-  const client = getConvexHttpClient();
-  if (!client) return [];
-  return await client.query(api.storefronts.catalog, {
-    storefrontSlug: THS_STOREFRONT_SLUG,
-    now: now(),
-  });
 }
 
 async function loadFacets() {
@@ -38,36 +29,6 @@ async function loadFacets() {
     storefrontSlug: THS_STOREFRONT_SLUG,
     now: now(),
   });
-}
-
-function sortProducts(
-  products: ProductListItem[],
-  sort: CatalogSort,
-): ProductListItem[] {
-  const copy = [...products];
-  copy.sort((a, b) => {
-    switch (sort) {
-      case "title-desc":
-        return b.title.localeCompare(a.title);
-      case "price-asc":
-        return (a.price ?? Number.POSITIVE_INFINITY) - (b.price ?? Number.POSITIVE_INFINITY);
-      case "price-desc":
-        return (b.price ?? Number.NEGATIVE_INFINITY) - (a.price ?? Number.NEGATIVE_INFINITY);
-      case "title-asc":
-      default:
-        return a.title.localeCompare(b.title);
-    }
-  });
-  return copy;
-}
-
-export async function getCatalogRows() {
-  try {
-    return await loadCatalog();
-  } catch (error) {
-    console.warn("[catalog] Convex catalog unavailable", error);
-    return [];
-  }
 }
 
 export async function getProductBySlug(
@@ -93,11 +54,20 @@ export async function getProductsByIds(
   ids: string[],
 ): Promise<ProductDetail[]> {
   if (ids.length === 0) return [];
-  const wanted = new Set(ids);
-  const rows = await getCatalogRows();
-  return rows
-    .filter((row) => wanted.has(row.skuId) || wanted.has(row.sku))
-    .map(mapCatalogDetail);
+  const client = getConvexHttpClient();
+  if (!client) return [];
+
+  try {
+    const rows = await client.query(api.storefronts.getListingsByIds, {
+      storefrontSlug: THS_STOREFRONT_SLUG,
+      skuIds: ids,
+      now: now(),
+    });
+    return rows.map(mapCatalogDetail);
+  } catch (error) {
+    console.warn("[catalog] product ids lookup failed", error);
+    return [];
+  }
 }
 
 export async function getBrandsWithProductCounts(): Promise<BrandItem[]> {
@@ -121,18 +91,33 @@ export async function getCategoriesWithProductCounts(): Promise<CategoryItem[]> 
 }
 
 export async function getCategoryBySlug(slug: string): Promise<
-  | (CategoryItem & { description: string | null; metaDescription: string | null })
+  | (CategoryItem & {
+      description: string | null;
+      metaDescription: string | null;
+      children: CategoryItem[];
+    })
   | null
 > {
-  const categories = await getCategoriesWithProductCounts();
-  const category = categories.find((item) => item.slug === slug);
-  if (!category) return null;
-  const description = categoryDescription(slug);
-  return {
-    ...category,
-    description,
-    metaDescription: description,
-  };
+  const client = getConvexHttpClient();
+  if (!client) return null;
+
+  try {
+    const category = await client.query(api.categories.getBySlug, { slug });
+    if (!category) return null;
+    const seo = getCategorySeoContent(slug);
+    return {
+      _id: category.slug,
+      title: category.title,
+      slug: category.slug,
+      productCount: category.productCount,
+      description: seo?.intro ?? category.description,
+      metaDescription: seo?.metaDescription ?? category.description,
+      children: category.children.map(mapFacetCategory),
+    };
+  } catch (error) {
+    console.warn("[catalog] category lookup failed", error);
+    return null;
+  }
 }
 
 export async function searchProducts(
@@ -157,25 +142,41 @@ export async function searchProducts(
 }
 
 export async function getFeaturedProducts(limit = 8): Promise<ProductListItem[]> {
-  const rows = await getCatalogRows();
-  return rows
-    .filter((row) => row.available > 0)
-    .slice(0, limit)
-    .map(mapCatalogListItem);
+  const client = getConvexHttpClient();
+  if (!client) return [];
+
+  try {
+    const rows = await client.query(api.storefronts.featured, {
+      storefrontSlug: THS_STOREFRONT_SLUG,
+      now: now(),
+      limit,
+    });
+    return rows.map(mapCatalogListItem);
+  } catch (error) {
+    console.warn("[catalog] featured products unavailable", error);
+    return [];
+  }
 }
 
 export async function getCatalogStats(): Promise<{
   productCount: number;
   brandCount: number;
 }> {
-  const [rows, brands] = await Promise.all([
-    getCatalogRows(),
-    getBrandsWithProductCounts(),
-  ]);
-  return {
-    productCount: rows.length,
-    brandCount: brands.length,
-  };
+  const client = getConvexHttpClient();
+  if (!client) return { productCount: 0, brandCount: 0 };
+
+  try {
+    const stats = await client.query(api.storefronts.stats, {
+      storefrontSlug: THS_STOREFRONT_SLUG,
+    });
+    return {
+      productCount: stats.listingCount,
+      brandCount: stats.brandCount,
+    };
+  } catch (error) {
+    console.warn("[catalog] stats unavailable", error);
+    return { productCount: 0, brandCount: 0 };
+  }
 }
 
 export async function getFilteredCatalogPage(
@@ -185,48 +186,56 @@ export async function getFilteredCatalogPage(
     stock: ProductListItem["stockStatus"] | null;
     sort: CatalogSort;
     page: number;
+    cursor?: string | null;
   },
   pageSize: number,
-): Promise<{ products: ProductListItem[]; total: number; totalPages: number }> {
-  const rows = await getCatalogRows();
-  const brandSet = new Set(params.brands);
-  const categorySet = new Set(params.categories);
+): Promise<{
+  products: ProductListItem[];
+  total: number;
+  totalPages: number;
+  continueCursor: string | null;
+  isDone: boolean;
+}> {
+  const client = getConvexHttpClient();
+  if (!client) {
+    return {
+      products: [],
+      total: 0,
+      totalPages: 1,
+      continueCursor: null,
+      isDone: true,
+    };
+  }
 
-  const filtered = rows.filter((row) => {
-    if (brandSet.size > 0) {
-      const slug = row.brand
-        ? row.brand
-            .toLowerCase()
-            .replace(/&/g, "and")
-            .replace(/[^a-z0-9]+/g, "-")
-            .replace(/^-+|-+$/g, "")
-        : "";
-      if (!brandSet.has(slug)) return false;
-    }
-    if (categorySet.size > 0) {
-      const slug =
-        row.distributionClass === "provider_only"
-          ? "provider-only"
-          : row.distributionClass === "otc"
-            ? "otc"
-            : "";
-      if (!categorySet.has(slug)) return false;
-    }
-    if (params.stock) {
-      const status = row.available > 0 ? "instock" : "outofstock";
-      if (status !== params.stock) return false;
-    }
-    return true;
-  });
-
-  const products = sortProducts(filtered.map(mapCatalogListItem), params.sort);
-  const total = products.length;
-  const start = (params.page - 1) * pageSize;
-  return {
-    products: products.slice(start, start + pageSize),
-    total,
-    totalPages: Math.max(1, Math.ceil(total / pageSize)),
-  };
+  try {
+    const result = await client.query(api.storefronts.catalogPage, {
+      storefrontSlug: THS_STOREFRONT_SLUG,
+      now: now(),
+      page: params.page,
+      pageSize,
+      sort: params.sort,
+      categorySlug: params.categories[0],
+      brandSlug: params.brands[0],
+      stock: params.stock ?? undefined,
+      cursor: params.cursor,
+    });
+    return {
+      products: result.products.map(mapCatalogListItem),
+      total: result.total,
+      totalPages: result.totalPages,
+      continueCursor: result.continueCursor,
+      isDone: result.isDone,
+    };
+  } catch (error) {
+    console.warn("[catalog] catalog page unavailable", error);
+    return {
+      products: [],
+      total: 0,
+      totalPages: 1,
+      continueCursor: null,
+      isDone: true,
+    };
+  }
 }
 
 export async function getProductsByCategoryPage(
@@ -248,13 +257,22 @@ export async function getProductsByCategoryPage(
 }
 
 export async function getProductSitemapEntries(pageIndex: number, pageSize: number) {
-  const rows = await getCatalogRows();
-  const inStock = rows.filter((row) => row.available > 0);
-  const start = pageIndex * pageSize;
-  return inStock.slice(start, start + pageSize);
+  const client = getConvexHttpClient();
+  if (!client) return [];
+
+  try {
+    return await client.query(api.storefronts.sitemapPage, {
+      storefrontSlug: THS_STOREFRONT_SLUG,
+      pageIndex,
+      pageSize,
+    });
+  } catch (error) {
+    console.warn("[catalog] sitemap page unavailable", error);
+    return [];
+  }
 }
 
 export async function countPublishedProductsForSitemap(): Promise<number> {
-  const rows = await getCatalogRows();
-  return rows.filter((row) => row.available > 0).length;
+  const stats = await getCatalogStats();
+  return stats.productCount;
 }

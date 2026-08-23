@@ -17,7 +17,7 @@ export const listForStorefront = query({
     const promotions = await ctx.db
       .query("promotions")
       .withIndex("by_storefront", (q) => q.eq("storefrontId", storefront._id))
-      .collect();
+      .take(64);
 
     const rows = await Promise.all(
       promotions.map(async (promo) => {
