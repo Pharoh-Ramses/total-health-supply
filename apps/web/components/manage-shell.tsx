@@ -1,5 +1,6 @@
 "use client";
 
+import { UserButton } from "@clerk/nextjs";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode } from "react";
@@ -44,12 +45,15 @@ export function ManageShell({ children }: { children: ReactNode }) {
               );
             })}
           </nav>
-          <Link
-            href="/"
-            className="ml-auto font-display text-sm text-ink-secondary hover:text-primary"
-          >
-            View site
-          </Link>
+          <div className="ml-auto flex items-center gap-3">
+            <Link
+              href="/"
+              className="font-display text-sm text-ink-secondary hover:text-primary"
+            >
+              View site
+            </Link>
+            <UserButton />
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-6 py-8">{children}</main>

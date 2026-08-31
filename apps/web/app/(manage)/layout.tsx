@@ -1,9 +1,13 @@
+import { ClerkProvider } from "@clerk/nextjs";
+import { currentUser } from "@clerk/nextjs/server";
 import { Bricolage_Grotesque, Literata } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { ConvexClientProvider } from "@/components/convex-provider";
 import { ManageShell } from "@/components/manage-shell";
+import { StaffAccessDenied } from "@/components/staff-access-denied";
 import { ThemeProvider } from "@/components/theme-provider";
+import { isStaffAccessConfigured, isStaffUser } from "@/lib/auth/staff";
 
 import "../globals.css";
 
@@ -19,14 +23,28 @@ const literata = Literata({
   display: "swap",
 });
 
-export default function ManageLayout({ children }: { children: ReactNode }) {
+export const dynamic = "force-dynamic";
+
+export default async function ManageLayout({ children }: { children: ReactNode }) {
+  const user = await currentUser();
+  const allowed = isStaffUser(user);
+
   return (
     <html lang="en" className={`${bricolage.variable} ${literata.variable} h-full antialiased`}>
       <body className="min-h-full">
         <ThemeProvider>
-          <ManageShell>
-            <ConvexClientProvider>{children}</ConvexClientProvider>
-          </ManageShell>
+          <ClerkProvider>
+            {allowed ? (
+              <ManageShell>
+                <ConvexClientProvider>{children}</ConvexClientProvider>
+              </ManageShell>
+            ) : (
+              <StaffAccessDenied
+                surface="merchandising"
+                configured={isStaffAccessConfigured()}
+              />
+            )}
+          </ClerkProvider>
         </ThemeProvider>
       </body>
     </html>

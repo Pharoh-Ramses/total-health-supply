@@ -7,10 +7,13 @@ import {
   ensureCategory,
   writeListing,
 } from "./lib/listings";
+import { requireStaff } from "./lib/staff";
 
 export const demo = mutation({
   args: {},
   handler: async (ctx) => {
+    await requireStaff(ctx);
+
     const main =
       (await ctx.db
         .query("locations")

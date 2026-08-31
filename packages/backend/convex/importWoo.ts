@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, query } from "./_generated/server";
 import { brandSlug, searchTextForSku } from "./lib/listings";
+import { requireStaff } from "./lib/staff";
 
 const STITCH_PAGE_SIZE = 40;
 
@@ -14,6 +15,7 @@ export const progress = query({
     storefrontReady: v.boolean(),
   }),
   handler: async (ctx) => {
+    await requireStaff(ctx);
     const storefront = await ctx.db
       .query("storefronts")
       .withIndex("by_slug", (q) => q.eq("slug", "ths"))

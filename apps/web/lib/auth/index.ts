@@ -9,6 +9,11 @@ export async function getAuthUser() {
   return currentUser();
 }
 
+export {
+  isStaffAccessConfigured,
+  isStaffUser,
+} from "./staff";
+
 export async function requireAuthUserId() {
   const { userId, redirectToSignIn } = await auth();
 

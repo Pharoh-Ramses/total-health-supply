@@ -1,5 +1,6 @@
 "use client";
 
+import { UserButton } from "@clerk/nextjs";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode } from "react";
@@ -48,6 +49,9 @@ export function WmsShell({ children }: { children: ReactNode }) {
               );
             })}
           </nav>
+          <div className="ml-auto">
+            <UserButton />
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-6 py-8">{children}</main>

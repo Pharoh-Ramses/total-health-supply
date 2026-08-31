@@ -3,11 +3,13 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { applyMovement, availableQuantity, packingSlipName } from "./lib/domain";
 import { syncListingsForSku } from "./lib/listings";
+import { requireStaff } from "./lib/staff";
 import type { Id } from "./_generated/dataModel";
 
 export const list = query({
   args: {},
   handler: async (ctx) => {
+    await requireStaff(ctx);
     const orders = await ctx.db.query("fulfillmentOrders").take(100);
     const rows = await Promise.all(
       orders.map(async (order) => {
@@ -32,6 +34,7 @@ export const list = query({
 export const get = query({
   args: { orderId: v.id("fulfillmentOrders") },
   handler: async (ctx, args) => {
+    await requireStaff(ctx);
     const order = await ctx.db.get(args.orderId);
     if (!order) return null;
     const storefront = await ctx.db.get(order.storefrontId);
@@ -219,6 +222,7 @@ export const submit = mutation({
 export const ship = mutation({
   args: { orderId: v.id("fulfillmentOrders") },
   handler: async (ctx, args) => {
+    await requireStaff(ctx);
     const order = await ctx.db.get(args.orderId);
     if (!order) throw new Error("Order not found.");
     if (order.status === "shipped") return;
@@ -270,6 +274,7 @@ export const ship = mutation({
 export const cancel = mutation({
   args: { orderId: v.id("fulfillmentOrders") },
   handler: async (ctx, args) => {
+    await requireStaff(ctx);
     const order = await ctx.db.get(args.orderId);
     if (!order) throw new Error("Order not found.");
     if (order.status === "cancelled") return;

@@ -17,6 +17,7 @@ import {
 } from "./lib/catalog";
 import { canListDistributionClass } from "./lib/domain";
 import { writeListing } from "./lib/listings";
+import { requireStaff } from "./lib/staff";
 
 const facetItemValidator = v.object({
   slug: v.string(),
@@ -27,6 +28,7 @@ const facetItemValidator = v.object({
 export const list = query({
   args: {},
   handler: async (ctx) => {
+    await requireStaff(ctx);
     const storefronts = await ctx.db.query("storefronts").take(64);
     const rows = await Promise.all(
       storefronts.map(async (storefront) => {
@@ -76,6 +78,7 @@ export const upsert = mutation({
     paymentNote: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireStaff(ctx);
     const slug = args.slug.trim().toLowerCase();
     const client = await ctx.db
       .query("clients")
@@ -118,6 +121,7 @@ export const upsertListing = mutation({
     active: v.boolean(),
   },
   handler: async (ctx, args) => {
+    await requireStaff(ctx);
     if (!(args.retailPrice >= 0)) {
       throw new Error("Retail price must be zero or greater.");
     }
@@ -172,6 +176,9 @@ export const catalogPage = query({
   },
   returns: catalogPageValidator,
   handler: async (ctx, args) => {
+    if (args.includeWholesale) {
+      await requireStaff(ctx);
+    }
     return await loadCatalogPage(ctx, {
       storefrontSlug: args.storefrontSlug,
       now: args.now,

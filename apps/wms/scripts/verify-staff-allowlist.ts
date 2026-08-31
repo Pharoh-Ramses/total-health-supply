@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+
+import { isStaffAccessConfigured, isStaffUser } from "../lib/auth/staff";
+
+const owner = {
+  id: "user_owner",
+  primaryEmailAddress: { emailAddress: "ramses@example.com" },
+  emailAddresses: [{ emailAddress: "ramses@example.com" }],
+  publicMetadata: {},
+};
+
+const customer = {
+  id: "user_shopper",
+  primaryEmailAddress: { emailAddress: "shopper@example.com" },
+  emailAddresses: [{ emailAddress: "shopper@example.com" }],
+  publicMetadata: {},
+};
+
+assert.equal(
+  isStaffUser(owner, { emails: ["ramses@example.com"], userIds: [] }),
+  true,
+);
+assert.equal(
+  isStaffUser(customer, { emails: ["ramses@example.com"], userIds: [] }),
+  false,
+);
+assert.equal(isStaffUser(null, { emails: ["ramses@example.com"], userIds: [] }), false);
+assert.equal(isStaffAccessConfigured({ emails: [], userIds: [] }), false);
+assert.equal(isStaffAccessConfigured({ emails: ["a@b.com"], userIds: [] }), true);
+
+console.log("wms verify-staff-allowlist: ok");

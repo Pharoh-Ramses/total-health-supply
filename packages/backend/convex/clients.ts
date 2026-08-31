@@ -1,10 +1,12 @@
 import { v } from "convex/values";
 
 import { mutation, query } from "./_generated/server";
+import { requireStaff } from "./lib/staff";
 
 export const list = query({
   args: {},
   handler: async (ctx) => {
+    await requireStaff(ctx);
     const clients = await ctx.db.query("clients").collect();
     return clients.sort((a, b) => a.name.localeCompare(b.name));
   },
@@ -22,6 +24,7 @@ export const upsert = mutation({
     hideSupplierIdentity: v.boolean(),
   },
   handler: async (ctx, args) => {
+    await requireStaff(ctx);
     const slug = args.slug.trim().toLowerCase();
     const existing = await ctx.db
       .query("clients")
@@ -55,6 +58,7 @@ export const setWholesalePrice = mutation({
     unitPrice: v.number(),
   },
   handler: async (ctx, args) => {
+    await requireStaff(ctx);
     if (!(args.unitPrice >= 0)) {
       throw new Error("Wholesale price must be zero or greater.");
     }
@@ -94,6 +98,7 @@ export const setWholesalePrice = mutation({
 export const pricesForClient = query({
   args: { clientSlug: v.string() },
   handler: async (ctx, args) => {
+    await requireStaff(ctx);
     const client = await ctx.db
       .query("clients")
       .withIndex("by_slug", (q) => q.eq("slug", args.clientSlug.trim().toLowerCase()))

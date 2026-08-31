@@ -4,6 +4,7 @@ import type { MutationCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { applyMovement, availableQuantity } from "./lib/domain";
 import { syncListingsForSku } from "./lib/listings";
+import { requireStaff } from "./lib/staff";
 
 async function defaultLocation(ctx: MutationCtx) {
   const main = await ctx.db
@@ -24,6 +25,7 @@ export const listLevels = query({
     limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
+    await requireStaff(ctx);
     const limit = Math.min(Math.max(args.limit ?? 100, 1), 200);
     const levels = await ctx.db.query("inventoryLevels").take(limit);
 
@@ -49,6 +51,7 @@ export const listLevels = query({
 export const availabilityForSku = query({
   args: { sku: v.string() },
   handler: async (ctx, args) => {
+    await requireStaff(ctx);
     const sku = await ctx.db
       .query("skus")
       .withIndex("by_sku", (q) => q.eq("sku", args.sku))
@@ -78,6 +81,7 @@ export const receive = mutation({
     note: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireStaff(ctx);
     const sku = await ctx.db
       .query("skus")
       .withIndex("by_sku", (q) => q.eq("sku", args.sku.trim()))
@@ -125,6 +129,7 @@ export const adjust = mutation({
     note: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireStaff(ctx);
     const sku = await ctx.db
       .query("skus")
       .withIndex("by_sku", (q) => q.eq("sku", args.sku.trim()))

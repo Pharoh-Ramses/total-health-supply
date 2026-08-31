@@ -1,36 +1,71 @@
 import { v } from "convex/values";
 
-import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
+import { mutation, query, type QueryCtx } from "./_generated/server";
+import { requireStaff } from "./lib/staff";
+
+const publicPromotionValidator = v.object({
+  headline: v.string(),
+  description: v.optional(v.string()),
+  skuCode: v.union(v.string(), v.null()),
+});
+
+async function loadPromotionsForStorefront(ctx: QueryCtx, storefrontSlug: string) {
+  const storefront = await ctx.db
+    .query("storefronts")
+    .withIndex("by_slug", (q) =>
+      q.eq("slug", storefrontSlug.trim().toLowerCase()),
+    )
+    .unique();
+  if (!storefront) return [];
+
+  const promotions = await ctx.db
+    .query("promotions")
+    .withIndex("by_storefront", (q) => q.eq("storefrontId", storefront._id))
+    .take(64);
+
+  const rows = await Promise.all(
+    promotions.map(async (promo) => {
+      const sku = promo.skuId ? await ctx.db.get(promo.skuId) : null;
+      return {
+        ...promo,
+        skuCode: sku?.sku ?? null,
+        skuTitle: sku?.title ?? null,
+      };
+    }),
+  );
+
+  return rows.sort((a, b) => b.startsAt - a.startsAt);
+}
 
 export const listForStorefront = query({
   args: { storefrontSlug: v.string() },
   handler: async (ctx, args) => {
-    const storefront = await ctx.db
-      .query("storefronts")
-      .withIndex("by_slug", (q) =>
-        q.eq("slug", args.storefrontSlug.trim().toLowerCase()),
-      )
-      .unique();
-    if (!storefront) return [];
+    await requireStaff(ctx);
+    return await loadPromotionsForStorefront(ctx, args.storefrontSlug);
+  },
+});
 
-    const promotions = await ctx.db
-      .query("promotions")
-      .withIndex("by_storefront", (q) => q.eq("storefrontId", storefront._id))
-      .take(64);
-
-    const rows = await Promise.all(
-      promotions.map(async (promo) => {
-        const sku = promo.skuId ? await ctx.db.get(promo.skuId) : null;
-        return {
-          ...promo,
-          skuCode: sku?.sku ?? null,
-          skuTitle: sku?.title ?? null,
-        };
-      }),
-    );
-
-    return rows.sort((a, b) => b.startsAt - a.startsAt);
+export const listActive = query({
+  args: {
+    storefrontSlug: v.string(),
+    now: v.number(),
+  },
+  returns: v.array(publicPromotionValidator),
+  handler: async (ctx, args) => {
+    const rows = await loadPromotionsForStorefront(ctx, args.storefrontSlug);
+    return rows
+      .filter((promo) => {
+        if (!promo.enabled) return false;
+        if (promo.startsAt > args.now) return false;
+        if (promo.endsAt != null && promo.endsAt < args.now) return false;
+        return true;
+      })
+      .map((promo) => ({
+        headline: promo.headline,
+        description: promo.description,
+        skuCode: promo.skuCode,
+      }));
   },
 });
 
@@ -54,6 +89,7 @@ export const upsert = mutation({
     enabled: v.boolean(),
   },
   handler: async (ctx, args) => {
+    await requireStaff(ctx);
     const storefront = await ctx.db
       .query("storefronts")
       .withIndex("by_slug", (q) =>
@@ -101,6 +137,7 @@ export const setEnabled = mutation({
     enabled: v.boolean(),
   },
   handler: async (ctx, args) => {
+    await requireStaff(ctx);
     await ctx.db.patch(args.promotionId, { enabled: args.enabled });
   },
 });

@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { slugify, syncListingsForSku } from "./lib/listings";
+import { requireStaff } from "./lib/staff";
 
 export const list = query({
   args: {
@@ -16,6 +17,7 @@ export const list = query({
     limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
+    await requireStaff(ctx);
     const limit = Math.min(Math.max(args.limit ?? 100, 1), 200);
     const docs = args.distributionClass
       ? await ctx.db
@@ -33,6 +35,7 @@ export const list = query({
 export const getBySku = query({
   args: { sku: v.string() },
   handler: async (ctx, args) => {
+    await requireStaff(ctx);
     return await ctx.db
       .query("skus")
       .withIndex("by_sku", (q) => q.eq("sku", args.sku))
@@ -60,6 +63,7 @@ export const upsert = mutation({
     wooCommerceId: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
+    await requireStaff(ctx);
     const sku = args.sku.trim();
     const existing = await ctx.db
       .query("skus")
@@ -99,6 +103,7 @@ export const setDistributionClass = mutation({
     ),
   },
   handler: async (ctx, args) => {
+    await requireStaff(ctx);
     await ctx.db.patch(args.skuId as Id<"skus">, {
       distributionClass: args.distributionClass,
     });

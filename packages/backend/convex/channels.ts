@@ -1,9 +1,11 @@
 import { query } from "./_generated/server";
 import { canListDistributionClass } from "./lib/domain";
+import { requireStaff } from "./lib/staff";
 
 export const listPolicies = query({
   args: {},
   handler: async (ctx) => {
+    await requireStaff(ctx);
     const policies = await ctx.db.query("channelPolicies").take(32);
     return policies.sort((a, b) => a.name.localeCompare(b.name));
   },
@@ -12,6 +14,7 @@ export const listPolicies = query({
 export const eligibleSkus = query({
   args: {},
   handler: async (ctx) => {
+    await requireStaff(ctx);
     const [policies, otc, providerOnly] = await Promise.all([
       ctx.db.query("channelPolicies").take(32),
       ctx.db

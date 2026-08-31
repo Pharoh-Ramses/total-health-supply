@@ -6,12 +6,21 @@ import schema from "./schema";
 
 const modules = import.meta.glob("./**/!(*.*.*)*.*s");
 
+const STAFF_IDENTITY = {
+  subject: "user_staff",
+  email: "staff@example.com",
+};
+
+process.env.STAFF_EMAILS = "staff@example.com";
+process.env.STAFF_CLERK_USER_IDS = "";
+
 test("demo seed, client catalog, and white-label fulfillment", async () => {
   const t = convexTest(schema, modules);
-  await t.mutation(api.seed.demo, {});
+  const staff = t.withIdentity(STAFF_IDENTITY);
+  await staff.mutation(api.seed.demo, {});
 
   const now = Date.now();
-  const catalog = await t.query(api.storefronts.catalogPage, {
+  const catalog = await staff.query(api.storefronts.catalogPage, {
     storefrontSlug: "northside",
     now,
     page: 1,
@@ -29,7 +38,7 @@ test("demo seed, client catalog, and white-label fulfillment", async () => {
     true,
   );
 
-  const thsCatalog = await t.query(api.storefronts.catalogPage, {
+  const thsCatalog = await staff.query(api.storefronts.catalogPage, {
     storefrontSlug: "ths",
     now,
     page: 1,
@@ -65,7 +74,7 @@ test("demo seed, client catalog, and white-label fulfillment", async () => {
     productCount: 2,
   });
 
-  const channels = await t.query(api.channels.eligibleSkus, {});
+  const channels = await staff.query(api.channels.eligibleSkus, {});
   const amazon = channels.find((row) => row.slug === "amazon");
   expect(amazon?.eligibleSkus).toContain("GLV-NIT-300");
   expect(amazon?.eligibleSkus).not.toContain("LIDO-2-50");
@@ -94,14 +103,14 @@ test("demo seed, client catalog, and white-label fulfillment", async () => {
   });
   expect(replay).toBe(orderId);
 
-  const afterReserve = await t.query(api.inventory.availabilityForSku, {
+  const afterReserve = await staff.query(api.inventory.availabilityForSku, {
     sku: "GLV-NIT-300",
   });
   expect(afterReserve?.reserved).toBe(2);
   expect(afterReserve?.available).toBe(418);
 
-  await t.mutation(api.fulfillment.ship, { orderId });
-  const afterShip = await t.query(api.inventory.availabilityForSku, {
+  await staff.mutation(api.fulfillment.ship, { orderId });
+  const afterShip = await staff.query(api.inventory.availabilityForSku, {
     sku: "GLV-NIT-300",
   });
   expect(afterShip?.onHand).toBe(418);
