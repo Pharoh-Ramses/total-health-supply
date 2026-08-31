@@ -49,6 +49,12 @@ test("allowlist and Clerk role decide staff access", () => {
       empty,
     ),
   ).toBe(true);
+  expect(
+    isStaffIdentity(
+      { ...sampleIdentity, public_metadata: { role: "staff" } },
+      empty,
+    ),
+  ).toBe(true);
   expect(isStaffIdentity(CUSTOMER_IDENTITY, byEmail)).toBe(false);
 
   expect(staffAccessError(null, byEmail).message).toBe("Not authenticated");
@@ -91,6 +97,22 @@ test("staff mutations reject anonymous and non-staff callers", async () => {
   expect(publicCatalog.products.every((row) => row.wholesalePrice == null)).toBe(
     true,
   );
+
+  const publicListing = await t.query(api.storefronts.getListingBySlug, {
+    storefrontSlug: "ths",
+    slug: "nitrile-exam-gloves-300",
+    now: Date.now(),
+  });
+  expect(publicListing?.sku).toBe("GLV-NIT-300");
+  expect(publicListing?.wholesalePrice).toBeNull();
+
+  const publicByIds = await t.query(api.storefronts.getListingsByIds, {
+    storefrontSlug: "ths",
+    skuIds: ["GLV-NIT-300"],
+    now: Date.now(),
+  });
+  expect(publicByIds.some((row) => row.sku === "GLV-NIT-300")).toBe(true);
+  expect(publicByIds.every((row) => row.wholesalePrice == null)).toBe(true);
 
   const wholesale = await t.withIdentity(STAFF_IDENTITY).query(
     api.storefronts.catalogPage,

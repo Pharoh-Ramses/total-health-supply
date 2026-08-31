@@ -5,6 +5,12 @@ export type StaffUserLike = {
   publicMetadata?: Record<string, unknown>;
 };
 
+export type StaffClaimsLike = {
+  role?: unknown;
+  publicMetadata?: { role?: unknown };
+  public_metadata?: { role?: unknown };
+};
+
 export type StaffAllowlist = {
   emails: string[];
   userIds: string[];
@@ -34,36 +40,43 @@ export function isStaffAccessConfigured(
   return allowlist.emails.length > 0 || allowlist.userIds.length > 0;
 }
 
-function emailsForUser(user: StaffUserLike): string[] {
-  const emails = new Set<string>();
-  const primary = user.primaryEmailAddress?.emailAddress.trim().toLowerCase();
-  if (primary) emails.add(primary);
-  for (const address of user.emailAddresses ?? []) {
-    const email = address.emailAddress.trim().toLowerCase();
-    if (email) emails.add(email);
-  }
-  return [...emails];
+function primaryEmailForUser(user: StaffUserLike): string | undefined {
+  const email = user.primaryEmailAddress?.emailAddress.trim().toLowerCase();
+  return email || undefined;
 }
 
-function staffRoleFromUser(user: StaffUserLike): string | undefined {
-  const role = user.publicMetadata?.role;
-  if (typeof role === "string" && role.trim()) {
-    return role.trim().toLowerCase();
+function roleFromUnknown(value: unknown): string | undefined {
+  if (typeof value === "string" && value.trim()) {
+    return value.trim().toLowerCase();
   }
   return undefined;
+}
+
+export function staffRoleFromClaims(
+  claims: StaffClaimsLike | object | null | undefined,
+): string | undefined {
+  if (!claims || typeof claims !== "object") return undefined;
+  const record = claims as StaffClaimsLike;
+  return (
+    roleFromUnknown(record.role) ??
+    roleFromUnknown(record.publicMetadata?.role) ??
+    roleFromUnknown(record.public_metadata?.role)
+  );
 }
 
 export function isStaffUser(
   user: StaffUserLike | null | undefined,
   allowlist: StaffAllowlist = readStaffAllowlistsFromEnv(),
+  sessionClaims?: StaffClaimsLike | object | null,
 ): boolean {
   if (!user) return false;
-  const role = staffRoleFromUser(user);
+  const role = staffRoleFromClaims(sessionClaims);
   if (role === "staff" || role === "admin") {
     return true;
   }
   if (allowlist.userIds.includes(user.id)) {
     return true;
   }
-  return emailsForUser(user).some((email) => allowlist.emails.includes(email));
+  const email = primaryEmailForUser(user);
+  return Boolean(email && allowlist.emails.includes(email));
 }

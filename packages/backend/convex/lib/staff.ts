@@ -12,7 +12,15 @@ export type StaffIdentityLike = {
   email?: string;
   role?: unknown;
   publicMetadata?: { role?: unknown };
+  public_metadata?: { role?: unknown };
 };
+
+function roleFromUnknown(value: unknown): string | undefined {
+  if (typeof value === "string" && value.trim()) {
+    return value.trim().toLowerCase();
+  }
+  return undefined;
+}
 
 export function parseCsvAllowlist(value: string | undefined): string[] {
   return (value ?? "")
@@ -35,14 +43,11 @@ export function readStaffAllowlistsFromEnv(
 export function staffRoleFromIdentity(
   identity: StaffIdentityLike,
 ): string | undefined {
-  if (typeof identity.role === "string" && identity.role.trim()) {
-    return identity.role.trim().toLowerCase();
-  }
-  const metadataRole = identity.publicMetadata?.role;
-  if (typeof metadataRole === "string" && metadataRole.trim()) {
-    return metadataRole.trim().toLowerCase();
-  }
-  return undefined;
+  return (
+    roleFromUnknown(identity.role) ??
+    roleFromUnknown(identity.publicMetadata?.role) ??
+    roleFromUnknown(identity.public_metadata?.role)
+  );
 }
 
 export function hasStaffRole(identity: StaffIdentityLike): boolean {

@@ -21,6 +21,30 @@ assert.equal(
   true,
 );
 assert.equal(
+  isStaffUser(customer, { emails: [], userIds: [] }, { role: "staff" }),
+  true,
+);
+assert.equal(
+  isStaffUser(
+    { ...customer, publicMetadata: { role: "staff" } },
+    { emails: [], userIds: [] },
+  ),
+  false,
+);
+assert.equal(
+  isStaffUser(
+    {
+      ...customer,
+      emailAddresses: [
+        { emailAddress: "shopper@example.com" },
+        { emailAddress: "ramses@example.com" },
+      ],
+    },
+    { emails: ["ramses@example.com"], userIds: [] },
+  ),
+  false,
+);
+assert.equal(
   isStaffUser(customer, { emails: ["ramses@example.com"], userIds: [] }),
   false,
 );

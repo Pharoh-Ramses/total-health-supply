@@ -1,5 +1,5 @@
 import { ClerkProvider } from "@clerk/nextjs";
-import { currentUser } from "@clerk/nextjs/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
 import { Bricolage_Grotesque, Literata } from "next/font/google";
 import type { ReactNode } from "react";
 
@@ -26,8 +26,11 @@ const literata = Literata({
 export const dynamic = "force-dynamic";
 
 export default async function ManageLayout({ children }: { children: ReactNode }) {
-  const user = await currentUser();
-  const allowed = isStaffUser(user);
+  const [user, { sessionClaims }] = await Promise.all([
+    currentUser(),
+    auth(),
+  ]);
+  const allowed = isStaffUser(user, undefined, sessionClaims);
 
   return (
     <html lang="en" className={`${bricolage.variable} ${literata.variable} h-full antialiased`}>

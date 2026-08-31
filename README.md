@@ -26,11 +26,11 @@ npm run dev
 - Merchandising: http://localhost:3000/manage (Clerk staff only)
 - WMS: http://localhost:3001 (Clerk staff only)
 
-`/manage` and the WMS are locked to staff. Unsigned visitors hit Clerk sign-in. Signed-in customers who are not on `STAFF_EMAILS` (or `STAFF_CLERK_USER_IDS`, or Clerk `publicMetadata.role` of `staff`/`admin`) see a 403. Convex merchandising and warehouse mutations fail closed the same way — the public Convex URL is not enough.
+`/manage` and the WMS are locked to staff. Unsigned visitors hit Clerk sign-in. Signed-in customers who are not on `STAFF_EMAILS` (or `STAFF_CLERK_USER_IDS`, or a Clerk session-token `role` of `staff`/`admin`) see a 403. Convex merchandising and warehouse mutations fail closed the same way — the public Convex URL is not enough. Clerk `publicMetadata.role` is not visible to Convex unless you map it onto the session token (Sessions → Claims), for example `"role": "{{user.public_metadata.role}}"`.
 
 Dashboard setup (once per environment):
 
-1. Clerk: enable the Convex integration (JWT audience `convex`) and add the WMS origin to allowed origins / redirect URLs.
+1. Clerk: enable the Convex integration (JWT audience `convex`) and add the WMS origin to allowed origins / redirect URLs. If you grant staff via `publicMetadata.role`, add that value to the session token claims so Convex and the Next layouts see the same JWT field.
 2. Convex deployment env: `CLERK_JWT_ISSUER_DOMAIN` (Clerk Frontend API URL) and `STAFF_EMAILS`.
 3. Vercel storefront: `STAFF_EMAILS`. Vercel WMS: Clerk keys plus `STAFF_EMAILS`.
 4. Sync Convex functions with `npx convex dev` in development (use deploy only when shipping the live Convex deployment).

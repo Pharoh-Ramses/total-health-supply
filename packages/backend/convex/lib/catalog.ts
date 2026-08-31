@@ -608,15 +608,13 @@ export async function loadListingBySlug(
     .unique();
   if (!listing?.active) return null;
 
-  const [sku, wholesale, promoInputs] = await Promise.all([
+  const [sku, promoInputs] = await Promise.all([
     ctx.db.get(listing.skuId),
-    wholesaleForListing(ctx, storefront.clientId, listing.skuId),
     loadPromoInputs(ctx, storefront._id),
   ]);
 
   return listingToCatalogItem(listing, promoInputs, now, {
     description: sku?.description ?? null,
-    wholesalePrice: wholesale?.unitPrice ?? null,
   });
 }
 
@@ -650,15 +648,9 @@ export async function loadListingsByIds(
       .unique();
     if (!listing?.active) continue;
 
-    const wholesale = await wholesaleForListing(
-      ctx,
-      storefront.clientId,
-      sku._id,
-    );
     rows.push(
       listingToCatalogItem(listing, promoInputs, now, {
         description: sku.description ?? null,
-        wholesalePrice: wholesale?.unitPrice ?? null,
       }),
     );
   }
