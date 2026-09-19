@@ -75,7 +75,7 @@ export default async function ProductsPage({ searchParams }: PageProps) {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-6 py-10 lg:py-12">
-      {isDefaultCatalog && products.length > 0 ? (
+      {isDefaultCatalog ? (
         <JsonLdScript
           data={collectionPageJsonLd({
             name: CATALOG_TITLE,

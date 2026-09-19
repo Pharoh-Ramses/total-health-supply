@@ -10,8 +10,8 @@ Run against the target origin (local, preview, or production). Prefer an incogni
 
 - [ ] `GET /robots.txt` — allows `/`, disallows `/admin`, `/manage`, `/api/`, `/account`, `/checkout`, `/cart`, and Clerk auth routes; `Sitemap:` points at absolute `/sitemap.xml`. AI crawlers (`GPTBot`, `ClaudeBot`, `PerplexityBot`, `Google-Extended`, and others) are explicitly allowed on public pages.
 - [ ] `GET /llms.txt` — plain-text storefront summary for answer engines.
-- [ ] `GET /sitemap.xml` — sitemap index loads (multi-sitemap: id `0` = static/core, `1..N` = product shards).
-- [ ] `GET /sitemap/0.xml` (or equivalent Next multi-sitemap URL) — includes homepage, `/products`, `/categories`, `/contact`, legal paths, and practice solution URLs.
+- [ ] `GET /sitemap.xml` — core urlset includes homepage, `/products`, `/categories`, `/contact`, legal paths, and practice solution URLs.
+- [ ] `GET /products/sitemap/0.xml` (and further shards when the catalog is large) — product detail URLs only. Empty catalog may omit product shards.
 - [ ] Product shard sitemaps only list published, catalog-visible, non-`outofstock` products (spot-check a few URLs).
 
 ### Practice pages
@@ -46,7 +46,7 @@ On homepage, a practice page, a category, and a product detail:
 
 - [ ] `<title>` and meta `description` are present and sensible.
 - [ ] `link rel="canonical"` matches the public path (when wired via `buildPageMetadata` / route metadata).
-- [ ] Open Graph / Twitter tags present at least at layout defaults (`og:title`, `og:description`, site name). Default share image from `app/(site)/opengraph-image.tsx` (1200×630). Product pages override with the product image.
+- [ ] Open Graph / Twitter tags present at least at layout defaults (`og:title`, `og:description`, site name). Default share image from `app/opengraph-image.tsx` (1200×630). Product pages override with the product image.
 - [ ] Homepage (site layout) includes Organization JSON-LD: `script[type="application/ld+json"]` with `@type` including `Organization` and `MedicalOrganization`, correct `url`, address, `contactPoint`, and `sameAs` social links.
 - [ ] Homepage includes a `@graph` of WebSite JSON-LD with `SearchAction` (`/search?q={search_term_string}`), WebPage JSON-LD, FAQPage JSON-LD, and ItemList JSON-LD when best sellers are present.
 - [ ] Product detail includes Product JSON-LD with `offers` (`Offer` or `AggregateOffer`), `priceCurrency`, availability, and BreadcrumbList.

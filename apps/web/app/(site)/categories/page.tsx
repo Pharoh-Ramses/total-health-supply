@@ -26,19 +26,17 @@ export default async function CategoriesPage() {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-6 py-10 lg:py-12">
-      {categories.length > 0 ? (
-        <JsonLdScript
-          data={collectionPageJsonLd({
-            name: CATEGORIES_TITLE,
-            description: CATEGORIES_DESCRIPTION,
-            path: "/categories",
-            items: categories.map((category) => ({
-              name: category.title,
-              path: `/categories/${category.slug}`,
-            })),
-          })}
-        />
-      ) : null}
+      <JsonLdScript
+        data={collectionPageJsonLd({
+          name: CATEGORIES_TITLE,
+          description: CATEGORIES_DESCRIPTION,
+          path: "/categories",
+          items: categories.map((category) => ({
+            name: category.title,
+            path: `/categories/${category.slug}`,
+          })),
+        })}
+      />
 
       <Breadcrumbs
         items={[
@@ -53,23 +51,49 @@ export default async function CategoriesPage() {
         description={`${categories.length} departments across our wholesale medical catalog.`}
       />
 
-      <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {categories.map((category) => (
-          <li key={category._id}>
+      {categories.length === 0 ? (
+        <div className="mt-8 rounded-xl border border-dashed border-border bg-surface px-6 py-16 text-center">
+          <p className="font-display text-lg font-medium text-ink">
+            Departments are loading
+          </p>
+          <p className="mx-auto mt-2 max-w-md text-pretty text-ink-secondary">
+            The catalog import may still be in progress. Search the full product
+            list or reach customer care if you need a SKU in the meantime.
+          </p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <Link
-              href={`/categories/${category.slug}`}
-              className="group flex items-center justify-between rounded-xl border border-border bg-bg px-5 py-4 transition-[border-color,box-shadow,transform] duration-[var(--duration-fast)] hover:border-border-strong hover:bg-surface hover:shadow-[var(--shadow-dropdown)] active:scale-[0.99] motion-reduce:transform-none"
+              href="/products"
+              className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 font-display text-sm font-medium text-bg transition-colors hover:bg-primary-hover"
             >
-              <span className="font-display font-medium text-ink group-hover:text-primary">
-                {category.title}
-              </span>
-              <span className="rounded-full bg-surface px-2.5 py-0.5 font-display text-xs font-medium text-muted">
-                {category.productCount.toLocaleString()}
-              </span>
+              Browse catalog
             </Link>
-          </li>
-        ))}
-      </ul>
+            <Link
+              href="/contact"
+              className="inline-flex h-11 items-center justify-center rounded-md border border-border bg-bg px-5 font-display text-sm font-medium text-ink transition-colors hover:bg-surface"
+            >
+              Contact us
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {categories.map((category) => (
+            <li key={category._id}>
+              <Link
+                href={`/categories/${category.slug}`}
+                className="group flex items-center justify-between rounded-xl border border-border bg-bg px-5 py-4 transition-[border-color,box-shadow,transform] duration-[var(--duration-fast)] hover:border-border-strong hover:bg-surface hover:shadow-[var(--shadow-dropdown)] active:scale-[0.99] motion-reduce:transform-none"
+              >
+                <span className="font-display font-medium text-ink group-hover:text-primary">
+                  {category.title}
+                </span>
+                <span className="rounded-full bg-surface px-2.5 py-0.5 font-display text-xs font-medium text-muted">
+                  {category.productCount.toLocaleString()}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

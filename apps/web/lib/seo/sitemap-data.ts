@@ -152,7 +152,30 @@ export async function getProductSitemapEntries(
   }
 }
 
+/**
+ * Absolute sitemap URLs advertised in robots.txt.
+ * Core urlset is `/sitemap.xml`; product shards are `/products/sitemap/[id].xml`.
+ */
+export async function getRobotsSitemapUrls(): Promise<string[]> {
+  const urls = [absoluteUrl("/sitemap.xml")];
+
+  try {
+    const productCount = await countPublishedProductsForSitemap();
+    if (productCount <= 0) return urls;
+
+    const shardCount = Math.ceil(productCount / PRODUCTS_PER_SITEMAP);
+    for (let id = 0; id < shardCount; id += 1) {
+      urls.push(absoluteUrl(`/products/sitemap/${id}.xml`));
+    }
+  } catch (error) {
+    warnSitemap("robots-sitemap-urls", error);
+  }
+
+  return urls;
+}
+
 export async function getIndexSitemapEntries(): Promise<SitemapEntry[]> {
+  const now = new Date();
   const [practices, legal, categories] = await Promise.all([
     getPracticeSitemapEntries(),
     getLegalSitemapEntries(),
@@ -160,10 +183,22 @@ export async function getIndexSitemapEntries(): Promise<SitemapEntry[]> {
   ]);
 
   const staticCore = [
-    entry("/", { changeFrequency: "daily", priority: 1 }),
-    entry("/products", { changeFrequency: "daily", priority: 0.9 }),
-    entry("/categories", { changeFrequency: "weekly", priority: 0.8 }),
-    entry("/contact", { changeFrequency: "monthly", priority: 0.6 }),
+    entry("/", { changeFrequency: "daily", priority: 1, lastModified: now }),
+    entry("/products", {
+      changeFrequency: "daily",
+      priority: 0.9,
+      lastModified: now,
+    }),
+    entry("/categories", {
+      changeFrequency: "weekly",
+      priority: 0.8,
+      lastModified: now,
+    }),
+    entry("/contact", {
+      changeFrequency: "monthly",
+      priority: 0.6,
+      lastModified: now,
+    }),
   ];
 
   const byUrl = new Map<string, SitemapEntry>();

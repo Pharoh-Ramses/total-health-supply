@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 
-import { absoluteUrl, getSiteUrl } from "@/lib/seo/site";
+import { getSiteUrl } from "@/lib/seo/site";
+import { getRobotsSitemapUrls } from "@/lib/seo/sitemap-data";
 
 const PRIVATE_PATHS = [
   "/admin",
@@ -47,8 +48,9 @@ function privateAuthPaths(): string[] {
  * account, checkout, and auth routes private. Prefix form covers trailing-slash
  * variants.
  */
-export default function robots(): MetadataRoute.Robots {
+export default async function robots(): Promise<MetadataRoute.Robots> {
   const disallow = [...PRIVATE_PATHS, ...privateAuthPaths()];
+  const sitemap = await getRobotsSitemapUrls();
 
   return {
     rules: [
@@ -63,7 +65,7 @@ export default function robots(): MetadataRoute.Robots {
         disallow,
       },
     ],
-    sitemap: absoluteUrl("/sitemap.xml"),
+    sitemap,
     host: getSiteUrl(),
   };
 }

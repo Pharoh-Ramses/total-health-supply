@@ -21,6 +21,13 @@ export const SITE_KEYWORDS = [
   "urgent care supplies",
 ];
 
+export const DEFAULT_SHARE_IMAGE = {
+  url: "/opengraph-image",
+  width: 1200,
+  height: 630,
+  alt: SITE_DEFAULT_TITLE,
+} as const;
+
 export type BuildPageMetadataInput = {
   title?: string;
   description?: string | null;
@@ -40,6 +47,14 @@ export function defaultOpenGraph(
     title: SITE_DEFAULT_TITLE,
     description: SITE_DEFAULT_DESCRIPTION,
     url: getSiteUrl(),
+    images: [
+      {
+        url: DEFAULT_SHARE_IMAGE.url,
+        width: DEFAULT_SHARE_IMAGE.width,
+        height: DEFAULT_SHARE_IMAGE.height,
+        alt: DEFAULT_SHARE_IMAGE.alt,
+      },
+    ],
     ...overrides,
   };
 }
@@ -51,6 +66,7 @@ export function defaultTwitter(
     card: "summary_large_image",
     title: SITE_DEFAULT_TITLE,
     description: SITE_DEFAULT_DESCRIPTION,
+    images: [DEFAULT_SHARE_IMAGE.url],
     ...overrides,
   };
 }

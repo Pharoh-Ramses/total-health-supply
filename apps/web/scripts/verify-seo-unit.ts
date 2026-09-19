@@ -17,6 +17,7 @@ import {
 } from "../lib/seo/json-ld";
 import { buildPageMetadata, SITE_NAME } from "../lib/seo/metadata";
 import { getSiteUrl } from "../lib/seo/site";
+import { getStaticSitemapEntries } from "../lib/seo/sitemap-data";
 
 const escaped = serializeJsonLd({ html: "<img src=x onerror=alert(1)>" });
 assert.match(escaped, /\\u003cimg/);
@@ -98,6 +99,25 @@ assert.equal(
 );
 assert.equal(meta.alternates?.canonical, `${getSiteUrl()}/categories/wound-care`);
 assert.equal((meta.robots as { index?: boolean }).index, true);
+const ogImages = meta.openGraph?.images;
+assert.ok(Array.isArray(ogImages) && ogImages.length > 0);
+const firstOg = ogImages[0];
+assert.ok(
+  typeof firstOg === "string"
+    ? firstOg.includes("opengraph-image")
+    : typeof firstOg === "object" &&
+        firstOg !== null &&
+        "url" in firstOg &&
+        String(firstOg.url).includes("opengraph-image"),
+);
+
+const staticSitemap = getStaticSitemapEntries();
+const sitemapPaths = staticSitemap.map((item) => new URL(item.url).pathname);
+assert.ok(sitemapPaths.includes("/"));
+assert.ok(sitemapPaths.includes("/products"));
+assert.ok(sitemapPaths.includes("/categories"));
+assert.ok(sitemapPaths.includes("/contact"));
+assert.ok(sitemapPaths.includes("/medspa-solutions"));
 
 const privateMeta = buildPageMetadata({
   title: "Cart",
