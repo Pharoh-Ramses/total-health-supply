@@ -15,7 +15,7 @@ import {
   serializeJsonLd,
   websiteJsonLd,
 } from "../lib/seo/json-ld";
-import { buildPageMetadata } from "../lib/seo/metadata";
+import { buildPageMetadata, SITE_NAME } from "../lib/seo/metadata";
 import { getSiteUrl } from "../lib/seo/site";
 
 const escaped = serializeJsonLd({ html: "<img src=x onerror=alert(1)>" });
@@ -90,6 +90,12 @@ const meta = buildPageMetadata({
   description: "Browse wound care supplies for clinics.",
   path: "/categories/wound-care",
 });
+assert.equal(
+  typeof meta.title === "object" && meta.title && "absolute" in meta.title
+    ? meta.title.absolute
+    : meta.title,
+  `Wound care · ${SITE_NAME}`,
+);
 assert.equal(meta.alternates?.canonical, `${getSiteUrl()}/categories/wound-care`);
 assert.equal((meta.robots as { index?: boolean }).index, true);
 

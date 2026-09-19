@@ -117,7 +117,7 @@ export function buildPageMetadata({
   }
 
   return {
-    title: resolvedTitle,
+    title: { absolute: resolvedSocialTitle },
     description: resolvedDescription,
     alternates: canonicalPath
       ? { canonical: absoluteUrl(canonicalPath) }
