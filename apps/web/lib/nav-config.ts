@@ -31,6 +31,7 @@ function buildPracticeNavItems(): NavLink[] {
 /** Static fallback for client components that cannot await nav data. */
 export const primaryNav: NavItem[] = [
   { type: "link", label: "Shop", href: "/products" },
+  { type: "link", label: "Categories", href: "/categories" },
   {
     type: "dropdown",
     label: "Practices",

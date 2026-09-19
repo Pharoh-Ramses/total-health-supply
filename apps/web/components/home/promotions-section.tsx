@@ -53,7 +53,7 @@ export function PromotionsSection({
                 }
               >
                 <article
-                  className={`relative overflow-hidden rounded-lg border border-border ${
+                  className={`relative overflow-hidden rounded-xl border border-border ${
                     featured
                       ? "bg-ink text-bg"
                       : "bg-surface"

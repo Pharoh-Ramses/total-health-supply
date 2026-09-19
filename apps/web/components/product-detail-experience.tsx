@@ -1,11 +1,11 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { AddToCartButton } from "@/components/cart/add-to-cart-button";
 import { StockBadge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   applySubscribeAndSaveDiscount,
@@ -116,7 +116,7 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
 
   return (
     <div className="grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:gap-16">
-      <div className="relative aspect-square overflow-hidden rounded-lg border border-border bg-surface">
+      <div className="relative aspect-square overflow-hidden rounded-xl border border-border bg-surface">
         {activeImageUrl ? (
           <Image
             src={activeImageUrl}
@@ -436,9 +436,12 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
               Accept the Subscribe &amp; Save terms to continue.
             </p>
           ) : null}
-          <Button variant="secondary" size="lg">
+          <Link
+            href="/contact"
+            className="inline-flex h-12 items-center justify-center rounded-md border border-border bg-surface px-6 font-display text-base font-medium text-ink transition-colors hover:bg-surface-raised"
+          >
             Request quote
-          </Button>
+          </Link>
         </div>
 
         <dl className="mt-10 grid gap-4 border-t border-border pt-8 sm:grid-cols-2">

@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { JsonLdScript } from "@/components/json-ld";
 import { ProductDetailExperience } from "@/components/product-detail-experience";
+import { isVariableProduct } from "@/lib/catalog/product-variants";
 import { getProductBySlug } from "@/lib/catalog/queries";
 import {
   breadcrumbJsonLd,
+  jsonLdGraph,
   productJsonLd,
-  serializeJsonLd,
 } from "@/lib/seo/json-ld";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { stripHtml, truncate } from "@/lib/utils";
@@ -74,8 +77,10 @@ export default async function ProductPage({ params }: PageProps) {
     product.title,
   );
   const productPath = `/products/${product.slug}`;
+  const variable = isVariableProduct(product);
 
   const breadcrumbItems = [
+    { name: "Home", path: "/" },
     { name: "Catalog", path: "/products" },
     ...(product.categories[0]
       ? [
@@ -89,63 +94,46 @@ export default async function ProductPage({ params }: PageProps) {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-6 py-10">
-      {product.stockStatus !== "outofstock" && (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: serializeJsonLd(
-              productJsonLd({
-                name: product.title,
-                description,
-                sku: product.sku,
-                path: productPath,
-                image: product.imageUrl,
-                brand: product.brand?.title ?? null,
-              }),
-            ),
-          }}
-        />
-      )}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: serializeJsonLd(breadcrumbJsonLd(breadcrumbItems)),
-        }}
+    <div className="mx-auto w-full max-w-7xl px-6 py-10 lg:py-12">
+      <JsonLdScript
+        data={jsonLdGraph([
+          productJsonLd({
+            name: product.title,
+            description,
+            sku: product.sku,
+            path: productPath,
+            image: product.imageUrl,
+            brand: product.brand?.title ?? null,
+            price: variable ? product.minVariationPrice ?? product.price : product.price,
+            minPrice: variable ? product.minVariationPrice : null,
+            maxPrice: variable ? product.maxVariationPrice : null,
+            offerCount: variable ? product.variationCount : 1,
+            stockStatus: product.stockStatus,
+          }),
+          breadcrumbJsonLd(breadcrumbItems),
+        ])}
       />
 
-      <nav className="mb-6 font-display text-sm text-muted">
-        <Link href="/products" className="hover:text-primary">
-          Catalog
-        </Link>
-        {product.categories[0] && (
-          <>
-            <span className="mx-2">/</span>
-            <Link
-              href={`/categories/${product.categories[0].slug}`}
-              className="hover:text-primary"
-            >
-              {product.categories[0].title}
-            </Link>
-          </>
-        )}
-        <span className="mx-2">/</span>
-        <span className="text-ink-secondary">{product.title}</span>
-      </nav>
+      <Breadcrumbs
+        items={breadcrumbItems.map((item, index) => ({
+          name: item.name,
+          href: index === breadcrumbItems.length - 1 ? undefined : item.path,
+        }))}
+      />
 
       <ProductDetailExperience product={product} />
 
       {product.categories.length > 0 && (
         <div className="mt-10">
-          <p className="font-display text-xs font-medium text-muted">
+          <h2 className="font-display text-xs font-medium uppercase tracking-wide text-muted">
             Categories
-          </p>
+          </h2>
           <ul className="mt-2 flex flex-wrap gap-2">
             {product.categories.map((category) => (
               <li key={category._id}>
                 <Link
                   href={`/categories/${category.slug}`}
-                  className="rounded-md border border-border px-3 py-1 font-display text-xs font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+                  className="rounded-full border border-border px-3 py-1 font-display text-xs font-medium text-ink-secondary transition-colors hover:border-border-strong hover:bg-surface hover:text-ink"
                 >
                   {category.title}
                 </Link>

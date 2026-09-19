@@ -50,6 +50,7 @@ const PRACTICE_REDIRECT_SLUGS = [
 const nextConfig: NextConfig = {
   transpilePackages: ["@ths/backend"],
   images: {
+    formats: ["image/avif", "image/webp"],
     qualities: [75],
     remotePatterns: [
       {

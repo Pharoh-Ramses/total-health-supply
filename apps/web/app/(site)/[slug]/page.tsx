@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { JsonLdScript } from "@/components/json-ld";
 import { LegalPageContent } from "@/components/legal-page-content";
 import { SolutionPage } from "@/components/solutions/solution-page";
 import { getLegalPage } from "@/lib/content/get-legal-page";
@@ -9,7 +11,12 @@ import {
   isKnownPracticeSolutionSlug,
 } from "@/lib/content/get-practice-solution";
 import { defaultPracticeSolutionSlugs } from "@/lib/content/practice-solution-defaults";
-import { faqJsonLd, serializeJsonLd } from "@/lib/seo/json-ld";
+import {
+  breadcrumbJsonLd,
+  faqJsonLd,
+  jsonLdGraph,
+  webPageJsonLd,
+} from "@/lib/seo/json-ld";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 export const dynamic = "force-dynamic";
@@ -62,7 +69,37 @@ export default async function SlugRoute({ params }: PageProps) {
 
   const legalPage = await getLegalPage(slug);
   if (legalPage) {
-    return <LegalPageContent page={legalPage} />;
+    const legalPath = `/${legalPage.slug}`;
+    const description =
+      legalPage.seoDescription ??
+      `${legalPage.title} for Total Health Supply customers.`;
+
+    return (
+      <>
+        <JsonLdScript
+          data={jsonLdGraph([
+            webPageJsonLd({
+              name: legalPage.title,
+              description,
+              path: legalPath,
+            }),
+            breadcrumbJsonLd([
+              { name: "Home", path: "/" },
+              { name: legalPage.title, path: legalPath },
+            ]),
+          ])}
+        />
+        <div className="mx-auto w-full max-w-3xl px-6 pt-10">
+          <Breadcrumbs
+            items={[
+              { name: "Home", href: "/" },
+              { name: legalPage.title },
+            ]}
+          />
+        </div>
+        <LegalPageContent page={legalPage} />
+      </>
+    );
   }
 
   if (!defaultPracticeSolutionSlugs.includes(slug)) {
@@ -72,7 +109,6 @@ export default async function SlugRoute({ params }: PageProps) {
   const page = await getPracticeSolution(slug);
   if (!page) notFound();
 
-  // Shared filtered list for FAQ JSON-LD and UI (drop empty/whitespace-only rows).
   const faqs = page.faqs
     .map((faq) => ({
       ...faq,
@@ -81,20 +117,36 @@ export default async function SlugRoute({ params }: PageProps) {
     }))
     .filter((faq) => faq.question.length > 0 && faq.answer.length > 0);
 
+  const solutionPath = `/${page.slug}`;
+  const graphNodes = [
+    webPageJsonLd({
+      name: page.seoTitle ?? page.title,
+      description: page.seoDescription ?? page.description,
+      path: solutionPath,
+    }),
+    breadcrumbJsonLd([
+      { name: "Home", path: "/" },
+      { name: page.title, path: solutionPath },
+    ]),
+  ];
+
+  if (faqs.length > 0) {
+    graphNodes.push(
+      faqJsonLd(faqs.map(({ question, answer }) => ({ question, answer }))),
+    );
+  }
+
   return (
     <>
-      {faqs.length > 0 && (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: serializeJsonLd(
-              faqJsonLd(
-                faqs.map(({ question, answer }) => ({ question, answer })),
-              ),
-            ),
-          }}
+      <JsonLdScript data={jsonLdGraph(graphNodes)} />
+      <div className="mx-auto w-full max-w-7xl px-6 pt-8">
+        <Breadcrumbs
+          items={[
+            { name: "Home", href: "/" },
+            { name: page.title },
+          ]}
         />
-      )}
+      </div>
       <SolutionPage page={{ ...page, faqs }} />
     </>
   );

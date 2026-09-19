@@ -9,6 +9,7 @@ import { HeaderNav } from "@/components/header-nav";
 import { MobileNav } from "@/components/mobile-nav";
 import { ProductSearch } from "@/components/product-search";
 import { SiteLogo } from "@/components/site-logo";
+import { ThemeToggle } from "@/components/theme-toggle";
 import type { NavItem } from "@/lib/nav-config";
 import { primaryNav } from "@/lib/nav-config";
 import { cn } from "@/lib/utils";
@@ -47,6 +48,7 @@ export function SiteHeader({
             </div>
 
             <div className="ml-auto flex items-center gap-2 lg:ml-0">
+              <ThemeToggle />
               <CartStatusLink itemCount={cartItemCount} />
               <div className="hidden lg:block">
                 <UserButton />

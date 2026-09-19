@@ -10,6 +10,17 @@ export const SITE_DEFAULT_TITLE =
 export const SITE_DEFAULT_DESCRIPTION =
   "Search and order medical supplies for clinics and care facilities. Fast SKU lookup across 68,000+ products with clear pricing and stock status.";
 
+export const SITE_KEYWORDS = [
+  "medical supplies",
+  "clinic supplies",
+  "surgical supplies",
+  "medical wholesale",
+  "wound care supplies",
+  "PPE",
+  "laboratory supplies",
+  "urgent care supplies",
+];
+
 export type BuildPageMetadataInput = {
   title?: string;
   description?: string | null;
@@ -46,7 +57,6 @@ export function defaultTwitter(
 
 /**
  * Shared page metadata builder for route-level generateMetadata / exports.
- * Per-product rich fields are wired in a later PR; this covers title/description/OG basics.
  */
 function socialTitle(resolvedTitle: string): string {
   if (
@@ -86,7 +96,18 @@ export function buildPageMetadata({
       : noIndex
         ? {}
         : { url: getSiteUrl() }),
-    ...(ogImage ? { images: [{ url: ogImage }] } : {}),
+    ...(ogImage
+      ? {
+          images: [
+            {
+              url: ogImage,
+              width: 1200,
+              height: 630,
+              alt: resolvedSocialTitle,
+            },
+          ],
+        }
+      : {}),
   });
 
   // noIndex without path: do not advertise a page URL (avoids layout canonical
@@ -98,7 +119,9 @@ export function buildPageMetadata({
   return {
     title: resolvedTitle,
     description: resolvedDescription,
-    alternates: canonicalPath ? { canonical: canonicalPath } : undefined,
+    alternates: canonicalPath
+      ? { canonical: absoluteUrl(canonicalPath) }
+      : undefined,
     openGraph,
     twitter: defaultTwitter({
       title: resolvedSocialTitle,
@@ -106,7 +129,17 @@ export function buildPageMetadata({
       ...(ogImage ? { images: [ogImage] } : {}),
     }),
     robots: noIndex
-      ? { index: false, follow: false }
-      : { index: true, follow: true },
+      ? { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } }
+      : {
+          index: true,
+          follow: true,
+          googleBot: {
+            index: true,
+            follow: true,
+            "max-image-preview": "large",
+            "max-snippet": -1,
+            "max-video-preview": -1,
+          },
+        },
   };
 }

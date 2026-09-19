@@ -1,20 +1,19 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
 import { Bricolage_Grotesque, Literata } from "next/font/google";
 
+import { JsonLdScript } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { SkipToContent } from "@/components/skip-to-content";
 import { ThemeProvider } from "@/components/theme-provider";
 import { getCart, getCartItemCount } from "@/lib/cart/store";
 import { getPrimaryNav } from "@/lib/nav-data";
-import {
-  organizationJsonLd,
-  serializeJsonLd,
-} from "@/lib/seo/json-ld";
+import { organizationJsonLd } from "@/lib/seo/json-ld";
 import {
   SITE_DEFAULT_DESCRIPTION,
   SITE_DEFAULT_TITLE,
+  SITE_KEYWORDS,
   SITE_NAME,
   defaultOpenGraph,
   defaultTwitter,
@@ -35,6 +34,15 @@ const literata = Literata({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#142027" },
+  ],
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL(getSiteUrl()),
   title: {
@@ -42,6 +50,13 @@ export const metadata: Metadata = {
     template: `%s · ${SITE_NAME}`,
   },
   description: SITE_DEFAULT_DESCRIPTION,
+  applicationName: SITE_NAME,
+  authors: [{ name: SITE_NAME, url: getSiteUrl() }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  keywords: SITE_KEYWORDS,
+  category: "shopping",
+  referrer: "origin-when-cross-origin",
   openGraph: defaultOpenGraph(),
   twitter: defaultTwitter(),
   manifest: "/site.webmanifest",
@@ -52,6 +67,11 @@ export const metadata: Metadata = {
     ],
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
+  formatDetection: {
+    email: false,
+    address: false,
+    telephone: false,
+  },
 };
 
 export default async function SiteLayout({
@@ -61,7 +81,6 @@ export default async function SiteLayout({
 }>) {
   const [navItems, cart] = await Promise.all([getPrimaryNav(), getCart()]);
   const cartItemCount = getCartItemCount(cart);
-  const orgJsonLd = organizationJsonLd();
 
   return (
     <html
@@ -70,12 +89,7 @@ export default async function SiteLayout({
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col">
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: serializeJsonLd(orgJsonLd),
-          }}
-        />
+        <JsonLdScript data={organizationJsonLd()} />
         <ThemeProvider>
           <ClerkProvider>
             <SkipToContent />

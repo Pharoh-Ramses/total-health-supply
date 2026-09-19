@@ -35,10 +35,10 @@ export function ProductCommerceCard({
       : "Select options";
 
   return (
-    <article className="flex h-full flex-col rounded-lg border border-border bg-bg transition-[border-color,box-shadow] duration-[var(--duration-normal)] hover:border-border-strong hover:shadow-[var(--shadow-dropdown)]">
+    <article className="flex h-full flex-col rounded-xl border border-border bg-bg transition-[border-color,box-shadow,transform] duration-[var(--duration-normal)] hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--shadow-dropdown)] motion-reduce:transform-none">
       <Link
         href={`/products/${product.slug}`}
-        className="relative block aspect-square overflow-hidden rounded-t-lg bg-surface"
+        className="relative block aspect-square overflow-hidden rounded-t-xl bg-surface"
       >
         {product.imageUrl ? (
           <Image
@@ -63,12 +63,14 @@ export function ProductCommerceCard({
 
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div>
-          <Link
-            href={`/products/${product.slug}`}
-            className="line-clamp-2 font-display text-sm font-semibold leading-snug text-ink hover:text-primary"
-          >
-            {product.title}
-          </Link>
+          <h3>
+            <Link
+              href={`/products/${product.slug}`}
+              className="line-clamp-2 font-display text-sm font-semibold leading-snug text-ink hover:text-primary"
+            >
+              {product.title}
+            </Link>
+          </h3>
           {product.sku && !isVariable && (
             <p className="mt-1 font-display text-xs text-muted">
               SKU {product.sku}

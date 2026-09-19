@@ -3,22 +3,28 @@ import type { Metadata } from "next";
 import { AnnouncementBar } from "@/components/home/announcement-bar";
 import { BestSellersSection } from "@/components/home/best-sellers-section";
 import { HeroSection } from "@/components/home/hero-section";
+import { HomeFaqSection } from "@/components/home/home-faq-section";
+import { IndustryStrip } from "@/components/home/industry-strip";
 import { PartnersSection } from "@/components/home/partners-section";
 import { PracticeNavSection } from "@/components/home/practice-nav-section";
 import { PromotionsSection } from "@/components/home/promotions-section";
 import { TestimonialsSection } from "@/components/home/testimonials-section";
 import { TrustSection } from "@/components/home/trust-section";
+import { JsonLdScript } from "@/components/json-ld";
 import { getHomepageData } from "@/lib/content/get-homepage-data";
 import { getThsPromotions } from "@/lib/convex/promotions";
+import { HOME_FAQS } from "@/lib/seo/home-faqs";
 import {
+  faqJsonLd,
   itemListJsonLd,
-  serializeJsonLd,
+  jsonLdGraph,
   webPageJsonLd,
   websiteJsonLd,
 } from "@/lib/seo/json-ld";
 import {
   SITE_DEFAULT_DESCRIPTION,
   SITE_DEFAULT_TITLE,
+  SITE_NAME,
   buildPageMetadata,
 } from "@/lib/seo/metadata";
 
@@ -62,20 +68,21 @@ export default async function HomePage() {
   const pageDescription =
     content.seo.metaDescription?.trim() || SITE_DEFAULT_DESCRIPTION;
 
-  const structuredData = [
+  const graphNodes = [
     websiteJsonLd(),
     webPageJsonLd({
       name: pageTitle,
       description: pageDescription,
       path: "/",
     }),
+    faqJsonLd(HOME_FAQS),
   ];
 
   if (content.bestSellers.length > 0) {
-    structuredData.push(
+    graphNodes.push(
       itemListJsonLd({
         name: "Best sellers",
-        description: `Popular medical supplies from ${SITE_DEFAULT_TITLE}`,
+        description: `Popular medical supplies from ${SITE_NAME}`,
         items: content.bestSellers.map((product) => ({
           name: product.title,
           path: `/products/${product.slug}`,
@@ -87,13 +94,7 @@ export default async function HomePage() {
 
   return (
     <>
-      {structuredData.map((data, index) => (
-        <script
-          key={`home-jsonld-${index}`}
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: serializeJsonLd(data) }}
-        />
-      ))}
+      <JsonLdScript data={jsonLdGraph(graphNodes)} />
       <AnnouncementBar announcement={content.announcement} />
       <HeroSection
         content={{
@@ -102,6 +103,7 @@ export default async function HomePage() {
           heroPromo: content.heroPromo,
         }}
       />
+      <IndustryStrip segments={content.industrySegments} />
       <PracticeNavSection
         headline={content.practiceNavHeadline}
         links={content.practiceNavLinks}
@@ -126,6 +128,7 @@ export default async function HomePage() {
         headline={content.testimonialsHeadline}
         testimonials={content.testimonials}
       />
+      <HomeFaqSection />
       <PartnersSection
         headline={content.partnersHeadline}
         partners={content.partners}
