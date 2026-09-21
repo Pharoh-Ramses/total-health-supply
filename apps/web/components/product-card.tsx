@@ -14,14 +14,17 @@ type ProductCardProps = {
   product: ProductListItem;
   layout?: "grid" | "row";
   priority?: boolean;
+  titleAs?: "h2" | "h3" | "p";
 };
 
 export function ProductCard({
   product,
   layout = "grid",
   priority = false,
+  titleAs = "h3",
 }: ProductCardProps) {
   const href = `/products/${product.slug}`;
+  const TitleTag = titleAs;
 
   if (layout === "row") {
     return (
@@ -36,9 +39,9 @@ export function ProductCard({
           priority={priority}
         />
         <div className="min-w-0">
-          <h3 className="font-display text-sm font-semibold leading-snug text-ink group-hover:text-primary sm:text-base">
+          <TitleTag className="font-display text-sm font-semibold leading-snug text-ink group-hover:text-primary sm:text-base">
             {product.title}
-          </h3>
+          </TitleTag>
           {product.sku && !isVariableProduct(product) && (
             <p className="mt-0.5 font-display text-xs text-muted">
               SKU {product.sku}
@@ -57,7 +60,7 @@ export function ProductCard({
   return (
     <Link
       href={href}
-      className="group flex flex-col overflow-hidden rounded-lg border border-border bg-bg transition-[border-color,box-shadow] duration-[var(--duration-normal)] hover:border-border-strong hover:shadow-[var(--shadow-dropdown)]"
+      className="group flex flex-col overflow-hidden rounded-xl border border-border bg-bg transition-[border-color,box-shadow,transform] duration-[var(--duration-normal)] hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--shadow-dropdown)] motion-reduce:transform-none"
     >
       <div className="relative aspect-square bg-surface">
         <ProductImage
@@ -75,9 +78,9 @@ export function ProductCard({
         )}
       </div>
       <div className="flex flex-1 flex-col gap-2 p-4">
-        <h3 className="line-clamp-2 font-display text-sm font-semibold leading-snug text-ink group-hover:text-primary">
+        <TitleTag className="line-clamp-2 font-display text-sm font-semibold leading-snug text-ink group-hover:text-primary">
           {product.title}
-        </h3>
+        </TitleTag>
         {product.sku && !isVariableProduct(product) && (
           <p className="font-display text-xs text-muted">SKU {product.sku}</p>
         )}

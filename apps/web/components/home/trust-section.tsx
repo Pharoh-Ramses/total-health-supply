@@ -22,7 +22,7 @@ export function TrustSection({
     >
       <div className="grid gap-10 lg:grid-cols-2 lg:items-center lg:gap-16">
         {imageUrl && (
-          <div className="relative aspect-[4/3] overflow-hidden rounded-lg border border-border bg-surface">
+          <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-border bg-surface">
             <Image
               src={imageUrl}
               alt={imageAlt ?? "Total Health Supply operations"}
@@ -40,6 +40,10 @@ export function TrustSection({
           >
             {headline}
           </h2>
+          <p className="mt-4 max-w-xl text-pretty text-ink-secondary">
+            Account support, published pricing, and stock status so purchasing
+            teams can restock without chasing product codes.
+          </p>
           <dl className="mt-8 grid gap-6 sm:grid-cols-2">
             {stats.map((stat) => (
               <div key={stat.label} className="border-t border-border pt-4">

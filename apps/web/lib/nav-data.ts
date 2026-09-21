@@ -6,6 +6,7 @@ export async function getPrimaryNav(): Promise<NavItem[]> {
 
   return [
     { type: "link", label: "Shop", href: "/products" },
+    { type: "link", label: "Categories", href: "/categories" },
     {
       type: "dropdown",
       label: "Practices",

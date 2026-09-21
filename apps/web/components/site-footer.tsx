@@ -2,6 +2,11 @@ import Link from "next/link";
 
 import { SiteLogo } from "@/components/site-logo";
 import {
+  CONTACT_EMAIL,
+  CONTACT_PHONE,
+  CONTACT_PHONE_HREF,
+} from "@/lib/contact-config";
+import {
   FOOTER_ADDRESS,
   FOOTER_OFFICE_HOURS,
   FOOTER_TAGLINE,
@@ -77,8 +82,12 @@ export function SiteFooter() {
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
           <div className="sm:col-span-2 lg:col-span-1">
             <SiteLogo compact />
-            <p className="mt-4 max-w-xs text-pretty text-sm italic text-ink-secondary">
+            <p className="mt-4 max-w-xs text-pretty text-sm text-ink-secondary">
               {FOOTER_TAGLINE}
+            </p>
+            <p className="mt-4 max-w-xs text-pretty font-display text-xs leading-relaxed text-muted">
+              Catalog information is for purchasing and inventory. It is not
+              clinical or treatment advice.
             </p>
           </div>
 
@@ -106,6 +115,22 @@ export function SiteFooter() {
                 </p>
                 <p className="font-display text-sm text-ink-secondary">
                   {FOOTER_ADDRESS.cityStateZip}
+                </p>
+                <p className="mt-2">
+                  <a
+                    href={CONTACT_PHONE_HREF}
+                    className="font-display text-sm text-primary hover:underline"
+                  >
+                    {CONTACT_PHONE}
+                  </a>
+                </p>
+                <p>
+                  <a
+                    href={`mailto:${CONTACT_EMAIL}`}
+                    className="font-display text-sm text-primary hover:underline"
+                  >
+                    {CONTACT_EMAIL}
+                  </a>
                 </p>
               </address>
 
@@ -143,9 +168,14 @@ export function SiteFooter() {
       </div>
 
       <div className="border-t border-border px-6 py-4">
-        <p className="mx-auto max-w-7xl font-display text-xs text-muted">
-          © {new Date().getFullYear()} Total Health Supply. All rights reserved.
-        </p>
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="font-display text-xs text-muted">
+            © {new Date().getFullYear()} Total Health Supply. All rights reserved.
+          </p>
+          <p className="font-display text-xs text-muted">
+            Irvine, California · Medical &amp; surgical wholesale
+          </p>
+        </div>
       </div>
     </footer>
   );

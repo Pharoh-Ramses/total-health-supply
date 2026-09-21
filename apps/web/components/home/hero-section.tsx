@@ -70,7 +70,7 @@ export function HeroSection({ content }: HeroSectionProps) {
 
         {heroPromo.enabled && (
           <aside
-            className="relative min-h-[300px] overflow-hidden rounded-lg border border-border bg-ink text-bg animate-fade-up [animation-delay:120ms] lg:min-h-[380px]"
+            className="relative min-h-[300px] overflow-hidden rounded-xl border border-border bg-ink text-bg animate-fade-up [animation-delay:120ms] lg:min-h-[380px]"
             aria-label="Featured promotion"
           >
             {promoImage ? (

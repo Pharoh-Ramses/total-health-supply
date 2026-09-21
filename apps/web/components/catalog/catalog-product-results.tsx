@@ -20,6 +20,7 @@ export function CatalogProductResults({
               product={product}
               layout="grid"
               priority={index < 6}
+              titleAs="h2"
             />
           </li>
         ))}
@@ -35,6 +36,7 @@ export function CatalogProductResults({
           product={product}
           layout="row"
           priority={index < 6}
+          titleAs="h2"
         />
       ))}
     </div>

@@ -12,18 +12,30 @@ export function TestimonialsSection({
   if (testimonials.length === 0) return null;
 
   return (
-    <section className="mx-auto w-full max-w-7xl px-6 py-16">
-      <h2 className="font-display text-2xl font-semibold text-ink sm:text-3xl">
+    <section
+      className="mx-auto w-full max-w-7xl px-6 py-16"
+      aria-labelledby="testimonials-heading"
+    >
+      <h2
+        id="testimonials-heading"
+        className="font-display text-2xl font-semibold text-ink sm:text-3xl"
+      >
         {headline}
       </h2>
       <ul className="mt-10 grid gap-6 lg:grid-cols-3">
         {testimonials.map((item) => (
           <li
             key={`${item.author}-${item.quote.slice(0, 24)}`}
-            className="flex flex-col rounded-lg border border-border bg-bg p-6"
+            className="flex flex-col rounded-xl border border-border bg-bg p-6 shadow-[var(--shadow-dropdown)]/30"
           >
-            <blockquote className="flex-1 text-pretty text-ink-secondary">
-              &ldquo;{item.quote}&rdquo;
+            <span
+              aria-hidden
+              className="font-display text-4xl leading-none text-primary/40"
+            >
+              “
+            </span>
+            <blockquote className="mt-2 flex-1 text-pretty text-ink-secondary">
+              {item.quote}
             </blockquote>
             <footer className="mt-5 border-t border-border pt-4">
               <cite className="not-italic">

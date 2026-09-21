@@ -7,7 +7,7 @@ export type FooterLink = {
 export const FOOTER_TAGLINE =
   "Your trusted partner for comprehensive medical and surgical supplies.";
 
-export const FOOTER_OFFICE_HOURS = "Monday – Friday, 8:00am – 5:00pm";
+export const FOOTER_OFFICE_HOURS = "Monday – Friday, 8:30am – 5:30pm PT";
 
 const footerCity = "Irvine";
 const footerRegion = "CA";

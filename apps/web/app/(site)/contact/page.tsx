@@ -1,25 +1,45 @@
 import type { Metadata } from "next";
 
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { ContactDetails } from "@/components/contact/contact-details";
 import { ContactForm } from "@/components/contact/contact-form";
+import { JsonLdScript } from "@/components/json-ld";
 import { CONTACT_HEADLINE, CONTACT_INTRO } from "@/lib/contact-config";
 import { getContactForm } from "@/lib/content/get-contact-form";
+import { contactPageJsonLd } from "@/lib/seo/json-ld";
+import { buildPageMetadata } from "@/lib/seo/metadata";
 
-export const metadata: Metadata = {
-  title: "Contact Us",
-  description:
-    "Get in touch with Total Health Supply. Share feedback, ask questions, or reach our customer care team in Irvine, CA.",
-};
+const CONTACT_TITLE = "Contact our team";
+const CONTACT_DESCRIPTION =
+  "Reach Total Health Supply customer care in Irvine, CA. Ask about SKUs, standing orders, or account setup — we respond to every message.";
+
+export const metadata: Metadata = buildPageMetadata({
+  title: CONTACT_TITLE,
+  description: CONTACT_DESCRIPTION,
+  path: "/contact",
+});
 
 export default async function ContactPage() {
   const form = await getContactForm();
 
   return (
     <>
-      <section className="border-b border-border bg-surface/50">
+      <JsonLdScript
+        data={contactPageJsonLd({
+          name: CONTACT_TITLE,
+          description: CONTACT_DESCRIPTION,
+        })}
+      />
+      <section className="border-b border-border bg-[linear-gradient(180deg,var(--color-primary-subtle)_0%,var(--color-bg)_100%)]">
         <div className="mx-auto w-full max-w-7xl px-6 py-14 lg:py-20">
-          <p className="font-display text-sm font-medium text-primary">
-            Contact
+          <Breadcrumbs
+            items={[
+              { name: "Home", href: "/" },
+              { name: "Contact" },
+            ]}
+          />
+          <p className="font-display text-sm font-semibold tracking-tight text-primary">
+            Customer care
           </p>
           <h1 className="mt-3 max-w-2xl text-balance font-display text-[clamp(2rem,4vw+0.5rem,3rem)] font-semibold leading-tight tracking-[-0.03em] text-ink">
             {CONTACT_HEADLINE}

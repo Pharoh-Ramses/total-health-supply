@@ -58,12 +58,12 @@ export const defaultHomepageContent: HomepageDefaults = {
     { title: "Concierge", href: "/concierge-medical-solutions", iconKey: "home" },
   ],
   industrySegments: [
-    { title: "Ambulatory surgery centers", iconKey: "surgery" },
-    { title: "Home healthcare", iconKey: "home" },
-    { title: "Urgent care", iconKey: "urgent" },
-    { title: "Medical groups", iconKey: "medical-group" },
-    { title: "Nursing homes", iconKey: "nursing" },
-    { title: "Hospice", iconKey: "hospice" },
+    { title: "Ambulatory surgery centers", iconKey: "surgery", href: "/categories" },
+    { title: "Home healthcare", iconKey: "home", href: "/assisted-living-solutions" },
+    { title: "Urgent care", iconKey: "urgent", href: "/urgent-care-solutions" },
+    { title: "Medical groups", iconKey: "medical-group", href: "/direct-primary-care-solutions" },
+    { title: "Nursing homes", iconKey: "nursing", href: "/assisted-living-solutions" },
+    { title: "Hospice", iconKey: "hospice", href: "/categories" },
   ],
   promotionsHeadline: "Current promotions",
   promotions: [

@@ -62,7 +62,7 @@ export function PracticeNavSection({
               <li key={`${link.href}-${link.title}`}>
                 <Link
                   href={link.href}
-                  className="group flex items-center gap-4 rounded-md border border-border bg-bg px-4 py-4 transition-[border-color,background-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:border-border-strong hover:bg-surface-raised active:scale-[0.99] motion-reduce:transform-none"
+                  className="group flex items-center gap-4 rounded-xl border border-border bg-bg px-4 py-4 transition-[border-color,background-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:border-border-strong hover:bg-surface-raised active:scale-[0.99] motion-reduce:transform-none"
                 >
                   <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-primary-subtle text-primary transition-colors group-hover:bg-primary group-hover:text-bg">
                     <IndustryIcon iconKey={iconKey} />
