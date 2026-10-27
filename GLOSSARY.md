@@ -13,8 +13,8 @@ A SKU shown for sale on a storefront. A listed SKU is shown as in stock.
 _Avoid_: available, in stock
 
 **Actual on-hand**:
-The quantity QuickBooks has for a SKU.
-_Avoid_: listed quantity, warehouse count
+The quantity of a SKU the warehouse has on hand.
+_Avoid_: QuickBooks quantity, listed quantity, warehouse count
 
 **Fulfillment order**:
 The warehouse order an admin picks, ships, and buys for. Orders from the THS storefront are these.
