@@ -10,6 +10,7 @@ import { ShipmentTracking } from "../components/account/shipment-tracking";
 import { orderStatusVariant } from "../lib/commerce/format";
 import { mergeShipments } from "../lib/shipstation/apply-shipment";
 import { isSafeShipStationResourceUrl } from "../lib/shipstation/client";
+import { readTrackingRecords } from "../lib/shipstation/normalize";
 import { formatCarrierLabel, trackingUrlFor } from "../lib/shipstation/tracking";
 import {
   parseShipStationWebhookBody,
@@ -33,11 +34,12 @@ assert.equal(formatCarrierLabel("stamps_com"), "USPS");
 assert.equal(formatCarrierLabel("fedex"), "FedEx");
 
 const merged = mergeShipments([], {
-  shipmentId: 9,
+  shipstationShipmentId: "se-9",
   trackingNumber: "1Z999",
   carrierCode: "ups",
   serviceCode: "ups_ground",
   shipDate: "2026-08-16",
+  voided: false,
 });
 assert.equal(merged.length, 1);
 assert.equal(merged[0]?.trackingNumber, "1Z999");
@@ -45,14 +47,15 @@ assert.equal(merged[0]?.carrier, "ups");
 assert.match(merged[0]?.trackingUrl ?? "", /ups\.com/);
 
 const mergedAgain = mergeShipments(merged, {
-  shipmentId: 9,
+  shipstationShipmentId: "se-9",
   trackingNumber: "1Z999",
   carrierCode: "ups",
+  voided: false,
 });
 assert.equal(mergedAgain.length, 1);
 
 const ignoredVoid = mergeShipments(merged, {
-  shipmentId: 10,
+  shipstationShipmentId: "se-10",
   trackingNumber: "VOIDME",
   voided: true,
 });
@@ -60,13 +63,49 @@ assert.equal(ignoredVoid.length, 1);
 
 assert.deepEqual(
   parseShipStationWebhookBody({
-    resource_url: "https://ssapi.shipstation.com/shipments?batchId=1",
-    resource_type: "SHIP_NOTIFY",
+    resource_url: "https://api.shipstation.com/v2/labels?batch_id=se-1",
+    resource_type: "LABEL_CREATED_V2",
   }),
   {
-    resource_url: "https://ssapi.shipstation.com/shipments?batchId=1",
-    resource_type: "SHIP_NOTIFY",
+    resource_url: "https://api.shipstation.com/v2/labels?batch_id=se-1",
+    resource_type: "LABEL_CREATED_V2",
   },
+);
+assert.deepEqual(
+  readTrackingRecords({
+    labels: [
+      {
+        label_id: "se-9",
+        external_shipment_id: "NS-1001",
+        external_order_id: "NS-1001",
+        tracking_number: "1Z999",
+        carrier_code: "ups",
+        service_code: "ups_ground",
+        ship_date: "2026-08-16",
+        voided: false,
+        is_return_label: false,
+      },
+      {
+        label_id: "se-return",
+        external_shipment_id: "NS-1001",
+        is_return_label: true,
+        tracking_number: "RET",
+      },
+    ],
+  }),
+  [
+    {
+      shipstationShipmentId: "se-9",
+      orderKey: "NS-1001",
+      orderNumber: "NS-1001",
+      carrierCode: "ups",
+      serviceCode: "ups_ground",
+      trackingNumber: "1Z999",
+      shipDate: "2026-08-16",
+      createDate: undefined,
+      voided: false,
+    },
+  ],
 );
 assert.equal(parseShipStationWebhookBody({ resource_url: "x" }), null);
 assert.equal(webhookSecretMatches("hook-secret", "hook-secret"), true);
@@ -77,19 +116,19 @@ assert.equal(secretsMatch("abc", "abc"), true);
 assert.equal(secretsMatch("abc", "abd"), false);
 
 process.env.SHIPSTATION_API_KEY = "unit-key";
-process.env.SHIPSTATION_API_SECRET = "unit-secret";
+delete process.env.SHIPSTATION_API_URL;
 assert.equal(
   isSafeShipStationResourceUrl(
-    "https://ssapi.shipstation.com/shipments?batchId=1",
+    "https://api.shipstation.com/v2/labels?batch_id=se-1",
   ),
   true,
 );
 assert.equal(
-  isSafeShipStationResourceUrl("https://evil.example/shipments"),
+  isSafeShipStationResourceUrl("https://evil.example/v2/labels"),
   false,
 );
 assert.equal(
-  isSafeShipStationResourceUrl("http://ssapi.shipstation.com/shipments"),
+  isSafeShipStationResourceUrl("http://api.shipstation.com/v2/labels"),
   false,
 );
 

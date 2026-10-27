@@ -1,28 +1,20 @@
-const DEFAULT_API_BASE_URL = "https://ssapi.shipstation.com";
+const DEFAULT_API_BASE_URL = "https://api.shipstation.com";
 
 export type ShipStationConfig = {
   apiKey: string;
-  apiSecret: string;
   apiBaseUrl: string;
-  storeId: number | null;
+  storeId: string | null;
   webhookSecret: string | null;
-  syncSandbox: boolean;
 };
 
-function readInteger(value: string | undefined): number | null {
-  if (!value?.trim()) {
-    return null;
-  }
-
-  const parsed = Number.parseInt(value.trim(), 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+function readId(value: string | undefined): string | null {
+  const next = value?.trim();
+  return next ? next : null;
 }
 
 export function getShipStationConfig(): ShipStationConfig | null {
   const apiKey = process.env.SHIPSTATION_API_KEY?.trim();
-  const apiSecret = process.env.SHIPSTATION_API_SECRET?.trim();
-
-  if (!apiKey || !apiSecret) {
+  if (!apiKey) {
     return null;
   }
 
@@ -32,11 +24,9 @@ export function getShipStationConfig(): ShipStationConfig | null {
 
   return {
     apiKey,
-    apiSecret,
     apiBaseUrl,
-    storeId: readInteger(process.env.SHIPSTATION_STORE_ID),
+    storeId: readId(process.env.SHIPSTATION_STORE_ID),
     webhookSecret: process.env.SHIPSTATION_WEBHOOK_SECRET?.trim() || null,
-    syncSandbox: process.env.SHIPSTATION_SYNC_SANDBOX === "true",
   };
 }
 

@@ -14,12 +14,36 @@ import type {
   ProductDetail,
   ProductListItem,
   SearchResult,
+  StockStatus,
 } from "@/lib/catalog/types";
 import { getConvexHttpClient } from "@/lib/convex/client";
 import { getCategorySeoContent } from "@/lib/seo/category-content";
 
 function now() {
   return Date.now();
+}
+
+function emptyCatalogPage() {
+  return {
+    products: [] as ProductListItem[],
+    total: 0,
+    totalPages: 1,
+    continueCursor: null,
+    isDone: true,
+  };
+}
+
+/**
+ * THS sells every active listing. "instock" is that full active set, so the
+ * storefront must not ask Convex to drop rows whose warehouse available is 0.
+ * Out-of-stock and backorder match nothing: inactive listings are already
+ * hidden, and active ones are displayed as in stock.
+ */
+export function thsCatalogStockQuery(
+  stock: StockStatus | null,
+): "active" | "none" {
+  if (stock === "outofstock" || stock === "onbackorder") return "none";
+  return "active";
 }
 
 async function loadFacets() {
@@ -142,20 +166,17 @@ export async function searchProducts(
 }
 
 export async function getFeaturedProducts(limit = 8): Promise<ProductListItem[]> {
-  const client = getConvexHttpClient();
-  if (!client) return [];
-
-  try {
-    const rows = await client.query(api.storefronts.featured, {
-      storefrontSlug: THS_STOREFRONT_SLUG,
-      now: now(),
-      limit,
-    });
-    return rows.map(mapCatalogListItem);
-  } catch (error) {
-    console.warn("[catalog] featured products unavailable", error);
-    return [];
-  }
+  const page = await getFilteredCatalogPage(
+    {
+      categories: [],
+      brands: [],
+      stock: null,
+      sort: "title-asc",
+      page: 1,
+    },
+    limit,
+  );
+  return page.products;
 }
 
 export async function getCatalogStats(): Promise<{
@@ -196,16 +217,12 @@ export async function getFilteredCatalogPage(
   continueCursor: string | null;
   isDone: boolean;
 }> {
-  const client = getConvexHttpClient();
-  if (!client) {
-    return {
-      products: [],
-      total: 0,
-      totalPages: 1,
-      continueCursor: null,
-      isDone: true,
-    };
+  if (thsCatalogStockQuery(params.stock) === "none") {
+    return emptyCatalogPage();
   }
+
+  const client = getConvexHttpClient();
+  if (!client) return emptyCatalogPage();
 
   try {
     const result = await client.query(api.storefronts.catalogPage, {
@@ -216,7 +233,6 @@ export async function getFilteredCatalogPage(
       sort: params.sort,
       categorySlug: params.categories[0],
       brandSlug: params.brands[0],
-      stock: params.stock ?? undefined,
       cursor: params.cursor,
     });
     return {
@@ -228,13 +244,7 @@ export async function getFilteredCatalogPage(
     };
   } catch (error) {
     console.warn("[catalog] catalog page unavailable", error);
-    return {
-      products: [],
-      total: 0,
-      totalPages: 1,
-      continueCursor: null,
-      isDone: true,
-    };
+    return emptyCatalogPage();
   }
 }
 

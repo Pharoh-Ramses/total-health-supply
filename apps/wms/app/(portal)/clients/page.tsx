@@ -59,10 +59,10 @@ export default function ClientsPage() {
       </div>
 
       <form onSubmit={onClient} className="grid gap-3 rounded-lg border border-border bg-surface p-5 sm:grid-cols-2">
-        <input name="slug" required placeholder="slug" className="h-10 rounded-md border border-border bg-bg px-3 font-display text-sm" />
-        <input name="name" required placeholder="Name" className="h-10 rounded-md border border-border bg-bg px-3 font-display text-sm" />
-        <input name="packingSlipName" placeholder="Packing slip name" className="h-10 rounded-md border border-border bg-bg px-3 font-display text-sm" />
-        <input name="contactEmail" placeholder="Email" className="h-10 rounded-md border border-border bg-bg px-3 font-display text-sm" />
+        <Field name="slug" label="Slug" required />
+        <Field name="name" label="Name" required />
+        <Field name="packingSlipName" label="Packing slip name" />
+        <Field name="contactEmail" label="Email" type="email" />
         <label className="flex items-center gap-2 font-display text-sm">
           <input type="checkbox" name="listsOtc" defaultChecked /> OTC
         </label>
@@ -72,18 +72,30 @@ export default function ClientsPage() {
         <label className="flex items-center gap-2 font-display text-sm sm:col-span-2">
           <input type="checkbox" name="hideSupplierIdentity" /> White-label packing slip
         </label>
-        <button className="h-10 w-fit rounded-md bg-primary px-4 font-display text-sm font-medium text-bg">
+        <button className="h-10 w-fit rounded-md bg-primary px-4 font-display text-sm font-medium text-bg hover:bg-primary-hover">
           Save client
         </button>
       </form>
 
+      {clients === undefined ? (
+        <p className="font-display text-sm text-ink-secondary">Loading…</p>
+      ) : clients.length === 0 ? (
+        <p className="font-display text-sm text-ink-secondary">No wholesale clients yet.</p>
+      ) : (
       <ul className="grid gap-3 sm:grid-cols-2">
-        {(clients ?? []).map((client) => (
-          <li key={client._id} className="rounded-lg border border-border p-4">
+        {clients.map((client) => (
+          <li
+            key={client._id}
+            className={[
+              "rounded-lg border p-4",
+              client.slug === clientSlug ? "border-primary bg-primary-subtle" : "border-border",
+            ].join(" ")}
+          >
             <button
               type="button"
+              aria-pressed={client.slug === clientSlug}
               onClick={() => setClientSlug(client.slug)}
-              className="text-left"
+              className="w-full text-left"
             >
               <p className="font-display font-semibold">{client.name}</p>
               <p className="mt-1 font-display text-sm text-muted">{client.slug}</p>
@@ -95,20 +107,28 @@ export default function ClientsPage() {
           </li>
         ))}
       </ul>
+      )}
 
       <section>
         <h2 className="font-display text-xl font-semibold">
           Wholesale list · {clientSlug}
         </h2>
-        <form onSubmit={onPrice} className="mt-4 flex flex-wrap gap-3">
-          <input name="sku" required placeholder="SKU" className="h-10 rounded-md border border-border bg-bg px-3 font-display text-sm" />
-          <input name="unitPrice" type="number" min={0} step="0.01" required placeholder="Wholesale $" className="h-10 rounded-md border border-border bg-bg px-3 font-display text-sm" />
-          <button className="h-10 rounded-md bg-primary px-4 font-display text-sm font-medium text-bg">
+        <form onSubmit={onPrice} className="mt-4 flex flex-wrap items-end gap-3">
+          <Field name="sku" label="SKU" required />
+          <Field name="unitPrice" label="Wholesale price" type="number" min={0} step="0.01" required />
+          <button className="h-10 rounded-md bg-primary px-4 font-display text-sm font-medium text-bg hover:bg-primary-hover">
             Set price
           </button>
         </form>
         {status ? <p className="mt-3 font-display text-sm text-ink-secondary">{status}</p> : null}
-        <table className="mt-4 w-full text-left font-display text-sm">
+        {prices === undefined ? (
+          <p className="mt-4 font-display text-sm text-ink-secondary">Loading prices…</p>
+        ) : prices.length === 0 ? (
+          <p className="mt-4 font-display text-sm text-ink-secondary">
+            No wholesale prices for {clientSlug} yet.
+          </p>
+        ) : (
+        <table className="mt-4 w-full text-left font-display text-sm tabular-nums">
           <thead className="border-b border-border text-muted">
             <tr>
               <th className="py-2 pr-4 font-medium">SKU</th>
@@ -126,7 +146,38 @@ export default function ClientsPage() {
             ))}
           </tbody>
         </table>
+        )}
       </section>
     </div>
+  );
+}
+
+function Field({
+  name,
+  label,
+  required,
+  type,
+  min,
+  step,
+}: {
+  name: string;
+  label: string;
+  required?: boolean;
+  type?: string;
+  min?: number;
+  step?: string;
+}) {
+  return (
+    <label className="block font-display text-sm">
+      <span className="mb-1 block text-ink-secondary">{label}</span>
+      <input
+        name={name}
+        required={required}
+        type={type}
+        min={min}
+        step={step}
+        className="h-10 w-full rounded-md border border-border bg-bg px-3 font-display text-sm"
+      />
+    </label>
   );
 }

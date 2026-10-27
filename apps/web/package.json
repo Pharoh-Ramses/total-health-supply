@@ -9,7 +9,7 @@
     "start": "next start --port 3000",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx scripts/verify-order-note-unit.ts && tsx scripts/verify-order-source-mapping-unit.ts && tsx scripts/verify-shipstation-unit.ts && tsx scripts/verify-purchase-patterns.ts && tsx scripts/verify-seo-unit.ts"
+    "test": "tsx scripts/verify-order-note-unit.ts && tsx scripts/verify-order-source-mapping-unit.ts && tsx scripts/verify-shipstation-unit.ts && tsx scripts/verify-purchase-patterns.ts && tsx scripts/verify-seo-unit.ts && tsx scripts/verify-catalog-stock-unit.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.5.3",

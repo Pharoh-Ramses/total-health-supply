@@ -1,5 +1,5 @@
 /**
- * Subscribe this site to ShipStation SHIP_NOTIFY webhooks.
+ * Subscribe this site to ShipStation v2 label and fulfillment webhooks.
  * Run: npx tsx scripts/subscribe-shipstation-webhook.ts
  */
 import { config as loadEnv } from "dotenv";
@@ -10,10 +10,21 @@ import { subscribeShipStationWebhook } from "../lib/shipstation/client";
 loadEnv({ path: ".env.local", quiet: true });
 loadEnv({ path: ".env", quiet: true });
 
+const EVENTS = [
+  {
+    event: "label_created_v2",
+    name: "Total Health Supply labels",
+  },
+  {
+    event: "fulfillment_shipped_v2",
+    name: "Total Health Supply fulfillments",
+  },
+] as const;
+
 async function main(): Promise<void> {
   const config = getShipStationConfig();
   if (!config) {
-    throw new Error("Set SHIPSTATION_API_KEY and SHIPSTATION_API_SECRET.");
+    throw new Error("Set SHIPSTATION_API_KEY.");
   }
 
   if (!config.webhookSecret) {
@@ -36,16 +47,19 @@ async function main(): Promise<void> {
     );
   }
 
-  const result = await subscribeShipStationWebhook({
-    targetUrl,
-    event: "SHIP_NOTIFY",
-    storeId: config.storeId,
-  });
-
-  console.log("[shipstation] Subscribed SHIP_NOTIFY webhook", {
-    targetUrl: `${site}/api/shipstation/webhook?secret=***`,
-    webHookId: result.WebHookID ?? null,
-  });
+  for (const subscription of EVENTS) {
+    const result = await subscribeShipStationWebhook({
+      targetUrl,
+      event: subscription.event,
+      name: subscription.name,
+      storeId: config.storeId,
+    });
+    console.log("[shipstation] Subscribed webhook", {
+      event: subscription.event,
+      targetUrl: `${site}/api/shipstation/webhook?secret=***`,
+      webhookId: result.webhook_id ?? null,
+    });
+  }
 }
 
 main().catch((error) => {

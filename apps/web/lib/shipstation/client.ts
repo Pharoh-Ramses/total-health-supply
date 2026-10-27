@@ -1,6 +1,5 @@
 import type { ShipStationConfig } from "./config";
 import { getShipStationConfig } from "./config";
-import type { ShipStationCreateOrderResponse } from "./types";
 
 export class ShipStationApiError extends Error {
   readonly status: number;
@@ -12,13 +11,6 @@ export class ShipStationApiError extends Error {
     this.status = status;
     this.body = body;
   }
-}
-
-function authorizationHeader(config: ShipStationConfig): string {
-  const token = Buffer.from(`${config.apiKey}:${config.apiSecret}`).toString(
-    "base64",
-  );
-  return `Basic ${token}`;
 }
 
 function isAllowedResourceUrl(url: URL, config: ShipStationConfig): boolean {
@@ -37,14 +29,18 @@ async function parseErrorMessage(response: Response): Promise<string> {
   try {
     const json = JSON.parse(raw) as {
       message?: unknown;
-      Message?: unknown;
-      ExceptionMessage?: unknown;
+      errors?: Array<{ message?: unknown }>;
     };
-    const message =
-      (typeof json.ExceptionMessage === "string" && json.ExceptionMessage) ||
-      (typeof json.Message === "string" && json.Message) ||
-      (typeof json.message === "string" && json.message);
-    return message || raw || response.statusText;
+    const nested = json.errors?.find(
+      (error) => typeof error.message === "string" && error.message,
+    );
+    if (nested && typeof nested.message === "string") {
+      return nested.message;
+    }
+    if (typeof json.message === "string" && json.message) {
+      return json.message;
+    }
+    return raw || response.statusText;
   } catch {
     return raw || response.statusText;
   }
@@ -71,7 +67,7 @@ async function shipStationFetch(
   }
 
   const headers = new Headers(init.headers);
-  headers.set("Authorization", authorizationHeader(config));
+  headers.set("API-Key", config.apiKey);
   headers.set("Accept", "application/json");
   if (init.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
@@ -99,37 +95,36 @@ async function shipStationFetch(
   return response;
 }
 
-export async function createOrUpdateShipStationOrder(
-  body: unknown,
-): Promise<ShipStationCreateOrderResponse> {
-  const response = await shipStationFetch("/orders/createorder", {
-    method: "POST",
-    body: JSON.stringify(body),
-  });
-  return (await response.json()) as ShipStationCreateOrderResponse;
-}
-
 export async function getShipStationJson<T>(resourceUrl: string): Promise<T> {
   const response = await shipStationFetch(resourceUrl, { method: "GET" });
   return (await response.json()) as T;
 }
 
+function webhookStoreId(storeId: string | null | undefined): number | undefined {
+  if (!storeId || !/^\d+$/.test(storeId)) {
+    return undefined;
+  }
+  const parsed = Number.parseInt(storeId, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
 export async function subscribeShipStationWebhook(input: {
   targetUrl: string;
-  event?: "SHIP_NOTIFY" | "ITEM_SHIP_NOTIFY";
-  storeId?: number | null;
-}): Promise<{ WebHookID?: number }> {
-  const config = getShipStationConfig();
-  const response = await shipStationFetch("/webhooks/subscribe", {
+  event: "label_created_v2" | "fulfillment_shipped_v2";
+  name: string;
+  storeId?: string | null;
+}): Promise<{ webhook_id?: string | number }> {
+  const storeId = webhookStoreId(input.storeId);
+  const response = await shipStationFetch("/v2/environment/webhooks", {
     method: "POST",
     body: JSON.stringify({
-      target_url: input.targetUrl,
-      event: input.event ?? "SHIP_NOTIFY",
-      store_id: input.storeId ?? config?.storeId ?? null,
-      friendly_name: "Total Health Supply",
+      name: input.name,
+      event: input.event,
+      url: input.targetUrl,
+      ...(storeId !== undefined ? { store_id: storeId } : {}),
     }),
   });
-  return (await response.json()) as { WebHookID?: number };
+  return (await response.json()) as { webhook_id?: string | number };
 }
 
 export function isSafeShipStationResourceUrl(

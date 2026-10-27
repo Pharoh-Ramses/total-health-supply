@@ -26,7 +26,7 @@ npm run dev
 - Merchandising: http://localhost:3000/manage
 - WMS: http://localhost:3001
 
-Load the demo warehouse from either `/manage` or the WMS overview.
+Load the demo warehouse from `/manage`. The WMS at port 3001 is the warehouse portal.
 
 Vercel: set the project Root Directory to `apps/web` for the storefront. The WMS is a second Next app (`apps/wms`) and should be a separate project when it is deployed.
 

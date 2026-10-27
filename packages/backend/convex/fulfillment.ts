@@ -1,9 +1,15 @@
 import { v } from "convex/values";
 
-import { mutation, query } from "./_generated/server";
-import { applyMovement, availableQuantity, packingSlipName } from "./lib/domain";
-import { syncListingsForSku } from "./lib/listings";
+import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { mutation, query } from "./_generated/server";
+import { applyMovement, packingSlipName } from "./lib/domain";
+import { syncListingsForSku } from "./lib/listings";
+import { orderChannel, paymentStatus } from "./schema";
+
+function roundCents(amount: number): number {
+  return Math.round(amount * 100) / 100;
+}
 
 export const list = query({
   args: {},
@@ -16,12 +22,28 @@ export const list = query({
           .query("fulfillmentLines")
           .withIndex("by_order", (q) => q.eq("orderId", order._id))
           .collect();
+        const detailed = await Promise.all(
+          lines.map(async (line) => {
+            const sku = await ctx.db.get(line.skuId);
+            return {
+              ...line,
+              sku: sku?.sku ?? "unknown",
+              title: sku?.title ?? "Unknown SKU",
+            };
+          }),
+        );
+        const procurementTasks = await ctx.db
+          .query("procurementTasks")
+          .withIndex("by_order", (q) => q.eq("orderId", order._id))
+          .collect();
         return {
           ...order,
           storefrontSlug: storefront?.slug ?? "unknown",
           storefrontName: storefront?.name ?? "Unknown storefront",
           lineCount: lines.length,
           unitCount: lines.reduce((sum, line) => sum + line.quantity, 0),
+          lines: detailed,
+          procurementTasks,
         };
       }),
     );
@@ -49,7 +71,11 @@ export const get = query({
         };
       }),
     );
-    return { ...order, storefront, lines: detailed };
+    const procurementTasks = await ctx.db
+      .query("procurementTasks")
+      .withIndex("by_order", (q) => q.eq("orderId", order._id))
+      .collect();
+    return { ...order, storefront, lines: detailed, procurementTasks };
   },
 });
 
@@ -64,10 +90,13 @@ export const submit = mutation({
     shipToState: v.string(),
     shipToPostcode: v.string(),
     shipToCountry: v.optional(v.string()),
+    channel: v.optional(orderChannel),
+    paymentStatus: v.optional(paymentStatus),
     items: v.array(
       v.object({
         sku: v.string(),
         quantity: v.number(),
+        sellUnitPrice: v.optional(v.number()),
       }),
     ),
   },
@@ -105,6 +134,7 @@ export const submit = mutation({
       .unique();
     if (!location) throw new Error("MAIN warehouse location is missing.");
 
+    const qbRemaining = new Map<Id<"skus">, number>();
     const resolved = [];
     for (const item of args.items) {
       if (item.quantity <= 0) {
@@ -136,18 +166,21 @@ export const submit = mutation({
         throw new Error(`No wholesale price for ${sku.sku}.`);
       }
 
-      const level = await ctx.db
-        .query("inventoryLevels")
-        .withIndex("by_sku_location", (q) =>
-          q.eq("skuId", sku._id).eq("locationId", location._id),
-        )
-        .unique();
-      const current = level ?? { onHand: 0, reserved: 0 };
-      if (availableQuantity(current) < item.quantity) {
-        throw new Error(`Insufficient stock for ${sku.sku}.`);
-      }
+      const seen = qbRemaining.get(sku._id);
+      const qbAvailable = Math.max(0, seen ?? sku.qbOnHand ?? 0);
+      const shipQty = Math.min(qbAvailable, item.quantity);
+      const procureQty = item.quantity - shipQty;
+      qbRemaining.set(sku._id, qbAvailable - shipQty);
 
-      resolved.push({ sku, listing, wholesale, level, quantity: item.quantity });
+      resolved.push({
+        sku,
+        quantity: item.quantity,
+        wholesaleUnitPrice: wholesale.unitPrice,
+        sellUnitPrice: item.sellUnitPrice ?? wholesale.unitPrice,
+        qbOnHandAtOrder: qbAvailable,
+        shipQty,
+        procureQty,
+      });
     }
 
     const slip = packingSlipName({
@@ -157,14 +190,19 @@ export const submit = mutation({
     });
 
     const wholesaleTotal = resolved.reduce(
-      (sum, row) => sum + row.wholesale.unitPrice * row.quantity,
+      (sum, row) => sum + row.wholesaleUnitPrice * row.quantity,
       0,
     );
+    const sellTotal = resolved.reduce(
+      (sum, row) => sum + row.sellUnitPrice * row.quantity,
+      0,
+    );
+    const anyShip = resolved.some((row) => row.shipQty > 0);
 
     const orderId = await ctx.db.insert("fulfillmentOrders", {
       storefrontId: storefront._id,
       externalOrderId: args.externalOrderId.trim(),
-      status: "reserved",
+      status: anyShip ? "reserved" : "received",
       shipToName: args.shipToName.trim(),
       shipToAddress1: args.shipToAddress1.trim(),
       shipToAddress2: args.shipToAddress2,
@@ -172,44 +210,98 @@ export const submit = mutation({
       shipToState: args.shipToState.trim(),
       shipToPostcode: args.shipToPostcode.trim(),
       shipToCountry: args.shipToCountry?.trim() || "US",
-      wholesaleTotal: Math.round(wholesaleTotal * 100) / 100,
+      wholesaleTotal: roundCents(wholesaleTotal),
+      sellTotal: roundCents(sellTotal),
+      channel: args.channel ?? "manual",
+      paymentStatus: args.paymentStatus ?? "unpaid",
       packingSlipName: slip.soldBy,
     });
 
+    const touched = new Set<Id<"skus">>();
     for (const row of resolved) {
-      const current = row.level ?? { onHand: 0, reserved: 0 };
-      const next = applyMovement(current, "reserve", row.quantity);
-      if (next.error) throw new Error(next.error);
+      if (row.shipQty > 0) {
+        const level = await ctx.db
+          .query("inventoryLevels")
+          .withIndex("by_sku_location", (q) =>
+            q.eq("skuId", row.sku._id).eq("locationId", location._id),
+          )
+          .unique();
+        const current = level ?? { onHand: 0, reserved: 0 };
+        const next = applyMovement(current, "reserve", row.shipQty);
+        if (next.error) throw new Error(next.error);
 
-      if (row.level) {
-        await ctx.db.patch(row.level._id, next.level);
-      } else {
-        await ctx.db.insert("inventoryLevels", {
+        if (level) {
+          await ctx.db.patch(level._id, next.level);
+        } else {
+          await ctx.db.insert("inventoryLevels", {
+            skuId: row.sku._id,
+            locationId: location._id,
+            ...next.level,
+          });
+        }
+
+        await ctx.db.insert("inventoryMovements", {
           skuId: row.sku._id,
           locationId: location._id,
-          ...next.level,
+          type: "reserve",
+          quantity: row.shipQty,
+          fulfillmentOrderId: orderId,
         });
+        touched.add(row.sku._id);
       }
 
-      await ctx.db.insert("inventoryMovements", {
-        skuId: row.sku._id,
-        locationId: location._id,
-        type: "reserve",
-        quantity: row.quantity,
-        fulfillmentOrderId: orderId,
-      });
-
-      await ctx.db.insert("fulfillmentLines", {
+      const lineId = await ctx.db.insert("fulfillmentLines", {
         orderId,
         skuId: row.sku._id,
         quantity: row.quantity,
-        wholesaleUnitPrice: row.wholesale.unitPrice,
+        wholesaleUnitPrice: row.wholesaleUnitPrice,
+        qbOnHandAtOrder: row.qbOnHandAtOrder,
+        shipQty: row.shipQty,
+        procureQty: row.procureQty,
+        sellUnitPrice: row.sellUnitPrice,
       });
+
+      if (row.procureQty > 0) {
+        await ctx.db.insert("procurementTasks", {
+          orderId,
+          lineId,
+          skuId: row.sku._id,
+          quantity: row.procureQty,
+          status: "open",
+        });
+      }
     }
 
-    const touched = new Set(resolved.map((row) => row.sku._id));
+    for (const [skuId, remaining] of qbRemaining) {
+      const shipQty = resolved
+        .filter((row) => row.sku._id === skuId)
+        .reduce((sum, row) => sum + row.shipQty, 0);
+      if (shipQty > 0) {
+        await ctx.db.patch(skuId, { qbOnHand: remaining });
+        touched.add(skuId);
+      }
+    }
+
     for (const skuId of touched) {
       await syncListingsForSku(ctx, skuId);
+    }
+
+    const externalOrderId = args.externalOrderId.trim();
+    await ctx.db.patch(orderId, {
+      shipstationSync: "pending",
+      shipstationOrderKey: externalOrderId,
+    });
+    // convex-test fires runAfter(0) on a 1ms timer that writes after the next
+    // test replaces the in-memory database. Set SHIPSTATION_TEST_SCHEDULE=1 to
+    // exercise the schedule under fake timers.
+    const convexTestRuntime = (
+      globalThis as { Convex?: { transactionManager?: unknown } }
+    ).Convex?.transactionManager;
+    if (
+      convexTestRuntime == null ||
+      process.env.SHIPSTATION_TEST_SCHEDULE === "1"
+    ) {
+      await ctx.scheduler.runAfter(0, internal.shipstationSync.push, { orderId });
     }
 
     return orderId;
@@ -239,6 +331,8 @@ export const ship = mutation({
 
     const touched = new Set<Id<"skus">>();
     for (const line of lines) {
+      if (line.shipQty !== undefined && line.shipQty <= 0) continue;
+      const quantity = line.shipQty ?? line.quantity;
       const level = await ctx.db
         .query("inventoryLevels")
         .withIndex("by_sku_location", (q) =>
@@ -246,14 +340,14 @@ export const ship = mutation({
         )
         .unique();
       if (!level) throw new Error("Missing inventory level for a shipped line.");
-      const next = applyMovement(level, "ship", line.quantity);
+      const next = applyMovement(level, "ship", quantity);
       if (next.error) throw new Error(next.error);
       await ctx.db.patch(level._id, next.level);
       await ctx.db.insert("inventoryMovements", {
         skuId: line.skuId,
         locationId: location._id,
         type: "ship",
-        quantity: line.quantity,
+        quantity,
         fulfillmentOrderId: order._id,
       });
       touched.add(line.skuId);
@@ -290,24 +384,47 @@ export const cancel = mutation({
 
     const touched = new Set<Id<"skus">>();
     for (const line of lines) {
-      const level = await ctx.db
-        .query("inventoryLevels")
-        .withIndex("by_sku_location", (q) =>
-          q.eq("skuId", line.skuId).eq("locationId", location._id),
-        )
-        .unique();
-      if (!level) continue;
-      const next = applyMovement(level, "release", line.quantity);
-      if (next.error) throw new Error(next.error);
-      await ctx.db.patch(level._id, next.level);
-      await ctx.db.insert("inventoryMovements", {
-        skuId: line.skuId,
-        locationId: location._id,
-        type: "release",
-        quantity: line.quantity,
-        fulfillmentOrderId: order._id,
-      });
-      touched.add(line.skuId);
+      const releaseQty = line.shipQty === undefined ? line.quantity : line.shipQty;
+      if (releaseQty > 0) {
+        const level = await ctx.db
+          .query("inventoryLevels")
+          .withIndex("by_sku_location", (q) =>
+            q.eq("skuId", line.skuId).eq("locationId", location._id),
+          )
+          .unique();
+        if (level) {
+          const next = applyMovement(level, "release", releaseQty);
+          if (next.error) throw new Error(next.error);
+          await ctx.db.patch(level._id, next.level);
+          await ctx.db.insert("inventoryMovements", {
+            skuId: line.skuId,
+            locationId: location._id,
+            type: "release",
+            quantity: releaseQty,
+            fulfillmentOrderId: order._id,
+          });
+          touched.add(line.skuId);
+        }
+      }
+
+      if (line.shipQty !== undefined && line.shipQty > 0) {
+        const sku = await ctx.db.get(line.skuId);
+        if (!sku) throw new Error("SKU missing while restoring QuickBooks quantity.");
+        await ctx.db.patch(sku._id, {
+          qbOnHand: (sku.qbOnHand ?? 0) + line.shipQty,
+        });
+        touched.add(sku._id);
+      }
+    }
+
+    const tasks = await ctx.db
+      .query("procurementTasks")
+      .withIndex("by_order", (q) => q.eq("orderId", order._id))
+      .collect();
+    for (const task of tasks) {
+      if (task.status === "open") {
+        await ctx.db.patch(task._id, { status: "cancelled" });
+      }
     }
 
     for (const skuId of touched) {

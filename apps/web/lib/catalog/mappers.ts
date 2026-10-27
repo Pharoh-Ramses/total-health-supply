@@ -30,8 +30,14 @@ export function slugifyFacet(value: string): string {
     .slice(0, 80);
 }
 
+/**
+ * THS display rule: every active catalog row is in stock and purchasable.
+ * Warehouse and QuickBooks quantities stay on inventory levels. Inactive
+ * listings never reach this mapper.
+ */
 export function stockStatusFromAvailability(available: number): StockStatus {
-  return available > 0 ? "instock" : "outofstock";
+  void available;
+  return "instock";
 }
 
 function escapeHtml(value: string): string {
