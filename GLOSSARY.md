@@ -16,6 +16,10 @@ _Avoid_: available, in stock
 The quantity of a SKU the warehouse has on hand.
 _Avoid_: QuickBooks quantity, listed quantity, warehouse count
 
+**Receipt**:
+Incoming quantities recorded against actual on-hand.
+_Avoid_: purchase order
+
 **Fulfillment order**:
 The warehouse order an admin picks, ships, and buys for. Orders from the THS storefront are these.
 _Avoid_: storefront order, web order
@@ -30,4 +34,4 @@ _Avoid_: purchase order
 
 **Purchase order**:
 A document an admin generates for the unmet lines of one fulfillment order. It does not receive stock.
-_Avoid_: procurement task, receipt
+_Avoid_: procurement task
