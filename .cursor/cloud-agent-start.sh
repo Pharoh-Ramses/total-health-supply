@@ -46,7 +46,7 @@ ensure_session() {
 }
 
 ensure_session convex "${ROOT}/packages/backend" \
-  "bunx convex dev 2>&1 | tee /tmp/convex-dev.log" \
+  "env -u CONVEX_DEPLOYMENT -u CONVEX_DEPLOY_KEY CONVEX_AGENT_MODE=anonymous bunx convex dev 2>&1 | tee /tmp/convex-dev.log" \
   "http://127.0.0.1:3210/version"
 
 wait_http "http://127.0.0.1:3210/version" "convex"
