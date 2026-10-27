@@ -43,6 +43,30 @@ export const fulfillmentStatus = v.union(
   v.literal("cancelled"),
 );
 
+export const orderChannel = v.union(
+  v.literal("ths"),
+  v.literal("manual"),
+  v.literal("amazon"),
+  v.literal("walmart"),
+);
+
+export const paymentStatus = v.union(v.literal("unpaid"), v.literal("paid"));
+
+export const shipstationSyncStatus = v.union(
+  v.literal("pending"),
+  v.literal("synced"),
+  v.literal("failed"),
+);
+
+export const procurementStatus = v.union(
+  v.literal("open"),
+  v.literal("ordered"),
+  v.literal("received"),
+  v.literal("cancelled"),
+);
+
+export const invoiceStatus = v.union(v.literal("draft"), v.literal("issued"));
+
 export const channelKind = v.union(
   v.literal("owned_storefront"),
   v.literal("client_storefront"),
@@ -99,6 +123,8 @@ export default defineSchema({
     brand: v.optional(v.string()),
     distributionClass: distributionClass,
     status: skuStatus,
+    /** QuickBooks available quantity for this SKU. The order fork reads this until a live QBO lookup exists. */
+    qbOnHand: v.optional(v.number()),
     qboItemId: v.optional(v.string()),
     weightOz: v.optional(v.number()),
     imageUrl: v.optional(v.string()),
@@ -283,17 +309,87 @@ export default defineSchema({
     shipToCountry: v.string(),
     wholesaleTotal: v.number(),
     packingSlipName: v.optional(v.string()),
+    channel: v.optional(orderChannel),
+    paymentStatus: v.optional(paymentStatus),
+    sellTotal: v.optional(v.number()),
+    /** ShipStation API v2 shipment id (`se-…`). */
+    shipstationOrderId: v.optional(v.string()),
+    shipstationOrderKey: v.optional(v.string()),
+    shipstationSync: v.optional(shipstationSyncStatus),
   })
     .index("by_storefront", ["storefrontId"])
     .index("by_storefront_external", ["storefrontId", "externalOrderId"])
-    .index("by_status", ["status"]),
+    .index("by_status", ["status"])
+    .index("by_shipstation_order_key", ["shipstationOrderKey"]),
 
   fulfillmentLines: defineTable({
     orderId: v.id("fulfillmentOrders"),
     skuId: v.id("skus"),
     quantity: v.number(),
     wholesaleUnitPrice: v.number(),
+    /** QuickBooks available quantity observed before this line reserved any of it. */
+    qbOnHandAtOrder: v.optional(v.number()),
+    shipQty: v.optional(v.number()),
+    procureQty: v.optional(v.number()),
+    sellUnitPrice: v.optional(v.number()),
   }).index("by_order", ["orderId"]),
+
+  procurementTasks: defineTable({
+    orderId: v.id("fulfillmentOrders"),
+    lineId: v.id("fulfillmentLines"),
+    skuId: v.id("skus"),
+    quantity: v.number(),
+    status: procurementStatus,
+    note: v.optional(v.string()),
+  })
+    .index("by_order", ["orderId"])
+    .index("by_line", ["lineId"])
+    .index("by_status", ["status"]),
+
+  customerInvoices: defineTable({
+    orderId: v.id("fulfillmentOrders"),
+    invoiceNumber: v.optional(v.string()),
+    status: invoiceStatus,
+    billToName: v.string(),
+    billToAddress1: v.optional(v.string()),
+    billToAddress2: v.optional(v.string()),
+    billToCity: v.optional(v.string()),
+    billToState: v.optional(v.string()),
+    billToPostcode: v.optional(v.string()),
+    billToCountry: v.optional(v.string()),
+    shipToName: v.string(),
+    shipToAddress1: v.string(),
+    shipToAddress2: v.optional(v.string()),
+    shipToCity: v.string(),
+    shipToState: v.string(),
+    shipToPostcode: v.string(),
+    shipToCountry: v.string(),
+    lines: v.array(
+      v.object({
+        sku: v.string(),
+        title: v.string(),
+        quantity: v.number(),
+        unitPrice: v.number(),
+        lineTotal: v.number(),
+      }),
+    ),
+    total: v.number(),
+    issuedAt: v.optional(v.number()),
+  })
+    .index("by_order", ["orderId"])
+    .index("by_invoice_number", ["invoiceNumber"]),
+
+  shipments: defineTable({
+    orderId: v.id("fulfillmentOrders"),
+    /** ShipStation API v2 label id or fulfillment id (`se-…`). */
+    shipstationShipmentId: v.optional(v.string()),
+    carrierCode: v.optional(v.string()),
+    trackingNumber: v.optional(v.string()),
+    shipDate: v.optional(v.string()),
+    voided: v.optional(v.boolean()),
+  })
+    .index("by_order", ["orderId"])
+    .index("by_shipstation_shipment", ["shipstationShipmentId"]),
 
   channelPolicies: defineTable({
     slug: v.string(),
@@ -307,7 +403,8 @@ export default defineSchema({
 
   storefrontCustomers: defineTable({
     storefrontId: v.id("storefronts"),
-    clerkUserId: v.string(),
+    /** Set when the customer signs in with Clerk. WooCommerce imports have none. */
+    clerkUserId: v.optional(v.string()),
     email: v.string(),
     firstName: v.optional(v.string()),
     lastName: v.optional(v.string()),
@@ -315,6 +412,7 @@ export default defineSchema({
     shipping: v.optional(storefrontAddress),
     ordersCount: v.number(),
     totalSpent: v.number(),
+    wooCommerceId: v.optional(v.number()),
   })
     .index("by_storefront_clerk", ["storefrontId", "clerkUserId"])
     .index("by_clerk", ["clerkUserId"])
@@ -323,20 +421,24 @@ export default defineSchema({
   storefrontOrders: defineTable({
     storefrontId: v.id("storefronts"),
     customerId: v.id("storefrontCustomers"),
-    clerkUserId: v.string(),
-    squarePaymentId: v.string(),
+    /** Set for Square checkout. WooCommerce imports have none. */
+    clerkUserId: v.optional(v.string()),
+    squarePaymentId: v.optional(v.string()),
     orderNumber: v.string(),
     status: v.string(),
     email: v.string(),
     total: v.number(),
     currency: v.string(),
-    environment: v.union(v.literal("sandbox"), v.literal("live")),
+    environment: v.optional(v.union(v.literal("sandbox"), v.literal("live"))),
     receiptUrl: v.optional(v.string()),
     fulfillmentOrderId: v.optional(v.id("fulfillmentOrders")),
     billing: storefrontAddress,
     shipping: storefrontAddress,
     lineItems: v.array(storefrontOrderLine),
     createdAt: v.number(),
+    paymentMethodTitle: v.optional(v.string()),
+    source: v.optional(v.string()),
+    wooCommerceId: v.optional(v.number()),
   })
     .index("by_storefront", ["storefrontId"])
     .index("by_customer", ["customerId"])

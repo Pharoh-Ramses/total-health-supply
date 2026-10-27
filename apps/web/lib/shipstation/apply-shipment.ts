@@ -1,8 +1,8 @@
 import { trackingUrlFor } from "./tracking";
-import type { ShipStationShipment } from "./types";
+import type { ShipStationTrackingRecord } from "./types";
 
 export type StorefrontShipment = {
-  shipstationShipmentId?: number;
+  shipstationShipmentId?: string;
   trackingNumber: string;
   carrier?: string;
   serviceCode?: string;
@@ -10,9 +10,9 @@ export type StorefrontShipment = {
   shippedAt?: string;
 };
 
-function shipmentIdentity(shipment: ShipStationShipment): string | null {
-  if (typeof shipment.shipmentId === "number") {
-    return `ss:${shipment.shipmentId}`;
+function shipmentIdentity(shipment: ShipStationTrackingRecord): string | null {
+  if (shipment.shipstationShipmentId) {
+    return `ss:${shipment.shipstationShipmentId}`;
   }
 
   const tracking = shipment.trackingNumber?.trim();
@@ -21,7 +21,7 @@ function shipmentIdentity(shipment: ShipStationShipment): string | null {
 
 export function mergeShipments(
   existing: StorefrontShipment[],
-  incoming: ShipStationShipment,
+  incoming: ShipStationTrackingRecord,
 ): StorefrontShipment[] {
   const trackingNumber = incoming.trackingNumber?.trim();
   if (!trackingNumber || incoming.voided) {
@@ -30,8 +30,7 @@ export function mergeShipments(
 
   const identity = shipmentIdentity(incoming);
   const nextRow: StorefrontShipment = {
-    shipstationShipmentId:
-      typeof incoming.shipmentId === "number" ? incoming.shipmentId : undefined,
+    shipstationShipmentId: incoming.shipstationShipmentId,
     trackingNumber,
     carrier: incoming.carrierCode?.trim() || undefined,
     serviceCode: incoming.serviceCode?.trim() || undefined,
@@ -44,7 +43,7 @@ export function mergeShipments(
   const next = [...existing];
   const index = next.findIndex((row) => {
     if (
-      nextRow.shipstationShipmentId != null &&
+      nextRow.shipstationShipmentId &&
       row.shipstationShipmentId === nextRow.shipstationShipmentId
     ) {
       return true;

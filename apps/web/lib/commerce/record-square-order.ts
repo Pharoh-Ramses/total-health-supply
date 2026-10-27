@@ -63,6 +63,7 @@ export async function recordSquareOrder(
     .map((item) => ({
       sku: item.sku as string,
       quantity: item.quantity,
+      sellUnitPrice: dollarsFromCents(item.unitPriceCents),
     }));
 
   if (fulfillmentItems.length > 0) {
@@ -70,6 +71,8 @@ export async function recordSquareOrder(
       const fulfillmentOrderId = await client.mutation(api.fulfillment.submit, {
         storefrontSlug: THS_STOREFRONT_SLUG,
         externalOrderId: input.paymentId,
+        channel: "ths",
+        paymentStatus: input.paymentStatus === "COMPLETED" ? "paid" : "unpaid",
         shipToName: `${input.shipping.firstName} ${input.shipping.lastName}`.trim(),
         shipToAddress1: input.shipping.address1,
         shipToAddress2: input.shipping.address2 || undefined,

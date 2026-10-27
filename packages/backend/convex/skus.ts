@@ -56,6 +56,7 @@ export const upsert = mutation({
       v.union(v.literal("active"), v.literal("draft"), v.literal("archived")),
     ),
     qboItemId: v.optional(v.string()),
+    qbOnHand: v.optional(v.number()),
     imageUrl: v.optional(v.string()),
     wooCommerceId: v.optional(v.number()),
   },
@@ -80,12 +81,60 @@ export const upsert = mutation({
     };
 
     if (existing) {
-      await ctx.db.patch(existing._id, fields);
+      await ctx.db.patch(existing._id, {
+        ...fields,
+        ...(args.qbOnHand !== undefined ? { qbOnHand: args.qbOnHand } : {}),
+      });
       await syncListingsForSku(ctx, existing._id);
       return existing._id;
     }
 
-    return await ctx.db.insert("skus", fields);
+    return await ctx.db.insert("skus", {
+      ...fields,
+      qbOnHand: args.qbOnHand ?? 0,
+    });
+  },
+});
+
+/** One-time bootstrap: SKUs with no QuickBooks quantity inherit MAIN on-hand. */
+export const backfillQbOnHand = mutation({
+  args: {
+    cursor: v.optional(v.union(v.string(), v.null())),
+    numItems: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const main = await ctx.db
+      .query("locations")
+      .withIndex("by_code", (q) => q.eq("code", "MAIN"))
+      .unique();
+
+    const page = await ctx.db.query("skus").paginate({
+      numItems: Math.min(Math.max(args.numItems ?? 50, 1), 100),
+      cursor: args.cursor ?? null,
+    });
+
+    let updated = 0;
+    for (const sku of page.page) {
+      if (sku.qbOnHand !== undefined) continue;
+      let onHand = 0;
+      if (main) {
+        const level = await ctx.db
+          .query("inventoryLevels")
+          .withIndex("by_sku_location", (q) =>
+            q.eq("skuId", sku._id).eq("locationId", main._id),
+          )
+          .unique();
+        onHand = level?.onHand ?? 0;
+      }
+      await ctx.db.patch(sku._id, { qbOnHand: onHand });
+      updated += 1;
+    }
+
+    return {
+      updated,
+      continueCursor: page.continueCursor,
+      isDone: page.isDone,
+    };
   },
 });
 

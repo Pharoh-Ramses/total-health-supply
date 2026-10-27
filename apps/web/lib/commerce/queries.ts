@@ -119,10 +119,21 @@ export function mapPortalOrderSummary(order: {
   status: string;
   createdAt: number;
   total: number;
-  environment: "sandbox" | "live";
+  environment?: "sandbox" | "live";
+  source?: string;
+  paymentMethodTitle?: string;
   lineItems: Array<Parameters<typeof mapLineItem>[0]>;
 }): PortalOrderSummary {
   const lineItems = order.lineItems.map(mapLineItem);
+  const source =
+    order.source === "woocommerce"
+      ? "woocommerce"
+      : order.environment === "sandbox"
+        ? "square_sandbox"
+        : "square";
+  const paymentMethodTitle =
+    order.paymentMethodTitle ??
+    (order.environment === "sandbox" ? "Square (Sandbox)" : "Square");
   return {
     id: order._id,
     orderNumber: order.orderNumber,
@@ -131,10 +142,9 @@ export function mapPortalOrderSummary(order: {
     total: order.total,
     itemCount: lineItems.reduce((sum, line) => sum + line.quantity, 0),
     lineItems,
-    paymentMethodTitle:
-      order.environment === "sandbox" ? "Square (Sandbox)" : "Square",
-    createdVia: "square",
-    source: order.environment === "sandbox" ? "square_sandbox" : "square",
+    paymentMethodTitle,
+    createdVia: source === "woocommerce" ? "woocommerce" : "square",
+    source,
     trackingNumber: null,
     trackingUrl: null,
   };
@@ -147,7 +157,7 @@ function mapPortalOrderDetail(order: {
   createdAt: number;
   total: number;
   currency: string;
-  environment: "sandbox" | "live";
+  environment?: "sandbox" | "live";
   receiptUrl?: string;
   billing: Parameters<typeof mapAddress>[0];
   shipping: Parameters<typeof mapAddress>[0];

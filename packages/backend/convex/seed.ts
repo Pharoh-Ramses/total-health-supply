@@ -89,14 +89,15 @@ export const demo = mutation({
         .unique();
       if (existing) {
         await ctx.db.patch(existing._id, { onHand, reserved: existing.reserved });
-        return;
+      } else {
+        await ctx.db.insert("inventoryLevels", {
+          skuId,
+          locationId: main,
+          onHand,
+          reserved: 0,
+        });
       }
-      await ctx.db.insert("inventoryLevels", {
-        skuId,
-        locationId: main,
-        onHand,
-        reserved: 0,
-      });
+      await ctx.db.patch(skuId, { qbOnHand: onHand });
     }
 
     await setLevel(gloves, 420);

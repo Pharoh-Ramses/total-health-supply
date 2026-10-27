@@ -9,9 +9,9 @@
   --color-ink: oklch(0.22 0.025 230);
   --color-ink-secondary: oklch(0.42 0.02 230);
   --color-muted: oklch(0.52 0.018 230);
-  --color-primary: oklch(0.69 0.12 238);
-  --color-primary-hover: oklch(0.63 0.13 238);
-  --color-primary-subtle: oklch(0.94 0.03 238);
+  --color-primary: oklch(0.48 0.13 228);
+  --color-primary-hover: oklch(0.42 0.14 228);
+  --color-primary-subtle: oklch(0.94 0.025 228);
   --color-accent: oklch(0.58 0.16 162);
   --color-accent-subtle: oklch(0.93 0.04 162);
   --color-success-ink: oklch(0.35 0.1 162);
@@ -60,6 +60,31 @@
   --color-border-strong: oklch(0.35 0.02 230);
 
   --shadow-dropdown: 0 8px 32px oklch(0 0 0 / 0.45);
+}
+
+@media print {
+  .dark {
+    color-scheme: light;
+
+    --color-bg: oklch(1 0 0);
+    --color-surface: oklch(0.975 0.008 230);
+    --color-surface-raised: oklch(0.955 0.012 230);
+    --color-ink: oklch(0.22 0.025 230);
+    --color-ink-secondary: oklch(0.42 0.02 230);
+    --color-muted: oklch(0.52 0.018 230);
+    --color-primary: oklch(0.48 0.13 228);
+    --color-primary-hover: oklch(0.42 0.14 228);
+    --color-primary-subtle: oklch(0.94 0.025 228);
+    --color-accent: oklch(0.58 0.16 162);
+    --color-accent-subtle: oklch(0.93 0.04 162);
+    --color-success-ink: oklch(0.35 0.1 162);
+    --color-warning-bg: oklch(0.95 0.05 85);
+    --color-warning-ink: oklch(0.45 0.12 85);
+    --color-danger: oklch(0.52 0.18 25);
+    --color-danger-subtle: oklch(0.95 0.04 25);
+    --color-border: oklch(0.9 0.012 230);
+    --color-border-strong: oklch(0.82 0.015 230);
+  }
 }
 
 @theme inline {
@@ -168,6 +193,10 @@
     font-family: var(--font-display), system-ui, sans-serif;
   }
 
+  .wms-scroll {
+    scrollbar-color: var(--color-border-strong) transparent;
+  }
+
   .font-body {
     font-family: var(--font-body), Georgia, serif;
   }
@@ -260,3 +289,5 @@
     }
   }
 }
+
+
