@@ -25,7 +25,17 @@ if curl -sf -o /dev/null --max-time 2 http://127.0.0.1:3210/version \
 else
   (
     cd packages/backend
-    bunx convex dev --once
+    # A cloud CONVEX_DEPLOYMENT in the environment overrides .env.local and
+    # makes the CLI ask for an interactive login. Agents provision local.
+    if [[ -f .env.local ]]; then
+      current="$(grep -E '^CONVEX_DEPLOYMENT=' .env.local | head -n1 | cut -d= -f2- || true)"
+      if [[ -n "${current}" && "${current}" != anonymous:* ]]; then
+        rm -f .env.local
+      fi
+    fi
+    env -u CONVEX_DEPLOYMENT -u CONVEX_DEPLOY_KEY \
+      CONVEX_AGENT_MODE=anonymous \
+      bunx convex dev --once
   )
 fi
 
