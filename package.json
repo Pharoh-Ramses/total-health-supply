@@ -1,12 +1,12 @@
 {
   "name": "total-health-supply",
   "version": "0.1.0",
-  "private": true,
+  "devDependencies": {
+    "turbo": "^2.5.8",
+    "typescript": "^5"
+  },
   "packageManager": "bun@1.3.14",
-  "workspaces": [
-    "apps/*",
-    "packages/*"
-  ],
+  "private": true,
   "scripts": {
     "dev": "turbo dev --filter=@ths/web --filter=@ths/wms",
     "build": "turbo build",
@@ -16,8 +16,8 @@
     "dev:wms": "turbo dev --filter=@ths/wms",
     "dev:backend": "turbo dev --filter=@ths/backend"
   },
-  "devDependencies": {
-    "turbo": "^2.5.8",
-    "typescript": "^5"
-  }
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
 }
