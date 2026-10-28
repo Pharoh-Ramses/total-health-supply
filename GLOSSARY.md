@@ -37,7 +37,7 @@ The warehouse order an admin picks, ships, and buys for. Orders from the THS sto
 _Avoid_: storefront order, web order
 
 **Ship quantity**:
-The part of one fulfillment order line that free covered when the order was accepted. It is reserved then.
+The part of one fulfillment order line that free covered when the order was accepted. It is reserved then, and when it leaves, actual on-hand and reserved decrease together while free stays the same.
 _Avoid_: procure quantity
 
 **Procure quantity**:
