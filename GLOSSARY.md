@@ -13,7 +13,7 @@ A SKU shown for sale on a storefront. A listed SKU is shown as in stock.
 _Avoid_: available, in stock
 
 **Actual on-hand**:
-The quantity of a SKU the warehouse has on hand.
+The quantity of a SKU the warehouse has on hand. QuickBooks is updated from it after each change, and a failed update leaves this quantity in place.
 _Avoid_: QuickBooks quantity, listed quantity, warehouse count
 
 **Reserved**:
