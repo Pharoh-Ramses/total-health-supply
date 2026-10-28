@@ -37,7 +37,7 @@ The warehouse order an admin picks, ships, and buys for. Orders from the THS sto
 _Avoid_: storefront order, web order
 
 **Pay later**:
-An accepted fulfillment order that reserves its ship quantity before payment. The reservation holds until the order ships or an admin cancels it, and the ShipStation send waits until the order is paid.
+An accepted fulfillment order that reserves its ship quantity before payment and holds that reservation until shipment or an admin cancellation. The procurement task, any purchase order, and the ShipStation send wait until the order is paid.
 _Avoid_: expiry
 
 **Ship quantity**:
@@ -45,7 +45,7 @@ The part of one fulfillment order line that free covered when the order was acce
 _Avoid_: procure quantity
 
 **Procure quantity**:
-The rest of that line.
+The rest of that line. It becomes a procurement task only once the order is paid.
 _Avoid_: ship quantity
 
 **Cancellation**:
@@ -57,9 +57,9 @@ The shopper's order on a storefront, including payment.
 _Avoid_: fulfillment order
 
 **Procurement task**:
-The procure quantity of one SKU on one fulfillment order.
+The procure quantity of one SKU on one paid fulfillment order.
 _Avoid_: purchase order, ship quantity
 
 **Purchase order**:
-A document an admin generates for the unmet lines of one fulfillment order. It does not receive stock.
+A document an admin generates for the procurement tasks of one fulfillment order. It does not receive stock.
 _Avoid_: procurement task
