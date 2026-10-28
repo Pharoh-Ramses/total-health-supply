@@ -16,6 +16,14 @@ _Avoid_: available, in stock
 The quantity of a SKU the warehouse has on hand.
 _Avoid_: QuickBooks quantity, listed quantity, warehouse count
 
+**Reserved**:
+The part of actual on-hand claimed by fulfillment orders.
+_Avoid_: free, procurement task
+
+**Free**:
+The part of actual on-hand with no claim from a fulfillment order.
+_Avoid_: available, in stock, listed
+
 **Receipt**:
 Incoming quantities recorded against actual on-hand.
 _Avoid_: purchase order
