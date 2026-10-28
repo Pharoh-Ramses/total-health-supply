@@ -44,6 +44,10 @@ _Avoid_: procure quantity
 The rest of that line.
 _Avoid_: ship quantity
 
+**Cancellation**:
+Ending a fulfillment order before its reserved quantity ships. That quantity returns to free, any remaining procure quantity ends, and actual on-hand stays the same.
+_Avoid_: shipment
+
 **Storefront order**:
 The shopper's order on a storefront, including payment.
 _Avoid_: fulfillment order
