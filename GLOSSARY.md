@@ -17,7 +17,7 @@ The quantity of a SKU the warehouse has on hand. QuickBooks is updated from it a
 _Avoid_: QuickBooks quantity, listed quantity, warehouse count
 
 **Reserved**:
-The part of actual on-hand claimed by fulfillment orders.
+The part of actual on-hand claimed by fulfillment orders. When reserved units leave, whether they were the ship quantity or received for that order, actual on-hand and reserved decrease together, and free stays the same.
 _Avoid_: free, procurement task
 
 **Free**:
