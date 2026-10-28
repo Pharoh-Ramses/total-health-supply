@@ -25,7 +25,7 @@ The part of actual on-hand with no claim from a fulfillment order.
 _Avoid_: available, in stock, listed
 
 **Receipt**:
-Incoming quantities recorded against actual on-hand.
+Incoming quantities recorded against actual on-hand. A receipt reserves units to a paid fulfillment order's unmet quantity, and it leaves units free when that procure quantity is still unpaid.
 _Avoid_: purchase order
 
 **Manual change**:
