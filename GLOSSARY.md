@@ -36,6 +36,10 @@ _Avoid_: receipt
 The warehouse order an admin picks, ships, and buys for. Orders from the THS storefront are these.
 _Avoid_: storefront order, web order
 
+**Pay later**:
+An accepted fulfillment order that reserves its ship quantity before payment. The ShipStation send waits until the order is paid.
+_Avoid_: cancellation
+
 **Ship quantity**:
 The part of one fulfillment order line that free covered when the order was accepted. It is reserved then, and when it leaves, actual on-hand and reserved decrease together while free stays the same.
 _Avoid_: procure quantity
