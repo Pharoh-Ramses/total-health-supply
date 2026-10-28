@@ -5,7 +5,7 @@ The warehouse sells medical supplies to client storefronts and fulfills their or
 ## Language
 
 **SKU**:
-A product the warehouse can buy, stock, and ship. Adding a product creates a SKU. Removing a product archives it.
+A product the warehouse can buy, stock, and ship. Adding a product creates a SKU. Removing a product archives it, and that archive keeps existing orders' reserved units and procurement tasks.
 _Avoid_: item
 
 **Listed**:
