@@ -40,6 +40,10 @@ _Avoid_: storefront order, web order
 An accepted fulfillment order that reserves its ship quantity before payment and holds that reservation until shipment or an admin cancellation. The procurement task, any purchase order, and the ShipStation send wait until the order is paid.
 _Avoid_: expiry
 
+**Paid**:
+A fulfillment order whose payment has settled. A payment that has only been started is not paid.
+_Avoid_: initiated
+
 **Ship quantity**:
 The part of one fulfillment order line that free covered when the order was accepted. It is reserved then, and when it leaves, actual on-hand and reserved decrease together while free stays the same.
 _Avoid_: procure quantity
