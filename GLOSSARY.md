@@ -28,6 +28,10 @@ _Avoid_: available, in stock, listed
 Incoming quantities recorded against actual on-hand.
 _Avoid_: purchase order
 
+**Manual change**:
+An admin's correction of actual on-hand. Reserved stays as it is, and actual on-hand cannot be set below reserved.
+_Avoid_: receipt
+
 **Fulfillment order**:
 The warehouse order an admin picks, ships, and buys for. Orders from the THS storefront are these.
 _Avoid_: storefront order, web order
