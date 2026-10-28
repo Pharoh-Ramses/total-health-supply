@@ -36,13 +36,21 @@ _Avoid_: receipt
 The warehouse order an admin picks, ships, and buys for. Orders from the THS storefront are these.
 _Avoid_: storefront order, web order
 
+**Ship quantity**:
+The part of one fulfillment order line that free covered when the order was accepted. It is reserved then.
+_Avoid_: procure quantity
+
+**Procure quantity**:
+The rest of that line.
+_Avoid_: ship quantity
+
 **Storefront order**:
 The shopper's order on a storefront, including payment.
 _Avoid_: fulfillment order
 
 **Procurement task**:
-The unmet quantity of one SKU on one fulfillment order.
-_Avoid_: purchase order
+The procure quantity of one SKU on one fulfillment order.
+_Avoid_: purchase order, ship quantity
 
 **Purchase order**:
 A document an admin generates for the unmet lines of one fulfillment order. It does not receive stock.
