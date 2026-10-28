@@ -55,3 +55,7 @@ Model change. A purchase order is a document generated for the procurement tasks
 - When reserved units leave, including units received for a paid order, actual on-hand and reserved decrease together, and free stays the same.
 - Cancellation returns the reserved quantity to free, ends any remaining procure quantity, and leaves actual on-hand the same.
 - A failed payment returns the order to unpaid, releases only the quantity reserved at settle, and cancels any procurement task not yet on a purchase order. The acceptance reservation stays. A shipment or purchase order already sent cannot be undone, and the order is flagged for an admin to follow up with the customer.
+
+## Follow-up
+
+Write the spec from this verdict. The ticket is [Write the spec from the WMS model fit](../.scratch/wms-model-fit/issues/01-spec-from-fit-verdict.md). It covers the model changes named above, and it replaces the separate warehouse count and `qbOnHand` in `docs/architecture-wms.md` with actual on-hand. Screen layout and other client storefronts stay out of scope.
