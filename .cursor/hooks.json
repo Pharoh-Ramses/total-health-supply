@@ -1,9 +1,10 @@
 {
   "version": 1,
   "hooks": {
-    "preToolUse": [
+    "postToolUse": [
       {
-        "command": "node \"/home/ramses/.cursor/skills/impeccable/scripts/hook-before-edit.mjs\"",
+        "command": "[ ! -f '/home/ramses/.cursor/skills/impeccable/scripts/impeccable' ] || '/home/ramses/.cursor/skills/impeccable/scripts/impeccable' hook",
+        "matcher": "^Write$",
         "timeout": 5
       }
     ]

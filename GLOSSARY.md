@@ -1,0 +1,73 @@
+# Total Health Supply
+
+The warehouse sells medical supplies to client storefronts and fulfills their orders. The THS storefront is one of those clients.
+
+## Language
+
+**SKU**:
+A product the warehouse can buy, stock, and ship. Adding a product creates a SKU. Removing a product archives it, and that archive keeps existing orders' reserved units and procurement tasks.
+_Avoid_: item
+
+**Listed**:
+A SKU shown for sale on a storefront. A listed SKU is shown as in stock.
+_Avoid_: available, in stock
+
+**Actual on-hand**:
+The quantity of a SKU the warehouse has on hand. QuickBooks is updated from it after each change, and a failed update leaves this quantity in place.
+_Avoid_: QuickBooks quantity, listed quantity, warehouse count
+
+**Reserved**:
+The part of actual on-hand claimed by fulfillment orders. When reserved units leave, whether they were the ship quantity or received for that order, actual on-hand and reserved decrease together, and free stays the same.
+_Avoid_: free, procurement task
+
+**Free**:
+The part of actual on-hand with no claim from a fulfillment order.
+_Avoid_: available, in stock, listed
+
+**Receipt**:
+Incoming quantities recorded against actual on-hand. A receipt reserves units to a paid fulfillment order's unmet quantity, and it leaves units free when that procure quantity is still unpaid.
+_Avoid_: purchase order
+
+**Manual change**:
+An admin's correction of actual on-hand. Reserved stays as it is, and actual on-hand cannot be set below reserved.
+_Avoid_: receipt
+
+**Fulfillment order**:
+The warehouse order an admin picks, ships, and buys for. Orders from the THS storefront are these.
+_Avoid_: storefront order, web order
+
+**Pay later**:
+An accepted fulfillment order that reserves its ship quantity before payment and holds that reservation until shipment or an admin cancellation. When it is paid, free is reserved against the waiting procure quantity, only the uncovered part becomes a procurement task, and the ShipStation send may go.
+_Avoid_: expiry
+
+**Paid**:
+A fulfillment order whose payment has settled. A payment that has only been started is not paid.
+_Avoid_: initiated
+
+**Failed payment**:
+A settled payment that later fails, returning the order to unpaid, releasing only the quantity reserved at settle, and cancelling any procurement task not yet on a purchase order. A shipment or purchase order already sent cannot be undone, and the order is then flagged for an admin to follow up with the customer.
+_Avoid_: cancellation
+
+**Ship quantity**:
+The part of one fulfillment order line reserved from free, at acceptance and again at payment if free can cover waiting procure quantity. When it leaves, actual on-hand and reserved decrease together while free stays the same.
+_Avoid_: procure quantity
+
+**Procure quantity**:
+The part of one fulfillment order line not reserved from free. Once the order is paid, only what free still does not cover becomes a procurement task.
+_Avoid_: ship quantity
+
+**Cancellation**:
+Ending a fulfillment order before its reserved quantity ships. That quantity returns to free, any remaining procure quantity ends, and actual on-hand stays the same.
+_Avoid_: shipment
+
+**Storefront order**:
+The shopper's order on a storefront, including payment.
+_Avoid_: fulfillment order
+
+**Procurement task**:
+The procure quantity of one SKU on one paid fulfillment order.
+_Avoid_: purchase order, ship quantity
+
+**Purchase order**:
+A document an admin generates for the procurement tasks of one fulfillment order. It does not receive stock.
+_Avoid_: procurement task
