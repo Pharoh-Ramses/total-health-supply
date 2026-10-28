@@ -44,6 +44,10 @@ _Avoid_: expiry
 A fulfillment order whose payment has settled. A payment that has only been started is not paid.
 _Avoid_: initiated
 
+**Failed payment**:
+A settled payment that later fails, returning the order to unpaid, releasing only the quantity reserved at settle, and cancelling any procurement task not yet on a purchase order. A shipment or purchase order already sent cannot be undone, and the order is then flagged for an admin to follow up with the customer.
+_Avoid_: cancellation
+
 **Ship quantity**:
 The part of one fulfillment order line reserved from free, at acceptance and again at payment if free can cover waiting procure quantity. When it leaves, actual on-hand and reserved decrease together while free stays the same.
 _Avoid_: procure quantity
