@@ -16,6 +16,7 @@
     "fixture:unpublish": "sanity exec scripts/apply-synthetic.ts --with-user-token -- --unpublish",
     "verify:fixture": "tsx scripts/verify-published-fixture.ts",
     "verify:draft-preview": "sanity exec scripts/verify-draft-preview.ts --with-user-token",
+    "verify:cli-lifecycle": "sanity exec scripts/verify-cli-lifecycle.ts --with-user-token",
     "test": "tsx scripts/verify-public-boundaries.ts && tsx scripts/verify-contact-delivery.ts && tsx scripts/verify-cms.ts && tsx scripts/verify-reference-resolution.ts && tsx scripts/verify-import-apply.ts",
     "smoke": "tsx scripts/route-smoke.ts"
   },
