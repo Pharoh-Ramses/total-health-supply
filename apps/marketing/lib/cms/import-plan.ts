@@ -33,6 +33,7 @@ export type HomepageImportSource = {
   industrySegments: Array<{ title: string; href?: string | null }>;
   trustHeadline: string;
   trustImageUrl?: string | null;
+  trustImageAlt?: string | null;
   trustStats: Array<{
     value: string;
     label: string;
@@ -56,10 +57,28 @@ export type PolicyImportSource = {
   html: string;
 };
 
+export type ImageCrop = {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+};
+
+export type ImageHotspot = {
+  x: number;
+  y: number;
+  height: number;
+  width: number;
+};
+
 export type AssetImportSource = {
   path: string;
   sha1?: string | null;
   remote?: boolean;
+  alt?: string | null;
+  assetId?: string | null;
+  crop?: ImageCrop | null;
+  hotspot?: ImageHotspot | null;
 };
 
 export type PlannedDocument = {
@@ -73,10 +92,23 @@ export type PlannedDocument = {
   issues: string[];
 };
 
+export type PlannedImageTarget = {
+  publishedId: string;
+  sectionKey: string;
+  alt: string | null;
+  crop?: ImageCrop;
+  hotspot?: ImageHotspot;
+};
+
 export type PlannedAsset = {
   path: string;
   sha1: string | null;
+  alt: string | null;
   action: "reuse-or-upload" | "skip-remote";
+  assetId?: string;
+  crop?: ImageCrop;
+  hotspot?: ImageHotspot;
+  targets: PlannedImageTarget[];
 };
 
 export type ImportPlan = {
@@ -104,6 +136,8 @@ export function planContentImport(input: {
   const documents: MutableDoc[] = [];
   const testimonials = new Map<string, MutableDoc>();
   const partners = new Map<string, MutableDoc>();
+  const assetsByPath = new Map((input.assets ?? []).map((asset) => [asset.path, asset]));
+  const imageTargets: Array<PlannedImageTarget & { path: string }> = [];
 
   const rememberQuote = (
     quote: { quote: string; author: string; role?: string | null; organization?: string | null },
@@ -263,8 +297,36 @@ export function planContentImport(input: {
   input.practices.forEach((practice, index) => {
     const nav = input.homepage.practiceNavLinks.find((link) => link.href === `/${practice.slug}`);
     const pageIssues: string[] = [];
-    if (practice.heroImageUrl?.startsWith("/")) {
+    const heroAsset = practice.heroImageUrl ? assetsByPath.get(practice.heroImageUrl) : undefined;
+    const heroImage = heroAsset?.assetId
+      ? importImageReference({
+          assetId: heroAsset.assetId,
+          alt: practice.heroImageAlt ?? heroAsset.alt,
+          crop: heroAsset.crop,
+          hotspot: heroAsset.hotspot,
+        })
+      : undefined;
+    if (practice.heroImageUrl?.startsWith("/") && !heroImage) {
       pageIssues.push(`Local image was not uploaded in dry-run: ${practice.heroImageUrl}`);
+    }
+    if (heroImage && !textOrNull(practice.heroImageAlt ?? heroAsset?.alt)) {
+      pageIssues.push("Imported image has no alt text.");
+    }
+    if (practice.heroImageUrl?.startsWith("/")) {
+      const crop = finiteCrop(heroAsset?.crop);
+      const hotspot = finiteHotspot(heroAsset?.hotspot);
+      if (heroAsset?.crop && !crop) pageIssues.push("Image crop was omitted because it was incomplete.");
+      if (heroAsset?.hotspot && !hotspot) {
+        pageIssues.push("Image hotspot was omitted because it was incomplete.");
+      }
+      imageTargets.push({
+        path: practice.heroImageUrl,
+        publishedId: documentIdForSlug(practice.slug),
+        sectionKey: stableKey(`${practice.slug}-hero`),
+        alt: textOrNull(practice.heroImageAlt ?? heroAsset?.alt),
+        ...(crop ? { crop } : {}),
+        ...(hotspot ? { hotspot } : {}),
+      });
     }
     if (practice.productCollections.some((collection) => !collection.products.length)) {
       pageIssues.push("Catalog product cards were omitted. No stable Convex ids were in the snapshot.");
@@ -292,6 +354,7 @@ export function planContentImport(input: {
             eyebrow: practice.eyebrow,
             heading: practice.headline,
             summary: practice.description,
+            image: heroImage,
             primary: linkFromHref(
               practice.primaryCta?.label ?? "Browse catalog",
               practice.primaryCta?.href ?? "/products",
@@ -395,16 +458,17 @@ export function planContentImport(input: {
   documents.unshift(...partners.values());
   documents.unshift(...testimonials.values());
 
-  const assets = (input.assets ?? []).map((asset) => ({
-    path: asset.path,
-    sha1: asset.sha1 ?? null,
-    action: asset.remote ? ("skip-remote" as const) : ("reuse-or-upload" as const),
-  }));
-  if (input.homepage.trustImageUrl?.startsWith("https://")) {
+  const assets = plannedAssets(input.assets ?? [], imageTargets);
+  if (
+    input.homepage.trustImageUrl?.startsWith("https://") &&
+    !assets.some((asset) => asset.path === input.homepage.trustImageUrl)
+  ) {
     assets.push({
       path: input.homepage.trustImageUrl,
       sha1: null,
+      alt: textOrNull(input.homepage.trustImageAlt),
       action: "skip-remote",
+      targets: [],
     });
   }
 
@@ -510,6 +574,7 @@ function hero(input: {
   eyebrow?: string;
   heading: string;
   summary?: string;
+  image?: Record<string, unknown>;
   primary?: Record<string, unknown>;
   secondary?: Record<string, unknown>;
 }) {
@@ -519,9 +584,93 @@ function hero(input: {
     eyebrow: input.eyebrow,
     heading: input.heading,
     summary: input.summary,
+    ...(input.image ? { image: input.image } : {}),
     primaryLink: input.primary,
     secondaryLink: input.secondary,
   };
+}
+
+export function importImageReference(input: {
+  assetId: string;
+  alt?: string | null;
+  crop?: ImageCrop | null;
+  hotspot?: ImageHotspot | null;
+}): Record<string, unknown> {
+  const crop = finiteCrop(input.crop);
+  const hotspot = finiteHotspot(input.hotspot);
+  const alt = textOrNull(input.alt);
+  return {
+    _type: "image",
+    ...(alt ? { alt } : {}),
+    asset: { _type: "reference", _ref: input.assetId },
+    ...(crop ? { crop: { _type: "sanity.imageCrop", ...crop } } : {}),
+    ...(hotspot ? { hotspot: { _type: "sanity.imageHotspot", ...hotspot } } : {}),
+  };
+}
+
+function plannedAssets(
+  sources: AssetImportSource[],
+  targets: Array<PlannedImageTarget & { path: string }>,
+): PlannedAsset[] {
+  const assets = sources.map((asset) =>
+    plannedAsset(asset, targets.filter((target) => target.path === asset.path)),
+  );
+  for (const target of targets) {
+    if (assets.some((asset) => asset.path === target.path)) continue;
+    assets.push(
+      plannedAsset(
+        { path: target.path, alt: target.alt, crop: target.crop, hotspot: target.hotspot },
+        [target],
+      ),
+    );
+  }
+  return assets;
+}
+
+function plannedAsset(
+  asset: AssetImportSource,
+  targets: Array<PlannedImageTarget & { path: string }>,
+): PlannedAsset {
+  const crop = finiteCrop(asset.crop);
+  const hotspot = finiteHotspot(asset.hotspot);
+  const remote = asset.remote === true || asset.path.startsWith("https://");
+  return {
+    path: asset.path,
+    sha1: asset.sha1 ?? null,
+    alt: textOrNull(asset.alt) ?? targets.find((target) => target.alt)?.alt ?? null,
+    action: remote ? "skip-remote" : "reuse-or-upload",
+    ...(asset.assetId ? { assetId: asset.assetId } : {}),
+    ...(crop ? { crop } : {}),
+    ...(hotspot ? { hotspot } : {}),
+    targets: targets.map((target) => ({
+      publishedId: target.publishedId,
+      sectionKey: target.sectionKey,
+      alt: target.alt,
+      ...(target.crop ? { crop: target.crop } : {}),
+      ...(target.hotspot ? { hotspot: target.hotspot } : {}),
+    })),
+  };
+}
+
+function finiteCrop(value: ImageCrop | null | undefined): ImageCrop | null {
+  if (!value) return null;
+  if (![value.top, value.bottom, value.left, value.right].every(finiteNumber)) return null;
+  return { top: value.top, bottom: value.bottom, left: value.left, right: value.right };
+}
+
+function finiteHotspot(value: ImageHotspot | null | undefined): ImageHotspot | null {
+  if (!value) return null;
+  if (![value.x, value.y, value.height, value.width].every(finiteNumber)) return null;
+  return { x: value.x, y: value.y, height: value.height, width: value.width };
+}
+
+function finiteNumber(value: number): boolean {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function textOrNull(value: string | null | undefined): string | null {
+  const text = value?.trim();
+  return text ? text : null;
 }
 
 function benefitsSection(

@@ -414,52 +414,126 @@
     {
       "path": "/images/practices/assisted-living-solutions.jpg",
       "sha1": "e0b1b6a8c2c661cc280a96d8f33b03a342f69d5d",
-      "action": "reuse-or-upload"
+      "alt": "Assisted living nursing station stocked with gloves, underpads, and wound-care supplies",
+      "action": "reuse-or-upload",
+      "targets": [
+        {
+          "publishedId": "page-799d2422db2b873b0ad1a8c936622e5febd3167498ad7a4c81642c854cb757e6",
+          "sectionKey": "143712159fc7",
+          "alt": "Assisted living nursing station stocked with gloves, underpads, and wound-care supplies"
+        }
+      ]
     },
     {
       "path": "/images/practices/concierge-medical-solutions.jpg",
       "sha1": "5da3c12ba7e97a7c5b39e05575339ae9122ba4c2",
-      "action": "reuse-or-upload"
+      "alt": "Boutique concierge exam room with refined cabinetry and premium procedure supplies ready for visits",
+      "action": "reuse-or-upload",
+      "targets": [
+        {
+          "publishedId": "page-feb4d66119b58895b68a178ee4ffd16614148dad8fe49f560939d66f99071662",
+          "sectionKey": "6251bae615a3",
+          "alt": "Boutique concierge exam room with refined cabinetry and premium procedure supplies ready for visits"
+        }
+      ]
     },
     {
       "path": "/images/practices/direct-primary-care-solutions.jpg",
       "sha1": "2a1f5ef0d0182b21670ab3a6aa4c359fbaf258cc",
-      "action": "reuse-or-upload"
+      "alt": "Direct primary care exam room with phlebotomy tray, gloves, and everyday visit supplies",
+      "action": "reuse-or-upload",
+      "targets": [
+        {
+          "publishedId": "page-951b6c7d0f3d7553f9e85fbddc8e98984843502acfa47b96c797944c21d9eb25",
+          "sectionKey": "08c2c3e4f154",
+          "alt": "Direct primary care exam room with phlebotomy tray, gloves, and everyday visit supplies"
+        }
+      ]
     },
     {
       "path": "/images/practices/laboratory-solutions.jpg",
       "sha1": "b4036eb1524df8b2e76c81a07e80efc0aea652f8",
-      "action": "reuse-or-upload"
+      "alt": "Phlebotomy draw station with color-coded blood collection tubes, needles, and a sharps container",
+      "action": "reuse-or-upload",
+      "targets": [
+        {
+          "publishedId": "page-a4881e4bbf69d64aecf22c36f5a1b6df3e81738371e9ea5811afc4bc3c39f29c",
+          "sectionKey": "930883b007c4",
+          "alt": "Phlebotomy draw station with color-coded blood collection tubes, needles, and a sharps container"
+        }
+      ]
     },
     {
       "path": "/images/practices/medspa-solutions.jpg",
       "sha1": "6b8824185822c0859d4d81605ea59857894f710a",
-      "action": "reuse-or-upload"
+      "alt": "Medical spa procedure room with injectables tray, needles, syringes, and IV drip supplies",
+      "action": "reuse-or-upload",
+      "targets": [
+        {
+          "publishedId": "page-6a400bef73de3e12dd7ccf4d09245b0e2a2efb5e76701e1699d80c08c3a3db7c",
+          "sectionKey": "8c8a0342866e",
+          "alt": "Medical spa procedure room with injectables tray, needles, syringes, and IV drip supplies"
+        }
+      ]
     },
     {
       "path": "/images/practices/obgyn-solutions.jpg",
       "sha1": "1f7ebf0e9189ed95ddf4f1b6ce2509ce18313038",
-      "action": "reuse-or-upload"
+      "alt": "OBGYN exam room prepared with drapes, specimen collection supplies, and women's health consumables",
+      "action": "reuse-or-upload",
+      "targets": [
+        {
+          "publishedId": "page-ac10095bd236911e8167cc3aebfd6b88239ac1d23311b1ce35170082816da44f",
+          "sectionKey": "81a5abc0995f",
+          "alt": "OBGYN exam room prepared with drapes, specimen collection supplies, and women's health consumables"
+        }
+      ]
     },
     {
       "path": "/images/practices/peptides-iv-solutions.jpg",
       "sha1": "84dac9d26b31eecffad7fc00bb3ccf65b6be5c33",
-      "action": "reuse-or-upload"
+      "alt": "IV therapy supplies organized on a clinic counter with fluid bags, vials, and sterile start kits",
+      "action": "reuse-or-upload",
+      "targets": [
+        {
+          "publishedId": "page-f95369ee12855f06a93dbe488e8e250d91fdb87c6013f2dad45ca154c687c5c2",
+          "sectionKey": "52ea3d93eef7",
+          "alt": "IV therapy supplies organized on a clinic counter with fluid bags, vials, and sterile start kits"
+        }
+      ]
     },
     {
       "path": "/images/practices/sud-solutions.jpg",
       "sha1": "da55677261ed9be2775519ba93267f1b1b5fbc79",
-      "action": "reuse-or-upload"
+      "alt": "Substance use clinic nursing station with urine drug screen cups, specimen bags, and exam-room consumables",
+      "action": "reuse-or-upload",
+      "targets": [
+        {
+          "publishedId": "page-bac9ae319b1ee781a4febfe2bfcad5377c33d6ef44badfeca54f0595f7164aad",
+          "sectionKey": "403467ce1b6c",
+          "alt": "Substance use clinic nursing station with urine drug screen cups, specimen bags, and exam-room consumables"
+        }
+      ]
     },
     {
       "path": "/images/practices/urgent-care-solutions.jpg",
       "sha1": "f072ab4e60f15b8d8135c6cf475b8ddc0ca1f1b5",
-      "action": "reuse-or-upload"
+      "alt": "Urgent care exam room with glove boxes, wound care, and procedure supplies ready for high-volume visits",
+      "action": "reuse-or-upload",
+      "targets": [
+        {
+          "publishedId": "page-85739e4b65caef80fc96e087e590a742717bf7620190ceb62d0c4f96ba9f6c0c",
+          "sectionKey": "87c99093e0dc",
+          "alt": "Urgent care exam room with glove boxes, wound care, and procedure supplies ready for high-volume visits"
+        }
+      ]
     },
     {
       "path": "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1200&q=80",
       "sha1": null,
-      "action": "skip-remote"
+      "alt": "Medical supply warehouse with organized inventory shelves",
+      "action": "skip-remote",
+      "targets": []
     }
   ],
   "promotions": {

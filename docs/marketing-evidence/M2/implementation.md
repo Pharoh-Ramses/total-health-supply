@@ -24,7 +24,7 @@ The mutation payload is still typed `DeprecatedHistoryRefreshMutation`. If a fut
 
 ## Import
 
-`scripts/import-content.ts` defaults to dry-run and writes `import-dryrun.json`. Writes are create-if-absent. The same provenance hash skips. A different hash or missing provenance conflicts unless an expected `_rev` matches. Retries do not overwrite an editor draft. Assets are content-addressed. Remote homepage images and local practice images are recorded and not uploaded during dry-run.
+`scripts/import-content.ts` defaults to dry-run and writes `import-dryrun.json`. The authenticated apply command is `bun run import:apply`. It was not run against the development dataset in this checkout. See [importer.md](./importer.md).
 
 Dry-run counts: testimonial 6, partner 3, siteSettings 1, homePage 1, practicePage 9, policyPage 3, landingPage 1. Only the synthetic landing page `m2-editor-preview` is marked publishable. It is `noIndex` and its FAQ states that it is a labeled development fixture, not a Total Health Supply offer. Business documents stay drafts in the plan. Nothing from that plan was written.
 
@@ -59,4 +59,4 @@ Fixture cleanup requires the revision from the create receipt and refuses an exi
 
 The anonymous app check exposed private-path IDs in the import plan. Published document IDs now use hyphens. The corrected fixture returns 200 without authentication, stays `noindex`, and is absent from the sitemap. The old private fixture remains under `m2-editor-preview-private-legacy`. No document was deleted.
 
-The corpus importer remains a dry-run planner. Asset uploads, business content import, and the full editor verification lanes are incomplete.
+The corpus importer can apply drafts through the authenticated CLI. That command was not run here. Asset uploads, business content import, and the full editor verification lanes remain live gates. See [importer.md](./importer.md).

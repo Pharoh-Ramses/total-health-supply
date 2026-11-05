@@ -1,18 +1,26 @@
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { ConvexHttpClient } from "convex/browser";
 
 import { api } from "@ths/backend/api";
+import {
+  applyContentImport,
+  importClientOptions,
+  importMode,
+  readExpectedRevisions,
+  sanityImportAdapters,
+} from "../lib/cms/import-apply";
 import { planContentImport, type ImportPlan } from "../lib/cms/import-plan";
 import { defaultHomepageContent } from "../lib/content/homepage-defaults";
 import { defaultPracticeSolutions } from "../lib/content/practice-solution-defaults";
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = path.resolve(appRoot, "../..");
-const applySynthetic = process.argv.includes("--apply") && process.argv.includes("synthetic");
+const apply = importMode(process.argv) === "apply";
+const expectedRevisions = readExpectedRevisions(process.argv);
 
 const legalDir = path.join(appRoot, "content", "legal");
 const policies = readdirSync(legalDir)
@@ -42,22 +50,40 @@ const assets = readdirSync(imageDir)
     };
   });
 
-const plan = planContentImport({
+const source = {
   homepage: defaultHomepageContent,
   practices: defaultPracticeSolutions,
   policies,
   assets,
-});
+};
+const plan = planContentImport(source);
 
-const promotions = await inventoryPromotions();
-const manifest = summarize(plan, promotions);
-const evidenceDir = path.join(repoRoot, "docs", "marketing-evidence", "M2");
-mkdirSync(evidenceDir, { recursive: true });
-writeFileSync(path.join(evidenceDir, "import-dryrun.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-console.log(JSON.stringify({ wrote: "docs/marketing-evidence/M2/import-dryrun.json", ...manifest.counts, applySynthetic }));
-
-if (applySynthetic) {
-  console.error("Synthetic apply is not run from this dry-run pass. Use the Sanity CLI only after the manifest review.");
+if (!apply) {
+  const promotions = await inventoryPromotions();
+  const manifest = summarize(plan, promotions);
+  const evidenceDir = path.join(repoRoot, "docs", "marketing-evidence", "M2");
+  mkdirSync(evidenceDir, { recursive: true });
+  writeFileSync(path.join(evidenceDir, "import-dryrun.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  console.log(JSON.stringify({ wrote: "docs/marketing-evidence/M2/import-dryrun.json", mode: "dry-run", ...manifest.counts }));
+} else {
+  const { getCliClient } = await import("sanity/cli");
+  const client = getCliClient(importClientOptions);
+  if (!client.config().token) {
+    throw new Error(
+      "Run through sanity exec scripts/import-content.ts --with-user-token -- --apply.",
+    );
+  }
+  const adapters = sanityImportAdapters(client);
+  const execution = await applyContentImport({
+    source,
+    images: adapters.images,
+    store: adapters.store,
+    readBytes: readAssetBytes,
+    expectedRevisions,
+  });
+  const conflicts = execution.documents.filter((document) => document.action === "conflict");
+  console.log(JSON.stringify({ mode: "apply", projectId: "ls1p5cep", dataset: "development", ...execution }));
+  if (conflicts.length > 0) process.exitCode = 2;
 }
 
 function summarize(plan: ImportPlan, promotionInventory: PromotionInventory) {
@@ -89,6 +115,13 @@ function summarize(plan: ImportPlan, promotionInventory: PromotionInventory) {
 type PromotionInventory =
   | { reachable: false; reason: string }
   | { reachable: true; count: number; withDescription: number };
+
+function readAssetBytes(assetPath: string): Buffer | null {
+  if (!assetPath.startsWith("/images/")) return null;
+  const filePath = path.join(appRoot, "public", assetPath);
+  if (!existsSync(filePath)) return null;
+  return readFileSync(filePath);
+}
 
 async function inventoryPromotions(): Promise<PromotionInventory> {
   const url = process.env.NEXT_PUBLIC_CONVEX_URL?.trim();
