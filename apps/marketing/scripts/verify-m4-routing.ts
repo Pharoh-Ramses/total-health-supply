@@ -887,18 +887,26 @@ async function main(): Promise<void> {
     `status ${updated.response.status} cookie ${updatedState?.quantity ?? "none"} sent ${sentShape} length ${cookieValue.length} rendered ${cartAfter.response.status} four ${cartAfter.text.includes("4 items ready to order.")} value ${quantityMarkup} shop ${cartLines} ${actionSummary(updated.response, updated.text)}`,
   );
 
+  const beforeForeignLog = (await readFile(shopStartLog, "utf8")).length;
   const foreign = await postAction(ids.update, [CART_KEY, 9], "https://invalid.test", nextCookie);
   const foreignCookie = cartCookie(cookieHeaders(foreign.response));
   const afterForeign = await fetchManual(`${publicOrigin}/cart`, {
     headers: { cookie: `ths-cart=${nextCookie}` },
   });
   const foreignMutated = foreignCookie ? cartState(foreignCookie.value)?.quantity === 9 : false;
+  const foreignLog = (await readFile(shopStartLog, "utf8")).slice(beforeForeignLog);
+  const csrfRejected =
+    foreign.response.status >= 400 &&
+    foreignLog.includes("Invalid Server Actions request") &&
+    foreignLog.includes("invalid.test");
   record(
     "foreign origin rejected",
-    !foreignMutated &&
+    csrfRejected &&
+      foreignCookie === null &&
+      !foreignMutated &&
       afterForeign.text.includes("4 items ready to order.") &&
       !afterForeign.text.includes("9 items ready to order."),
-    `status ${foreign.response.status}`,
+    `status ${foreign.response.status} CSRF diagnostic ${csrfRejected} no replacement cart cookie ${foreignCookie === null}`,
   );
 
   const shopLog = await readFile(shopRequestLog, "utf8").catch(() => "");
@@ -1003,6 +1011,7 @@ async function main(): Promise<void> {
     checks,
     openGates: [
       "browser interaction",
+      "rendered product-to-cart journey with an existing catalog product; this probe posts a client-exported action with synthetic arguments",
       "signed-in Clerk and WMS",
       "performance",
       "hosted cache and rollback",
@@ -1047,6 +1056,8 @@ Public origin \`${evidence.publicOrigin}\`. Shop upstream \`${evidence.upstreamO
 
 Shop request log lines: ${shopLines}. Action ids come from server-reference-manifest exported names: add \`${evidence.actionIds.add}\`, update \`${evidence.actionIds.update}\`.
 
+The add action is verified in a publicly served client chunk, then called with synthetic product arguments. No catalog backend is configured, and the probe does not render a valid product detail page or exercise its add button. This proves HTTP action forwarding and cookie behavior, not the complete rendered product-to-cart journey. The cart page and its update-action chunk are rendered and checked. Foreign-origin rejection requires a request-specific CSRF diagnostic and no replacement cart cookie.
+
 | Check | Result | Detail |
 | --- | --- | --- |
 ${rows}
@@ -1063,7 +1074,7 @@ ${collisionRows}
 
 ${evidence.openGates.map((gate) => `- ${gate}`).join("\n")}
 
-Rollback of this local mode is unsetting \`THS_SITE_TOPOLOGY\`. Standalone configs omit the marketing rewrites, shop asset prefix, image path, and allowed action origins. The pre-M4 shop deployment remains the public front door.
+To return to standalone mode, unset \`THS_SITE_TOPOLOGY\` and \`NEXT_PUBLIC_THS_SITE_TOPOLOGY\`, rebuild both apps, and restart them with standalone origins. Changing runtime environment variables alone does not replace compiled asset URLs. Standalone configs omit the marketing rewrites, shop asset prefix, image path, and allowed action origins. This script does not rehearse that rollback. The pre-M4 shop deployment remains the public front door.
 
 Result: ${evidence.passed ? "pass" : "fail"}.
 `;
@@ -1080,17 +1091,14 @@ main()
     failureExcerpt = redact(message).slice(-5000);
     console.error(failureExcerpt);
     await mkdir(evidenceDir, { recursive: true }).catch(() => undefined);
-    const existing = await readFile(path.join(evidenceDir, "loopback.json"), "utf8").catch(() => "");
-    if (!existing) {
-      await writeFile(
-        path.join(evidenceDir, "loopback.json"),
-        `${JSON.stringify({ unit: "M4", passed: false, publicOrigin, upstreamOrigin, failure: failureExcerpt, checks }, null, 2)}\n`,
-      );
-      await writeFile(
-        path.join(evidenceDir, "loopback.md"),
-        `# M4 local routing loopback\n\nThe proof stopped before a complete pass.\n\n\`\`\`\n${failureExcerpt}\n\`\`\`\n`,
-      );
-    }
+    await writeFile(
+      path.join(evidenceDir, "loopback.json"),
+      `${JSON.stringify({ unit: "M4", passed: false, publicOrigin, upstreamOrigin, failure: failureExcerpt, checks }, null, 2)}\n`,
+    );
+    await writeFile(
+      path.join(evidenceDir, "loopback.md"),
+      `# M4 local routing loopback\n\nThe proof stopped before a complete pass.\n\n\`\`\`\n${failureExcerpt}\n\`\`\`\n`,
+    );
     process.exitCode = 1;
   })
   .finally(() => {

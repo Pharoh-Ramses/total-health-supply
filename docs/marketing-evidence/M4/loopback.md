@@ -6,6 +6,8 @@ Public origin `http://127.0.0.1:3002`. Shop upstream `http://127.0.0.1:3000`. No
 
 Shop request log lines: 35. Action ids come from server-reference-manifest exported names: add `40a875fc5841fe0133a00a7271a62951cfadfd6b11`, update `602e0a21c6f84b007da58c0113e37d8bfc95edb7c8`.
 
+The add action is verified in a publicly served client chunk, then called with synthetic product arguments. No catalog backend is configured, and the probe does not render a valid product detail page or exercise its add button. This proves HTTP action forwarding and cookie behavior, not the complete rendered product-to-cart journey. The cart page and its update-action chunk are rendered and checked. Foreign-origin rejection requires a request-specific CSRF diagnostic and no replacement cart cookie.
+
 | Check | Result | Detail |
 | --- | --- | --- |
 | production builds | pass | marketing and shop next build exited 0 |
@@ -35,7 +37,7 @@ Shop request log lines: 35. Action ids come from server-reference-manifest expor
 | marketing get preserves cart cookie | pass | status 200 |
 | rendered cart emits update action | pass | status 200 scripts 15 |
 | quantity update | pass | status 200 cookie 4 sent json length 437 rendered 200 four true value true shop GET /cart no-action no-cart-cookie bytes 0 - / GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - / POST /cart action cart-cookie bytes 446 value-bytes 437 items 1 33 / GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - type text/x-component cookies ths-cart markers M4 local synthetic,itemCount body 2:"$Sreact.fragment" 3:I[339756,["/shop-static/_next/static/chunks/2xi8blr--fs4h.js","/shop-static/_next/static/chunks/3exokyziuuf9m.js"],"default"] 4:I[837457,["/shop-static/_next |
-| foreign origin rejected | pass | status 500 |
+| foreign origin rejected | pass | status 500 CSRF diagnostic true no replacement cart cookie true |
 | shop saw search query | pass | shop request log |
 | no marketing fallback on shop | pass | shop lines 35 |
 | shop saw optimizer and cart post | pass | shop request log |
@@ -77,6 +79,7 @@ Public origin serves the marketing copy of overlapping root files. Nothing was m
 ## Open gates
 
 - browser interaction
+- rendered product-to-cart journey with an existing catalog product; this probe posts a client-exported action with synthetic arguments
 - signed-in Clerk and WMS
 - performance
 - hosted cache and rollback
@@ -86,6 +89,6 @@ Public origin serves the marketing copy of overlapping root files. Nothing was m
 - remote image optimizer
 - shop metadataBase falls back to http://localhost:3000 for social images — SEO follow-up, not a redirect leak
 
-Rollback of this local mode is unsetting `THS_SITE_TOPOLOGY`. Standalone configs omit the marketing rewrites, shop asset prefix, image path, and allowed action origins. The pre-M4 shop deployment remains the public front door.
+To return to standalone mode, unset `THS_SITE_TOPOLOGY` and `NEXT_PUBLIC_THS_SITE_TOPOLOGY`, rebuild both apps, and restart them with standalone origins. Changing runtime environment variables alone does not replace compiled asset URLs. Standalone configs omit the marketing rewrites, shop asset prefix, image path, and allowed action origins. This script does not rehearse that rollback. The pre-M4 shop deployment remains the public front door.
 
 Result: pass.

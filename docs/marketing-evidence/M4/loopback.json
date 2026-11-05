@@ -207,8 +207,8 @@
       "publicType": "application/xml",
       "upstreamType": "application/xml",
       "sameBytes": "no",
-      "publicSha256": "d1b57290415abde2a7b53a30a9e898be2ac5a8ced9b307efceecb18a734c1c34",
-      "upstreamSha256": "0e18f72bcf684e6280df9f492ba8c09bca2b7313703f56d9c095eb2ae6f1fef0"
+      "publicSha256": "d70cba0dc156dcca2d448747d19c493335c74541ff7c84e9ed10464ceaa3ae48",
+      "upstreamSha256": "4514eacc2281391336aa0271591373c816d78334e7e900ace133edef4ca5babb"
     },
     {
       "path": "/site.webmanifest",
@@ -229,8 +229,8 @@
       "publicType": "text/html; charset=utf-8",
       "upstreamType": "text/html; charset=utf-8",
       "sameBytes": "no",
-      "publicSha256": "d6a854ed4f87e56a40933db28787d97117a6434e77a5df967160c06b14d41335",
-      "upstreamSha256": "6abdc494616dc7b0eec09581b95a399c0d1a17172fa3ceb23b2a8679efe6ff78"
+      "publicSha256": "f69d07824f34042251d5273cf9385f3facce2893c17aee5394ede3067c13750b",
+      "upstreamSha256": "95ef3aa8f0d15a8240dff2518fb7a1b6afb16db94e20abc0165adc630071db4c"
     },
     {
       "path": "/favicon-32x32.png",
@@ -438,7 +438,7 @@
     {
       "name": "foreign origin rejected",
       "ok": true,
-      "detail": "status 500"
+      "detail": "status 500 CSRF diagnostic true no replacement cart cookie true"
     },
     {
       "name": "shop saw search query",
@@ -463,6 +463,7 @@
   ],
   "openGates": [
     "browser interaction",
+    "rendered product-to-cart journey with an existing catalog product; this probe posts a client-exported action with synthetic arguments",
     "signed-in Clerk and WMS",
     "performance",
     "hosted cache and rollback",
