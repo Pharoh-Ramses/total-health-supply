@@ -22,4 +22,6 @@ To create or retry the labeled fixture, run `bun run fixture:apply` from `apps/m
 
 ## Remaining work
 
-Sanity rejected the supplied Viewer token with HTTP 401 during a direct authenticated read. The rejected value was removed from the ignored local configuration. A valid server-only Viewer token and an authenticated Studio browser session are still needed. Draft refresh, editing, reordering, publish discovery, and unpublish behavior remain unverified. The content importer only plans changes. It does not yet upload assets or migrate business documents. These limits keep M2 incomplete.
+Sanity rejected the supplied tokens with HTTP 401. Inspecting the detailed response established `projectUserNotFoundError` for project `ls1p5cep`, rather than a token formatting problem. The logged-in CLI created a project token with Viewer access. An authenticated read with perspective `drafts` succeeded, and the value is stored only in the ignored local environment. No credential value appears in this evidence or source.
+
+An authenticated Studio browser session is still needed. Draft refresh, editing, reordering, publish discovery, and unpublish behavior remain unverified. The content importer only plans changes. It does not yet upload assets or migrate business documents. These limits keep M2 incomplete.

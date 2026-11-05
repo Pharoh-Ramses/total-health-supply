@@ -59,3 +59,10 @@ result: pass against http://localhost:3002
 Anonymous fixture response: 200, labeled FAQ present, robots noindex.
 Sitemap omits the fixture. Missing preview capability sets no cookie.
 No document was deleted and no business content was imported.
+
+Viewer access resolved
+The detailed supplied-token response was HTTP 401 projectUserNotFoundError for ls1p5cep.
+The logged-in CLI created a project Viewer token using sanity tokens create with explicit project and role.
+An authenticated read with perspective drafts succeeded.
+The token is in ignored apps/marketing/.env.local; its private receipt is outside the repository.
+An authenticated Studio browser session and the full editor flow remain unverified.
