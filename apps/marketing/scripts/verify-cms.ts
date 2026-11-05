@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { policyHtmlToPortableText } from "../lib/cms/html-policy";
-import { decideImportWrite } from "../lib/cms/import-decide";
+import { decideImportDelete, decideImportWrite } from "../lib/cms/import-decide";
 import {
   SYNTHETIC_FAQ_ANSWER,
   SYNTHETIC_SLUG,
@@ -102,6 +102,47 @@ assert.equal(plan.assets.some((asset) => asset.action === "reuse-or-upload" && a
 
 const synthetic = byType("landingPage")[0];
 assert.ok(synthetic);
+const importedDocument = {
+  _id: synthetic.publishedId,
+  _rev: "receipt-revision",
+  provenance: { sourceHash: synthetic.sourceHash },
+};
+const cleanupInput = {
+  publishedId: synthetic.publishedId,
+  sourceHash: synthetic.sourceHash,
+  published: importedDocument,
+  draft: null,
+};
+assert.equal(
+  decideImportDelete({ ...cleanupInput, expectedRevision: undefined }).action,
+  "conflict",
+);
+assert.equal(
+  decideImportDelete({
+    ...cleanupInput,
+    expectedRevision: "receipt-revision",
+    published: { ...importedDocument, _rev: "editor-published-revision" },
+  }).action,
+  "conflict",
+);
+assert.equal(
+  decideImportDelete({
+    ...cleanupInput,
+    expectedRevision: "receipt-revision",
+    draft: { ...importedDocument, _id: synthetic.draftId, _rev: "editor-draft-revision" },
+  }).action,
+  "conflict",
+);
+const approvedCleanup = decideImportDelete({
+  ...cleanupInput,
+  expectedRevision: "receipt-revision",
+});
+assert.equal(approvedCleanup.action, "delete");
+if (approvedCleanup.action === "delete") {
+  const [guard, deletion] = approvedCleanup.mutations;
+  assert.equal("patch" in guard && guard.patch.ifRevisionID, "receipt-revision");
+  assert.deepEqual(deletion, { delete: { id: synthetic.publishedId } });
+}
 assert.deepEqual(
   decideImportWrite({
     publishedId: synthetic.publishedId,

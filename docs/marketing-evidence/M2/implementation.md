@@ -49,6 +49,12 @@ Anonymous fetches against the empty marketing dataset: `/` and unpublished slugs
 
 The Studio route mounts NextStudio, sends `noindex`, and does not render the shop header. A browser session reached the Sanity login screen (`Choose login provider`). That is the editor login gate. It is not an editing session.
 
-## Blocked editor slice
+## Editor slice status after root review
 
-`SANITY_API_READ_TOKEN` is unset, so draft enable returns 503 `Draft preview is not configured.` The dataset `development` currently contains only `system.group` and `system.retention`. `scripts/apply-synthetic.ts` uses the existing Sanity CLI login and does not copy that credential into the app. Create of the labeled published fixture returned HTTP 403: permission `create` required. Publish, unpublish, add, reorder, remove, click-to-edit, and authenticated draft refresh are blocked on a writer credential and a server-only Viewer token. No token was created and no business claim was published.
+`SANITY_API_READ_TOKEN` is unset, so draft enable returns 503 `Draft preview is not configured.` Studio reached the login screen. Add, reorder, remove, click-to-edit, and authenticated draft refresh remain unverified.
+
+The earlier HTTP 403 was caused by running the fixture script outside the authenticated CLI context. It did not prove that the logged-in user lacked write permission. The root created the labeled fixture through the authenticated CLI. `bun run fixture:apply` now invokes `sanity exec` with `--with-user-token`, and a repeat returned `skip`. The CLI credential is not copied into the app. No business claim was published.
+
+Fixture cleanup requires the revision from the create receipt and refuses an existing draft or changed published revision. Its query uses perspective `raw` so drafts are visible. The conditional patch and deletion share one transaction. The root tested refusal with a stale revision and left the fixture published. See [root-review.md](./root-review.md).
+
+The corpus importer remains a dry-run planner. Asset uploads, business content import, and the full editor verification lanes are incomplete.

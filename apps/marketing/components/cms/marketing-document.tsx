@@ -36,9 +36,9 @@ const portableTextComponents: PortableTextComponents = {
   },
   marks: {
     link: ({ children, value }) => {
-      const href = typeof value?.href === "string" ? value.href : "";
+      const href = typeof value?.href === "string" ? stegaClean(value.href) : "";
       const allowed =
-        href.startsWith("https://") || href.startsWith("mailto:") || href.startsWith("tel:");
+        href.startsWith("https://") || href.startsWith("http://") || href.startsWith("mailto:") || href.startsWith("tel:");
       if (!allowed) return <>{children}</>;
       return (
         <a href={href} className="text-primary underline underline-offset-2">

@@ -1,5 +1,6 @@
 import { api } from "@ths/backend/api";
 import { ConvexHttpClient } from "convex/browser";
+import { stegaClean } from "next-sanity";
 
 import type { PromoCard } from "@/lib/content/homepage-types";
 import { parsePublicHighlight, type PublicHighlight } from "@/lib/highlights";
@@ -74,7 +75,7 @@ export type PublicPromotionCard = {
 export async function getPublicPromotionsById(
   ids: readonly string[],
 ): Promise<Map<string, PublicPromotionCard>> {
-  const wanted = new Set(ids.map((id) => id.trim()).filter(Boolean));
+  const wanted = new Set(ids.map((id) => stegaClean(id).trim()).filter(Boolean));
   const cards = new Map<string, PublicPromotionCard>();
   if (wanted.size === 0) return cards;
 

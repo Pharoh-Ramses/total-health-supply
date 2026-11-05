@@ -32,7 +32,7 @@ const sectionProjection = `{
   _type == "practiceDirectory" => {
     heading,
     mode,
-    practices[]->{ _id, title, "slug": slug.current, directoryLabel, directoryOrder }
+    "practices": array::compact(practices[]->{ _id, title, "slug": slug.current, directoryLabel, directoryOrder })
   },
   _type == "benefits" => {
     heading,
@@ -65,11 +65,11 @@ const sectionProjection = `{
   },
   _type == "testimonials" => {
     heading,
-    items[]->{ _id, quote, author, role, organization }
+    "items": array::compact(items[]->{ _id, quote, author, role, organization })
   },
   _type == "partners" => {
     heading,
-    items[]->{ _id, name, url, logo ${imageProjection} }
+    "items": array::compact(items[]->{ _id, name, url, logo ${imageProjection} })
   },
   _type == "faq" => {
     heading,

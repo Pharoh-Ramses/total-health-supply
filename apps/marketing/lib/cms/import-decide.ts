@@ -1,3 +1,5 @@
+import type { Mutation } from "next-sanity";
+
 export type StoredImportDocument = {
   _id: string;
   _rev: string;
@@ -9,6 +11,47 @@ export type ImportDecision =
   | { action: "skip"; id: string }
   | { action: "conflict"; id: string; rev: string }
   | { action: "update"; id: string; rev: string };
+
+export type ImportDeleteDecision =
+  | { action: "already-unpublished"; id: string }
+  | { action: "conflict"; id: string; rev: string }
+  | { action: "delete"; id: string; mutations: [Mutation, Mutation] };
+
+export function decideImportDelete(input: {
+  publishedId: string;
+  sourceHash: string;
+  expectedRevision: string | undefined;
+  published: StoredImportDocument | null;
+  draft: StoredImportDocument | null;
+}): ImportDeleteDecision {
+  if (input.draft) {
+    return { action: "conflict", id: input.draft._id, rev: input.draft._rev };
+  }
+  const published = input.published;
+  if (!published) return { action: "already-unpublished", id: input.publishedId };
+  if (
+    published._id !== input.publishedId ||
+    !input.expectedRevision ||
+    published._rev !== input.expectedRevision ||
+    published.provenance?.sourceHash !== input.sourceHash
+  ) {
+    return { action: "conflict", id: published._id, rev: published._rev };
+  }
+  return {
+    action: "delete",
+    id: published._id,
+    mutations: [
+      {
+        patch: {
+          id: published._id,
+          ifRevisionID: input.expectedRevision,
+          set: { "provenance.sourceHash": input.sourceHash },
+        },
+      },
+      { delete: { id: published._id } },
+    ],
+  };
+}
 
 export function decideImportWrite(input: {
   publishedId: string;
