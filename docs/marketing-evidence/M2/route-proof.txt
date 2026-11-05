@@ -1,0 +1,42 @@
+base http://127.0.0.1:3002
+captured 2026-11-05T12:55:02Z
+404 /
+200 /contact
+404 /urgent-care-solutions
+404 /privacy-policy
+404 /m2-editor-preview
+404 /not-a-marketing-page
+200 /sitemap.xml
+200 /robots.txt
+200 /llms.txt
+503 /api/draft-mode/enable
+200 /studio
+contact_canonical rel="canonical" href="http://localhost:3002/contact"
+contact_shop 1
+contact_form 1
+sitemap_contact 1
+sitemap_practice 
+sitemap_products 
+robots:
+Disallow: /products
+Disallow: /categories
+Disallow: /search
+Disallow: /cart
+Disallow: /checkout
+Disallow: /account
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /manage
+Disallow: /api/search
+Disallow: /api/checkout
+Disallow: /api/shipstation
+Disallow: /studio
+Disallow: /api/draft-mode
+Sitemap: http://localhost:3002/sitemap.xml
+llms_contact 1
+llms_shop_search Product search and orders stay on the shop at http://localhost:3000/search?q={query}.
+enable_body Draft preview is not configured.
+studio_shop 
+studio_nextstudio 1
+studio_noindex 2
+studio_login 

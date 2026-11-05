@@ -1,0 +1,5 @@
+{
+  "path": "./{app,components,lib,sanity}/**/*.{ts,tsx}",
+  "schema": "./sanity/schema.json",
+  "generates": "./sanity/generated/types.ts"
+}

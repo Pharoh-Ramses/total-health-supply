@@ -11,11 +11,16 @@ import {
   FOOTER_OFFICE_HOURS,
   FOOTER_TAGLINE,
   footerAccountLinks,
-  footerLegalLinks,
   footerSocialLinks,
-  footerSolutionLinks,
   type FooterLink,
 } from "@/lib/footer-config";
+
+type SiteFooterProps = {
+  solutionLinks: FooterLink[];
+  legalLinks: FooterLink[];
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+};
 
 function FooterNavColumn({
   title,
@@ -75,7 +80,15 @@ function SocialIcon({ label }: { label: (typeof footerSocialLinks)[number]["labe
   }
 }
 
-export function SiteFooter() {
+export function SiteFooter({
+  solutionLinks,
+  legalLinks,
+  contactEmail,
+  contactPhone,
+}: SiteFooterProps) {
+  const email = contactEmail?.trim() || CONTACT_EMAIL;
+  const phone = contactPhone?.trim() || CONTACT_PHONE;
+  const phoneHref = phone === CONTACT_PHONE ? CONTACT_PHONE_HREF : `tel:${phone.replace(/[^\d+]/g, "")}`;
   return (
     <footer className="mt-auto border-t border-border bg-surface">
       <div className="mx-auto w-full max-w-7xl px-6 py-12">
@@ -91,7 +104,7 @@ export function SiteFooter() {
             </p>
           </div>
 
-          <FooterNavColumn title="Solutions" links={footerSolutionLinks} />
+          <FooterNavColumn title="Solutions" links={solutionLinks} />
 
           <FooterNavColumn title="Account & Support" links={footerAccountLinks} />
 
@@ -118,18 +131,18 @@ export function SiteFooter() {
                 </p>
                 <p className="mt-2">
                   <a
-                    href={CONTACT_PHONE_HREF}
+                    href={phoneHref}
                     className="font-display text-sm text-primary hover:underline"
                   >
-                    {CONTACT_PHONE}
+                    {phone}
                   </a>
                 </p>
                 <p>
                   <a
-                    href={`mailto:${CONTACT_EMAIL}`}
+                    href={`mailto:${email}`}
                     className="font-display text-sm text-primary hover:underline"
                   >
-                    {CONTACT_EMAIL}
+                    {email}
                   </a>
                 </p>
               </address>
@@ -152,10 +165,10 @@ export function SiteFooter() {
             </div>
 
             <ul className="space-y-2.5">
-              {footerLegalLinks.map((link) => (
-                <li key={link.label}>
+              {legalLinks.map((link) => (
+                <li key={link.href ?? link.label}>
                   <AppAnchor
-                    href={link.href!}
+                    href={link.href ?? "/"}
                     className="font-display text-sm text-ink-secondary transition-colors hover:text-primary"
                   >
                     {link.label}

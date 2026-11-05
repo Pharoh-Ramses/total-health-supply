@@ -1,0 +1,107 @@
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { ConvexHttpClient } from "convex/browser";
+
+import { api } from "@ths/backend/api";
+import { planContentImport, type ImportPlan } from "../lib/cms/import-plan";
+import { defaultHomepageContent } from "../lib/content/homepage-defaults";
+import { defaultPracticeSolutions } from "../lib/content/practice-solution-defaults";
+
+const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const repoRoot = path.resolve(appRoot, "../..");
+const applySynthetic = process.argv.includes("--apply") && process.argv.includes("synthetic");
+
+const legalDir = path.join(appRoot, "content", "legal");
+const policies = readdirSync(legalDir)
+  .filter((name) => name.endsWith(".meta.json"))
+  .sort()
+  .map((name) => {
+    const meta = JSON.parse(readFileSync(path.join(legalDir, name), "utf8")) as {
+      title: string;
+      slug: string;
+    };
+    return {
+      slug: meta.slug,
+      title: meta.title,
+      html: readFileSync(path.join(legalDir, `${meta.slug}.html`), "utf8"),
+    };
+  });
+
+const imageDir = path.join(appRoot, "public", "images", "practices");
+const assets = readdirSync(imageDir)
+  .filter((name) => name.endsWith(".jpg"))
+  .sort()
+  .map((name) => {
+    const bytes = readFileSync(path.join(imageDir, name));
+    return {
+      path: `/images/practices/${name}`,
+      sha1: createHash("sha1").update(bytes).digest("hex"),
+    };
+  });
+
+const plan = planContentImport({
+  homepage: defaultHomepageContent,
+  practices: defaultPracticeSolutions,
+  policies,
+  assets,
+});
+
+const promotions = await inventoryPromotions();
+const manifest = summarize(plan, promotions);
+const evidenceDir = path.join(repoRoot, "docs", "marketing-evidence", "M2");
+mkdirSync(evidenceDir, { recursive: true });
+writeFileSync(path.join(evidenceDir, "import-dryrun.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+console.log(JSON.stringify({ wrote: "docs/marketing-evidence/M2/import-dryrun.json", ...manifest.counts, applySynthetic }));
+
+if (applySynthetic) {
+  console.error("Synthetic apply is not run from this dry-run pass. Use the Sanity CLI only after the manifest review.");
+}
+
+function summarize(plan: ImportPlan, promotionInventory: PromotionInventory) {
+  const counts: Record<string, number> = {};
+  for (const document of plan.documents) {
+    counts[document.type] = (counts[document.type] ?? 0) + 1;
+  }
+  return {
+    mode: "dry-run",
+    counts,
+    documents: plan.documents.map((document) => ({
+      id: document.publish ? document.publishedId : document.draftId,
+      type: document.type,
+      publish: document.publish,
+      sourcePath: document.sourcePath,
+      sourceHash: document.sourceHash,
+      issues: document.issues,
+      sections: Array.isArray(document.document.sections)
+        ? document.document.sections.map((section) =>
+            section && typeof section === "object" && "_type" in section ? section._type : "unknown",
+          )
+        : [],
+    })),
+    assets: plan.assets,
+    promotions: promotionInventory,
+  };
+}
+
+type PromotionInventory =
+  | { reachable: false; reason: string }
+  | { reachable: true; count: number; withDescription: number };
+
+async function inventoryPromotions(): Promise<PromotionInventory> {
+  const url = process.env.NEXT_PUBLIC_CONVEX_URL?.trim();
+  if (!url) return { reachable: false, reason: "NEXT_PUBLIC_CONVEX_URL is unset" };
+  try {
+    const client = new ConvexHttpClient(url);
+    const rows = await client.query(api.promotions.listForStorefront, { storefrontSlug: "ths" });
+    return {
+      reachable: true,
+      count: rows.length,
+      withDescription: rows.filter((row) => Boolean(row.description?.trim())).length,
+    };
+  } catch {
+    return { reachable: false, reason: "promotions.listForStorefront failed" };
+  }
+}

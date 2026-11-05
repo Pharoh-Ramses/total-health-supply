@@ -1,0 +1,23 @@
+dataset development
+project ls1p5cep
+document types present:
+- system.group
+- system.retention
+marketing document types: none
+
+apply synthetic published landing page
+command: cd apps/marketing && /tmp/bun-1.3.14/bin/bun x tsx scripts/apply-synthetic.ts
+exit: 2
+result: {"action":"forbidden","message":"transaction failed: Insufficient permissions; permission \"create\" required"}
+The logged-in CLI user can read the dataset and cannot create documents.
+No token was copied into the app. SANITY_API_READ_TOKEN and SANITY_API_TOKEN were unset.
+
+draft enable
+GET /api/draft-mode/enable
+503
+body: Draft preview is not configured.
+
+browser
+/contact title "Contact our team · Total Health Supply", canonical http://localhost:3002/contact, Shop href http://localhost:3000/products, contact form present.
+/studio robots noindex, zero Shop links, NextStudio mounted, visible text "THS marketing" and "Choose login provider" (Google, GitHub, E-mail / password).
+No editor session, so add, reorder, remove, click-to-edit, draft refresh, publish discovery, and unpublish were not exercised.

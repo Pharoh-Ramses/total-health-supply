@@ -1,0 +1,274 @@
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { policyHtmlToPortableText } from "../lib/cms/html-policy";
+import { decideImportWrite } from "../lib/cms/import-decide";
+import {
+  SYNTHETIC_FAQ_ANSWER,
+  SYNTHETIC_SLUG,
+  planContentImport,
+} from "../lib/cms/import-plan";
+import { publicIndexEntries } from "../lib/cms/index-model";
+import { hrefForLink } from "../lib/cms/links";
+import { assertSingleLeadingHero } from "../lib/cms/paths";
+import { visiblePlainText } from "../lib/cms/portable-text";
+import { previewRedirectPath } from "../lib/cms/preview-path";
+import { assessRevalidateRequest } from "../lib/cms/revalidate-request";
+import type { PublishedIndex } from "../lib/cms/types";
+import { defaultHomepageContent } from "../lib/content/homepage-defaults";
+import { defaultPracticeSolutions } from "../lib/content/practice-solution-defaults";
+import { defaultMarketingOrigin, marketingCanonical } from "../lib/origins";
+import { marketingSitemap } from "../lib/seo/marketing-index";
+
+const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const legalDir = path.join(appRoot, "content", "legal");
+const policies = readdirSync(legalDir)
+  .filter((name) => name.endsWith(".meta.json"))
+  .sort()
+  .map((name) => {
+    const meta = JSON.parse(readFileSync(path.join(legalDir, name), "utf8")) as {
+      title: string;
+      slug: string;
+    };
+    const html = readFileSync(path.join(legalDir, `${meta.slug}.html`), "utf8");
+    return { slug: meta.slug, title: meta.title, html };
+  });
+
+assert.equal(policies.length, 3);
+
+const injected = policyHtmlToPortableText(
+  "<div data-widget_type=\"text-editor.default\"><p>Allowed</p><script>no</script><iframe src=\"https://evil.example\"></iframe></div>",
+);
+assert.deepEqual(injected.unsupported, ["iframe", "script"]);
+assert.equal(injected.blocks.some((block) => JSON.stringify(block).includes("Allowed")), true);
+assert.equal(JSON.stringify(injected.blocks).includes("evil.example"), false);
+
+const plan = planContentImport({
+  homepage: defaultHomepageContent,
+  practices: defaultPracticeSolutions,
+  policies,
+  assets: [
+    { path: "/images/practices/urgent-care-solutions.jpg", sha1: "abc" },
+    { path: "https://images.unsplash.com/example", remote: true },
+  ],
+});
+const again = planContentImport({
+  homepage: defaultHomepageContent,
+  practices: defaultPracticeSolutions,
+  policies,
+  assets: [
+    { path: "/images/practices/urgent-care-solutions.jpg", sha1: "abc" },
+    { path: "https://images.unsplash.com/example", remote: true },
+  ],
+});
+assert.deepEqual(
+  plan.documents.map((document) => [document.publishedId, document.sourceHash, document.publish]),
+  again.documents.map((document) => [document.publishedId, document.sourceHash, document.publish]),
+);
+
+const byType = (type: string) => plan.documents.filter((document) => document.type === type);
+assert.equal(byType("homePage").length, 1);
+assert.equal(byType("homePage")[0]?.publish, false);
+assert.equal(byType("practicePage").length, 9);
+assert.equal(byType("practicePage").every((document) => !document.publish), true);
+assert.equal(byType("policyPage").length, 3);
+assert.equal(byType("policyPage").every((document) => !document.publish), true);
+assert.equal(byType("landingPage").length, 1);
+assert.equal(byType("landingPage")[0]?.publish, true);
+assert.equal(byType("testimonial").length >= 6, true);
+assert.equal(byType("testimonial").every((document) => !document.publish), true);
+assert.equal(byType("partner").length, 3);
+assert.equal(byType("partner").every((document) => !document.publish), true);
+assert.equal(byType("siteSettings")[0]?.publish, false);
+assert.equal(
+  byType("siteSettings")[0]?.issues.some((issue) => issue.includes("price")),
+  true,
+);
+assert.equal(JSON.stringify(byType("landingPage")[0]?.document).includes(SYNTHETIC_FAQ_ANSWER), true);
+assert.equal(JSON.stringify(byType("landingPage")[0]?.document).includes(SYNTHETIC_SLUG), true);
+assert.equal(
+  byType("homePage")[0]?.issues.some((issue) => issue.includes("promotions")),
+  true,
+);
+for (const policy of byType("policyPage")) {
+  const sections = policy.document.sections as Array<{ _type: string; body?: unknown[] }>;
+  const body = sections.find((section) => section._type === "richText")?.body ?? [];
+  assert.equal(body.length > 0, true, policy.sourcePath);
+}
+assert.equal(plan.assets.some((asset) => asset.action === "skip-remote"), true);
+assert.equal(plan.assets.some((asset) => asset.action === "reuse-or-upload" && asset.sha1 === "abc"), true);
+
+const synthetic = byType("landingPage")[0];
+assert.ok(synthetic);
+assert.deepEqual(
+  decideImportWrite({
+    publishedId: synthetic.publishedId,
+    draftId: synthetic.draftId,
+    publish: true,
+    sourceHash: synthetic.sourceHash,
+    published: null,
+    draft: null,
+  }),
+  { action: "create", id: synthetic.publishedId },
+);
+assert.deepEqual(
+  decideImportWrite({
+    publishedId: synthetic.publishedId,
+    draftId: synthetic.draftId,
+    publish: true,
+    sourceHash: synthetic.sourceHash,
+    published: { _id: synthetic.publishedId, _rev: "rev1", provenance: { sourceHash: synthetic.sourceHash } },
+    draft: null,
+  }).action,
+  "skip",
+);
+assert.equal(
+  decideImportWrite({
+    publishedId: synthetic.publishedId,
+    draftId: synthetic.draftId,
+    publish: false,
+    sourceHash: "different",
+    published: null,
+    draft: { _id: synthetic.draftId, _rev: "rev2", provenance: { sourceHash: "old" } },
+  }).action,
+  "conflict",
+);
+assert.deepEqual(
+  decideImportWrite({
+    publishedId: synthetic.publishedId,
+    draftId: synthetic.draftId,
+    publish: false,
+    sourceHash: "different",
+    published: null,
+    draft: { _id: synthetic.draftId, _rev: "rev2", provenance: { sourceHash: "old" } },
+    expectedRevision: "rev2",
+  }),
+  { action: "update", id: synthetic.draftId, rev: "rev2" },
+);
+
+assert.equal(previewRedirectPath("/m2-editor-preview"), "/m2-editor-preview");
+assert.equal(previewRedirectPath("/"), "/");
+assert.equal(previewRedirectPath("/contact"), null);
+assert.equal(previewRedirectPath("https://evil.example"), null);
+assert.equal(previewRedirectPath("//evil.example"), null);
+assert.equal(previewRedirectPath("/m2-editor-preview?next=/admin"), null);
+assert.equal(assertSingleLeadingHero([{ _type: "benefits" }, { _type: "hero" }]), "The hero section must be first.");
+assert.equal(assertSingleLeadingHero([{ _type: "hero" }]), null);
+
+const missingSecret = assessRevalidateRequest({
+  secretConfigured: false,
+  signatureValid: null,
+  projectId: "ls1p5cep",
+  dataset: "development",
+});
+assert.equal(missingSecret.ok, false);
+if (!missingSecret.ok) assert.equal(missingSecret.status, 503);
+const badSignature = assessRevalidateRequest({
+  secretConfigured: true,
+  signatureValid: false,
+  projectId: "ls1p5cep",
+  dataset: "development",
+});
+assert.equal(badSignature.ok, false);
+if (!badSignature.ok) assert.equal(badSignature.status, 401);
+const wrongProject = assessRevalidateRequest({
+  secretConfigured: true,
+  signatureValid: true,
+  projectId: "other",
+  dataset: "development",
+});
+assert.equal(wrongProject.ok, false);
+if (!wrongProject.ok) assert.equal(wrongProject.status, 400);
+assert.equal(assessRevalidateRequest({
+  secretConfigured: true,
+  signatureValid: true,
+  projectId: "ls1p5cep",
+  dataset: "development",
+}).ok, true);
+
+assert.equal(
+  hrefForLink({
+    label: "Contact",
+    destination: "contact",
+    shopPath: null,
+    href: null,
+    email: null,
+    phone: null,
+    page: null,
+  }),
+  "/contact",
+);
+assert.equal(
+  hrefForLink({
+    label: "Away",
+    destination: "external",
+    shopPath: null,
+    href: "javascript:alert(1)",
+    email: null,
+    phone: null,
+    page: null,
+  }),
+  null,
+);
+
+const answer = visiblePlainText([
+  {
+    _type: "block",
+    children: [{ _type: "span", text: SYNTHETIC_FAQ_ANSWER }],
+  },
+]);
+assert.equal(answer, SYNTHETIC_FAQ_ANSWER);
+
+const index = {
+  settings: null,
+  home: {
+    _id: "homePage",
+    title: "Home",
+    noIndex: false,
+    _updatedAt: "2026-01-01T00:00:00.000Z",
+  },
+  pages: [
+    {
+      _id: "synthetic",
+      _type: "landingPage",
+      title: "Synthetic editor preview",
+      slug: SYNTHETIC_SLUG,
+      directoryLabel: null,
+      directoryOrder: null,
+      noIndex: true,
+      _updatedAt: "2026-01-01T00:00:00.000Z",
+    },
+    {
+      _id: "practice",
+      _type: "practicePage",
+      title: "Urgent Care Solutions",
+      slug: "urgent-care-solutions",
+      directoryLabel: "Urgent care",
+      directoryOrder: 1,
+      noIndex: false,
+      _updatedAt: "2026-01-02T00:00:00.000Z",
+    },
+  ],
+} as PublishedIndex;
+const urls = marketingSitemap(defaultMarketingOrigin, publicIndexEntries(index)).map((entry) => entry.url);
+assert.deepEqual(urls, [
+  defaultMarketingOrigin,
+  marketingCanonical("/urgent-care-solutions", defaultMarketingOrigin),
+  marketingCanonical("/contact", defaultMarketingOrigin),
+]);
+assert.equal(urls.some((url) => url.includes(SYNTHETIC_SLUG)), false);
+
+console.log("marketing cms checks ok");
+console.log(
+  JSON.stringify(
+    byType("policyPage").map((policy) => ({
+      slug: policy.sourcePath,
+      unsupported: policy.issues,
+      blocks: (policy.document.sections as Array<{ _type: string; body?: unknown[] }>).find(
+        (section) => section._type === "richText",
+      )?.body?.length,
+    })),
+  ),
+);

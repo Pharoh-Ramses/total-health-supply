@@ -39,8 +39,16 @@ export async function getPublicCatalogCounts(): Promise<{
   productCount: number;
   brandCount: number;
 }> {
+  const counts = await getLiveCatalogCounts();
+  return counts ?? { productCount: 0, brandCount: 0 };
+}
+
+export async function getLiveCatalogCounts(): Promise<{
+  productCount: number;
+  brandCount: number;
+} | null> {
   const client = convexClient();
-  if (!client) return { productCount: 0, brandCount: 0 };
+  if (!client) return null;
 
   try {
     const stats = await client.query(api.storefronts.stats, {
@@ -52,8 +60,48 @@ export async function getPublicCatalogCounts(): Promise<{
     };
   } catch {
     console.warn("[marketing] public catalog counts unavailable");
-    return { productCount: 0, brandCount: 0 };
+    return null;
   }
+}
+
+export type PublicPromotionCard = {
+  id: string;
+  headline: string;
+  description: string | null;
+  href: string;
+};
+
+export async function getPublicPromotionsById(
+  ids: readonly string[],
+): Promise<Map<string, PublicPromotionCard>> {
+  const wanted = new Set(ids.map((id) => id.trim()).filter(Boolean));
+  const cards = new Map<string, PublicPromotionCard>();
+  if (wanted.size === 0) return cards;
+
+  const client = convexClient();
+  if (!client) return cards;
+
+  try {
+    const rows = await client.query(api.promotions.listForStorefront, {
+      storefrontSlug: THS_STOREFRONT_SLUG,
+    });
+    for (const promo of rows) {
+      if (!promo.enabled || !wanted.has(promo._id)) continue;
+      const headline = publicPromotionCopy(promo.headline);
+      if (!headline) continue;
+      const sku = promo.skuCode?.trim();
+      cards.set(promo._id, {
+        id: promo._id,
+        headline,
+        description: publicPromotionCopy(promo.description),
+        href: sku ? `/search?q=${encodeURIComponent(sku)}` : "/products",
+      });
+    }
+  } catch {
+    console.warn("[marketing] public promotions unavailable");
+  }
+
+  return cards;
 }
 
 export async function getPublicPromotions(): Promise<PromoCard[]> {

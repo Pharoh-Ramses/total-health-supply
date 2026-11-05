@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next";
 
+import type { IndexEntry } from "@/lib/cms/index-model";
 import { marketingCanonical, type Origin } from "@/lib/origins";
-import { marketingRoutes, type RouteKind } from "@/lib/routes";
+import type { RouteKind } from "@/lib/routes";
 
 const CHANGE_FREQUENCY: Record<
   RouteKind,
@@ -9,6 +10,7 @@ const CHANGE_FREQUENCY: Record<
 > = {
   home: "daily",
   practice: "monthly",
+  landing: "monthly",
   contact: "monthly",
   policy: "yearly",
 };
@@ -16,20 +18,24 @@ const CHANGE_FREQUENCY: Record<
 const PRIORITY: Record<RouteKind, number> = {
   home: 1,
   practice: 0.7,
+  landing: 0.6,
   contact: 0.6,
   policy: 0.3,
 };
 
 export function marketingSitemap(
   origin: Origin,
+  entries: readonly IndexEntry[],
   now = new Date(),
 ): MetadataRoute.Sitemap {
-  return marketingRoutes().map((route) => ({
-    url: marketingCanonical(route.path, origin),
-    lastModified: now,
-    changeFrequency: CHANGE_FREQUENCY[route.kind],
-    priority: PRIORITY[route.kind],
-  }));
+  return entries
+    .filter((entry) => !entry.noIndex)
+    .map((entry) => ({
+      url: marketingCanonical(entry.path, origin),
+      lastModified: entry.updatedAt ? new Date(entry.updatedAt) : now,
+      changeFrequency: CHANGE_FREQUENCY[entry.kind],
+      priority: PRIORITY[entry.kind],
+    }));
 }
 
 const SHOP_OWNED_PREFIXES = [
@@ -52,7 +58,7 @@ export function marketingRobots(origin: Origin): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: [...SHOP_OWNED_PREFIXES],
+      disallow: [...SHOP_OWNED_PREFIXES, "/studio", "/api/draft-mode"],
     },
     sitemap: marketingCanonical("/sitemap.xml", origin),
     host: origin,

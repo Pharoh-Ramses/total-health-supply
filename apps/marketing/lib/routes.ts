@@ -1,7 +1,4 @@
-import { LEGAL_PAGE_SLUGS } from "@/lib/content/get-legal-page";
-import { defaultPracticeSolutionSlugs } from "@/lib/content/practice-solution-defaults";
-
-export const ROUTE_KINDS = ["home", "practice", "policy", "contact"] as const;
+export const ROUTE_KINDS = ["home", "practice", "landing", "policy", "contact"] as const;
 
 export type RouteKind = (typeof ROUTE_KINDS)[number];
 
@@ -10,23 +7,9 @@ export type MarketingRoute = {
   path: string;
 };
 
-const practiceRoutes: MarketingRoute[] = defaultPracticeSolutionSlugs.map(
-  (slug) => ({
-    kind: "practice",
-    path: `/${slug}`,
-  }),
-);
-
-const policyRoutes: MarketingRoute[] = LEGAL_PAGE_SLUGS.map((slug) => ({
-  kind: "policy",
-  path: `/${slug}`,
-}));
-
 const routes = [
   { kind: "home", path: "/" },
   { kind: "contact", path: "/contact" },
-  ...practiceRoutes,
-  ...policyRoutes,
 ] as const satisfies readonly MarketingRoute[];
 
 export function marketingRoutes(): readonly MarketingRoute[] {
@@ -45,8 +28,14 @@ export function marketingAssetPaths(): readonly string[] {
     "/apple-touch-icon.png",
     "/android-chrome-192x192.png",
     "/android-chrome-512x512.png",
-    ...defaultPracticeSolutionSlugs.map(
-      (slug) => `/images/practices/${slug}.jpg`,
-    ),
+    "/images/practices/assisted-living-solutions.jpg",
+    "/images/practices/concierge-medical-solutions.jpg",
+    "/images/practices/direct-primary-care-solutions.jpg",
+    "/images/practices/laboratory-solutions.jpg",
+    "/images/practices/medspa-solutions.jpg",
+    "/images/practices/obgyn-solutions.jpg",
+    "/images/practices/peptides-iv-solutions.jpg",
+    "/images/practices/sud-solutions.jpg",
+    "/images/practices/urgent-care-solutions.jpg",
   ];
 }

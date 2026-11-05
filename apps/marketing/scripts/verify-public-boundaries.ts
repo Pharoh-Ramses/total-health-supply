@@ -42,15 +42,15 @@ const policyPaths = [
 const routes = marketingRoutes();
 assert.deepEqual(
   routes.map((route) => route.path),
-  ["/", "/contact", ...practicePaths, ...policyPaths],
+  ["/", "/contact"],
 );
 assert.deepEqual(
   routes.filter((route) => route.kind === "practice").map((route) => route.path),
-  [...practicePaths],
+  [],
 );
 assert.deepEqual(
   routes.filter((route) => route.kind === "policy").map((route) => route.path),
-  [...policyPaths],
+  [],
 );
 assert.equal(isMarketingPath("/contact"), true);
 assert.equal(isMarketingPath("/products"), false);
@@ -106,15 +106,42 @@ assert.equal(
   "external",
 );
 
-const sitemapUrls = marketingSitemap(origins.marketing, new Date("2026-01-01T00:00:00.000Z")).map(
-  (entry) => entry.url,
-);
+const sitemapUrls = marketingSitemap(
+  origins.marketing,
+  [
+    { path: "/", kind: "home", title: "Home", label: "Home", noIndex: false },
+    ...practicePaths.map((routePath) => ({
+      path: routePath,
+      kind: "practice" as const,
+      title: routePath,
+      label: routePath,
+      noIndex: false,
+    })),
+    ...policyPaths.map((routePath) => ({
+      path: routePath,
+      kind: "policy" as const,
+      title: routePath,
+      label: routePath,
+      noIndex: false,
+    })),
+    { path: "/contact", kind: "contact" as const, title: "Contact", label: "Contact", noIndex: false },
+    {
+      path: "/draft-only",
+      kind: "landing" as const,
+      title: "Hidden",
+      label: "Hidden",
+      noIndex: true,
+    },
+  ],
+  new Date("2026-01-01T00:00:00.000Z"),
+).map((entry) => entry.url);
 assert.deepEqual(sitemapUrls, [
   origins.marketing,
-  ...["/contact", ...practicePaths, ...policyPaths].map((routePath) =>
-    marketingCanonical(routePath, origins.marketing),
-  ),
+  ...practicePaths.map((routePath) => marketingCanonical(routePath, origins.marketing)),
+  ...policyPaths.map((routePath) => marketingCanonical(routePath, origins.marketing)),
+  marketingCanonical("/contact", origins.marketing),
 ]);
+assert.equal(sitemapUrls.some((url) => url.includes("/draft-only")), false);
 for (const url of sitemapUrls) {
   assert.equal(url.startsWith(`${origins.marketing}`), true);
   assert.equal(url.includes(origins.shop), false);
@@ -128,7 +155,9 @@ assert.equal(
   robots.rules && !Array.isArray(robots.rules) && Array.isArray(robots.rules.disallow)
     ? robots.rules.disallow.includes("/products") &&
         robots.rules.disallow.includes("/cart") &&
-        robots.rules.disallow.includes("/api/shipstation")
+        robots.rules.disallow.includes("/api/shipstation") &&
+        robots.rules.disallow.includes("/studio") &&
+        robots.rules.disallow.includes("/api/draft-mode")
     : false,
   true,
 );
@@ -233,10 +262,15 @@ assert.equal(Object.hasOwn(packageJson.dependencies, "@clerk/nextjs"), false);
 assert.equal(Object.hasOwn(packageJson.dependencies, "square"), false);
 assert.equal(packageJson.scripts.dev, "next dev --port 3002");
 
-const forbiddenSource = /@clerk\/|from ["']square["']|SHIPSTATION_|SQUARE_|CLERK_|cookies\(/;
+const forbiddenSource = /@clerk\/|from ["']square["']|SHIPSTATION_|SQUARE_|CLERK_/;
+const cookieSource = /cookies\(/;
 for (const filePath of sourceFiles(appRoot)) {
   const source = readFileSync(filePath, "utf8");
   assert.equal(forbiddenSource.test(source), false, filePath);
+  const draftCookieRoute = filePath.includes(`${path.sep}app${path.sep}api${path.sep}draft-mode${path.sep}`);
+  if (!draftCookieRoute) {
+    assert.equal(cookieSource.test(source), false, filePath);
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
