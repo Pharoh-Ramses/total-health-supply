@@ -1,0 +1,224 @@
+{
+  "head": "01598d2769c8de510fbb4937b20024124829b1a9",
+  "bun": "1.3.14",
+  "port3002LeftAlone": true,
+  "port3002ListeningBefore": false,
+  "inheritedSelectorsCleared": [],
+  "envLocalExistedBefore": true,
+  "target": {
+    "deployment": "anonymous:anonymous-agent",
+    "deploymentName": "anonymous-agent",
+    "cloudUrl": "http://127.0.0.1:3220",
+    "siteUrl": "http://127.0.0.1:3221",
+    "envKeys": [
+      "CONVEX_DEPLOYMENT",
+      "CONVEX_SITE_URL",
+      "CONVEX_URL"
+    ]
+  },
+  "convexEnvNames": [
+    "INTAKE_BEARER"
+  ],
+  "marketingBuild": "rebuilt",
+  "marketingOrigin": "http://127.0.0.1:3003",
+  "observations": [
+    {
+      "name": "contact recorded",
+      "status": 200,
+      "body": {
+        "outcome": "recorded",
+        "receiptId": "k97769tmwh6cdqeb3qa4cfq7a98hn3at",
+        "notice": "unconfigured"
+      }
+    },
+    {
+      "name": "contact replay",
+      "status": 200,
+      "body": {
+        "outcome": "replay",
+        "receiptId": "k97769tmwh6cdqeb3qa4cfq7a98hn3at",
+        "notice": "unconfigured"
+      }
+    },
+    {
+      "name": "contact conflict",
+      "status": 409,
+      "body": {
+        "outcome": "conflict"
+      }
+    },
+    {
+      "name": "private receipt",
+      "status": 200,
+      "body": {
+        "found": true
+      }
+    },
+    {
+      "name": "quote recorded",
+      "status": 200,
+      "body": {
+        "outcome": "recorded",
+        "receiptId": "k97805mxa1wghcatmhfdjgmbz18hm0qc",
+        "notice": "unconfigured"
+      }
+    },
+    {
+      "name": "concurrent contact",
+      "status": 200,
+      "body": [
+        {
+          "status": 200,
+          "ack": {
+            "outcome": "recorded",
+            "receiptId": "k978a150daxvmmew9eek0v3hch8hnrf3",
+            "notice": "unconfigured"
+          }
+        },
+        {
+          "status": 200,
+          "ack": {
+            "outcome": "replay",
+            "receiptId": "k978a150daxvmmew9eek0v3hch8hnrf3",
+            "notice": "unconfigured"
+          }
+        }
+      ]
+    },
+    {
+      "name": "unauthorized 1",
+      "status": 401,
+      "body": {
+        "outcome": "unavailable"
+      }
+    },
+    {
+      "name": "unauthorized 2",
+      "status": 401,
+      "body": {
+        "outcome": "unavailable"
+      }
+    },
+    {
+      "name": "unauthorized 3",
+      "status": 401,
+      "body": {
+        "outcome": "unavailable"
+      }
+    },
+    {
+      "name": "unauthorized 4",
+      "status": 401,
+      "body": {
+        "outcome": "unavailable"
+      }
+    },
+    {
+      "name": "unauthorized 5",
+      "status": 401,
+      "body": {
+        "outcome": "unavailable"
+      }
+    },
+    {
+      "name": "recent headers",
+      "status": 200,
+      "body": {
+        "count": 9
+      }
+    },
+    {
+      "name": "missing origin",
+      "status": 403,
+      "body": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "foreign origin",
+      "status": 403,
+      "body": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "honeypot",
+      "status": 400,
+      "body": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "malformed json",
+      "status": 400,
+      "body": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "text body",
+      "status": 415,
+      "body": {
+        "outcome": "invalid"
+      }
+    },
+    {
+      "name": "restarted receipt",
+      "status": 200,
+      "body": {
+        "notice": "unconfigured"
+      }
+    }
+  ],
+  "publicApi": [
+    {
+      "name": "query storefronts:stats",
+      "status": 200,
+      "functionStatus": "success",
+      "errorMessage": null,
+      "accepted": true
+    },
+    {
+      "name": "mutation intake:accept",
+      "status": 200,
+      "functionStatus": "error",
+      "errorMessage": "[Request ID: 0be9f1e1bf5bac91] Server Error\nCould not find public function for 'intake:accept'.\n",
+      "accepted": false
+    },
+    {
+      "name": "query intake:listRecent",
+      "status": 200,
+      "functionStatus": "error",
+      "errorMessage": "[Request ID: 80aaebda2c6c6168] Server Error\nCould not find public function for 'intake:listRecent'.\n",
+      "accepted": false
+    },
+    {
+      "name": "query intake:read",
+      "status": 200,
+      "functionStatus": "error",
+      "errorMessage": "[Request ID: 145cc54b7100fd72] Server Error\nCould not find public function for 'intake:read'.\n",
+      "accepted": false
+    },
+    {
+      "name": "action intake:notify",
+      "status": 200,
+      "functionStatus": "error",
+      "errorMessage": "[Request ID: c8fa529fc56a144a] Server Error\nCould not find public function for 'intake:notify'.\n",
+      "accepted": false
+    }
+  ],
+  "pageStatus": {
+    "/contact": 200,
+    "/request-a-quote": 200,
+    "/how-ordering-works": 200,
+    "/urgent-care-solutions": 404,
+    "/privacy-policy": 404,
+    "/": 404
+  },
+  "routeSmoke": "marketing route smoke ok",
+  "restartPreservedReceipt": "k97769tmwh6cdqeb3qa4cfq7a98hn3at",
+  "codegenExit": 0,
+  "generatedDiff": "packages/backend/convex/_generated/api.d.ts | 4 ++++\n 1 file changed, 4 insertions(+)",
+  "wmsClerkUi": "not exercised",
+  "sendgrid": "not configured"
+}
