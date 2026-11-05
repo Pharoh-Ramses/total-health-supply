@@ -38,12 +38,10 @@ export async function POST(request: Request) {
 
   const apiKey = process.env.SENDGRID_API_KEY?.trim();
   if (!apiKey) {
-    console.info("[contact] submission (email not configured)", {
-      name,
-      email,
-      subject,
-    });
-    return NextResponse.json({ ok: true });
+    return NextResponse.json(
+      { error: "Contact is temporarily unavailable. Please call or email our team." },
+      { status: 503 },
+    );
   }
 
   const from =

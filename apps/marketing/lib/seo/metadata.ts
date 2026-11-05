@@ -71,9 +71,6 @@ export function defaultTwitter(
   };
 }
 
-/**
- * Shared page metadata builder for route-level generateMetadata / exports.
- */
 function socialTitle(resolvedTitle: string): string {
   if (
     resolvedTitle === SITE_DEFAULT_TITLE ||

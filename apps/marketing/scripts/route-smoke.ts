@@ -76,15 +76,11 @@ assert.match(llmsBody, new RegExp(`${shop}/search\\?q=`));
 const contact = await fetch(`${base}/api/contact`, {
   method: "POST",
   headers: { "content-type": "application/json" },
-  body: JSON.stringify({
-    name: "Route smoke",
-    email: "smoke@example.com",
-    message: "Marketing route smoke. Do not deliver.",
-  }),
+  body: JSON.stringify({}),
 });
-assert.equal(contact.status, 200);
+assert.equal(contact.status, 400);
 const contactBody: unknown = await contact.json();
-assert.equal(isRecord(contactBody) && contactBody.ok === true, true);
+assert.equal(isRecord(contactBody) && typeof contactBody.error === "string", true);
 
 console.log(`marketing route smoke ok ${routes.length} routes`);
 

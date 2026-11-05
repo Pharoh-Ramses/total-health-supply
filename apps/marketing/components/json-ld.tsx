@@ -4,7 +4,6 @@ type JsonLdScriptProps = {
   data: unknown;
 };
 
-/** Trusted JSON-LD only — callers must pass first-party schema objects. */
 export function JsonLdScript({ data }: JsonLdScriptProps) {
   return (
     <script

@@ -9,7 +9,7 @@
     "start": "next start --port 3002",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx scripts/verify-public-boundaries.ts",
+    "test": "tsx scripts/verify-public-boundaries.ts && tsx scripts/verify-contact-delivery.ts",
     "smoke": "tsx scripts/route-smoke.ts"
   },
   "dependencies": {

@@ -1,6 +1,5 @@
 import type { PracticeSolutionPage } from "@/lib/content/practice-solution-types";
 
-/** Shared section headline defaults — keep in sync with collection defaultValue. */
 export const PRACTICE_SOLUTION_HEADLINES = {
   whoItsFor: "Who it's for",
   benefits: "Key benefits",
@@ -38,7 +37,6 @@ const defaultCtas = {
   },
 } as const;
 
-/** Static fallback heroes under /public — CMS upload overrides when present. */
 function practiceHero(slug: string, alt: string) {
   return {
     heroImageUrl: `/images/practices/${slug}.jpg`,
@@ -46,14 +44,6 @@ function practiceHero(slug: string, alt: string) {
   } as const;
 }
 
-/**
- * Product collections resolve by categorySlug (seed links category; page hydrate
- * falls back to slug when CMS category is empty). Kit product SKUs remain a
- * follow-up when a SKU lookup helper exists:
- * IV: BAC, PFI 00409397703, BBR L7500/L7501, BEC 306545, BEC 381444, MCK 25-5862
- * UC: IHC 173200 (Pulse LOGIC nitrile), GER 73025 / PRE-STA-25 (Strep A), underpads, gauze
- * MedSPA: Eclipse/Exel needles, PrecisionGlide, BAC water, sharps containers
- */
 export const defaultPracticeSolutions: PracticeSolutionPage[] = [
   {
     title: "Peptides & IV Solutions",

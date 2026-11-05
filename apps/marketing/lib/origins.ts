@@ -40,7 +40,11 @@ export function readOrigin(
 }
 
 export function currentOrigins(
-  env: Record<string, string | undefined> = process.env,
+  env: Record<string, string | undefined> = {
+    NEXT_PUBLIC_MARKETING_URL: process.env.NEXT_PUBLIC_MARKETING_URL,
+    NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+    NEXT_PUBLIC_SHOP_URL: process.env.NEXT_PUBLIC_SHOP_URL,
+  },
 ): Origins {
   const marketing = readOrigin(
     env.NEXT_PUBLIC_MARKETING_URL ?? env.NEXT_PUBLIC_SITE_URL,
