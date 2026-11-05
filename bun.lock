@@ -9,6 +9,29 @@
         "typescript": "^5",
       },
     },
+    "apps/marketing": {
+      "name": "@ths/marketing",
+      "version": "0.1.0",
+      "dependencies": {
+        "@ths/backend": "*",
+        "convex": "^1.31.0",
+        "next": "16.2.9",
+        "next-themes": "^0.4.6",
+        "react": "19.2.4",
+        "react-dom": "19.2.4",
+      },
+      "devDependencies": {
+        "@tailwindcss/postcss": "^4",
+        "@types/node": "^20",
+        "@types/react": "^19",
+        "@types/react-dom": "^19",
+        "eslint": "^9",
+        "eslint-config-next": "16.2.9",
+        "tailwindcss": "^4",
+        "tsx": "^4.20.5",
+        "typescript": "^5",
+      },
+    },
     "apps/web": {
       "name": "@ths/web",
       "version": "0.1.0",
@@ -409,6 +432,8 @@
     "@tanstack/query-core": ["@tanstack/query-core@5.101.0", "", {}, "sha512-cQetA74EB+seWySv1TTKr828TnP0u39m6LykwDXIo84SNortpDkp30TMEjkqtYCNP9c40uT/iwl6MLiufEt0Ow=="],
 
     "@ths/backend": ["@ths/backend@workspace:packages/backend"],
+
+    "@ths/marketing": ["@ths/marketing@workspace:apps/marketing"],
 
     "@ths/web": ["@ths/web@workspace:apps/web"],
 

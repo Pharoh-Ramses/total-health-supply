@@ -1,0 +1,20 @@
+time	decision	evidence
+2026-11-04T23:35:41-06:00	Baseline main is d113f84f88ae42272bd5b47f1f0ee7b2991c58d5. Work is on feat/marketing-m1 in the isolated checkout.	git rev-parse at the start of implementation
+2026-11-04T23:35:41-06:00	The deslop plugin was unavailable. Script header comments were removed by hand. Copied comments that explain a constraint stayed.	Task brief. Parent runs the no-comments review.
+2026-11-04T23:35:41-06:00	Marketing does not set assetPrefix and does not rewrite shop paths. The multi-zone cutover stays in M4.	apps/marketing/next.config.ts
+2026-11-04T23:35:41-06:00	Trailing slashes use Next trailingSlash false. No custom redirect list was added.	apps/marketing/next.config.ts
+2026-11-04T23:35:41-06:00	Contact still returns ok when SendGrid is unset. That delivery bug stays for M3.	apps/marketing/app/api/contact/route.ts
+2026-11-04T23:35:41-06:00	The shop keeps its current routes. Marketing uses anchors for shop URLs and encodes the SKU search handoff.	apps/marketing/lib/links.ts and route smoke
+2026-11-04T23:35:41-06:00	A public highlight is a new object. wholesalePrice, onHand, reserved, and available never leave the parser.	bun run test in apps/marketing passed
+2026-11-04T23:35:41-06:00	An empty practice product section shows Shop supplies to /products. It does not show the WMS assignment sentence.	productSectionState and urgent-care smoke
+2026-11-04T23:35:41-06:00	A live catalog count of 0 keeps the authored trust stat so the page stays readable without Convex.	apps/marketing/lib/content/get-homepage-data.ts
+2026-11-04T23:35:41-06:00	Ten live lanes and performance probes were not run.	Parent owns independent verification
+2026-11-04T23:35:41-06:00	bun install and bun install --frozen-lockfile passed with Bun 1.3.14. System Bun 1.4.3 was not used to rewrite the lock.	lockfile grew by 25 lines
+2026-11-04T23:35:41-06:00	bun run typecheck passed for the shop and marketing. The warehouse package has no typecheck script, so Turbo skipped it.	turbo typecheck, 2 successful
+2026-11-04T23:35:41-06:00	bun run test passed for marketing, shop, backend, and warehouse.	turbo test, 4 successful
+2026-11-04T23:35:41-06:00	Marketing production build passed on Next 16.2.9. Home, contact, nine practice pages, and three policies were prerendered.	next build, 23 static outputs
+2026-11-04T23:35:41-06:00	Route smoke passed against http://localhost:3002 for 14 routes, canonicals, assets, sitemap, robots, llms.txt, and the contact boundary.	bun run smoke
+2026-11-04T23:35:41-06:00	Marketing lint exits 0 with one img warning in brand-logo-mark. The shop copy of that component has the same warning.	bun run lint in apps/marketing
+2026-11-04T23:35:41-06:00	Root bun run lint fails on existing shop and warehouse files that this branch does not change.	apps/web/components/solutions/solution-products.tsx and apps/wms/components/wms-shell.tsx
+2026-11-04T23:35:41-06:00	The review dev server on port 3002 was started without a Convex URL, so editorial pages do not read the catalog.	pid 61977, log /tmp/ths-marketing-dev-3002.log
+2026-11-04T23:35:41-06:00	The Origin remote is an inbound mirror. The pull request goes to GitHub Pharoh-Ramses/total-health-supply.	Task brief
