@@ -231,8 +231,10 @@ test("provider acceptance, rejection, and unknown are distinct and are not retri
   vi.useFakeTimers();
   process.env.SENDGRID_API_KEY = "fixture-key";
   const calls: Array<{ url: string; status: number | "error" }> = [];
+  const payloads: unknown[] = [];
   const original = globalThis.fetch;
-  globalThis.fetch = async (input) => {
+  globalThis.fetch = async (input, init) => {
+    payloads.push(JSON.parse(String(init?.body)));
     const url = input instanceof Request ? input.url : String(input);
     const status = calls.length === 0 ? 202 : calls.length === 1 ? 400 : "error";
     calls.push({ url, status });
@@ -252,6 +254,7 @@ test("provider acceptance, rejection, and unknown are distinct and are not retri
     expect(calls).toEqual([]);
     await t.action(internal.intake.notify, { id: acceptedResult.receiptId });
     expect(calls).toEqual([{ url: "https://api.sendgrid.com/v3/mail/send", status: 202 }]);
+    expect(payloads[0]).toMatchObject({ reply_to: { email: quote.email, name: quote.name } });
     expect(await noticeFor(t, acceptedResult.receiptId)).toBe("accepted");
 
     const rejectedResult = await t.mutation(

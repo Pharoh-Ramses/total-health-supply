@@ -179,11 +179,14 @@ export const notify = internalAction({
       });
       return;
     }
-    let mail: { subject: string; text: string };
+    let mail: { subject: string; text: string; replyTo: { email: string; name: string } };
     try {
       const parsed = parseIntake(JSON.parse(claim.canonical));
       if (!parsed.ok) throw new Error("stored intake is invalid");
-      mail = intakeMail(parsed.intake, claim.receiptId);
+      mail = {
+        ...intakeMail(parsed.intake, claim.receiptId),
+        replyTo: { email: parsed.intake.email, name: parsed.intake.name },
+      };
     } catch {
       await ctx.runMutation(internal.intake.recordNotice, {
         id: args.id,
@@ -201,6 +204,7 @@ export const notify = internalAction({
         body: JSON.stringify({
           personalizations: [{ to: [{ email: to }] }],
           from: { email: from, name: "Total Health Supply" },
+          reply_to: mail.replyTo,
           subject: mail.subject,
           content: [{ type: "text/plain", value: mail.text }],
         }),
