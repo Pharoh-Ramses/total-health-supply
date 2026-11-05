@@ -2,11 +2,13 @@
 
 This is a loopback proof of the native composite router. It is not a public cutover.
 
-Public origin `http://127.0.0.1:3002`. Shop upstream `http://127.0.0.1:3000`. No Convex deployment was selected. Sanity was read anonymously from published `ls1p5cep/development` only. Inherited deployment, mail, payment, and shipping variables were set empty before Next loaded local env files. The cart cookie value is not recorded.
+Starting head `d52f8ebb5dc13759be4d5acc64d960abcfaa2534`. Public origin `http://127.0.0.1:3002`. Shop upstream `http://127.0.0.1:3000`. Catalog fixture `http://127.0.0.1:3222`. No Convex deployment was selected. Sanity was read anonymously from published `ls1p5cep/development` only. Inherited deployment, mail, payment, and shipping variables were set empty before Next loaded local env files. The cart cookie value is not recorded.
 
-Shop request log lines: 35. Action ids come from server-reference-manifest exported names: add `40a875fc5841fe0133a00a7271a62951cfadfd6b11`, update `602e0a21c6f84b007da58c0113e37d8bfc95edb7c8`.
+Catalog data source: Mocked catalog DTO derived from the storefront catalog row and public mappers. One labeled synthetic product. Not Convex persistence and not live warehouse inventory. Protocol `Convex HTTP POST /api/query with convex_encoded_json`. Persistence `none`. Live inventory `false`. Cloud proxy `false`. Allowed reads 17. Rejected unknown reads 0. Rejected writes 0.
 
-The add action is verified in a publicly served client chunk, then called with synthetic product arguments. No catalog backend is configured, and the probe does not render a valid product detail page or exercise its add button. This proves HTTP action forwarding and cookie behavior, not the complete rendered product-to-cart journey. The cart page and its update-action chunk are rendered and checked. Foreign-origin rejection requires a request-specific CSRF diagnostic and no replacement cart cookie.
+Shop request log lines: 50. Action ids come from server-reference-manifest exported names and must also appear in a client chunk emitted by the rendered product page: add `4042dcd995d719afe7198c3cc691b2634e3039f4c4` in `/shop-static/_next/static/chunks/0zx01u-9d64v6.js`, update `60068f29144f8e6b3a332e5a3d07c3588c760f2f89`.
+
+The production product route renders the labeled synthetic row through the public origin. The probe reads that page's add-action id from the client chunk the page serves, posts that action with the rendered product identity, then renders the cart and updates the quantity. This is mocked catalog data, not Convex persistence or live inventory. Foreign-origin rejection requires a request-specific CSRF diagnostic and no replacement cart cookie. Account and payment failures are not authenticated functionality. Browser interaction was not run.
 
 | Check | Result | Detail |
 | --- | --- | --- |
@@ -29,17 +31,19 @@ The add action is verified in a publicly served client chunk, then called with s
 | unknown api stays marketing | pass | status 404 |
 | shop search api | pass | status 200 |
 | shop contact rejection | pass | status 400 |
-| payment rejection | pass | status 500 clerk gate remains open |
+| payment rejection | pass | status 500; config or Clerk gate; not a completed payment |
 | shipstation rejection | pass | status 503 |
-| account reaches shop boundary | pass | status 500 |
-| add action emitted in shop chunk | pass | /shop-static/_next/static/chunks/01hn98k9i4scf.js |
-| add action host-only cookie | pass | status 200 attributes path,expires,max-age,httponly,samesite type text/x-component cookies ths-cart markers itemCount body 2:"$Sreact.fragment" 3:I[339756,["/shop-static/_next/static/chunks/2xi8blr--fs4h.js","/shop-static/_next/static/chunks/3exokyziuuf9m.js"],"default"] 4:I[837457,["/shop-static/_next |
+| account reaches shop boundary | pass | status 500; shop boundary only |
+| signed-in session not established | pass | status 500; a 500 from the synthetic Clerk key is not authenticated functionality |
+| rendered product detail | pass | status 200 title true add true sku true wholesale-hidden true |
+| rendered product emits add action | pass | /shop-static/_next/static/chunks/0zx01u-9d64v6.js |
+| add action host-only cookie | pass | status 200 attributes path,expires,max-age,httponly,samesite type text/x-component cookies ths-cart markers M4 local synthetic,itemCount body 2:"$Sreact.fragment" 3:I[339756,["/shop-static/_next/static/chunks/2xi8blr--fs4h.js","/shop-static/_next/static/chunks/3exokyziuuf9m.js"],"default"] 4:I[837457,["/shop-static/_next |
 | marketing get preserves cart cookie | pass | status 200 |
 | rendered cart emits update action | pass | status 200 scripts 15 |
 | quantity update | pass | status 200 cookie 4 sent json length 437 rendered 200 four true value true shop GET /cart no-action no-cart-cookie bytes 0 - / GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - / POST /cart action cart-cookie bytes 446 value-bytes 437 items 1 33 / GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - type text/x-component cookies ths-cart markers M4 local synthetic,itemCount body 2:"$Sreact.fragment" 3:I[339756,["/shop-static/_next/static/chunks/2xi8blr--fs4h.js","/shop-static/_next/static/chunks/3exokyziuuf9m.js"],"default"] 4:I[837457,["/shop-static/_next |
 | foreign origin rejected | pass | status 500 CSRF diagnostic true no replacement cart cookie true |
 | shop saw search query | pass | shop request log |
-| no marketing fallback on shop | pass | shop lines 35 |
+| no marketing fallback on shop | pass | shop lines 50 |
 | shop saw optimizer and cart post | pass | shop request log |
 | collision inventory | pass | 16 overlapping public files |
 
@@ -78,9 +82,9 @@ Public origin serves the marketing copy of overlapping root files. Nothing was m
 
 ## Open gates
 
-- browser interaction
-- rendered product-to-cart journey with an existing catalog product; this probe posts a client-exported action with synthetic arguments
-- signed-in Clerk and WMS
+- browser interaction — this proof is CLI HTTP only
+- mocked catalog fixture is not Convex persistence or live inventory
+- signed-in Clerk and WMS — account and payment 500s are not authenticated functionality
 - performance
 - hosted cache and rollback
 - composite robots and sitemap — marketing robots.ts was not switched

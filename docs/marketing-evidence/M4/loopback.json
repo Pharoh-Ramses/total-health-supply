@@ -2,17 +2,45 @@
   "unit": "M4",
   "scope": "local native routing foundation",
   "passed": true,
+  "startingHead": "d52f8ebb5dc13759be4d5acc64d960abcfaa2534",
   "publicOrigin": "http://127.0.0.1:3002",
   "upstreamOrigin": "http://127.0.0.1:3000",
   "topology": "composite",
   "backend": "none — no Convex deployment was selected",
+  "catalog": {
+    "source": "probe-owned loopback HTTP fixture",
+    "protocol": "Convex HTTP POST /api/query with convex_encoded_json",
+    "persistence": "none",
+    "liveInventory": false,
+    "convexDeployment": "not selected",
+    "cloudProxy": false,
+    "origin": "http://127.0.0.1:3222",
+    "label": "Mocked catalog DTO derived from the storefront catalog row and public mappers. One labeled synthetic product. Not Convex persistence and not live warehouse inventory.",
+    "allowlist": [
+      "storefronts:getListingBySlug",
+      "storefronts:getListingsByIds",
+      "storefronts:search",
+      "storefronts:facets",
+      "storefronts:stats",
+      "storefronts:catalogPage",
+      "storefronts:sitemapPage",
+      "storefronts:featured",
+      "promotions:listForStorefront",
+      "categories:getBySlug",
+      "categories:listRoots"
+    ],
+    "allowed": 17,
+    "rejectedQueries": 0,
+    "rejectedWrites": 0
+  },
   "sanity": {
     "mode": "published-read-only",
     "projectId": "ls1p5cep",
     "dataset": "development",
     "anonymousHomepage404": true
   },
-  "clerk": "structurally valid publishable key in the probe process only; secret scrubbed; signed-in gate open",
+  "clerk": "structurally valid publishable key in the probe process only; secret scrubbed; a 500 is not authenticated functionality",
+  "authenticatedFunctionality": false,
   "scrubbedEnv": [
     "AWS_ACCESS_KEY_ID",
     "AWS_ENDPOINT_URL_S3",
@@ -71,9 +99,10 @@
   ],
   "cookieDomain": false,
   "actionIds": {
-    "add": "40a875fc5841fe0133a00a7271a62951cfadfd6b11",
-    "update": "602e0a21c6f84b007da58c0113e37d8bfc95edb7c8",
-    "manifestIds": 2
+    "add": "4042dcd995d719afe7198c3cc691b2634e3039f4c4",
+    "update": "60068f29144f8e6b3a332e5a3d07c3588c760f2f89",
+    "manifestIds": 2,
+    "renderedAddChunk": "/shop-static/_next/static/chunks/0zx01u-9d64v6.js"
   },
   "collisions": [
     {
@@ -197,7 +226,7 @@
       "upstreamType": "text/plain",
       "sameBytes": "no",
       "publicSha256": "3b8027c13482e55b2a28f696549000370c5a381661e170c8d9ba0943af975b05",
-      "upstreamSha256": "7b570f2d195c1466168621d81949bc1e35a91ee61c4cf5c907171716a62b7582"
+      "upstreamSha256": "ba56c3e971fcf651de19ccb8337d9d8823b0f6c554ae21687cc4dabfb6f12b3b"
     },
     {
       "path": "/sitemap.xml",
@@ -207,8 +236,8 @@
       "publicType": "application/xml",
       "upstreamType": "application/xml",
       "sameBytes": "no",
-      "publicSha256": "d70cba0dc156dcca2d448747d19c493335c74541ff7c84e9ed10464ceaa3ae48",
-      "upstreamSha256": "4514eacc2281391336aa0271591373c816d78334e7e900ace133edef4ca5babb"
+      "publicSha256": "0da8627ab53be316889c5e528c767585a5805c1a67fac5a4fd62ed6d8914bfd2",
+      "upstreamSha256": "3f25647c5c68979051fbe28cfa53074493ec486e1364953419be1402e29885ca"
     },
     {
       "path": "/site.webmanifest",
@@ -229,8 +258,8 @@
       "publicType": "text/html; charset=utf-8",
       "upstreamType": "text/html; charset=utf-8",
       "sameBytes": "no",
-      "publicSha256": "f69d07824f34042251d5273cf9385f3facce2893c17aee5394ede3067c13750b",
-      "upstreamSha256": "95ef3aa8f0d15a8240dff2518fb7a1b6afb16db94e20abc0165adc630071db4c"
+      "publicSha256": "e45763a9721ca8780000bde37d856f058040ed5a43f8900f98d6eb35d999beab",
+      "upstreamSha256": "b9263e14073a3fb8a41fdc1eac9b0617541973ac90b807bd17dc6e75312b1c29"
     },
     {
       "path": "/favicon-32x32.png",
@@ -398,7 +427,7 @@
     {
       "name": "payment rejection",
       "ok": true,
-      "detail": "status 500 clerk gate remains open"
+      "detail": "status 500; config or Clerk gate; not a completed payment"
     },
     {
       "name": "shipstation rejection",
@@ -408,17 +437,27 @@
     {
       "name": "account reaches shop boundary",
       "ok": true,
-      "detail": "status 500"
+      "detail": "status 500; shop boundary only"
     },
     {
-      "name": "add action emitted in shop chunk",
+      "name": "signed-in session not established",
       "ok": true,
-      "detail": "/shop-static/_next/static/chunks/01hn98k9i4scf.js"
+      "detail": "status 500; a 500 from the synthetic Clerk key is not authenticated functionality"
+    },
+    {
+      "name": "rendered product detail",
+      "ok": true,
+      "detail": "status 200 title true add true sku true wholesale-hidden true"
+    },
+    {
+      "name": "rendered product emits add action",
+      "ok": true,
+      "detail": "/shop-static/_next/static/chunks/0zx01u-9d64v6.js"
     },
     {
       "name": "add action host-only cookie",
       "ok": true,
-      "detail": "status 200 attributes path,expires,max-age,httponly,samesite type text/x-component cookies ths-cart markers itemCount body 2:\"$Sreact.fragment\" 3:I[339756,[\"/shop-static/_next/static/chunks/2xi8blr--fs4h.js\",\"/shop-static/_next/static/chunks/3exokyziuuf9m.js\"],\"default\"] 4:I[837457,[\"/shop-static/_next"
+      "detail": "status 200 attributes path,expires,max-age,httponly,samesite type text/x-component cookies ths-cart markers M4 local synthetic,itemCount body 2:\"$Sreact.fragment\" 3:I[339756,[\"/shop-static/_next/static/chunks/2xi8blr--fs4h.js\",\"/shop-static/_next/static/chunks/3exokyziuuf9m.js\"],\"default\"] 4:I[837457,[\"/shop-static/_next"
     },
     {
       "name": "marketing get preserves cart cookie",
@@ -448,7 +487,7 @@
     {
       "name": "no marketing fallback on shop",
       "ok": true,
-      "detail": "shop lines 35"
+      "detail": "shop lines 50"
     },
     {
       "name": "shop saw optimizer and cart post",
@@ -462,9 +501,9 @@
     }
   ],
   "openGates": [
-    "browser interaction",
-    "rendered product-to-cart journey with an existing catalog product; this probe posts a client-exported action with synthetic arguments",
-    "signed-in Clerk and WMS",
+    "browser interaction — this proof is CLI HTTP only",
+    "mocked catalog fixture is not Convex persistence or live inventory",
+    "signed-in Clerk and WMS — account and payment 500s are not authenticated functionality",
     "performance",
     "hosted cache and rollback",
     "composite robots and sitemap — marketing robots.ts was not switched",

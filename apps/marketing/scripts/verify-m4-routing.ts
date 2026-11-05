@@ -1,7 +1,8 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import http from "node:http";
 import { createRequire } from "node:module";
 import net from "node:net";
 import path from "node:path";
@@ -20,9 +21,31 @@ const shopRequestLog = path.join(privateDir, "shop-requests.log");
 
 const PRODUCT_ID = "m4-local-synthetic";
 const PRODUCT_TITLE = "M4 local synthetic glove";
+const PRODUCT_SKU = "M4-LOCAL-1";
+const PRODUCT_DESCRIPTION =
+  "Labeled synthetic catalog row for the M4 routing probe. Not warehouse inventory.";
+const PRODUCT_PRICE = 9.5;
+const PRODUCT_REGULAR_PRICE = 12.5;
+const PRODUCT_WHOLESALE = 77.77;
+const CATEGORY_SLUG = "m4-probe-gloves";
+const CATEGORY_TITLE = "M4 probe gloves";
+const BRAND_TITLE = "M4 Probe";
 const CART_KEY = `${PRODUCT_ID}:one_time`;
 const SANITY_PROJECT = "ls1p5cep";
 const SANITY_DATASET = "development";
+const READ_QUERIES = new Set([
+  "storefronts:getListingBySlug",
+  "storefronts:getListingsByIds",
+  "storefronts:search",
+  "storefronts:facets",
+  "storefronts:stats",
+  "storefronts:catalogPage",
+  "storefronts:sitemapPage",
+  "storefronts:featured",
+  "promotions:listForStorefront",
+  "categories:getBySlug",
+  "categories:listRoots",
+]);
 
 const scrubbedKeys = [
   "AWS_ACCESS_KEY_ID",
@@ -101,9 +124,13 @@ type Check = { name: string; ok: boolean; detail: string };
 
 const checks: Check[] = [];
 const children: ChildProcess[] = [];
+const catalogEvents: string[] = [];
 let publicOrigin = "";
 let upstreamOrigin = "";
+let catalogOrigin = "";
+let startingHead = "";
 let failureExcerpt = "";
+let catalogServer: http.Server | null = null;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -203,6 +230,10 @@ function startLogged(
 }
 
 function stopChildren(): void {
+  if (catalogServer) {
+    catalogServer.close();
+    catalogServer = null;
+  }
   for (const child of children) {
     if (!child.pid) continue;
     try {
@@ -452,14 +483,299 @@ function containsUpstream(value: string): boolean {
   return value.includes(upstreamOrigin) || value.includes(`127.0.0.1:`) && value.includes(String(new URL(upstreamOrigin).port));
 }
 
+function syntheticCatalogRow() {
+  return {
+    skuId: PRODUCT_ID,
+    sku: PRODUCT_SKU,
+    title: PRODUCT_TITLE,
+    slug: PRODUCT_ID,
+    description: PRODUCT_DESCRIPTION,
+    brand: BRAND_TITLE,
+    distributionClass: "otc" as const,
+    imageUrl: null,
+    wholesalePrice: PRODUCT_WHOLESALE,
+    retailPrice: PRODUCT_REGULAR_PRICE,
+    advertisedPrice: PRODUCT_PRICE,
+    onHand: 41,
+    reserved: 17,
+    available: 3,
+    inStock: true,
+    categories: [{ slug: CATEGORY_SLUG, title: CATEGORY_TITLE }],
+  };
+}
+
+function catalogQueryMatches(query: string): boolean {
+  const normalized = query.trim().toLowerCase();
+  if (normalized.length < 2) return false;
+  const haystack = [PRODUCT_TITLE, PRODUCT_SKU, PRODUCT_ID].join(" ").toLowerCase();
+  if (normalized.length < 3) {
+    return haystack.split(/[^a-z0-9]+/).includes(normalized);
+  }
+  return haystack.includes(normalized);
+}
+
+function catalogValue(name: string, args: Record<string, unknown>): unknown {
+  const slug = typeof args.slug === "string" ? args.slug : "";
+  const storefront = typeof args.storefrontSlug === "string" ? args.storefrontSlug : "";
+  const row = syntheticCatalogRow();
+  const ths = storefront === "ths";
+  switch (name) {
+    case "storefronts:getListingBySlug":
+      return ths && slug === PRODUCT_ID ? row : null;
+    case "storefronts:getListingsByIds": {
+      const ids = Array.isArray(args.skuIds) ? args.skuIds : [];
+      return ths && ids.includes(PRODUCT_ID) ? [row] : [];
+    }
+    case "storefronts:search": {
+      const query = typeof args.query === "string" ? args.query : "";
+      return ths && catalogQueryMatches(query) ? [row] : [];
+    }
+    case "storefronts:facets":
+      return ths
+        ? {
+            brands: [{ slug: "m4-probe", title: BRAND_TITLE, productCount: 1 }],
+            categories: [{ slug: CATEGORY_SLUG, title: CATEGORY_TITLE, productCount: 1 }],
+          }
+        : { brands: [], categories: [] };
+    case "storefronts:stats":
+      return ths
+        ? { listingCount: 1, inStockCount: 1, brandCount: 1 }
+        : { listingCount: 0, inStockCount: 0, brandCount: 0 };
+    case "storefronts:catalogPage": {
+      const page = typeof args.page === "number" ? args.page : 1;
+      const category = typeof args.categorySlug === "string" ? args.categorySlug : "";
+      const brand = typeof args.brandSlug === "string" ? args.brandSlug : "";
+      const include =
+        ths &&
+        page === 1 &&
+        (category === "" || category === CATEGORY_SLUG) &&
+        (brand === "" || brand === "m4-probe");
+      return {
+        products: include ? [row] : [],
+        total: include ? 1 : 0,
+        totalPages: 1,
+        page,
+        continueCursor: null,
+        isDone: true,
+      };
+    }
+    case "storefronts:sitemapPage": {
+      const pageIndex = typeof args.pageIndex === "number" ? args.pageIndex : 0;
+      return ths && pageIndex === 0 ? [{ slug: PRODUCT_ID }] : [];
+    }
+    case "storefronts:featured":
+      return ths ? [row] : [];
+    case "promotions:listForStorefront":
+      return [];
+    case "categories:getBySlug":
+      return slug === CATEGORY_SLUG
+        ? {
+            slug: CATEGORY_SLUG,
+            title: CATEGORY_TITLE,
+            productCount: 1,
+            description: null,
+            children: [],
+          }
+        : null;
+    case "categories:listRoots":
+      return [{ slug: CATEGORY_SLUG, title: CATEGORY_TITLE, productCount: 1 }];
+    default:
+      return undefined;
+  }
+}
+
+function noteCatalog(line: string): void {
+  catalogEvents.push(line);
+}
+
+function catalogReceipt() {
+  const rejectedWrites = catalogEvents.filter((line) => line.startsWith("REJECT write")).length;
+  const rejectedQueries = catalogEvents.filter((line) => line.startsWith("REJECT query")).length;
+  const allowed = catalogEvents.filter((line) => line.startsWith("ALLOW")).length;
+  return {
+    source: "probe-owned loopback HTTP fixture",
+    protocol: "Convex HTTP POST /api/query with convex_encoded_json",
+    persistence: "none",
+    liveInventory: false,
+    convexDeployment: "not selected",
+    cloudProxy: false,
+    origin: catalogOrigin,
+    label:
+      "Mocked catalog DTO derived from the storefront catalog row and public mappers. One labeled synthetic product. Not Convex persistence and not live warehouse inventory.",
+    allowlist: [...READ_QUERIES],
+    allowed,
+    rejectedQueries,
+    rejectedWrites,
+  };
+}
+
+function readRequestBody(req: http.IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer | string) => {
+      chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
+}
+
+function sendJson(res: http.ServerResponse, status: number, body: unknown): void {
+  const payload = JSON.stringify(body);
+  res.writeHead(status, {
+    "content-type": "application/json",
+    "cache-control": "no-store",
+  });
+  res.end(payload);
+}
+
+async function startCatalogFixture(port: number): Promise<void> {
+  catalogOrigin = `http://127.0.0.1:${port}`;
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url ?? "/", catalogOrigin);
+    const functionName = "";
+    try {
+      if (req.method !== "POST") {
+        noteCatalog(`REJECT method ${req.method ?? "unknown"} ${url.pathname}`);
+        sendJson(res, 405, { status: "error", errorMessage: "m4 catalog fixture allows POST only" });
+        return;
+      }
+      const raw = await readRequestBody(req);
+      const parsed: unknown = raw ? JSON.parse(raw) : {};
+      const name = isRecord(parsed) && typeof parsed.path === "string" ? parsed.path : "";
+      const write =
+        url.pathname === "/api/mutation" ||
+        url.pathname === "/api/action" ||
+        name.includes("mutation") ||
+        /(?:^|:)(?:upsert|insert|patch|replace|delete|remove)/i.test(name);
+      if (write || url.pathname !== "/api/query") {
+        noteCatalog(`REJECT write ${url.pathname} ${name || "-"}`);
+        sendJson(res, 403, {
+          status: "error",
+          errorMessage: "m4 catalog fixture rejects mutations, actions, and writes",
+        });
+        return;
+      }
+      if (!READ_QUERIES.has(name)) {
+        noteCatalog(`REJECT query ${name || url.pathname}`);
+        sendJson(res, 200, {
+          status: "error",
+          errorMessage: "m4 catalog fixture rejected an unknown read",
+        });
+        return;
+      }
+      const args =
+        isRecord(parsed) && Array.isArray(parsed.args) && isRecord(parsed.args[0]) ? parsed.args[0] : {};
+      const value = catalogValue(name, args);
+      if (value === undefined) {
+        noteCatalog(`REJECT query ${name}`);
+        sendJson(res, 200, {
+          status: "error",
+          errorMessage: "m4 catalog fixture rejected an unknown read",
+        });
+        return;
+      }
+      noteCatalog(`ALLOW ${name}`);
+      sendJson(res, 200, { status: "success", value });
+    } catch {
+      noteCatalog(`REJECT write ${url.pathname} ${functionName || "unreadable"}`);
+      sendJson(res, 400, { status: "error", errorMessage: "m4 catalog fixture rejected the request" });
+    }
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", () => resolve());
+  });
+  catalogServer = server;
+}
+
+async function assertCatalogFixture(): Promise<void> {
+  const query = async (name: string, args: Record<string, unknown>) => {
+    const response = await fetch(`${catalogOrigin}/api/query`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ path: name, format: "convex_encoded_json", args: [args] }),
+    });
+    const body: unknown = await response.json();
+    return { status: response.status, body };
+  };
+  const found = await query("storefronts:getListingBySlug", {
+    storefrontSlug: "ths",
+    slug: PRODUCT_ID,
+    now: 1,
+  });
+  const foundValue = isRecord(found.body) ? found.body.value : undefined;
+  if (
+    found.status !== 200 ||
+    !isRecord(found.body) ||
+    found.body.status !== "success" ||
+    !isRecord(foundValue) ||
+    foundValue.sku !== PRODUCT_SKU ||
+    foundValue.wholesalePrice !== PRODUCT_WHOLESALE
+  ) {
+    throw new Error("catalog fixture did not return the labeled synthetic row");
+  }
+  const missing = await query("storefronts:getListingBySlug", {
+    storefrontSlug: "ths",
+    slug: "not-the-synthetic-row",
+    now: 1,
+  });
+  if (!isRecord(missing.body) || missing.body.value !== null) {
+    throw new Error("catalog fixture returned a row for an unknown slug");
+  }
+  const mutation = await fetch(`${catalogOrigin}/api/mutation`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ path: "storefronts:upsertListing", args: [{}] }),
+  });
+  const action = await fetch(`${catalogOrigin}/api/action`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ path: "commerce:recordOrder", args: [{}] }),
+  });
+  const writeQuery = await query("storefronts:upsertListing", { storefrontSlug: "ths" });
+  if (mutation.status !== 403 || action.status !== 403 || !isRecord(writeQuery.body) || writeQuery.body.status !== "error") {
+    throw new Error("catalog fixture accepted a write");
+  }
+  const cloudMarked = catalogEvents.some((line) => line.includes("convex.cloud") || line.includes("cheerful-crow"));
+  if (cloudMarked) throw new Error("catalog fixture referenced a cloud deployment");
+}
+
+async function renderedShopScripts(html: string): Promise<Map<string, string>> {
+  const queue = staticPaths(html).filter(
+    (item) => item.startsWith("/shop-static/_next/static/") && item.endsWith(".js"),
+  );
+  const bodies = new Map<string, string>();
+  while (queue.length > 0 && bodies.size < 40) {
+    const next = queue.shift();
+    if (!next || bodies.has(next)) continue;
+    const fetched = await fetchManual(`${publicOrigin}${next}`);
+    if (fetched.response.status !== 200) continue;
+    bodies.set(next, fetched.text);
+    for (const match of fetched.text.matchAll(/\/shop-static\/_next\/static\/[^"'\\\s)]+\.js/g)) {
+      const child = match[0];
+      if (child && !bodies.has(child)) queue.push(child);
+    }
+  }
+  return bodies;
+}
+
 async function main(): Promise<void> {
+  startingHead = execFileSync("git", ["rev-parse", "HEAD"], {
+    cwd: repoRoot,
+    encoding: "utf8",
+  }).trim();
   await mkdir(privateDir, { recursive: true });
   await mkdir(evidenceDir, { recursive: true });
-  const publicPort = await choosePort(3002, []);
-  const upstreamPort = await choosePort(3000, [publicPort]);
+  const catalogPort = await choosePort(3222, []);
+  const publicPort = await choosePort(3002, [catalogPort]);
+  const upstreamPort = await choosePort(3000, [publicPort, catalogPort]);
   publicOrigin = `http://127.0.0.1:${publicPort}`;
   upstreamOrigin = `http://127.0.0.1:${upstreamPort}`;
-  console.log(`public ${publicOrigin} upstream ${upstreamOrigin}`);
+  await startCatalogFixture(catalogPort);
+  await assertCatalogFixture();
+  catalogEvents.length = 0;
+  console.log(`public ${publicOrigin} upstream ${upstreamOrigin} catalog ${catalogOrigin}`);
 
   const shared = childEnv({
     NEXT_PUBLIC_SITE_URL: publicOrigin,
@@ -467,11 +783,13 @@ async function main(): Promise<void> {
     NEXT_PUBLIC_SHOP_URL: publicOrigin,
     SHOP_UPSTREAM_ORIGIN: upstreamOrigin,
   });
+  const shopEnv = { ...shared, NEXT_PUBLIC_CONVEX_URL: catalogOrigin };
 
   const marketingBuildLog = path.join(privateDir, "marketing-build.log");
   const shopBuildLog = path.join(privateDir, "shop-build.log");
+  await rm(path.join(shopDir, ".next"), { recursive: true, force: true });
   const marketing = startLogged(["build"], marketingDir, shared, marketingBuildLog);
-  const shop = startLogged(["build"], shopDir, shared, shopBuildLog);
+  const shop = startLogged(["build"], shopDir, shopEnv, shopBuildLog);
   await Promise.all([
     waitExit(marketing, marketingBuildLog, "marketing build"),
     waitExit(shop, shopBuildLog, "shop build"),
@@ -523,7 +841,7 @@ async function main(): Promise<void> {
   const shopServer = startLogged(
     ["start", "--hostname", "127.0.0.1", "--port", String(upstreamPort)],
     shopDir,
-    { ...shared, NODE_OPTIONS: `--require ${hookPath}`, M4_REQUEST_LOG: shopRequestLog },
+    { ...shopEnv, NODE_OPTIONS: `--require ${hookPath}`, M4_REQUEST_LOG: shopRequestLog },
     shopStartLog,
   );
   const marketingServer = startLogged(
@@ -754,8 +1072,9 @@ async function main(): Promise<void> {
   });
   record(
     "payment rejection",
-    payment.response.status === 401 || payment.response.status === 500,
-    `status ${payment.response.status} clerk gate remains open`,
+    (payment.response.status === 401 || payment.response.status === 500) &&
+      !payment.text.includes("payment succeeded"),
+    `status ${payment.response.status}; config or Clerk gate; not a completed payment`,
   );
   const webhook = await fetchManual(`${publicOrigin}/api/shipstation/webhook`, {
     method: "POST",
@@ -768,29 +1087,54 @@ async function main(): Promise<void> {
     `status ${webhook.response.status}`,
   );
   const account = await fetchManual(`${publicOrigin}/account`);
+  const accountIsMarketing404 =
+    account.response.status === 404 && account.text.includes("We can't find that page");
   record(
     "account reaches shop boundary",
-    account.response.status !== 404 || !account.text.includes("We can't find that page"),
-    `status ${account.response.status}`,
+    !accountIsMarketing404,
+    `status ${account.response.status}; shop boundary only`,
+  );
+  record(
+    "signed-in session not established",
+    !account.text.includes("Welcome back") && !account.text.includes("Sign out"),
+    `status ${account.response.status}; a 500 from the synthetic Clerk key is not authenticated functionality`,
+  );
+
+  const productPage = await fetchManual(`${publicOrigin}/products/${PRODUCT_ID}`);
+  const productRendered =
+    productPage.response.status === 200 &&
+    productPage.text.includes(PRODUCT_TITLE) &&
+    productPage.text.includes("Add to cart") &&
+    productPage.text.includes(PRODUCT_SKU) &&
+    productPage.text.includes(PRODUCT_ID) &&
+    productPage.text.includes(PRODUCT_DESCRIPTION) &&
+    productPage.text.includes("$9.50") &&
+    productPage.text.includes("$12.50") &&
+    productPage.text.includes("In stock") &&
+    productPage.text.includes(`<title>${PRODUCT_TITLE}`) &&
+    !productPage.text.includes("77.77") &&
+    !productPage.text.includes("wholesalePrice") &&
+    !productPage.text.includes("convex.cloud") &&
+    !productPage.text.includes("cheerful-crow");
+  record(
+    "rendered product detail",
+    productRendered,
+    `status ${productPage.response.status} title ${productPage.text.includes(PRODUCT_TITLE)} add ${productPage.text.includes("Add to cart")} sku ${productPage.text.includes(PRODUCT_SKU)} wholesale-hidden ${!productPage.text.includes("77.77")}`,
   );
 
   const ids = await actionIds();
-  const staticJs = (await walkFiles(path.join(shopDir, ".next/static"))).filter((file) => file.endsWith(".js"));
+  const productChunks = await renderedShopScripts(productPage.text);
   let addChunkPath = "";
-  for (const file of staticJs) {
-    const text = await readFile(file, "utf8").catch(() => "");
+  for (const [chunk, text] of productChunks) {
     if (text.includes(ids.add)) {
-      addChunkPath = `/shop-static/_next/${path.relative(path.join(shopDir, ".next"), file).split(path.sep).join("/")}`;
+      addChunkPath = chunk;
       break;
     }
   }
-  const fetchedAddChunk = addChunkPath
-    ? await fetchManual(`${publicOrigin}${addChunkPath}`)
-    : null;
   record(
-    "add action emitted in shop chunk",
-    Boolean(fetchedAddChunk && fetchedAddChunk.response.status === 200 && fetchedAddChunk.text.includes(ids.add)),
-    addChunkPath || "chunk missing",
+    "rendered product emits add action",
+    addChunkPath.length > 0 && productChunks.get(addChunkPath)?.includes(ids.add) === true,
+    addChunkPath || `add id absent from ${productChunks.size} product chunks`,
   );
 
   // Post to the product route that owns this action. Posting to /cart makes
@@ -804,7 +1148,7 @@ async function main(): Promise<void> {
         productId: PRODUCT_ID,
         slug: PRODUCT_ID,
         title: PRODUCT_TITLE,
-        sku: "M4-LOCAL-1",
+        sku: PRODUCT_SKU,
         quantity: 1,
       },
     ],
@@ -937,6 +1281,8 @@ async function main(): Promise<void> {
   record(
     "shop saw optimizer and cart post",
     shopLines.some((line) => requestTarget(line).startsWith("/shop-static/_next/image?")) &&
+      shopLines.some((line) => line.startsWith(`GET /products/${PRODUCT_ID}`)) &&
+      shopLines.some((line) => line.startsWith(`POST /products/${PRODUCT_ID}`) && line.includes(" action ")) &&
       shopLines.some((line) => line.startsWith("POST /cart") && line.includes(" action ")),
     "shop request log",
   );
@@ -990,29 +1336,38 @@ async function main(): Promise<void> {
     unit: "M4",
     scope: "local native routing foundation",
     passed: checks.every((check) => check.ok),
+    startingHead,
     publicOrigin,
     upstreamOrigin,
     topology: "composite",
     backend: "none — no Convex deployment was selected",
+    catalog: catalogReceipt(),
     sanity: {
       mode: "published-read-only",
       projectId: SANITY_PROJECT,
       dataset: SANITY_DATASET,
       anonymousHomepage404: home.response.status === 404,
     },
-    clerk: "structurally valid publishable key in the probe process only; secret scrubbed; signed-in gate open",
+    clerk:
+      "structurally valid publishable key in the probe process only; secret scrubbed; a 500 is not authenticated functionality",
+    authenticatedFunctionality: false,
     scrubbedEnv: [...scrubbedKeys],
     optimizer: checks.find((check) => check.name === "shop optimizer bytes") ?? null,
     remoteImages: "not requested — remote optimizer coverage is unavailable in this unit",
     cookieAttributeNames: addedCookie?.attributes ?? [],
     cookieDomain: domainSet,
-    actionIds: { add: ids.add, update: ids.update, manifestIds: ids.manifestIds },
+    actionIds: {
+      add: ids.add,
+      update: ids.update,
+      manifestIds: ids.manifestIds,
+      renderedAddChunk: addChunkPath,
+    },
     collisions,
     checks,
     openGates: [
-      "browser interaction",
-      "rendered product-to-cart journey with an existing catalog product; this probe posts a client-exported action with synthetic arguments",
-      "signed-in Clerk and WMS",
+      "browser interaction — this proof is CLI HTTP only",
+      "mocked catalog fixture is not Convex persistence or live inventory",
+      "signed-in Clerk and WMS — account and payment 500s are not authenticated functionality",
       "performance",
       "hosted cache and rollback",
       "composite robots and sitemap — marketing robots.ts was not switched",
@@ -1026,19 +1381,22 @@ async function main(): Promise<void> {
   await writeFile(path.join(evidenceDir, "loopback.json"), `${JSON.stringify(evidence, null, 2)}\n`);
   await writeFile(path.join(evidenceDir, "loopback.md"), renderMarkdown(evidence, shopLines.length));
   if (!evidence.passed) {
-    throw new Error("M4 loopback proof failed. Evidence retained.");
+    process.exitCode = 1;
+    console.error("M4 loopback proof failed. Evidence retained.");
   }
 }
 
 function renderMarkdown(
   evidence: {
     passed: boolean;
+    startingHead: string;
     publicOrigin: string;
     upstreamOrigin: string;
     checks: Check[];
     collisions: Array<Record<string, string | number>>;
     openGates: string[];
-    actionIds: { add: string; update: string; manifestIds: number };
+    catalog: ReturnType<typeof catalogReceipt>;
+    actionIds: { add: string; update: string; manifestIds: number; renderedAddChunk: string };
   },
   shopLines: number,
 ): string {
@@ -1052,11 +1410,13 @@ function renderMarkdown(
 
 This is a loopback proof of the native composite router. It is not a public cutover.
 
-Public origin \`${evidence.publicOrigin}\`. Shop upstream \`${evidence.upstreamOrigin}\`. No Convex deployment was selected. Sanity was read anonymously from published \`${SANITY_PROJECT}/${SANITY_DATASET}\` only. Inherited deployment, mail, payment, and shipping variables were set empty before Next loaded local env files. The cart cookie value is not recorded.
+Starting head \`${evidence.startingHead}\`. Public origin \`${evidence.publicOrigin}\`. Shop upstream \`${evidence.upstreamOrigin}\`. Catalog fixture \`${evidence.catalog.origin}\`. No Convex deployment was selected. Sanity was read anonymously from published \`${SANITY_PROJECT}/${SANITY_DATASET}\` only. Inherited deployment, mail, payment, and shipping variables were set empty before Next loaded local env files. The cart cookie value is not recorded.
 
-Shop request log lines: ${shopLines}. Action ids come from server-reference-manifest exported names: add \`${evidence.actionIds.add}\`, update \`${evidence.actionIds.update}\`.
+Catalog data source: ${evidence.catalog.label} Protocol \`${evidence.catalog.protocol}\`. Persistence \`${evidence.catalog.persistence}\`. Live inventory \`${evidence.catalog.liveInventory}\`. Cloud proxy \`${evidence.catalog.cloudProxy}\`. Allowed reads ${evidence.catalog.allowed}. Rejected unknown reads ${evidence.catalog.rejectedQueries}. Rejected writes ${evidence.catalog.rejectedWrites}.
 
-The add action is verified in a publicly served client chunk, then called with synthetic product arguments. No catalog backend is configured, and the probe does not render a valid product detail page or exercise its add button. This proves HTTP action forwarding and cookie behavior, not the complete rendered product-to-cart journey. The cart page and its update-action chunk are rendered and checked. Foreign-origin rejection requires a request-specific CSRF diagnostic and no replacement cart cookie.
+Shop request log lines: ${shopLines}. Action ids come from server-reference-manifest exported names and must also appear in a client chunk emitted by the rendered product page: add \`${evidence.actionIds.add}\` in \`${evidence.actionIds.renderedAddChunk}\`, update \`${evidence.actionIds.update}\`.
+
+The production product route renders the labeled synthetic row through the public origin. The probe reads that page's add-action id from the client chunk the page serves, posts that action with the rendered product identity, then renders the cart and updates the quantity. This is mocked catalog data, not Convex persistence or live inventory. Foreign-origin rejection requires a request-specific CSRF diagnostic and no replacement cart cookie. Account and payment failures are not authenticated functionality. Browser interaction was not run.
 
 | Check | Result | Detail |
 | --- | --- | --- |
@@ -1093,11 +1453,25 @@ main()
     await mkdir(evidenceDir, { recursive: true }).catch(() => undefined);
     await writeFile(
       path.join(evidenceDir, "loopback.json"),
-      `${JSON.stringify({ unit: "M4", passed: false, publicOrigin, upstreamOrigin, failure: failureExcerpt, checks }, null, 2)}\n`,
+      `${JSON.stringify(
+        {
+          unit: "M4",
+          passed: false,
+          startingHead,
+          publicOrigin,
+          upstreamOrigin,
+          catalog: catalogReceipt(),
+          authenticatedFunctionality: false,
+          failure: failureExcerpt,
+          checks,
+        },
+        null,
+        2,
+      )}\n`,
     );
     await writeFile(
       path.join(evidenceDir, "loopback.md"),
-      `# M4 local routing loopback\n\nThe proof stopped before a complete pass.\n\n\`\`\`\n${failureExcerpt}\n\`\`\`\n`,
+      `# M4 local routing loopback\n\nStarting head \`${startingHead}\`.\n\nThe proof stopped before a complete pass. This receipt records the current failure. Catalog source: ${catalogReceipt().label}\n\n\`\`\`\n${failureExcerpt}\n\`\`\`\n`,
     );
     process.exitCode = 1;
   })
