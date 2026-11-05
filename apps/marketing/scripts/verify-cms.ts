@@ -97,6 +97,10 @@ for (const policy of byType("policyPage")) {
   const body = sections.find((section) => section._type === "richText")?.body ?? [];
   assert.equal(body.length > 0, true, policy.sourcePath);
 }
+for (const document of plan.documents) {
+  assert.equal(document.publishedId.includes("."), false, "Published IDs must stay in Sanity's anonymously readable root path.");
+  assert.equal(document.draftId, `drafts.${document.publishedId}`);
+}
 assert.equal(plan.assets.some((asset) => asset.action === "skip-remote"), true);
 assert.equal(plan.assets.some((asset) => asset.action === "reuse-or-upload" && asset.sha1 === "abc"), true);
 

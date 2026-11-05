@@ -57,4 +57,6 @@ The earlier HTTP 403 was caused by running the fixture script outside the authen
 
 Fixture cleanup requires the revision from the create receipt and refuses an existing draft or changed published revision. Its query uses perspective `raw` so drafts are visible. The conditional patch and deletion share one transaction. The root tested refusal with a stale revision and left the fixture published. See [root-review.md](./root-review.md).
 
+The anonymous app check exposed private-path IDs in the import plan. Published document IDs now use hyphens. The corrected fixture returns 200 without authentication, stays `noindex`, and is absent from the sitemap. The old private fixture remains under `m2-editor-preview-private-legacy`. No document was deleted.
+
 The corpus importer remains a dry-run planner. Asset uploads, business content import, and the full editor verification lanes are incomplete.

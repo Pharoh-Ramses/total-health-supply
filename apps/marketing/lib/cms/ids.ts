@@ -4,7 +4,7 @@ import { canonicalPathForSlug, HOME_DOCUMENT_ID } from "@/lib/cms/paths";
 
 export function documentIdForPath(path: "/" | `/${string}`): string {
   if (path === "/") return HOME_DOCUMENT_ID;
-  return `page.${createHash("sha256").update(path).digest("hex")}`;
+  return `page-${createHash("sha256").update(path).digest("hex")}`;
 }
 
 export function documentIdForSlug(slug: string): string {
@@ -20,7 +20,7 @@ export function publishedIdFor(id: string): string {
 }
 
 export function contentId(prefix: string, source: string): string {
-  return `${prefix}.${createHash("sha256").update(source).digest("hex")}`;
+  return `${prefix}-${createHash("sha256").update(source).digest("hex")}`;
 }
 
 export function sourceHash(value: unknown): string {

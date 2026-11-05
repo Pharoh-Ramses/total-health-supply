@@ -44,3 +44,18 @@ Private-card Viewer token follow-up
 Direct authenticated read returned HTTP 401.
 Rejected value removed from ignored local configuration.
 No token value recorded in evidence, source, or browser config.
+
+Anonymous fixture follow-up
+The original period-containing ID was invisible to anonymous queries and returned 404 in the app.
+Published IDs now use hyphens; the import manifest and references were regenerated.
+The old private fixture was retained with slug m2-editor-preview-private-legacy using a revision-guarded patch.
+Corrected fixture create receipt:
+id: page-b5a63c57ed07fdc592f7a5f77b606aef517fb6e1a3f79ea7082d8eb71a6c4d48
+rev: 1tk6J7MImmXVkYKAfZL5eO
+slug: m2-editor-preview
+
+command: bun run verify:fixture
+result: pass against http://localhost:3002
+Anonymous fixture response: 200, labeled FAQ present, robots noindex.
+Sitemap omits the fixture. Missing preview capability sets no cookie.
+No document was deleted and no business content was imported.

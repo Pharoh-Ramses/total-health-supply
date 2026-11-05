@@ -4,6 +4,8 @@ Fixture cleanup could delete a published editor change when its provenance hash 
 
 The three automated review findings also received fixes. GROQ removes unresolved references before rendering. Promotion lookups strip visual editing metadata. Portable Text renders the HTTP links that the schema and importer accept.
 
+The anonymous app check then exposed another import defect. Published IDs used periods, which put documents in private Sanity paths. The fixture returned 404 without authentication. IDs now use hyphens, while draft IDs keep the required `drafts.` prefix. This follows [Sanity's ID access rules](https://www.sanity.io/docs/content-lake/ids). The old private fixture was retained under a legacy slug with a revision-guarded patch. The corrected labeled fixture is publicly readable.
+
 ## Verification
 
 - The real GROQ evaluator reproduced null references before the query fix and passed after it. `scripts/verify-reference-resolution.ts` keeps that check.
@@ -13,6 +15,8 @@ The three automated review findings also received fixes. GROQ removes unresolved
 - `bun run build` passes.
 - `bun run fixture:apply` authenticates through the Sanity CLI and returns `skip` for the existing development fixture.
 - A cleanup attempt with `stale-review-revision` returns `conflict`. The fixture remains published.
+- The new root-path ID regression failed before the ID fix and passes after it. The dry-run manifest was regenerated with the corrected IDs and references.
+- `bun run verify:fixture` passes against the running app. The fixture returns 200 anonymously, renders its labeled FAQ, has `noindex`, and stays outside the sitemap. Draft enable without a capability sets no cookie.
 
 To create or retry the labeled fixture, run `bun run fixture:apply` from `apps/marketing`. Save the create receipt. Cleanup uses `bun run fixture:unpublish --expected-revision=<receipt-revision>` and refuses changed documents. Cleanup was not applied during this review.
 
