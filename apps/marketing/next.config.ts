@@ -39,6 +39,14 @@ if (s3EndpointHostname) {
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@ths/backend", "@ths/site-routing"],
+  ...(topology.kind === "composite"
+    ? {
+        env: {
+          NEXT_PUBLIC_MARKETING_URL: topology.publicOrigin,
+          NEXT_PUBLIC_SHOP_URL: topology.publicOrigin,
+        },
+      }
+    : {}),
   images: {
     formats: ["image/avif", "image/webp"],
     qualities: [75],

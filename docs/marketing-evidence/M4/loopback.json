@@ -2,7 +2,7 @@
   "unit": "M4",
   "scope": "local native routing foundation",
   "passed": true,
-  "startingHead": "d52f8ebb5dc13759be4d5acc64d960abcfaa2534",
+  "startingHead": "7fc42bbeedd683a00a7dd3cebd5d63c1ba096717",
   "publicOrigin": "http://127.0.0.1:3002",
   "upstreamOrigin": "http://127.0.0.1:3000",
   "topology": "composite",
@@ -99,10 +99,10 @@
   ],
   "cookieDomain": false,
   "actionIds": {
-    "add": "4042dcd995d719afe7198c3cc691b2634e3039f4c4",
-    "update": "60068f29144f8e6b3a332e5a3d07c3588c760f2f89",
+    "add": "4089d5d867dc4ae528c32402d24b15aea6411336fd",
+    "update": "60556a35fffaafba7df60ecac473669d034526776a",
     "manifestIds": 2,
-    "renderedAddChunk": "/shop-static/_next/static/chunks/0zx01u-9d64v6.js"
+    "renderedAddChunk": "/shop-static/_next/static/chunks/170up_mvq2atg.js"
   },
   "collisions": [
     {
@@ -236,8 +236,8 @@
       "publicType": "application/xml",
       "upstreamType": "application/xml",
       "sameBytes": "no",
-      "publicSha256": "0da8627ab53be316889c5e528c767585a5805c1a67fac5a4fd62ed6d8914bfd2",
-      "upstreamSha256": "3f25647c5c68979051fbe28cfa53074493ec486e1364953419be1402e29885ca"
+      "publicSha256": "b43c60826ee6ed5354d20d103a5e504926f9d22ce90ef3f2d173dcad0a900e47",
+      "upstreamSha256": "e2fc9b4ebc9d04a5d8698d81664cb2fcf2fda6d948bc2b1bc9d1ff017adf1b8f"
     },
     {
       "path": "/site.webmanifest",
@@ -258,8 +258,8 @@
       "publicType": "text/html; charset=utf-8",
       "upstreamType": "text/html; charset=utf-8",
       "sameBytes": "no",
-      "publicSha256": "e45763a9721ca8780000bde37d856f058040ed5a43f8900f98d6eb35d999beab",
-      "upstreamSha256": "b9263e14073a3fb8a41fdc1eac9b0617541973ac90b807bd17dc6e75312b1c29"
+      "publicSha256": "ef5921ff4ee1bca6d42964b46aeb0bf974ba4aedb717723627669de8d77b0eb4",
+      "upstreamSha256": "79494e1fbfbb0a3ac2dfff7d1dda16c14ed342e84ff9297ca1c5826a621d620d"
     },
     {
       "path": "/favicon-32x32.png",
@@ -343,6 +343,11 @@
       "name": "contact stays marketing",
       "ok": true,
       "detail": "status 200"
+    },
+    {
+      "name": "composite links use validated public origin",
+      "ok": true,
+      "detail": "stale standalone marketing/shop origin settings must not override composite routing"
     },
     {
       "name": "quote stays marketing",
@@ -452,7 +457,7 @@
     {
       "name": "rendered product emits add action",
       "ok": true,
-      "detail": "/shop-static/_next/static/chunks/0zx01u-9d64v6.js"
+      "detail": "/shop-static/_next/static/chunks/170up_mvq2atg.js"
     },
     {
       "name": "add action host-only cookie",

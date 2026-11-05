@@ -11,3 +11,11 @@ Root also reproduced a stale verification receipt: forcing the Next executable t
 Standalone rollback requires rebuilding and restarting both apps with standalone configuration. Unsetting a runtime variable does not replace compiled asset paths. A rollback rehearsal is still open.
 
 This is a local HTTP routing and action checkpoint. It is not complete M4 verification. A valid rendered product journey, signed-in Clerk/WMS, browser interaction, remote image coverage, public-file and metadata ownership, composite discovery/indexing, performance, and hosted rollback remain open. Account/payment responses from the synthetic Clerk configuration are 500 and establish no working authentication. Business content is still draft-only and its 404s block public cutover. No business page was published or deleted and no cloud backend or manual Vercel deployment ran.
+
+## Later product proof and navigation corrections
+
+The independent pass at `7fc42bb` added a probe-owned read-only catalog fixture and rendered the actual product detail before calling its emitted add action. That closes the earlier CLI product-rendering gap for mocked catalog data. See `independent-review.md` and the refreshed loopback receipts. Browser use and live inventory remain unverified.
+
+That review and Cursor identified three contact links still using `next/link`, plus composite marketing links that could point at the standalone shop origin. Root changed those three contact controls to `ZoneLink`. Composite marketing config now derives both public marketing and shop URL values from the already validated public origin, without exposing the upstream. Standalone configuration remains unchanged.
+
+The probe now deliberately sets the shop URL to the internal origin and the marketing URL to an unrelated `.invalid` origin. It requires the rendered marketing navigation to retain the validated public cart/catalog URLs. This new check failed before the config fix. After the fix the full production-mode loopback passed, including the rendered product, cart update, optimizer, and CSRF checks. Marketing and shop tests and lint on the changed files passed. Signed-in navigation remains an open browser/auth gate.

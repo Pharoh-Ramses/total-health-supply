@@ -2,11 +2,11 @@
 
 This is a loopback proof of the native composite router. It is not a public cutover.
 
-Starting head `d52f8ebb5dc13759be4d5acc64d960abcfaa2534`. Public origin `http://127.0.0.1:3002`. Shop upstream `http://127.0.0.1:3000`. Catalog fixture `http://127.0.0.1:3222`. No Convex deployment was selected. Sanity was read anonymously from published `ls1p5cep/development` only. Inherited deployment, mail, payment, and shipping variables were set empty before Next loaded local env files. The cart cookie value is not recorded.
+Starting head `7fc42bbeedd683a00a7dd3cebd5d63c1ba096717`. Public origin `http://127.0.0.1:3002`. Shop upstream `http://127.0.0.1:3000`. Catalog fixture `http://127.0.0.1:3222`. No Convex deployment was selected. Sanity was read anonymously from published `ls1p5cep/development` only. Inherited deployment, mail, payment, and shipping variables were set empty before Next loaded local env files. The cart cookie value is not recorded.
 
 Catalog data source: Mocked catalog DTO derived from the storefront catalog row and public mappers. One labeled synthetic product. Not Convex persistence and not live warehouse inventory. Protocol `Convex HTTP POST /api/query with convex_encoded_json`. Persistence `none`. Live inventory `false`. Cloud proxy `false`. Allowed reads 17. Rejected unknown reads 0. Rejected writes 0.
 
-Shop request log lines: 50. Action ids come from server-reference-manifest exported names and must also appear in a client chunk emitted by the rendered product page: add `4042dcd995d719afe7198c3cc691b2634e3039f4c4` in `/shop-static/_next/static/chunks/0zx01u-9d64v6.js`, update `60068f29144f8e6b3a332e5a3d07c3588c760f2f89`.
+Shop request log lines: 50. Action ids come from server-reference-manifest exported names and must also appear in a client chunk emitted by the rendered product page: add `4089d5d867dc4ae528c32402d24b15aea6411336fd` in `/shop-static/_next/static/chunks/170up_mvq2atg.js`, update `60556a35fffaafba7df60ecac473669d034526776a`.
 
 The production product route renders the labeled synthetic row through the public origin. The probe reads that page's add-action id from the client chunk the page serves, posts that action with the rendered product identity, then renders the cart and updates the quantity. This is mocked catalog data, not Convex persistence or live inventory. Foreign-origin rejection requires a request-specific CSRF diagnostic and no replacement cart cookie. Account and payment failures are not authenticated functionality. Browser interaction was not run.
 
@@ -15,6 +15,7 @@ The production product route renders the labeled synthetic row through the publi
 | production builds | pass | marketing and shop next build exited 0 |
 | marketing root 404 | pass | status 404 |
 | contact stays marketing | pass | status 200 |
+| composite links use validated public origin | pass | stale standalone marketing/shop origin settings must not override composite routing |
 | quote stays marketing | pass | status 200 |
 | ordering stays marketing | pass | status 200 |
 | products reach shop | pass | status 200 |
@@ -36,7 +37,7 @@ The production product route renders the labeled synthetic row through the publi
 | account reaches shop boundary | pass | status 500; shop boundary only |
 | signed-in session not established | pass | status 500; a 500 from the synthetic Clerk key is not authenticated functionality |
 | rendered product detail | pass | status 200 title true add true sku true wholesale-hidden true |
-| rendered product emits add action | pass | /shop-static/_next/static/chunks/0zx01u-9d64v6.js |
+| rendered product emits add action | pass | /shop-static/_next/static/chunks/170up_mvq2atg.js |
 | add action host-only cookie | pass | status 200 attributes path,expires,max-age,httponly,samesite type text/x-component cookies ths-cart markers M4 local synthetic,itemCount body 2:"$Sreact.fragment" 3:I[339756,["/shop-static/_next/static/chunks/2xi8blr--fs4h.js","/shop-static/_next/static/chunks/3exokyziuuf9m.js"],"default"] 4:I[837457,["/shop-static/_next |
 | marketing get preserves cart cookie | pass | status 200 |
 | rendered cart emits update action | pass | status 200 scripts 15 |

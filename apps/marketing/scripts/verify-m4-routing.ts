@@ -779,8 +779,8 @@ async function main(): Promise<void> {
 
   const shared = childEnv({
     NEXT_PUBLIC_SITE_URL: publicOrigin,
-    NEXT_PUBLIC_MARKETING_URL: publicOrigin,
-    NEXT_PUBLIC_SHOP_URL: publicOrigin,
+    NEXT_PUBLIC_MARKETING_URL: "https://stale-marketing.invalid",
+    NEXT_PUBLIC_SHOP_URL: upstreamOrigin,
     SHOP_UPSTREAM_ORIGIN: upstreamOrigin,
   });
   const shopEnv = { ...shared, NEXT_PUBLIC_CONVEX_URL: catalogOrigin };
@@ -876,6 +876,14 @@ async function main(): Promise<void> {
     `status ${contact.response.status}`,
   );
   const quote = await fetchManual(`${publicOrigin}/request-a-quote`);
+  record(
+    "composite links use validated public origin",
+    contact.text.includes(`href="${publicOrigin}/cart"`) &&
+      contact.text.includes(`href="${publicOrigin}/products"`) &&
+      !contact.text.includes(`href="${upstreamOrigin}/cart"`) &&
+      !contact.text.includes('href="https://stale-marketing.invalid'),
+    "stale standalone marketing/shop origin settings must not override composite routing",
+  );
   record(
     "quote stays marketing",
     quote.response.status === 200 && quote.text.includes("It is not an order"),
