@@ -51,7 +51,7 @@ The Studio route mounts NextStudio, sends `noindex`, and does not render the sho
 
 ## Editor slice status after root review
 
-The server-only Viewer token is now configured locally. The supplied tokens returned `projectUserNotFoundError`; the logged-in CLI created a Viewer token for project `ls1p5cep`, and a read with perspective `drafts` succeeded. Studio reached the login screen. Add, reorder, remove, click-to-edit, and authenticated draft refresh remain unverified.
+The server-only Viewer token is now configured locally. The supplied tokens returned `projectUserNotFoundError`; the logged-in CLI created a Viewer token for project `ls1p5cep`, and a read with perspective `drafts` succeeded. Studio reached the login screen. Add, reorder, remove, click-to-edit, and Presentation mutation messages remain unverified. The HTTP draft-preview check is recorded in [http-draft-preview.md](./http-draft-preview.md).
 
 The earlier HTTP 403 was caused by running the fixture script outside the authenticated CLI context. It did not prove that the logged-in user lacked write permission. The root created the labeled fixture through the authenticated CLI. `bun run fixture:apply` now invokes `sanity exec` with `--with-user-token`, and a repeat returned `skip`. The CLI credential is not copied into the app. No business claim was published.
 

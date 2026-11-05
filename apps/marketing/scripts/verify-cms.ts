@@ -199,6 +199,20 @@ assert.equal(previewRedirectPath("/contact"), null);
 assert.equal(previewRedirectPath("https://evil.example"), null);
 assert.equal(previewRedirectPath("//evil.example"), null);
 assert.equal(previewRedirectPath("/m2-editor-preview?next=/admin"), null);
+assert.equal(
+  previewRedirectPath("/m2-editor-preview?sanity-preview-perspective=drafts"),
+  "/m2-editor-preview",
+);
+assert.equal(
+  previewRedirectPath(
+    "/m2-editor-preview?sanity-preview-perspective=drafts&sanity-preview-secret=hidden",
+  ),
+  null,
+);
+assert.equal(
+  previewRedirectPath("/m2-editor-preview?sanity-preview-perspective=drafts&next=/admin"),
+  null,
+);
 assert.equal(assertSingleLeadingHero([{ _type: "benefits" }, { _type: "hero" }]), "The hero section must be first.");
 assert.equal(assertSingleLeadingHero([{ _type: "hero" }]), null);
 
