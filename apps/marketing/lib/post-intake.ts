@@ -2,6 +2,7 @@ import {
   intakeFailureCopy,
   intakeStatusCopy,
   parseAttemptId,
+  parseIntakeAck,
   parseIntake,
   rotateAttempt,
   type IntakeAck,
@@ -60,7 +61,7 @@ export async function postIntake(
         intake: parsed.intake,
       }),
     });
-    const body = (await response.json().catch(() => null)) as IntakeAck | null;
+    const body = parseIntakeAck(await response.json().catch(() => null));
     if (
       body &&
       (body.outcome === "recorded" || body.outcome === "replay") &&

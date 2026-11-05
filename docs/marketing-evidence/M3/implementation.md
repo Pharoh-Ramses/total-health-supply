@@ -45,6 +45,10 @@ Bun 1.3.14. From this worktree:
 - `cd apps/wms && bunx tsc --noEmit`, `bun run test`, and `bun run build` passed. `/intake` and `/intake/[receiptId]` are dynamic.
 - `cd apps/marketing && bunx sanity exec scripts/seed-m3-pages.ts --with-user-token -- --apply` created the two drafts, then created nothing on the repeat.
 
+## Root response validation review
+
+The browser previously accepted `{outcome: "recorded"}` without a receipt and could clear the form. A regression check failed against that implementation. Both HTTP response boundaries now use `parseIntakeAck`, which requires a nonempty receipt id and a known notice state for recorded or replay responses. Malformed responses return `unconfirmed` and retain the attempt identity. Four malformed-response cases pass for both the browser adapter and the Next handler. Marketing tests and typecheck, backend tests and typecheck, and `git diff --check` passed after the fix. This does not establish local backend persistence or browser interaction.
+
 ## Not run
 
 Browser keyboard lanes, screenshots, and media or performance probes were not run. This checkout has no jsdom, happy-dom, or Playwright dependency, and the preview browser was not opened for self-checks. `scripts/route-smoke.ts` now posts `/api/intake` and expects 403 or 503 without origin configuration. It was not executed against a live server. The M2 server on port 3002 was left alone. Marketing for this branch is port 3003.

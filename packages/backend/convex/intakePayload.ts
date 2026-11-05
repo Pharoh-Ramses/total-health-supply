@@ -119,6 +119,26 @@ export type IntakeAck =
       outcome: "conflict" | "limited" | "invalid" | "unavailable" | "unconfirmed";
     };
 
+export function parseIntakeAck(raw: unknown): IntakeAck | null {
+  if (!isRecord(raw)) return null;
+  switch (raw.outcome) {
+    case "recorded":
+    case "replay": {
+      if (typeof raw.receiptId !== "string" || !/^[a-z0-9]+$/.test(raw.receiptId)) return null;
+      const notice = NOTICE_STATES.find((state) => state === raw.notice);
+      return notice ? { outcome: raw.outcome, receiptId: raw.receiptId, notice } : null;
+    }
+    case "conflict":
+    case "limited":
+    case "invalid":
+    case "unavailable":
+    case "unconfirmed":
+      return { outcome: raw.outcome };
+    default:
+      return null;
+  }
+}
+
 export type IntakeHeader = {
   receiptId: string;
   kind: NormalizedIntake["kind"];

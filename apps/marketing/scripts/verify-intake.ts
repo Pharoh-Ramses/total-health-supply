@@ -191,6 +191,27 @@ const ambiguous = await submitIntake(jsonRequest(payload()), {
 });
 assert.equal(ambiguous.status, 504);
 
+for (const malformed of [
+  { outcome: "recorded" },
+  { outcome: "recorded", receiptId: "", notice: "pending" },
+  { outcome: "replay", receiptId: "jd7recorded", notice: "delivered" },
+  { error: "upstream unavailable" },
+]) {
+  const fetchMalformed = async () => new Response(JSON.stringify(malformed), { status: 200 });
+  const browserResult = await postIntake(contact, { attemptId, canonical }, "", fetchMalformed);
+  assert.equal(browserResult.ok, false, JSON.stringify(malformed));
+  if (!browserResult.ok) {
+    assert.equal(browserResult.outcome, "unconfirmed");
+    assert.equal(browserResult.identity.attemptId, attemptId);
+    assert.match(browserResult.message, /Retry these same details/);
+  }
+  const serverResult = await submitIntake(jsonRequest(payload()), {
+    env: configured,
+    fetchImpl: fetchMalformed,
+  });
+  assert.equal(serverResult.status, 504, JSON.stringify(malformed));
+}
+
 const slow = await submitIntake(jsonRequest(payload()), {
   env: configured,
   deadlineMs: 20,

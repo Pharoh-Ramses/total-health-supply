@@ -2,6 +2,7 @@ import {
   INTAKE_BODY_LIMIT,
   INTAKE_DEADLINE_MS,
   parseAttemptId,
+  parseIntakeAck,
   parseIntake,
   type IntakeAck,
 } from "@ths/backend/intake";
@@ -78,8 +79,8 @@ export async function submitIntake(
     if (response.status === 404 || response.status === 401) {
       return outcome("unavailable", 503);
     }
-    const ack = await response.json().catch(() => null);
-    if (!isAck(ack)) return outcome("unconfirmed", 504);
+    const ack = parseIntakeAck(await response.json().catch(() => null));
+    if (!ack) return outcome("unconfirmed", 504);
     return { status: statusFor(ack.outcome), body: ack };
   } catch {
     return outcome("unconfirmed", 504);
@@ -216,20 +217,6 @@ function statusFor(name: IntakeAck["outcome"]): number {
       return unreachable;
     }
   }
-}
-
-function isAck(value: unknown): value is IntakeAck {
-  if (!isRecord(value) || typeof value.outcome !== "string") return false;
-  if (value.outcome === "recorded" || value.outcome === "replay") {
-    return typeof value.receiptId === "string" && typeof value.notice === "string";
-  }
-  return (
-    value.outcome === "conflict" ||
-    value.outcome === "limited" ||
-    value.outcome === "invalid" ||
-    value.outcome === "unavailable" ||
-    value.outcome === "unconfirmed"
-  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
