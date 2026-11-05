@@ -13,25 +13,30 @@ const accountItems = [
 
 export function navFromIndex(index: PublishedIndex): NavItem[] {
   const practices = publicIndexEntries(index).filter((entry) => entry.kind === "practice");
-
-  return [
-    { type: "link", label: "Shop", href: "/products" },
-    { type: "link", label: "Categories", href: "/categories" },
-    {
+  const items: NavItem[] = [
+    { type: "link", label: "Shop supplies", href: "/products" },
+    { type: "link", label: "Request pricing", href: "/request-a-quote" },
+  ];
+  if (practices.length > 0) {
+    items.push({
       type: "dropdown",
-      label: "Practices",
+      label: "Care settings",
       items: practices.map((page) => ({
         label: page.label,
         href: page.path,
       })),
-    },
+    });
+  }
+  items.push(
+    { type: "link", label: "How ordering works", href: "/how-ordering-works" },
     {
       type: "dropdown",
-      label: "Account info",
+      label: "Account",
       href: "/account",
       items: accountItems,
     },
-    { type: "link", label: "Contact us", href: "/contact" },
+    { type: "link", label: "Contact", href: "/contact" },
     { type: "link", label: "Cart", href: "/cart" },
-  ];
+  );
+  return items;
 }

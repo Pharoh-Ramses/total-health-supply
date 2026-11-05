@@ -41,9 +41,7 @@ export default async function MarketingChromeLayout({
         {children}
       </main>
       <SiteFooter
-        solutionLinks={entries
-          .filter((entry) => entry.kind === "practice")
-          .map((entry) => ({ label: entry.label, href: entry.path }))}
+        solutionLinks={[]}
         legalLinks={entries
           .filter((entry) => entry.kind === "policy")
           .map((entry) => ({ label: entry.title, href: entry.path }))}

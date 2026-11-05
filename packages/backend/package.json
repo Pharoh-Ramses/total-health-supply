@@ -11,6 +11,10 @@
     "./dataModel": {
       "types": "./convex/_generated/dataModel.d.ts",
       "default": "./convex/_generated/dataModel.d.ts"
+    },
+    "./intake": {
+      "types": "./convex/intakePayload.ts",
+      "default": "./convex/intakePayload.ts"
     }
   },
   "scripts": {
@@ -18,7 +22,7 @@
     "setup": "convex dev --until-success",
     "codegen": "convex codegen",
     "lint": "tsc --noEmit",
-    "test": "tsx domain.test.ts && tsx scripts/woo-transform.test.ts && vitest run --environment edge-runtime",
+    "test": "tsx domain.test.ts && tsx scripts/woo-transform.test.ts && tsx scripts/verify-intake-boundary.ts && vitest run --environment edge-runtime",
     "woo:build-import": "tsx scripts/build-woo-import.ts"
   },
   "dependencies": {

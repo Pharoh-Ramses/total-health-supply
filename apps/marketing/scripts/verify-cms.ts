@@ -310,14 +310,30 @@ const index = {
       noIndex: false,
       _updatedAt: "2026-01-02T00:00:00.000Z",
     },
+    {
+      _id: "cms-quote",
+      _type: "landingPage",
+      title: "CMS quote",
+      slug: "request-a-quote",
+      directoryLabel: null,
+      directoryOrder: null,
+      noIndex: false,
+      _updatedAt: "2026-01-03T00:00:00.000Z",
+    },
   ],
 } as PublishedIndex;
-const urls = marketingSitemap(defaultMarketingOrigin, publicIndexEntries(index)).map((entry) => entry.url);
+const indexed = publicIndexEntries(index);
+const urls = marketingSitemap(defaultMarketingOrigin, indexed).map((entry) => entry.url);
 assert.deepEqual(urls, [
   defaultMarketingOrigin,
   marketingCanonical("/urgent-care-solutions", defaultMarketingOrigin),
   marketingCanonical("/contact", defaultMarketingOrigin),
+  marketingCanonical("/request-a-quote", defaultMarketingOrigin),
+  marketingCanonical("/how-ordering-works", defaultMarketingOrigin),
 ]);
+assert.equal(indexed.filter((entry) => entry.path === "/request-a-quote").length, 1);
+assert.equal(indexed.find((entry) => entry.path === "/request-a-quote")?.title, "Request pricing");
+assert.equal(indexed.find((entry) => entry.path === "/request-a-quote")?.kind, "quote");
 assert.equal(urls.some((url) => url.includes(SYNTHETIC_SLUG)), false);
 
 console.log("marketing cms checks ok");

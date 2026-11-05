@@ -1,4 +1,12 @@
-export const ROUTE_KINDS = ["home", "practice", "landing", "policy", "contact"] as const;
+export const ROUTE_KINDS = [
+  "home",
+  "practice",
+  "landing",
+  "policy",
+  "contact",
+  "quote",
+  "ordering",
+] as const;
 
 export type RouteKind = (typeof ROUTE_KINDS)[number];
 
@@ -10,6 +18,8 @@ export type MarketingRoute = {
 const routes = [
   { kind: "home", path: "/" },
   { kind: "contact", path: "/contact" },
+  { kind: "quote", path: "/request-a-quote" },
+  { kind: "ordering", path: "/how-ordering-works" },
 ] as const satisfies readonly MarketingRoute[];
 
 export function marketingRoutes(): readonly MarketingRoute[] {

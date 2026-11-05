@@ -2,7 +2,7 @@ import { Input } from "@/components/ui/input";
 import { getShopOrigin } from "@/lib/origins";
 
 type ShopSearchFormProps = {
-  variant?: "header" | "hero";
+  variant?: "header" | "hero" | "menu";
 };
 
 export function ShopSearchForm({ variant = "header" }: ShopSearchFormProps) {
@@ -24,9 +24,7 @@ export function ShopSearchForm({ variant = "header" }: ShopSearchFormProps) {
         autoComplete="off"
         inputSize={variant === "hero" ? "lg" : "md"}
         placeholder={
-          variant === "header"
-            ? "Search the shop"
-            : "Search by product name or SKU"
+          variant === "hero" ? "Search by product name or SKU" : "Search the shop"
         }
         className={[
           "pl-10",

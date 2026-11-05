@@ -21,7 +21,7 @@ export const HOME_FAQS: HomeFaq[] = [
   {
     question: "Do product pages show current stock status?",
     answer:
-      "Yes. Product cards and product detail pages show in stock, backorder, or out of stock so purchasing teams can order against current availability.",
+      "Product pages can list an item as available to order, including when it is not on our shelf. Payment clears before we purchase or ship. Goods we do not have on hand come to our warehouse first. A listing is not a promise of immediate dispatch.",
   },
   {
     question: "Who can order from Total Health Supply?",

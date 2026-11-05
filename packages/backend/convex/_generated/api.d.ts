@@ -14,6 +14,7 @@ import type * as clients from "../clients.js";
 import type * as commerce from "../commerce.js";
 import type * as fulfillment from "../fulfillment.js";
 import type * as importWoo from "../importWoo.js";
+import type * as intake from "../intake.js";
 import type * as inventory from "../inventory.js";
 import type * as invoices from "../invoices.js";
 import type * as lib_catalog from "../lib/catalog.js";
@@ -43,6 +44,7 @@ declare const fullApi: ApiFromModules<{
   commerce: typeof commerce;
   fulfillment: typeof fulfillment;
   importWoo: typeof importWoo;
+  intake: typeof intake;
   inventory: typeof inventory;
   invoices: typeof invoices;
   "lib/catalog": typeof lib_catalog;

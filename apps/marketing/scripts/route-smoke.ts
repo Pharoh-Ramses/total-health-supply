@@ -42,6 +42,8 @@ const sitemap = await fetch(`${base}/sitemap.xml`);
 assert.equal(sitemap.status, 200);
 const sitemapBody = await sitemap.text();
 assert.equal(sitemapBody.includes(marketingCanonical("/contact", base)), true);
+assert.equal(sitemapBody.includes(marketingCanonical("/request-a-quote", base)), true);
+assert.equal(sitemapBody.includes(marketingCanonical("/how-ordering-works", base)), true);
 assert.equal(sitemapBody.includes(`${shop}/`), false);
 assert.equal(sitemapBody.includes("/products"), false);
 
@@ -57,16 +59,22 @@ const llms = await fetch(`${base}/llms.txt`);
 assert.equal(llms.status, 200);
 const llmsBody = await llms.text();
 assert.match(llmsBody, /\/contact/);
+assert.match(llmsBody, /\/request-a-quote/);
+assert.match(llmsBody, /\/how-ordering-works/);
 assert.match(llmsBody, new RegExp(`${shop}/search\\?q=`));
 
-const contact = await fetch(`${base}/api/contact`, {
+const intake = await fetch(`${base}/api/intake`, {
   method: "POST",
   headers: { "content-type": "application/json" },
   body: JSON.stringify({}),
 });
-assert.equal(contact.status, 400);
-const contactBody: unknown = await contact.json();
-assert.equal(isRecord(contactBody) && typeof contactBody.error === "string", true);
+assert.equal(
+  intake.status === 403 || intake.status === 503,
+  true,
+  `intake status ${intake.status}`,
+);
+const intakeBody: unknown = await intake.json();
+assert.equal(isRecord(intakeBody) && typeof intakeBody.outcome === "string", true);
 
 console.log("marketing route smoke ok");
 

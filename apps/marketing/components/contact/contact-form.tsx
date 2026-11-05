@@ -1,143 +1,52 @@
 "use client";
 
-import {
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { IntakeStatus } from "@/components/intake/intake-status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { SiteForm, SiteFormField } from "@/lib/content/get-contact-form";
+import type { SiteForm } from "@/lib/content/get-contact-form";
+import { postIntake, type IntakeIdentity, type PostedIntake } from "@/lib/post-intake";
 
-type ContactFormProps = {
-  form: SiteForm;
-};
+export function ContactForm({ form }: { form: SiteForm }) {
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [website, setWebsite] = useState("");
+  const [identity, setIdentity] = useState<IntakeIdentity>({
+    attemptId: null,
+    canonical: null,
+  });
+  const [pending, setPending] = useState(false);
+  const [result, setResult] = useState<PostedIntake | null>(null);
+  const alertRef = useRef<HTMLDivElement>(null);
 
-function Field({
-  label,
-  htmlFor,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  children: ReactNode;
-}) {
-  return (
-    <div>
-      <label
-        htmlFor={htmlFor}
-        className="mb-2 block font-display text-sm font-medium text-ink"
-      >
-        {label}
-      </label>
-      {children}
-    </div>
-  );
-}
-
-function getFieldWidthClass(field: SiteFormField) {
-  return field.width === 50 ? "sm:col-span-1" : "sm:col-span-2";
-}
-
-function renderField(
-  field: SiteFormField,
-  fieldId: string,
-  disabled: boolean,
-) {
-  const required = field.required;
-
-  switch (field.blockType) {
-    case "textarea":
-      return (
-        <Field label={field.label} htmlFor={fieldId}>
-          <Textarea
-            id={fieldId}
-            name={field.name}
-            required={required}
-            disabled={disabled}
-          />
-        </Field>
-      );
-    case "email":
-      return (
-        <Field label={field.label} htmlFor={fieldId}>
-          <Input
-            id={fieldId}
-            name={field.name}
-            type="email"
-            required={required}
-            disabled={disabled}
-          />
-        </Field>
-      );
-    default:
-      return (
-        <Field label={field.label} htmlFor={fieldId}>
-          <Input
-            id={fieldId}
-            name={field.name}
-            type="text"
-            required={required}
-            disabled={disabled}
-          />
-        </Field>
-      );
-  }
-}
-
-export function ContactForm({ form }: ContactFormProps) {
-  const [status, setStatus] = useState<"idle" | "success" | "error">("idle");
-  const [errorMessage, setErrorMessage] = useState("");
-  const [isPending, setIsPending] = useState(false);
-
-  if (status === "success") {
-    return (
-      <div className="rounded-lg border border-border bg-bg px-6 py-10 text-center">
-        <h2 className="font-display text-xl font-semibold text-ink">
-          Message sent
-        </h2>
-        <p className="mt-3 text-pretty text-sm text-ink-secondary">
-          {form.confirmationMessage}
-        </p>
-      </div>
-    );
-  }
+  useEffect(() => {
+    alertRef.current?.focus();
+  }, [result]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setErrorMessage("");
-    setIsPending(true);
-
-    const formElement = event.currentTarget;
-    const formData = new FormData(formElement);
-    const payload: Record<string, string> = {};
+    setPending(true);
+    const intake: Record<string, unknown> = { kind: "contact" };
     for (const field of form.fields) {
-      payload[field.name] = String(formData.get(field.name) ?? "").trim();
+      const value = values[field.name]?.trim() ?? "";
+      if (value) intake[field.name] = value;
     }
+    const posted = await postIntake(intake, identity, website);
+    setIdentity(posted.identity);
+    setResult(posted);
+    if (posted.ok) setValues({});
+    setPending(false);
+  }
 
-    try {
-      const response = await fetch("/api/contact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      if (!response.ok) {
-        throw new Error("Submission failed");
-      }
-
-      setStatus("success");
-      formElement.reset();
-    } catch {
-      setStatus("error");
-      setErrorMessage(
-        "We couldn't send your message right now. Please try again or contact us directly by phone or email.",
-      );
-    } finally {
-      setIsPending(false);
-    }
+  if (result?.ok) {
+    return (
+      <IntakeStatus
+        ref={alertRef}
+        tone="recorded"
+        message={result.message}
+      />
+    );
   }
 
   return (
@@ -145,23 +54,69 @@ export function ContactForm({ form }: ContactFormProps) {
       <div className="grid gap-5 sm:grid-cols-2">
         {form.fields.map((field) => {
           const fieldId = `contact-${field.name}`;
+          const width = field.width === 50 ? "sm:col-span-1" : "sm:col-span-2";
           return (
-            <div key={field.name} className={getFieldWidthClass(field)}>
-              {renderField(field, fieldId, isPending)}
+            <div key={field.name} className={width}>
+              <label htmlFor={fieldId} className="mb-2 block font-display text-sm font-medium text-ink">
+                {field.label}
+              </label>
+              {field.blockType === "textarea" ? (
+                <Textarea
+                  id={fieldId}
+                  name={field.name}
+                  required={field.required}
+                  disabled={pending}
+                  value={values[field.name] ?? ""}
+                  onChange={(event) =>
+                    setValues((current) => ({ ...current, [field.name]: event.target.value }))
+                  }
+                />
+              ) : (
+                <Input
+                  id={fieldId}
+                  name={field.name}
+                  type={field.blockType === "email" ? "email" : "text"}
+                  required={field.required}
+                  disabled={pending}
+                  value={values[field.name] ?? ""}
+                  onChange={(event) =>
+                    setValues((current) => ({ ...current, [field.name]: event.target.value }))
+                  }
+                />
+              )}
             </div>
           );
         })}
       </div>
-
-      {status === "error" ? (
-        <p className="rounded-md border border-danger/20 bg-danger-subtle px-4 py-3 font-display text-sm text-danger">
-          {errorMessage}
-        </p>
+      <Honeypot value={website} onChange={setWebsite} />
+      {result && !result.ok ? (
+        <IntakeStatus ref={alertRef} tone="error" message={result.message} />
       ) : null}
-
-      <Button type="submit" disabled={isPending}>
-        {isPending ? "Sending…" : form.submitButtonLabel}
+      <Button type="submit" disabled={pending}>
+        {pending ? "Recording…" : form.submitButtonLabel}
       </Button>
     </form>
+  );
+}
+
+function Honeypot({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="absolute left-[-9999px] h-px w-px overflow-hidden" aria-hidden="true">
+      <label htmlFor="intake-website">Website</label>
+      <input
+        id="intake-website"
+        name="website"
+        tabIndex={-1}
+        autoComplete="off"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
   );
 }

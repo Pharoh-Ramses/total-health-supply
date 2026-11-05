@@ -444,4 +444,36 @@ export default defineSchema({
     .index("by_customer", ["customerId"])
     .index("by_clerk", ["clerkUserId"])
     .index("by_square_payment", ["squarePaymentId"]),
+
+  intakeRequests: defineTable({
+    attemptId: v.string(),
+    digest: v.string(),
+    canonical: v.string(),
+    kind: v.union(v.literal("contact"), v.literal("quote")),
+    notice: v.union(
+      v.literal("pending"),
+      v.literal("unconfigured"),
+      v.literal("sending"),
+      v.literal("accepted"),
+      v.literal("rejected"),
+      v.literal("unknown"),
+    ),
+    providerStatus: v.optional(v.number()),
+    recordedAt: v.number(),
+    rateKey: v.string(),
+    label: v.string(),
+  })
+    .index("by_attempt", ["attemptId"])
+    .index("by_recorded", ["recordedAt"]),
+
+  intakeBuckets: defineTable({
+    rateKey: v.string(),
+    windowStart: v.number(),
+    count: v.number(),
+  }).index("by_rate_key", ["rateKey"]),
+
+  intakeQuota: defineTable({
+    key: v.string(),
+    count: v.number(),
+  }).index("by_key", ["key"]),
 });
