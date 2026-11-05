@@ -206,11 +206,34 @@ export function contentTypeFor(filename: string): string {
   return "image/jpeg";
 }
 
+const REVISION_MISMATCH = "documentRevisionIDDoesNotMatchError";
+
 export function isImportRevisionConflict(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  if ("statusCode" in error && error.statusCode === 409) return true;
-  const message = error instanceof Error ? error.message : "";
-  return /revision/i.test(message);
+  return mutationItems(error).some((item) => item.type === REVISION_MISMATCH);
+}
+
+function mutationItems(error: unknown): Array<{ type: string }> {
+  const body = mutationErrorBody(error);
+  if (!body || body.type !== "mutationError" || !Array.isArray(body.items)) return [];
+  return body.items.flatMap((item) => {
+    if (!item || typeof item !== "object" || !("error" in item)) return [];
+    const entry = item.error;
+    if (!entry || typeof entry !== "object" || !("type" in entry)) return [];
+    return typeof entry.type === "string" ? [{ type: entry.type }] : [];
+  });
+}
+
+function mutationErrorBody(error: unknown): { type?: unknown; items?: unknown[] } | null {
+  if (!error || typeof error !== "object") return null;
+  const record = error as { details?: unknown; response?: { body?: unknown } };
+  if (isErrorRecord(record.details)) return record.details;
+  const body = record.response?.body;
+  if (!body || typeof body !== "object" || !("error" in body)) return null;
+  return isErrorRecord(body.error) ? body.error : null;
+}
+
+function isErrorRecord(value: unknown): value is { type?: unknown; items?: unknown[] } {
+  return Boolean(value) && typeof value === "object";
 }
 
 async function resolveAssets(

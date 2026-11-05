@@ -54,7 +54,7 @@ function linkField(name: string, title: string) {
   });
 }
 
-function uniqueSlugMessage(
+export function uniqueSlugMessage(
   value: unknown,
   context: {
     getClient: (args: { apiVersion: string }) => {

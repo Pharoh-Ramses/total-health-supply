@@ -68,7 +68,11 @@ if (!apply) {
 } else {
   const { getCliClient } = await import("sanity/cli");
   const client = getCliClient(importClientOptions);
-  if (!client.config().token) {
+  const configured = client.config();
+  if (configured.projectId !== "ls1p5cep" || configured.dataset !== "development") {
+    throw new Error("Content apply is restricted to Total Health Supply's development dataset.");
+  }
+  if (!configured.token) {
     throw new Error(
       "Run through sanity exec scripts/import-content.ts --with-user-token -- --apply.",
     );
@@ -114,7 +118,12 @@ function summarize(plan: ImportPlan, promotionInventory: PromotionInventory) {
 
 type PromotionInventory =
   | { reachable: false; reason: string }
-  | { reachable: true; count: number; withDescription: number };
+  | {
+      reachable: true;
+      count: number;
+      withDescription: number;
+      promotions: Array<{ id: string; description: string | null; enabled: boolean }>;
+    };
 
 function readAssetBytes(assetPath: string): Buffer | null {
   if (!assetPath.startsWith("/images/")) return null;
@@ -129,10 +138,16 @@ async function inventoryPromotions(): Promise<PromotionInventory> {
   try {
     const client = new ConvexHttpClient(url);
     const rows = await client.query(api.promotions.listForStorefront, { storefrontSlug: "ths" });
+    const promotions = rows.map((row) => ({
+      id: row._id,
+      description: row.description?.trim() || null,
+      enabled: row.enabled,
+    }));
     return {
       reachable: true,
-      count: rows.length,
-      withDescription: rows.filter((row) => Boolean(row.description?.trim())).length,
+      count: promotions.length,
+      withDescription: promotions.filter((row) => Boolean(row.description)).length,
+      promotions,
     };
   } catch {
     return { reachable: false, reason: "promotions.listForStorefront failed" };

@@ -13,6 +13,7 @@ import {
 import { publicIndexEntries } from "../lib/cms/index-model";
 import { hrefForLink } from "../lib/cms/links";
 import { assertSingleLeadingHero } from "../lib/cms/paths";
+import { uniqueSlugMessage } from "../sanity/schemaTypes/index";
 import { visiblePlainText } from "../lib/cms/portable-text";
 import { previewRedirectPath } from "../lib/cms/preview-path";
 import { assessRevalidateRequest } from "../lib/cms/revalidate-request";
@@ -331,3 +332,33 @@ console.log(
     })),
   ),
 );
+
+const slugCalls: Array<Record<string, unknown>> = [];
+const slugContext = {
+  document: { _id: "drafts.page-self" },
+  getClient: () => ({
+    fetch: async <T,>(_query: string, params: Record<string, unknown>): Promise<T> => {
+      slugCalls.push(params);
+      return (params.slug === "urgent-care-solutions" ? 1 : 0) as T;
+    },
+  }),
+};
+assert.equal(
+  await uniqueSlugMessage("contact", slugContext),
+  "Use one lowercase kebab-case segment that is not reserved.",
+);
+assert.equal(
+  await uniqueSlugMessage({ current: "Studio" }, slugContext),
+  "Use one lowercase kebab-case segment that is not reserved.",
+);
+assert.equal(slugCalls.length, 0);
+assert.equal(
+  await uniqueSlugMessage({ current: "urgent-care-solutions" }, slugContext),
+  "Another page already uses that address.",
+);
+assert.deepEqual(slugCalls[0], {
+  slug: "urgent-care-solutions",
+  id: "page-self",
+  draft: "drafts.page-self",
+});
+assert.equal(await uniqueSlugMessage({ current: "privacy-policy" }, slugContext), true);

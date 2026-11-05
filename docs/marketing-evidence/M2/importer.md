@@ -63,6 +63,20 @@ The apply command plans the same corpus as the dry-run, then resolves local imag
 
 ## Remaining gates
 
-This turn did not run `bun run import:apply`. No business document was created, no business asset was uploaded, and nothing was published, unpublished, or deleted in Sanity. The local tests do not prove a live import or an editor session.
+Studio sign-in, Presentation mutation messages, click-to-edit, and drag-and-drop section editing remain unverified. CLI add, reorder, remove, publish, and unpublish of a labeled fixture were not rerun in the resume below. Convex was not deployed, and no marketing query was added. M1's full ten-lane, performance, screenshot, and authenticated-cart gates remain open.
 
-Studio sign-in, add, reorder, remove, click-to-edit, and authenticated draft refresh are still open. Convex was not deployed, and no marketing query was added. M1's full ten-lane, performance, screenshot, and authenticated-cart gates remain open.
+## Live development resume
+
+The first apply is `import-first-live.json`. It uploaded nine practice images and created thirteen drafts. Ten page creates were recorded as conflicts with no revision. A direct replay of the homepage create returned `Document "drafts.homePage" references non-existent document "page-951b6c7d0f3d7553f9e85fbddc8e98984843502acfa47b96c797944c21d9eb25"`. Those targets were planned drafts, and the importer had classified every HTTP 409 as a revision conflict.
+
+References to planned unpublished documents now keep the published id, set `_weak: true`, and add `_strengthenOnPublish.type` from that planned document. Asset references stay strong. Unknown internal links are omitted and recorded. A 409 is a revision conflict only when the installed client reports `documentRevisionIDDoesNotMatchError`. The in-memory store rejects a strong reference whose exact id is absent, including a published id that exists only as a draft.
+
+`bun run import:apply` then resumed against project `ls1p5cep`, dataset `development`. The receipt is `import-resume-live.json`. The thirteen earlier drafts skipped at their original revisions. The homepage and nine practice pages were created. All nine images were reused, including `image-f072ab4e60f15b8d8135c6cf475b8ddc0ca1f1b5-1280x854-jpg` on the urgent-care hero. Nothing was published. The same command a second time, `import-retry-live.json`, skipped all twenty-three business drafts, reused the same nine assets, uploaded nothing, and created no duplicate ids. A follow-up query counted 9 image assets, 23 unique business drafts, and 0 published business documents.
+
+`sanity documents validate --project ls1p5cep --dataset development --yes --format json` exited 1. `import-validation.json` records 37 `reference.not-published` markers on the homepage and nine practice drafts. The message is `Referenced document must be published`. The targets are 30 testimonials, 3 partners, and 4 practice pages, all still drafts. No other marker code was reported. The dataset is not clean. Those business documents were not published to clear the markers.
+
+The dry-run manifest now includes the live Convex promotion `k179whg39bmgwvpvgftd0ee0zs8eqm4f`, enabled, with description `10% off gloves this week. Retail is set by THS merchandising, not the WMS.` The query was the existing public `promotions.listForStorefront`. No Convex write or deployment ran. Prices were not copied into the manifest.
+
+Anonymous requests to the existing production server on `http://localhost:3002` returned 404 for `/`, `/urgent-care-solutions`, and `/privacy-policy`. The practice response did not include the urgent-care hero alt text. `/contact` returned 200. The already published labeled fixtures `/m2-editor-preview` and `/m2-draft-isolation-check` returned 200. App code did not change, so that server was not rebuilt. This does not exercise draft mode for the imported pages.
+
+Reserved slug `contact`, a non-kebab value `Studio`, and a duplicate `urgent-care-solutions` are rejected by the schema helper `uniqueSlugMessage` in `verify-cms.ts`. The duplicate check excludes the document's own published and draft ids. No invalid business document was created.

@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { ClientError } from "@sanity/client";
 import type { Mutation } from "next-sanity";
 
 import {
@@ -18,6 +19,7 @@ import {
   type ImageAssetClient,
 } from "../lib/cms/import-apply";
 import { decideImportWrite, type StoredImportDocument } from "../lib/cms/import-decide";
+import { documentIdForSlug } from "../lib/cms/ids";
 import { planContentImport, type AssetImportSource, type PlannedDocument } from "../lib/cms/import-plan";
 import { defaultHomepageContent } from "../lib/content/homepage-defaults";
 import { defaultPracticeSolutions } from "../lib/content/practice-solution-defaults";
@@ -75,7 +77,19 @@ assert.deepEqual(readExpectedRevisions(["--expect=drafts.homePage=rev-1"]), {
 assert.throws(() => readExpectedRevisions(["--expect=drafts.homePage"]), /documentId/);
 assert.equal(importClientOptions.perspective, "raw");
 assert.equal(importClientOptions.useCdn, false);
-assert.equal(isImportRevisionConflict(Object.assign(new Error("nope"), { statusCode: 409 })), true);
+assert.equal(isImportRevisionConflict(mutationClientError("documentRevisionIDDoesNotMatchError", "Document has an unexpected revision ID")), true);
+assert.equal(
+  isImportRevisionConflict(
+    mutationClientError(
+      "documentReferenceDoesNotExistError",
+      'Document "drafts.homePage" references non-existent document "page-951b6c7d0f3d7553f9e85fbddc8e98984843502acfa47b96c797944c21d9eb25"',
+    ),
+  ),
+  false,
+);
+assert.equal(isImportRevisionConflict(Object.assign(new Error("nope"), { statusCode: 409 })), false);
+assert.equal(isImportRevisionConflict(Object.assign(new Error("revision mismatch"), { statusCode: 409 })), false);
+assert.equal(readFileSync(path.join(appRoot, "sanity/schemaTypes/index.ts"), "utf8").includes("weak:"), false);
 
 for (const file of ["import-apply.ts", "import-plan.ts", "import-decide.ts", "import-content.ts"]) {
   const sourceText = readFileSync(
@@ -130,6 +144,87 @@ assert.deepEqual(heroOf(resolvedUrgent).image, {
 assert.equal(resolvedUrgent.issues.some((issue) => issue.includes(urgentPath)), false);
 assert.notEqual(resolvedUrgent.sourceHash, urgent.sourceHash);
 
+const urgentPageId = documentIdForSlug("urgent-care-solutions");
+const homeAudience = sectionByType(documentByType(unresolved.documents, "homePage"), "benefits", "audience");
+const urgentLink = (homeAudience.items as Array<Record<string, unknown>>).find((item) => item.title === "Urgent care");
+assert.deepEqual((urgentLink?.link as { page?: unknown }).page, {
+  _type: "reference",
+  _ref: urgentPageId,
+  _weak: true,
+  _strengthenOnPublish: { type: "practicePage" },
+});
+const homeQuotes = sectionByType(documentByType(unresolved.documents, "homePage"), "testimonials");
+const quoteRef = (homeQuotes.items as Array<Record<string, unknown>>)[0];
+assert.equal(String(quoteRef?._ref).startsWith("testimonial-"), true);
+assert.equal(String(quoteRef?._ref).startsWith("drafts."), false);
+assert.equal(quoteRef?._weak, true);
+assert.deepEqual(quoteRef?._strengthenOnPublish, { type: "testimonial" });
+const practiceQuote = (sectionByType(urgent, "testimonials").items as Array<Record<string, unknown>>)[0];
+assert.deepEqual(practiceQuote?._strengthenOnPublish, { type: "testimonial" });
+assert.equal(practiceQuote?._weak, true);
+for (const ref of referencesIn(unresolved.documents.map((document) => document.document))) {
+  assert.equal(ref._ref.startsWith("drafts."), false, ref._ref);
+  if (ref._ref.startsWith("image-") || ref._ref.startsWith("file-")) {
+    assert.equal(ref._weak, undefined);
+    continue;
+  }
+  assert.equal(ref._weak, true, ref._ref);
+  assert.equal(typeof (ref._strengthenOnPublish as { type?: string } | undefined)?.type, "string");
+}
+
+const privacyPlan = planContentImport({
+  homepage: {
+    ...defaultHomepageContent,
+    industrySegments: [{ title: "Privacy", href: "/privacy-policy" }],
+    testimonials: [],
+    partners: [],
+  },
+  practices: [],
+  policies: [{ slug: "privacy-policy", title: "Privacy", html: "<p>Privacy</p>" }],
+  assets: [],
+});
+const privacyAudience = sectionByType(documentByType(privacyPlan.documents, "homePage"), "benefits", "audience");
+assert.deepEqual(((privacyAudience.items as Array<Record<string, unknown>>)[0]?.link as { page?: unknown }).page, {
+  _type: "reference",
+  _ref: documentIdForSlug("privacy-policy"),
+  _weak: true,
+  _strengthenOnPublish: { type: "policyPage" },
+});
+const fixturePlan = planContentImport({
+  homepage: {
+    ...defaultHomepageContent,
+    industrySegments: [{ title: "Fixture", href: "/m2-editor-preview" }],
+    testimonials: [],
+    partners: [],
+  },
+  practices: [],
+  policies: [],
+  assets: [],
+});
+const fixtureAudience = sectionByType(documentByType(fixturePlan.documents, "homePage"), "benefits", "audience");
+assert.deepEqual(((fixtureAudience.items as Array<Record<string, unknown>>)[0]?.link as { page?: unknown }).page, {
+  _type: "reference",
+  _ref: documentIdForSlug("m2-editor-preview"),
+});
+const unknownPlan = planContentImport({
+  homepage: {
+    ...defaultHomepageContent,
+    industrySegments: [{ title: "Missing", href: "/not-in-the-plan" }],
+    testimonials: [],
+    partners: [],
+  },
+  practices: [],
+  policies: [],
+  assets: [],
+});
+const unknownHome = documentByType(unknownPlan.documents, "homePage");
+const unknownAudience = sectionByType(unknownHome, "benefits", "audience");
+assert.equal(((unknownAudience.items as Array<Record<string, unknown>>)[0]?.link), undefined);
+assert.equal(
+  unknownHome.issues.some((issue) => issue.includes(`omitted unknown link target ${documentIdForSlug("not-in-the-plan")}`)),
+  true,
+);
+
 const blankAlt = planContentImport({
   homepage: defaultHomepageContent,
   practices: [
@@ -182,6 +277,17 @@ assert.deepEqual(heroFromBody(storedUrgent).image, {
 assert.equal(store.mutationNames().includes("createOrReplace"), false);
 assert.equal(store.mutationNames().includes("create"), false);
 assert.equal(store.mutationNames().includes("createIfNotExists"), true);
+for (const ref of referencesIn(store.bodies())) {
+  assert.equal(ref._ref.startsWith("drafts."), false, ref._ref);
+  if (ref._ref.startsWith("image-") || ref._ref.startsWith("file-")) {
+    assert.equal(ref._weak, undefined, ref._ref);
+    continue;
+  }
+  assert.equal(ref._weak, true, ref._ref);
+  const strengthened = ref._strengthenOnPublish as { type?: string } | undefined;
+  assert.equal(strengthened?.type === "practicePage" || strengthened?.type === "testimonial" || strengthened?.type === "partner", true, ref._ref);
+}
+assert.equal(first.documents.some((document) => document.action === "conflict"), false);
 
 const mutateCount = store.mutates;
 const second = await applyContentImport({
@@ -467,6 +573,52 @@ function documentByPath(documents: PlannedDocument[], sourcePath: string): Plann
   return document;
 }
 
+function mutationClientError(type: string, description: string): ClientError {
+  return new ClientError({
+    statusCode: 409,
+    headers: {},
+    method: "POST",
+    url: "https://ls1p5cep.api.sanity.io/v2026-02-01/data/mutate/development",
+    body: {
+      error: {
+        type: "mutationError",
+        description: "Mutation failed",
+        items: [{ error: { type, description } }],
+      },
+    },
+  });
+}
+
+function sectionByType(document: PlannedDocument, type: string, variant?: string): Record<string, unknown> {
+  const sections = document.document.sections as Array<Record<string, unknown>>;
+  const section = sections.find((entry) => entry._type === type && (variant === undefined || entry.variant === variant));
+  assert.ok(section);
+  return section;
+}
+
+type StoredReference = { _ref: string; _weak?: boolean; _strengthenOnPublish?: unknown };
+
+function referencesIn(value: unknown, found: StoredReference[] = []): StoredReference[] {
+  if (Array.isArray(value)) {
+    for (const entry of value) referencesIn(entry, found);
+    return found;
+  }
+  if (!value || typeof value !== "object") return found;
+  const record = value as Record<string, unknown>;
+  if (record._type === "reference" && typeof record._ref === "string") found.push(record as StoredReference);
+  for (const entry of Object.values(record)) referencesIn(entry, found);
+  return found;
+}
+
+function missingStrongReference(value: unknown, ids: ReadonlySet<string>): string | null {
+  for (const ref of referencesIn(value)) {
+    if (ref._weak === true) continue;
+    if (ref._ref.startsWith("image-") || ref._ref.startsWith("file-")) continue;
+    if (!ids.has(ref._ref)) return ref._ref;
+  }
+  return null;
+}
+
 function heroOf(document: PlannedDocument): Record<string, unknown> {
   return heroFromBody(document.document);
 }
@@ -596,6 +748,13 @@ class MemoryStore {
           continue;
         }
         if (this.docs.has(id)) continue;
+        const missing = missingStrongReference(document, new Set(this.docs.keys()));
+        if (missing) {
+          throw mutationClientError(
+            "documentReferenceDoesNotExistError",
+            `Document "${id}" references non-existent document "${missing}"`,
+          );
+        }
         this.docs.set(id, {
           _id: id,
           _rev: `created-${this.docs.size + 1}`,
@@ -608,9 +767,16 @@ class MemoryStore {
         const id = mutation.patch.id;
         const current = this.docs.get(id);
         if (!current || current._rev !== mutation.patch.ifRevisionID || current._rev === this.rejectRevision) {
-          throw Object.assign(new Error("revision mismatch"), { statusCode: 409 });
+          throw mutationClientError("documentRevisionIDDoesNotMatchError", `Document "${id}" has an unexpected revision ID`);
         }
         const set = (mutation.patch.set ?? {}) as Record<string, unknown>;
+        const missing = missingStrongReference({ ...current.body, ...set }, new Set(this.docs.keys()));
+        if (missing) {
+          throw mutationClientError(
+            "documentReferenceDoesNotExistError",
+            `Document "${id}" references non-existent document "${missing}"`,
+          );
+        }
         this.patchedIds.push(id);
         this.revisionGuards.set(id, mutation.patch.ifRevisionID ?? "");
         this.docs.set(id, {

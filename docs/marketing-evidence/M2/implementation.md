@@ -59,4 +59,4 @@ Fixture cleanup requires the revision from the create receipt and refuses an exi
 
 The anonymous app check exposed private-path IDs in the import plan. Published document IDs now use hyphens. The corrected fixture returns 200 without authentication, stays `noindex`, and is absent from the sitemap. The old private fixture remains under `m2-editor-preview-private-legacy`. No document was deleted.
 
-The corpus importer can apply drafts through the authenticated CLI. That command was not run here. Asset uploads, business content import, and the full editor verification lanes remain live gates. See [importer.md](./importer.md).
+The corpus importer can apply drafts through the authenticated CLI. The resumed development import, its retry, and the schema validation report are in [importer.md](./importer.md). Browser click-to-edit, Presentation mutation messages, and drag-and-drop remain unverified.

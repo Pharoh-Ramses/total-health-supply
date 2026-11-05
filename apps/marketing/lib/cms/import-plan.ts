@@ -4,6 +4,7 @@ import {
   documentIdForPath,
   documentIdForSlug,
   draftIdFor,
+  publishedIdFor,
   sourceHash,
   stableKey,
 } from "@/lib/cms/ids";
@@ -126,6 +127,11 @@ type MutableDoc = {
   issues: string[];
 };
 
+type ImportTarget = {
+  type: string;
+  publish: boolean;
+};
+
 export function planContentImport(input: {
   homepage: HomepageImportSource;
   practices: PracticeSolutionPage[];
@@ -136,8 +142,21 @@ export function planContentImport(input: {
   const documents: MutableDoc[] = [];
   const testimonials = new Map<string, MutableDoc>();
   const partners = new Map<string, MutableDoc>();
+  const targets = new Map<string, ImportTarget>();
   const assetsByPath = new Map((input.assets ?? []).map((asset) => [asset.path, asset]));
   const imageTargets: Array<PlannedImageTarget & { path: string }> = [];
+  const register = (publishedId: string, type: string, publish: boolean) => {
+    targets.set(publishedId, { type, publish });
+  };
+  register(SETTINGS_DOCUMENT_ID, "siteSettings", false);
+  register(HOME_DOCUMENT_ID, "homePage", false);
+  for (const practice of input.practices) {
+    register(documentIdForSlug(practice.slug), "practicePage", false);
+  }
+  for (const policy of input.policies) {
+    register(documentIdForSlug(policy.slug), "policyPage", false);
+  }
+  register(documentIdForSlug(SYNTHETIC_SLUG), "landingPage", true);
 
   const rememberQuote = (
     quote: { quote: string; author: string; role?: string | null; organization?: string | null },
@@ -160,6 +179,7 @@ export function planContentImport(input: {
       },
     };
     testimonials.set(quote.quote, doc);
+    register(publishedId, "testimonial", false);
     return publishedId;
   };
 
@@ -178,14 +198,15 @@ export function planContentImport(input: {
         url: partner.url ?? undefined,
       },
     });
+    register(publishedId, "partner", false);
     return publishedId;
   };
 
   const homeTestimonialRefs = input.homepage.testimonials.map((quote) =>
-    reference(rememberQuote(quote, "homepage.testimonials")),
+    reference(rememberQuote(quote, "homepage.testimonials"), targets),
   );
   const homePartnerRefs = input.homepage.partners.map((partner) =>
-    reference(rememberPartner(partner)),
+    reference(rememberPartner(partner), targets),
   );
 
   const announcementHasPrice = containsPrice(input.homepage.announcement.text);
@@ -236,8 +257,8 @@ export function planContentImport(input: {
           eyebrow: SITE_NAME,
           heading: input.homepage.heroHeadline,
           summary: input.homepage.heroDescription,
-          primary: linkFromHref("Browse catalog", "/products", homeIssues, "home.hero.primary"),
-          secondary: linkFromHref("Contact", "/contact", homeIssues, "home.hero.secondary"),
+          primary: linkFromHref("Browse catalog", "/products", homeIssues, "home.hero.primary", targets),
+          secondary: linkFromHref("Contact", "/contact", homeIssues, "home.hero.secondary", targets),
         }),
         {
           _type: "practiceDirectory",
@@ -255,6 +276,7 @@ export function planContentImport(input: {
             source: `home.segment.${segment.title}`,
           })),
           homeIssues,
+          targets,
         ),
         {
           _type: "benefits",
@@ -333,7 +355,7 @@ export function planContentImport(input: {
     }
     pageIssues.push("Quote call to action was omitted because the hero already links onward.");
     const quoteRefs = practice.testimonials.map((quote) =>
-      reference(rememberQuote(quote, `practice:${practice.slug}`)),
+      reference(rememberQuote(quote, `practice:${practice.slug}`), targets),
     );
     documents.push({
       publishedId: documentIdForSlug(practice.slug),
@@ -360,12 +382,14 @@ export function planContentImport(input: {
               practice.primaryCta?.href ?? "/products",
               pageIssues,
               `${practice.slug}.primary`,
+              targets,
             ),
             secondary: linkFromHref(
               practice.secondaryCta?.label ?? "Contact",
               practice.secondaryCta?.href ?? "/contact",
               pageIssues,
               `${practice.slug}.secondary`,
+              targets,
             ),
           }),
           benefitsSection(
@@ -377,6 +401,7 @@ export function planContentImport(input: {
               source: `${practice.slug}.who.${item.text}`,
             })),
             pageIssues,
+            targets,
           ),
           benefitsSection(
             `${practice.slug}-benefits`,
@@ -388,6 +413,7 @@ export function planContentImport(input: {
               source: `${practice.slug}.benefit.${item.title}`,
             })),
             pageIssues,
+            targets,
           ),
           {
             _type: "workflowKit",
@@ -679,6 +705,7 @@ function benefitsSection(
   variant: "audience" | "benefit" | "stat",
   items: Array<{ title: string; text?: string; href?: string | null; source: string }>,
   issues: string[],
+  targets: Map<string, ImportTarget>,
 ) {
   return {
     _type: "benefits",
@@ -691,7 +718,7 @@ function benefitsSection(
       title: item.title,
       text: item.text,
       countSource: "none",
-      link: item.href ? linkFromHref(item.title, item.href, issues, item.source) : undefined,
+      link: item.href ? linkFromHref(item.title, item.href, issues, item.source, targets) : undefined,
     })),
   };
 }
@@ -740,11 +767,28 @@ function seo(title: string | null | undefined, description: string | null | unde
   };
 }
 
-function reference(id: string) {
+function reference(id: string, targets: Map<string, ImportTarget>): Record<string, unknown> {
+  const publishedId = publishedIdFor(id);
+  const target = targets.get(publishedId);
+  if (!target) throw new Error(`Import reference has no planned document: ${publishedId}`);
+  return plannedReference(publishedId, target, stableKey(publishedId));
+}
+
+function plannedReference(
+  publishedId: string,
+  target: ImportTarget,
+  key?: string,
+): Record<string, unknown> {
   return {
     _type: "reference",
-    _ref: id,
-    _key: stableKey(id),
+    _ref: publishedId,
+    ...(key ? { _key: key } : {}),
+    ...(target.publish
+      ? {}
+      : {
+          _weak: true,
+          _strengthenOnPublish: { type: target.type },
+        }),
   };
 }
 
@@ -753,6 +797,7 @@ function linkFromHref(
   href: string,
   issues: string[],
   source: string,
+  targets: Map<string, ImportTarget>,
 ): Record<string, unknown> | undefined {
   const key = stableKey(source);
   if (href === "/contact") {
@@ -773,12 +818,18 @@ function linkFromHref(
   if (href.startsWith("/")) {
     const slug = href.slice(1).split(/[?#]/)[0] ?? "";
     if (parseSlug(slug)) {
+      const publishedId = documentIdForSlug(slug);
+      const target = targets.get(publishedId);
+      if (!target) {
+        issues.push(`${source}: omitted unknown link target ${publishedId}`);
+        return undefined;
+      }
       return {
         _type: "link",
         _key: key,
         label,
         destination: "page",
-        page: { _type: "reference", _ref: documentIdForSlug(slug) },
+        page: plannedReference(publishedId, target),
       };
     }
   }

@@ -125,7 +125,7 @@
       "type": "homePage",
       "publish": false,
       "sourcePath": "/",
-      "sourceHash": "b00c35fca8a24c139242cf66b12cb9f483887b4584969d27837f4be488e160f8",
+      "sourceHash": "426c88b4d025e052c3b52338fd5a6803bd8afada2ad9fd0947407b992d5cab4d",
       "issues": [
         "Homepage promotions with prices were omitted.",
         "Homepage best sellers were omitted because the snapshot has no stable Convex ids.",
@@ -146,7 +146,7 @@
       "type": "practicePage",
       "publish": false,
       "sourcePath": "/peptides-iv-solutions",
-      "sourceHash": "b346ea3dd8a55973e511f9dc48466f4df662b2d98a7263a26684515d720cf585",
+      "sourceHash": "0df4e6eab4d7dcb884fef57d266cc2044045487fb4261d358841155e130b6e10",
       "issues": [
         "Local image was not uploaded in dry-run: /images/practices/peptides-iv-solutions.jpg",
         "Catalog product cards were omitted. No stable Convex ids were in the snapshot.",
@@ -171,7 +171,7 @@
       "type": "practicePage",
       "publish": false,
       "sourcePath": "/urgent-care-solutions",
-      "sourceHash": "5485fc711e79b23783cf1e694ffa55de596ca5a82130c486a2f03e981d3d5981",
+      "sourceHash": "b5dc437e7f76fbd0f55e2f6f543479fe9317de07d5293e8421fe81398f21acd4",
       "issues": [
         "Local image was not uploaded in dry-run: /images/practices/urgent-care-solutions.jpg",
         "Catalog product cards were omitted. No stable Convex ids were in the snapshot.",
@@ -196,7 +196,7 @@
       "type": "practicePage",
       "publish": false,
       "sourcePath": "/medspa-solutions",
-      "sourceHash": "882550d50e30e4a51fafe1db5aa7343c8382a4601a923166318e54a661721fa2",
+      "sourceHash": "cbc0a9705725928fc7c1212a9747bc066cf5801e8d9349ede63aedb440dde6ad",
       "issues": [
         "Local image was not uploaded in dry-run: /images/practices/medspa-solutions.jpg",
         "Catalog product cards were omitted. No stable Convex ids were in the snapshot.",
@@ -221,7 +221,7 @@
       "type": "practicePage",
       "publish": false,
       "sourcePath": "/sud-solutions",
-      "sourceHash": "7492641f6422538ea2afe84d30f04d88e781f5fd5af6b93f5f9404f76380c4bd",
+      "sourceHash": "e599bb985468452b2e818759daa8b341f56fe5b54b39bbbeeb5b288e743d9f5b",
       "issues": [
         "Local image was not uploaded in dry-run: /images/practices/sud-solutions.jpg",
         "Catalog product cards were omitted. No stable Convex ids were in the snapshot.",
@@ -245,7 +245,7 @@
       "type": "practicePage",
       "publish": false,
       "sourcePath": "/direct-primary-care-solutions",
-      "sourceHash": "04d302d2f002615740b09f578a51447311090f769bb0f80e29dfa1294b6e51e5",
+      "sourceHash": "c2476206831d0e6419b5997744a99ee0d92e65bd703bd455846ee52d88b0e4b8",
       "issues": [
         "Local image was not uploaded in dry-run: /images/practices/direct-primary-care-solutions.jpg",
         "Catalog product cards were omitted. No stable Convex ids were in the snapshot.",
@@ -269,7 +269,7 @@
       "type": "practicePage",
       "publish": false,
       "sourcePath": "/obgyn-solutions",
-      "sourceHash": "882197502feab14785eb05569bfcd9c8916293e8120aa6284e1b4f5b03b95c2f",
+      "sourceHash": "78e95c7b55a193ffd9fd9a7c91ca55a645c51cda8b8e681589728ebd728edd5f",
       "issues": [
         "Local image was not uploaded in dry-run: /images/practices/obgyn-solutions.jpg",
         "Catalog product cards were omitted. No stable Convex ids were in the snapshot.",
@@ -293,7 +293,7 @@
       "type": "practicePage",
       "publish": false,
       "sourcePath": "/laboratory-solutions",
-      "sourceHash": "8a64f74e19e4b9a209da51bedf289f26d628d859e1a73ce18a7ca1a0dda35656",
+      "sourceHash": "8bbaecfb081656f4a86b607bdfb60724d7c01ab5fb28e8fb4d72081ef0e3222e",
       "issues": [
         "Local image was not uploaded in dry-run: /images/practices/laboratory-solutions.jpg",
         "Catalog product cards were omitted. No stable Convex ids were in the snapshot.",
@@ -317,7 +317,7 @@
       "type": "practicePage",
       "publish": false,
       "sourcePath": "/assisted-living-solutions",
-      "sourceHash": "a4e1b3ee76a2fa6fe9f0871aa8ca575368205ce3a94470917c681790fb783338",
+      "sourceHash": "ecf7c910373f72f50084d36a675ed3ba42bcb83f596fc2f82a995c43cfb1106c",
       "issues": [
         "Local image was not uploaded in dry-run: /images/practices/assisted-living-solutions.jpg",
         "Catalog product cards were omitted. No stable Convex ids were in the snapshot.",
@@ -340,7 +340,7 @@
       "type": "practicePage",
       "publish": false,
       "sourcePath": "/concierge-medical-solutions",
-      "sourceHash": "836cf1c00ace35c4a2073f57628e7484c66d880e2e226b9f3737c463a76b0ff8",
+      "sourceHash": "ed3edd1e964b731335505e71e4052f0c626a9ff7323f1405660468b7bb1baffb",
       "issues": [
         "Local image was not uploaded in dry-run: /images/practices/concierge-medical-solutions.jpg",
         "Catalog product cards were omitted. No stable Convex ids were in the snapshot.",
@@ -537,7 +537,15 @@
     }
   ],
   "promotions": {
-    "reachable": false,
-    "reason": "NEXT_PUBLIC_CONVEX_URL is unset"
+    "reachable": true,
+    "count": 1,
+    "withDescription": 1,
+    "promotions": [
+      {
+        "id": "k179whg39bmgwvpvgftd0ee0zs8eqm4f",
+        "description": "10% off gloves this week. Retail is set by THS merchandising, not the WMS.",
+        "enabled": true
+      }
+    ]
   }
 }
