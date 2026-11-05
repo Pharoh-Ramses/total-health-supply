@@ -4,6 +4,8 @@ Fixture cleanup could delete a published editor change when its provenance hash 
 
 The three automated review findings also received fixes. GROQ removes unresolved references before rendering. Promotion lookups strip visual editing metadata. Portable Text renders the HTTP links that the schema and importer accept.
 
+The completed importer received a further root review. Its expected-revision option could patch a published document during a draft-first apply. A new regression reproduced that write, and the policy now allows an update only when the existing document is the requested draft target. Matching published revisions still conflict. Draft updates retain their revision guard and preserve unrelated editor fields. See [importer.md](./importer.md).
+
 The anonymous app check then exposed another import defect. Published IDs used periods, which put documents in private Sanity paths. The fixture returned 404 without authentication. IDs now use hyphens, while draft IDs keep the required `drafts.` prefix. This follows [Sanity's ID access rules](https://www.sanity.io/docs/content-lake/ids). The old private fixture was retained under a legacy slug with a revision-guarded patch. The corrected labeled fixture is publicly readable.
 
 ## Verification
@@ -24,4 +26,4 @@ To create or retry the labeled fixture, run `bun run fixture:apply` from `apps/m
 
 Sanity rejected the supplied tokens with HTTP 401. Inspecting the detailed response established `projectUserNotFoundError` for project `ls1p5cep`, rather than a token formatting problem. The logged-in CLI created a project token with Viewer access. An authenticated read with perspective `drafts` succeeded, and the value is stored only in the ignored local environment. No credential value appears in this evidence or source.
 
-An authenticated Studio browser session is still needed. Draft refresh, editing, reordering, publish discovery, and unpublish behavior remain unverified. The content importer only plans changes. It does not yet upload assets or migrate business documents. These limits keep M2 incomplete.
+An authenticated Studio browser session is still needed. Draft refresh, editing, reordering, publish discovery, and unpublish behavior remain unverified. The content importer can now upload local assets and apply guarded drafts, but it has not run against business content. These limits keep M2 incomplete.

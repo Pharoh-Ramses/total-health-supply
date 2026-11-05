@@ -20,13 +20,13 @@ bun run import:apply
 
 That script is `sanity exec scripts/import-content.ts --with-user-token -- --apply`. It targets project `ls1p5cep`, dataset `development`. The receipt is printed to stdout. A conflict exits 2.
 
-A changed source is updated only when the expected revision is the current revision of that document:
+A changed draft is updated only when the expected revision is its current revision:
 
 ```
-bun run import:apply --expect=<documentId>=<revision>
+bun run import:apply --expect=drafts.<publishedId>=<revision>
 ```
 
-Repeat `--expect` once for each document. The document id comes from the conflict receipt. Bun forwards the flag to the script. A revision that does not match writes nothing for that document.
+Repeat `--expect` once for each draft. The document id comes from the conflict receipt. Bun forwards the flag to the script. A revision that does not match writes nothing for that document. A conflict with a published document requires an editor-created draft before import can update it. Supplying the published revision never authorizes a published write.
 
 ## Apply behavior
 
@@ -35,7 +35,7 @@ The apply command plans the same corpus as the dry-run, then resolves local imag
 - Local practice JPEGs upload only when no `sanity.imageAsset` already has that SHA-1. A retry reuses the stored asset. If the upload response is lost after the asset is stored, the following lookup reuses it.
 - Each resolved practice image becomes the hero image: `_type: "image"`, an asset reference, and alt text. Crop and hotspot are included only when the source provides a complete set of finite numbers. This corpus has alt text and no crop or hotspot, so those fields are omitted.
 - The homepage trust image is a remote URL. The manifest records it as `skip-remote`. It is not copied into the home document.
-- Business documents are created with `createIfNotExists` at their draft ids. The same provenance hash skips. A different hash conflicts unless `--expect` names that document's current revision. The authorized write is a patch guarded by `ifRevisionID`.
+- Business documents are created with `createIfNotExists` at their draft ids. The same provenance hash skips. A different hash conflicts unless `--expect` names that draft's current revision. The authorized write is a patch guarded by `ifRevisionID`. Published documents are never patched by this draft-first command.
 - The labeled fixture `m2-editor-preview` stays on `bun run fixture:apply`. The corpus apply does not write it.
 - The client uses perspective `raw` and `useCdn: false`. Published ids contain no periods. Draft ids keep the `drafts.` prefix.
 - Quotes, partners, the priced announcement, and business pages stay drafts. Promotion cards and snapshot product ids are omitted. Apply does not call Convex.
@@ -51,7 +51,8 @@ The apply command plans the same corpus as the dry-run, then resolves local imag
 - A second apply uploads no more assets and skips documents whose provenance hash matches.
 - Stopping after three document writes, then running apply again, leaves one document per id and does not upload the nine images again.
 - An editor draft and a changed published document conflict, and their fields stay as seeded.
-- A stale `--expect` revision conflicts. A matching revision patches the planned fields, keeps an unknown editor field, and sends the expected revision as `ifRevisionID`.
+- A stale `--expect` revision conflicts. A matching draft revision patches the planned fields, keeps an unknown editor field, and sends the expected revision as `ifRevisionID`.
+- A matching published revision still conflicts and leaves the published title unchanged. This regression failed before the root review fix with action `update`, then passed with action `conflict`.
 - A revision mismatch reported by the store at write time conflicts and leaves the document unchanged.
 - A create that loses the race to different content conflicts and keeps the other document.
 - When two upload results exist for one SHA-1, the document references the asset id stored for that hash.

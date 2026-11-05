@@ -74,7 +74,8 @@ export function decideImportWrite(input: {
   }
   if (
     input.expectedRevision &&
-    input.expectedRevision === existing._rev
+    input.expectedRevision === existing._rev &&
+    existing._id === (input.publish ? input.publishedId : input.draftId)
   ) {
     return { action: "update", id: existing._id, rev: existing._rev };
   }

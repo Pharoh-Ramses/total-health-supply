@@ -253,6 +253,17 @@ assert.equal(publishedRun.documents.find((document) => document.id === home.publ
 assert.equal(publishedStore.body(home.publishedId).title, "Editor title");
 assert.equal(publishedStore.ids().includes(home.draftId), false);
 
+const publishedRevisionRun = await applyContentImport({
+  source,
+  images: new MemoryImages(),
+  store: publishedStore,
+  readBytes: () => Buffer.from("published"),
+  expectedRevisions: { [home.publishedId]: "published-rev" },
+});
+assert.equal(publishedRevisionRun.documents.find((document) => document.id === home.publishedId)?.action, "conflict");
+assert.equal(publishedStore.body(home.publishedId).title, "Editor title");
+assert.equal(publishedStore.patchedIds.includes(home.publishedId), false);
+
 const staleStore = new MemoryStore();
 staleStore.seed({
   _id: home.publishedId,
@@ -273,8 +284,8 @@ assert.equal(staleStore.patchedIds.includes(home.publishedId), false);
 
 const updateStore = new MemoryStore();
 updateStore.seed({
-  _id: home.publishedId,
-  _rev: "published-rev",
+  _id: home.draftId,
+  _rev: "draft-rev",
   provenance: { sourceHash: "published-edit" },
   body: { title: "Editor title", editorNote: "left in place" },
 });
@@ -283,22 +294,22 @@ const updateRun = await applyContentImport({
   images: new MemoryImages(),
   store: updateStore,
   readBytes: () => Buffer.from("update"),
-  expectedRevisions: { [home.publishedId]: "published-rev" },
+  expectedRevisions: { [home.draftId]: "draft-rev" },
 });
-assert.equal(updateRun.documents.find((document) => document.id === home.publishedId)?.action, "update");
-assert.equal(updateStore.body(home.publishedId).title, "Home");
-assert.equal(updateStore.body(home.publishedId).editorNote, "left in place");
+assert.equal(updateRun.documents.find((document) => document.id === home.draftId)?.action, "update");
+assert.equal(updateStore.body(home.draftId).title, "Home");
+assert.equal(updateStore.body(home.draftId).editorNote, "left in place");
 assert.equal(
-  (updateStore.body(home.publishedId).provenance as { sourceHash: string }).sourceHash,
+  (updateStore.body(home.draftId).provenance as { sourceHash: string }).sourceHash,
   home.sourceHash,
 );
-assert.equal(updateStore.revisionGuards.get(home.publishedId), "published-rev");
+assert.equal(updateStore.revisionGuards.get(home.draftId), "draft-rev");
 
 const racedStore = new MemoryStore();
-racedStore.rejectRevision = "published-rev";
+racedStore.rejectRevision = "draft-rev";
 racedStore.seed({
-  _id: home.publishedId,
-  _rev: "published-rev",
+  _id: home.draftId,
+  _rev: "draft-rev",
   provenance: { sourceHash: "published-edit" },
   body: { title: "Editor title" },
 });
@@ -307,10 +318,10 @@ const racedRun = await applyContentImport({
   images: new MemoryImages(),
   store: racedStore,
   readBytes: () => Buffer.from("race"),
-  expectedRevisions: { [home.publishedId]: "published-rev" },
+  expectedRevisions: { [home.draftId]: "draft-rev" },
 });
-assert.equal(racedRun.documents.find((document) => document.id === home.publishedId)?.action, "conflict");
-assert.equal(racedStore.body(home.publishedId).title, "Editor title");
+assert.equal(racedRun.documents.find((document) => document.id === home.draftId)?.action, "conflict");
+assert.equal(racedStore.body(home.draftId).title, "Editor title");
 
 const lostStore = new MemoryStore();
 lostStore.loseCreateTo = {
