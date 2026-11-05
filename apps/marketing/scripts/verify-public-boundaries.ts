@@ -68,8 +68,26 @@ assert.equal(new URL(gloveSku).searchParams.get("q"), "GLV 300/BX");
 
 const fromContent = resolvePublicHref("/search?q=nitrile+gloves", origins);
 assert.equal(fromContent.kind, "shop");
-assert.equal(fromContent.href, `${origins.shop}/search?q=nitrile%20gloves`);
+assert.equal(fromContent.href, `${origins.shop}/search?q=nitrile+gloves`);
 assert.equal(new URL(fromContent.href).searchParams.get("q"), "nitrile gloves");
+
+const searchWithPage = resolvePublicHref("/search?q=a&page=2&q=b#r", origins);
+assert.equal(searchWithPage.kind, "shop");
+assert.equal(searchWithPage.href, `${origins.shop}/search?q=a&page=2&q=b#r`);
+
+const productWithQuery = resolvePublicHref(
+  "/products/sku?campaign=m4&campaign=b#details",
+  origins,
+);
+assert.deepEqual(productWithQuery, {
+  kind: "shop",
+  href: `${origins.shop}/products/sku?campaign=m4&campaign=b#details`,
+});
+
+assert.deepEqual(resolvePublicHref("/shop?x=1", origins), {
+  kind: "marketing",
+  href: "/shop?x=1",
+});
 
 assert.deepEqual(resolvePublicHref("/products/nitrile-gloves", origins), {
   kind: "shop",

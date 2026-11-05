@@ -1,0 +1,12 @@
+{
+  "name": "@ths/site-routing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/public-site.ts"
+  },
+  "scripts": {
+    "test": "bun src/public-site.test.ts"
+  }
+}

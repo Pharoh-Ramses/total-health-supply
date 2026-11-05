@@ -1,20 +1,10 @@
+import { isShopOwnedPathname } from "@ths/site-routing";
+
 import {
   currentOrigins,
   type Origin,
   type Origins,
 } from "@/lib/origins";
-
-const SHOP_PREFIXES = [
-  "/products",
-  "/categories",
-  "/search",
-  "/cart",
-  "/checkout",
-  "/account",
-  "/sign-in",
-  "/sign-up",
-  "/manage",
-] as const;
 
 export type ResolvedHref = {
   kind: "marketing" | "shop" | "external" | "hash";
@@ -67,33 +57,12 @@ export function shopHref(destination: ShopDestination, shopOrigin: Origin): stri
   }
 }
 
-function isShopPathname(pathname: string): boolean {
-  return SHOP_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-  );
-}
-
 function classifyPath(url: URL, origins: Origins): ResolvedHref {
   const pathname = url.pathname.replace(/\/+$/, "") || "/";
   const suffix = `${url.search}${url.hash}`;
-
-  if (pathname === "/search") {
-    const query = url.searchParams.get("q");
-    if (query == null) {
-      return { kind: "shop", href: `${origins.shop}/search${url.hash}` };
-    }
-    return { kind: "shop", href: shopSearchHref(query, origins.shop) };
-  }
-
-  if (pathname.startsWith("/products/")) {
-    const slug = decodeURIComponent(pathname.slice("/products/".length));
-    return { kind: "shop", href: shopProductHref(slug, origins.shop) };
-  }
-
-  if (isShopPathname(pathname)) {
+  if (isShopOwnedPathname(pathname)) {
     return { kind: "shop", href: `${origins.shop}${pathname}${suffix}` };
   }
-
   return { kind: "marketing", href: `${pathname}${suffix}` };
 }
 

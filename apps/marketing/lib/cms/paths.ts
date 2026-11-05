@@ -1,24 +1,8 @@
+import { reservedCmsSlugs } from "@ths/site-routing";
+
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-const RESERVED_SLUGS = [
-  "account",
-  "api",
-  "cart",
-  "categories",
-  "checkout",
-  "contact",
-  "icon",
-  "manage",
-  "products",
-  "robots",
-  "search",
-  "sign-in",
-  "sign-up",
-  "sitemap",
-  "studio",
-] as const;
-
-const reservedSlugSet = new Set<string>(RESERVED_SLUGS);
+const reservedSlugSet = new Set<string>(reservedCmsSlugs);
 
 export function parseSlug(input: unknown): string | null {
   if (typeof input !== "string") return null;

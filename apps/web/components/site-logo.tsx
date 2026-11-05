@@ -1,11 +1,10 @@
-import Link from "next/link";
-
 import { BrandLogoMark } from "@/components/brand-logo-mark";
+import { ZoneLink } from "@/components/zone-link";
 import { LOGO_ALT } from "@/lib/nav-config";
 
 export function SiteLogo({ compact = false }: { compact?: boolean }) {
   return (
-    <Link
+    <ZoneLink
       href="/"
       className="inline-flex shrink-0 items-center gap-2.5 sm:gap-3"
       aria-label={LOGO_ALT}
@@ -29,6 +28,6 @@ export function SiteLogo({ compact = false }: { compact?: boolean }) {
           Supply
         </span>
       </span>
-    </Link>
+    </ZoneLink>
   );
 }

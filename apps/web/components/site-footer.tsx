@@ -1,6 +1,5 @@
-import Link from "next/link";
-
 import { SiteLogo } from "@/components/site-logo";
+import { ZoneLink } from "@/components/zone-link";
 import {
   CONTACT_EMAIL,
   CONTACT_PHONE,
@@ -31,7 +30,7 @@ function FooterNavColumn({
         {links.map((link) => (
           <li key={link.label}>
             {link.href ? (
-              <Link
+              <ZoneLink
                 href={link.href}
                 className="font-display text-sm text-ink-secondary transition-colors hover:text-primary"
                 {...(link.external
@@ -39,7 +38,7 @@ function FooterNavColumn({
                   : {})}
               >
                 {link.label}
-              </Link>
+              </ZoneLink>
             ) : (
               <span className="font-display text-sm text-ink-secondary">
                 {link.label}
@@ -152,16 +151,18 @@ export function SiteFooter() {
             </div>
 
             <ul className="space-y-2.5">
-              {footerLegalLinks.map((link) => (
-                <li key={link.label}>
-                  <Link
-                    href={link.href!}
-                    className="font-display text-sm text-ink-secondary transition-colors hover:text-primary"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
+              {footerLegalLinks.map((link) =>
+                link.href ? (
+                  <li key={link.label}>
+                    <ZoneLink
+                      href={link.href}
+                      className="font-display text-sm text-ink-secondary transition-colors hover:text-primary"
+                    >
+                      {link.label}
+                    </ZoneLink>
+                  </li>
+                ) : null,
+              )}
             </ul>
           </div>
         </div>

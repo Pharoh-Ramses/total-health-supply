@@ -1,5 +1,14 @@
 import type { NextConfig } from "next";
 
+import {
+  marketingShopRedirects,
+  readSiteTopology,
+  SHOP_ASSET_PREFIX,
+  SHOP_IMAGE_PATH,
+} from "../../packages/site-routing/src/public-site.ts";
+
+const topology = readSiteTopology(process.env);
+
 const s3EndpointHostname = process.env.AWS_ENDPOINT_URL_S3
   ? new URL(process.env.AWS_ENDPOINT_URL_S3).hostname
   : null;
@@ -48,8 +57,20 @@ const PRACTICE_REDIRECT_SLUGS = [
  * thousands of rules in this file.
  */
 const nextConfig: NextConfig = {
-  transpilePackages: ["@ths/backend"],
+  transpilePackages: ["@ths/backend", "@ths/site-routing"],
+  ...(topology.kind === "composite"
+    ? {
+        assetPrefix: SHOP_ASSET_PREFIX,
+        // Next rewrites /shop-static/_next/:path+ to /_next/:path+ itself.
+        // images.path uses that same prefix, so the optimizer does not need a second namespace.
+        env: { NEXT_PUBLIC_THS_SITE_TOPOLOGY: topology.kind },
+        experimental: {
+          serverActions: { allowedOrigins: [topology.publicHost] },
+        },
+      }
+    : {}),
   images: {
+    ...(topology.kind === "composite" ? { path: SHOP_IMAGE_PATH } : {}),
     formats: ["image/avif", "image/webp"],
     qualities: [75],
     remotePatterns: [
@@ -104,17 +125,11 @@ const nextConfig: NextConfig = {
     return [
       ...practiceTrailingSlash,
 
-      // Legacy storefront path → Next catalog index
-      {
-        source: "/shop",
-        destination: "/products",
+      ...marketingShopRedirects.map((rule) => ({
+        source: rule.source,
+        destination: rule.destination,
         permanent: true,
-      },
-      {
-        source: "/shop/",
-        destination: "/products",
-        permanent: true,
-      },
+      })),
     ];
   },
 };
