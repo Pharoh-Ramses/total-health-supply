@@ -44,6 +44,16 @@ Observed public markers from the second pass:
 
 `bun run test` passed, including `verify-import-apply.ts`. `bun run typecheck` passed. `bun run lint` passed with the existing `brand-logo-mark.tsx` image warning. `bun run build` passed. `/`, `/contact`, and `/sitemap.xml` stay static at 30 seconds. Draft routes and slug pages stay dynamic. The HTTP requests above hit the dev server, not `next start`.
 
+## Root production-server check
+
+The root reviewed the redirect guard at head `055fa86bba8972c1926be120d7072f47db4480a9`, stopped this checkout's development server, and started the existing production build with `bun run start` on port 3002. The same `bun run verify:draft-preview` command passed against `next start`.
+
+The draft response had `Cache-Control: private, no-cache, no-store, max-age=0, must-revalidate`. Missing and invalid capabilities returned 401 with no cookie. The valid capability returned 307 to the fixture path. Draft reads returned 200, and the guarded change from alpha to beta appeared on the next cookie-bearing request. Anonymous responses retained the published heading. Disable cleared the bypass cookie, and the residual-cookie request showed published content. The fixture stayed noindex and outside the sitemap.
+
+Both token comparisons ran against the HTML and 12 same-origin production scripts. Neither the server Viewer token nor the distinct CLI token appeared. The check used an HTTP client cookie jar, not browser automation. It does not establish browser cookie behavior on a hosted HTTPS deployment or the Studio editing loop.
+
+The production server remains on `http://localhost:3002`. The existing Studio Preview tab was reloaded against it. No business import, asset upload, unpublish, or deletion ran. The retained draft now ends on beta; the capability's validation window starts from this run's update.
+
 ## Trail
 
 The 2026-11-05T18:20:25Z entry says a draft-first import no longer patches published content. In this checkout `decideImportWrite` requires the existing id to be the draft id when the plan does not publish, and `verify-import-apply.ts` expects a conflict when only the published home document exists. `bun run test` passed that file. This session did not replay the pre-fix failure.
