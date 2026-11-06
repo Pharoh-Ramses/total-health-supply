@@ -1,12 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Literata } from "next/font/google";
-
 import { JsonLdScript } from "@/components/json-ld";
-import { SiteFooter } from "@/components/site-footer";
-import { SiteHeader } from "@/components/site-header";
-import { SkipToContent } from "@/components/skip-to-content";
 import { ThemeProvider } from "@/components/theme-provider";
-import { getPrimaryNav } from "@/lib/nav-data";
 import { organizationJsonLd } from "@/lib/seo/json-ld";
 import {
   SITE_DEFAULT_DESCRIPTION,
@@ -71,13 +66,11 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function MarketingLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const navItems = await getPrimaryNav();
-
   return (
     <html
       lang="en"
@@ -86,14 +79,7 @@ export default async function MarketingLayout({
     >
       <body className="flex min-h-full flex-col">
         <JsonLdScript data={organizationJsonLd()} />
-        <ThemeProvider>
-          <SkipToContent />
-          <SiteHeader items={navItems} />
-          <main id="main-content" className="flex flex-1 flex-col">
-            {children}
-          </main>
-          <SiteFooter />
-        </ThemeProvider>
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

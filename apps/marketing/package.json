@@ -9,16 +9,29 @@
     "start": "next start --port 3002",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx scripts/verify-public-boundaries.ts && tsx scripts/verify-contact-delivery.ts",
+    "typegen": "sanity schemas extract --path ./sanity/schema.json --enforce-required-fields --force && sanity typegen generate",
+    "import:content": "tsx scripts/import-content.ts",
+    "import:apply": "sanity exec scripts/import-content.ts --with-user-token -- --apply",
+    "fixture:apply": "sanity exec scripts/apply-synthetic.ts --with-user-token",
+    "fixture:unpublish": "sanity exec scripts/apply-synthetic.ts --with-user-token -- --unpublish",
+    "verify:fixture": "tsx scripts/verify-published-fixture.ts",
+    "verify:draft-preview": "sanity exec scripts/verify-draft-preview.ts --with-user-token",
+    "verify:cli-lifecycle": "sanity exec scripts/verify-cli-lifecycle.ts --with-user-token",
+    "test": "tsx scripts/verify-public-boundaries.ts && tsx scripts/verify-contact-delivery.ts && tsx scripts/verify-cms.ts && tsx scripts/verify-reference-resolution.ts && tsx scripts/verify-import-apply.ts",
     "smoke": "tsx scripts/route-smoke.ts"
   },
   "dependencies": {
+    "@portabletext/react": "8.0.1",
+    "@sanity/image-url": "2.1.1",
     "@ths/backend": "*",
     "convex": "^1.31.0",
     "next": "16.2.9",
+    "next-sanity": "13.4.0",
     "next-themes": "^0.4.6",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "sanity": "6.22.0",
+    "styled-components": "6.1.19"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -27,6 +40,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.2.9",
+    "groq-js": "2.0.1",
     "tailwindcss": "^4",
     "tsx": "^4.20.5",
     "typescript": "^5"

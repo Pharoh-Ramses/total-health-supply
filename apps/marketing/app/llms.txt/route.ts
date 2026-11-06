@@ -1,11 +1,17 @@
+import { stegaClean } from "next-sanity";
+
+import { publicIndexEntries } from "@/lib/cms/index-model";
+import { readPublishedIndex } from "@/lib/cms/readers";
 import { getMarketingOrigin, getShopOrigin } from "@/lib/origins";
-import { marketingRoutes } from "@/lib/routes";
 import { SITE_DEFAULT_DESCRIPTION, SITE_NAME } from "@/lib/seo/metadata";
 
-export function GET(): Response {
+export async function GET(): Promise<Response> {
   const site = getMarketingOrigin();
   const shop = getShopOrigin();
-  const pages = marketingRoutes()
+  const index = await readPublishedIndex({ stega: false });
+  const description =
+    stegaClean(index.settings?.defaultDescription ?? "").trim() || SITE_DEFAULT_DESCRIPTION;
+  const pages = publicIndexEntries(index)
     .map((route) => {
       const path = route.path === "/" ? "" : route.path;
       return `- ${site}${path}`;
@@ -14,7 +20,7 @@ export function GET(): Response {
 
   const body = `# ${SITE_NAME}
 
-> ${SITE_DEFAULT_DESCRIPTION}
+> ${description}
 
 ## Pages
 

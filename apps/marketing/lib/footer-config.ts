@@ -23,38 +23,11 @@ export const FOOTER_ADDRESS = {
   cityStateZip: `${footerCity}, ${footerRegion} ${footerPostalCode}`,
 };
 
-export const footerSolutionLinks: FooterLink[] = [
-  { label: "Peptides & IV Solutions", href: "/peptides-iv-solutions" },
-  { label: "Urgent Care Solutions", href: "/urgent-care-solutions" },
-  { label: "MedSPA Solutions", href: "/medspa-solutions" },
-  { label: "Obgyn Clinic Solutions", href: "/obgyn-solutions" },
-  { label: "SUD Solutions", href: "/sud-solutions" },
-  {
-    label: "Direct Primary Care Solutions",
-    href: "/direct-primary-care-solutions",
-  },
-  { label: "Concierge Medical Solutions", href: "/concierge-medical-solutions" },
-  { label: "Laboratory Solutions", href: "/laboratory-solutions" },
-  { label: "Assisted Living Solutions", href: "/assisted-living-solutions" },
-];
-
 export const footerAccountLinks: FooterLink[] = [
   { label: "Contact Us", href: "/contact" },
   { label: "Member Login", href: "/sign-in" },
   { label: "My Order Guide", href: "/account" },
   { label: "Credit Application" },
-  {
-    label: "Fulfillment & Return Policy",
-    href: "/fulfillment-policy-page",
-  },
-];
-
-export const footerLegalLinks: FooterLink[] = [
-  { label: "Privacy Policy", href: "/privacy-policy" },
-  {
-    label: "Credit Program Terms & Conditions",
-    href: "/credit-program-terms-and-conditions",
-  },
 ];
 
 export const footerSocialLinks = [
