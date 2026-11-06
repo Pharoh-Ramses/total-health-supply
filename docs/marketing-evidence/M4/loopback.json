@@ -2,8 +2,8 @@
   "unit": "M4",
   "scope": "local asset ownership, discovery, and rollback rehearsal",
   "indexing": "THS_SITE_INDEXING=public for this proof only. An unset value is private. Direct upstream indexing is not solved.",
-  "passed": true,
-  "startingHead": "9520a3b02e1ab948b5bc424f73ad138a0f64058f",
+  "passed": false,
+  "startingHead": "1e070f87b299ba60e14a79057b5573690bd44ef2",
   "publicOrigin": "http://127.0.0.1:3002",
   "upstreamOrigin": "http://127.0.0.1:3000",
   "topology": "composite",
@@ -100,10 +100,10 @@
   ],
   "cookieDomain": false,
   "actionIds": {
-    "add": "404c5db62bcf2d941bf4887b85a97d2e0cbb27ef9b",
-    "update": "60bc2a5cb6904241307ee4adf9f2c7f38848626642",
+    "add": "4017a642ae618aefe1ff2a9c1a6645eab21df46343",
+    "update": "60d9307c31249a3adf070bac4769fc4ae30390e896",
     "manifestIds": 2,
-    "renderedAddChunk": "/shop-static/_next/static/chunks/1e76yq6f5lttg.js"
+    "renderedAddChunk": "/shop-static/_next/static/chunks/2rhvzf_re54ct.js"
   },
   "collisions": [
     {
@@ -237,8 +237,8 @@
       "publicType": "application/xml",
       "upstreamType": "application/xml",
       "sameBytes": "no",
-      "publicSha256": "c3e0db19b8b803f0b28a454d96b5ae13c022e24f0ffd1c7f414a71a38d801768",
-      "upstreamSha256": "4bb3542b907812b4749c3e0ef6f10f3bd6b9336d3b09cf832a1978bc256c9946"
+      "publicSha256": "5a89ce4a1e83a3db04a6abcf60c6762d129590bbd8edbbbe9cb9909667736fc3",
+      "upstreamSha256": "6fece3f447ec1ff2635b3c735448079b63a8d0f9cc2ea724300d8881c7d87566"
     },
     {
       "path": "/site.webmanifest",
@@ -259,8 +259,8 @@
       "publicType": "text/html; charset=utf-8",
       "upstreamType": "text/html; charset=utf-8",
       "sameBytes": "no",
-      "publicSha256": "1ae97a378726df5ad96721cba70896632ab936a0990560c12301e72448cce375",
-      "upstreamSha256": "6aae831750e69dd7b68276785345150d79a1f874b94c4d01fcf4aab12bdbddaf"
+      "publicSha256": "1ce7bc2f76878f58a4d27bf343509ba9fa395b153bfcbb98a42f3224cbd3ae9a",
+      "upstreamSha256": "7b0708e83a0995a49b84dcc10310b025e0f69e1ded297e5fcc102937164b3d42"
     },
     {
       "path": "/favicon-32x32.png",
@@ -506,6 +506,21 @@
       "detail": "public 200 upstream 200"
     },
     {
+      "name": "public marketing pages stay indexable",
+      "ok": true,
+      "detail": "contact index, follow quote index, follow"
+    },
+    {
+      "name": "management listings stay noindex",
+      "ok": true,
+      "detail": "status 200 robots noindex, nofollow, nocache googlebot absent header absent writes 0 shop 2 wholesale false"
+    },
+    {
+      "name": "management social URLs stay on the public origin",
+      "ok": false,
+      "detail": "og http://localhost:3000/opengraph-image?69bd1daae3076105"
+    },
+    {
       "name": "editorial sitemap",
       "ok": true,
       "detail": "status 200 urls 3 leak none"
@@ -538,7 +553,7 @@
     {
       "name": "rendered product emits add action",
       "ok": true,
-      "detail": "/shop-static/_next/static/chunks/1e76yq6f5lttg.js"
+      "detail": "/shop-static/_next/static/chunks/2rhvzf_re54ct.js"
     },
     {
       "name": "add action host-only cookie",
@@ -558,7 +573,7 @@
     {
       "name": "quantity update",
       "ok": true,
-      "detail": "status 200 cookie 4 sent json length 437 rendered 200 four true value true shop GET /cart no-action no-cart-cookie bytes 0 - | GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - | POST /cart action cart-cookie bytes 446 value-bytes 437 items 1 33 | GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - type text/x-component cookies ths-cart markers M4 local synthetic,itemCount body 2:\"$Sreact.fragment\" 3:I[339756,[\"/shop-static/_next/static/chunks/2xi8blr--fs4h.js\",\"/shop-static/_next/static/chunks/3exokyziuuf9m.js\"],\"default\"] 4:I[837457,[\"/shop-static/_next"
+      "detail": "status 200 cookie 4 sent json length 437 rendered 200 four true value true shop GET /cart no-action no-cart-cookie bytes 0 - | GET /cart no-action no-cart-cookie bytes 0 - | GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - | GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - | POST /cart action cart-cookie bytes 446 value-bytes 437 items 1 33 | POST /cart action cart-cookie bytes 446 value-bytes 437 items 1 33 | GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - | GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - type text/x-component cookies ths-cart markers M4 local synthetic,itemCount body 2:\"$Sreact.fragment\" 3:I[339756,[\"/shop-static/_next/static/chunks/2xi8blr--fs4h.js\",\"/shop-static/_next/static/chunks/3exokyziuuf9m.js\"],\"default\"] 4:I[837457,[\"/shop-static/_next"
     },
     {
       "name": "foreign origin rejected",
@@ -573,7 +588,7 @@
     {
       "name": "no marketing fallback on shop",
       "ok": true,
-      "detail": "shop lines 60"
+      "detail": "shop lines 122"
     },
     {
       "name": "shop saw optimizer and cart post",
@@ -613,6 +628,7 @@
     "performance",
     "hosted cache and hosted rollback — the local rehearsal rebuilds loopback processes only",
     "direct upstream indexing — shop composite robots disallow all, but noindex headers are not host-matched because they would ride the rewrite. Hosted protection is unresolved",
+    "shop /manage authorization is a separate deployment gate — routing and noindex are not staff authorization",
     "draft business pages still 404 and block cutover",
     "remote image optimizer",
     "no Vercel project was provisioned and no deployment ran"

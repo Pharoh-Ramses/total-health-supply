@@ -2,13 +2,13 @@
 
 This is a loopback proof of the native composite router. It is not a public cutover.
 
-Starting head `9520a3b02e1ab948b5bc424f73ad138a0f64058f`. Public origin `http://127.0.0.1:3002`. Shop upstream `http://127.0.0.1:3000`. Catalog fixture `http://127.0.0.1:3222`. No Convex deployment was selected. Sanity was read anonymously from published `ls1p5cep/development` only. Inherited deployment, mail, payment, and shipping variables were set empty before Next loaded local env files. The cart cookie value is not recorded.
+Starting head `1e070f87b299ba60e14a79057b5573690bd44ef2`. Public origin `http://127.0.0.1:3002`. Shop upstream `http://127.0.0.1:3000`. Catalog fixture `http://127.0.0.1:3222`. No Convex deployment was selected. Sanity was read anonymously from published `ls1p5cep/development` only. Inherited deployment, mail, payment, and shipping variables were set empty before Next loaded local env files. The cart cookie value is not recorded.
 
 Catalog data source: Mocked catalog DTO derived from the storefront catalog row and public mappers. One labeled synthetic product. Not Convex persistence and not live warehouse inventory. Protocol `Convex HTTP POST /api/query with convex_encoded_json`. Persistence `none`. Live inventory `false`. Cloud proxy `false`. Allowed reads 31. Rejected unknown reads 0. Rejected writes 0.
 
-Shop request log lines: 60. Action ids come from server-reference-manifest exported names and must also appear in a client chunk emitted by the rendered product page: add `404c5db62bcf2d941bf4887b85a97d2e0cbb27ef9b` in `/shop-static/_next/static/chunks/1e76yq6f5lttg.js`, update `60bc2a5cb6904241307ee4adf9f2c7f38848626642`.
+Shop request log lines: 122. Action ids come from server-reference-manifest exported names and must also appear in a client chunk emitted by the rendered product page: add `4017a642ae618aefe1ff2a9c1a6645eab21df46343` in `/shop-static/_next/static/chunks/2rhvzf_re54ct.js`, update `60d9307c31249a3adf070bac4769fc4ae30390e896`.
 
-The production product route renders the labeled synthetic row through the public origin. The probe reads that page's add-action id from the client chunk the page serves, posts that action with the rendered product identity, then renders the cart and updates the quantity. This is mocked catalog data, not Convex persistence or live inventory. Foreign-origin rejection requires a request-specific CSRF diagnostic and no replacement cart cookie. Account and payment failures are not authenticated functionality. Browser interaction was not run.
+The production product route renders the labeled synthetic row through the public origin. The probe reads that page's add-action id from the client chunk the page serves, posts that action with the rendered product identity, then renders the cart and updates the quantity. This is mocked catalog data, not Convex persistence or live inventory. A separate GET /manage/listings checks the management document's robots meta and does not submit the form or call a management mutation. Foreign-origin rejection requires a request-specific CSRF diagnostic and no replacement cart cookie. Account and payment failures are not authenticated functionality. Browser interaction was not run.
 
 | Check | Result | Detail |
 | --- | --- | --- |
@@ -47,20 +47,23 @@ The production product route renders the labeled synthetic row through the publi
 | open graph image ownership | pass | shop 200 1200x630 marketing 200 image/png |
 | marketing root icon stays on marketing | pass | status 200 type image/png |
 | composite robots | pass | public 200 upstream 200 |
+| public marketing pages stay indexable | pass | contact index, follow quote index, follow |
+| management listings stay noindex | pass | status 200 robots noindex, nofollow, nocache googlebot absent header absent writes 0 shop 2 wholesale false |
+| management social URLs stay on the public origin | fail | og http://localhost:3000/opengraph-image?69bd1daae3076105 |
 | editorial sitemap | pass | status 200 urls 3 leak none |
 | catalog sitemap | pass | status 200 urls 3 leak none |
 | catalog sitemap index | pass | status 200 type application/xml; charset=utf-8 cache public, max-age=3600 locs 2 |
 | product sitemap shard | pass | status 200 urls 1 leak none |
 | llms stays marketing | pass | status 200 |
 | shop served its namespaced assets | pass | shop request log |
-| rendered product emits add action | pass | /shop-static/_next/static/chunks/1e76yq6f5lttg.js |
+| rendered product emits add action | pass | /shop-static/_next/static/chunks/2rhvzf_re54ct.js |
 | add action host-only cookie | pass | status 200 attributes path,expires,max-age,httponly,samesite type text/x-component cookies ths-cart markers M4 local synthetic,itemCount body 2:"$Sreact.fragment" 3:I[339756,["/shop-static/_next/static/chunks/2xi8blr--fs4h.js","/shop-static/_next/static/chunks/3exokyziuuf9m.js"],"default"] 4:I[837457,["/shop-static/_next |
 | marketing get preserves cart cookie | pass | status 200 |
 | rendered cart emits update action | pass | status 200 scripts 15 |
-| quantity update | pass | status 200 cookie 4 sent json length 437 rendered 200 four true value true shop GET /cart no-action no-cart-cookie bytes 0 - / GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - / POST /cart action cart-cookie bytes 446 value-bytes 437 items 1 33 / GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - type text/x-component cookies ths-cart markers M4 local synthetic,itemCount body 2:"$Sreact.fragment" 3:I[339756,["/shop-static/_next/static/chunks/2xi8blr--fs4h.js","/shop-static/_next/static/chunks/3exokyziuuf9m.js"],"default"] 4:I[837457,["/shop-static/_next |
+| quantity update | pass | status 200 cookie 4 sent json length 437 rendered 200 four true value true shop GET /cart no-action no-cart-cookie bytes 0 - / GET /cart no-action no-cart-cookie bytes 0 - / GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - / GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - / POST /cart action cart-cookie bytes 446 value-bytes 437 items 1 33 / POST /cart action cart-cookie bytes 446 value-bytes 437 items 1 33 / GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - / GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - type text/x-component cookies ths-cart markers M4 local synthetic,itemCount body 2:"$Sreact.fragment" 3:I[339756,["/shop-static/_next/static/chunks/2xi8blr--fs4h.js","/shop-static/_next/static/chunks/3exokyziuuf9m.js"],"default"] 4:I[837457,["/shop-static/_next |
 | foreign origin rejected | pass | status 500 CSRF diagnostic true no replacement cart cookie true |
 | shop saw search query | pass | shop request log |
-| no marketing fallback on shop | pass | shop lines 60 |
+| no marketing fallback on shop | pass | shop lines 122 |
 | shop saw optimizer and cart post | pass | shop request log |
 | collision inventory | pass | 16 overlapping public files |
 | standalone marketing releases shop routes | pass | products 404 |
@@ -109,10 +112,11 @@ Shop metadata files are also served under `/shop-static`. Root copies stay for s
 - performance
 - hosted cache and hosted rollback — the local rehearsal rebuilds loopback processes only
 - direct upstream indexing — shop composite robots disallow all, but noindex headers are not host-matched because they would ride the rewrite. Hosted protection is unresolved
+- shop /manage authorization is a separate deployment gate — routing and noindex are not staff authorization
 - draft business pages still 404 and block cutover
 - remote image optimizer
 - no Vercel project was provisioned and no deployment ran
 
 To return to standalone mode, unset `THS_SITE_TOPOLOGY` and `NEXT_PUBLIC_THS_SITE_TOPOLOGY`, rebuild both apps, and restart them with standalone origins. Changing runtime environment variables alone does not replace compiled asset URLs. Standalone configs omit the marketing rewrites, shop asset prefix, image path, and allowed action origins. This script rehearses that rebuild on loopback after the composite checks. The pre-M4 shop deployment remains the public front door. Hosted rollback was not run.
 
-Result: pass.
+Result: fail.

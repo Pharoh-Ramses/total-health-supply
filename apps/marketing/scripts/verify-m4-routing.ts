@@ -810,6 +810,21 @@ function isSitemapIndex(xml: string): boolean {
   );
 }
 
+function metaNamed(html: string, name: string): string {
+  const forward = html.match(new RegExp(`name="${name}"[^>]*content="([^"]*)"`, "i"));
+  if (forward?.[1]) return forward[1];
+  return html.match(new RegExp(`content="([^"]*)"[^>]*name="${name}"`, "i"))?.[1] ?? "";
+}
+
+function hasNoIndex(html: string): boolean {
+  return /(?:^|,\s*)noindex(?:,|$)/i.test(metaNamed(html, "robots"));
+}
+
+function isIndexFollow(html: string): boolean {
+  const content = metaNamed(html, "robots");
+  return /(?:^|,\s*)index(?:,|$)/i.test(content) && !/noindex/i.test(content);
+}
+
 function privateDiscoveryLeak(value: string): string | null {
   const markers = [
     upstreamOrigin,
@@ -941,9 +956,16 @@ async function recordPublicDiscovery(
       robotLines.includes("Allow: /products") &&
       robotLines.includes("Allow: /categories") &&
       robotLines.includes("Disallow: /cart") &&
+      robotLines.includes("Disallow: /checkout") &&
       robotLines.includes("Disallow: /account") &&
+      robotLines.includes("Disallow: /member") &&
+      robotLines.includes("Disallow: /sign-in") &&
+      robotLines.includes("Disallow: /sign-up") &&
+      robotLines.includes("Disallow: /manage") &&
+      robotLines.includes("Disallow: /__clerk") &&
       robotLines.includes("Disallow: /api/") &&
       robotLines.includes("Disallow: /studio") &&
+      robotLines.includes("Disallow: /api/draft-mode") &&
       robotLines.includes(`Sitemap: ${publicOrigin}/sitemap.xml`) &&
       robotLines.includes(`Sitemap: ${publicOrigin}/shop-static/sitemap-index.xml`) &&
       !robotLines.some((line) => line.startsWith("Disallow: /products")) &&
@@ -955,6 +977,49 @@ async function recordPublicDiscovery(
       !upstreamRobots.text.includes("Sitemap:") &&
       !upstreamRobots.response.headers.get("x-robots-tag"),
     `public ${robots.response.status} upstream ${upstreamRobots.response.status}`,
+  );
+
+  const quote = await fetchManual(`${publicOrigin}/request-a-quote`);
+  record(
+    "public marketing pages stay indexable",
+    quote.response.status === 200 && isIndexFollow(contactHtml) && isIndexFollow(quote.text),
+    `contact ${metaNamed(contactHtml, "robots") || "absent"} quote ${metaNamed(quote.text, "robots") || "absent"}`,
+  );
+
+  const writesBefore = catalogEvents.filter((line) => line.startsWith("REJECT write")).length;
+  const listings = await fetchManual(`${publicOrigin}/manage/listings`);
+  const writesAfter = catalogEvents.filter((line) => line.startsWith("REJECT write")).length;
+  const listingRobots = metaNamed(listings.text, "robots");
+  const listingGooglebot = metaNamed(listings.text, "googlebot");
+  const listingHeader = listings.response.headers.get("x-robots-tag") ?? "";
+  const listingLog = (await readFile(shopRequestLog, "utf8").catch(() => ""))
+    .split("\n")
+    .filter((line) => line.includes("/manage"));
+  record(
+    "management listings stay noindex",
+    listings.response.status === 200 &&
+      listings.text.includes("Retail listings") &&
+      listings.text.includes("Save listing") &&
+      !listings.text.includes("We can't find that page") &&
+      hasNoIndex(listings.text) &&
+      (listingGooglebot === "" || /(?:^|,\s*)noindex(?:,|$)/i.test(listingGooglebot)) &&
+      (listingHeader === "" || /noindex/i.test(listingHeader)) &&
+      writesAfter === writesBefore &&
+      listingLog.some((line) => line.startsWith("GET /manage/listings") && line.includes("no-action")) &&
+      !listingLog.some((line) => line.startsWith("POST ")),
+    `status ${listings.response.status} robots ${listingRobots || "absent"} googlebot ${listingGooglebot || "absent"} header ${listingHeader || "absent"} writes ${writesAfter - writesBefore} shop ${listingLog.length} wholesale ${listings.text.includes("77.77")}`,
+  );
+  const listingOg =
+    listings.text.match(/property="og:image"[^>]*content="([^"]*)"/i)?.[1] ??
+    listings.text.match(/content="([^"]*)"[^>]*property="og:image"/i)?.[1] ??
+    "absent";
+  record(
+    "management social URLs stay on the public origin",
+    listings.response.status === 200 &&
+      !listings.text.includes("localhost") &&
+      !listingOg.includes("localhost") &&
+      (listingOg === "absent" || listingOg.startsWith(publicOrigin) || listingOg.startsWith("/")),
+    `og ${listingOg}`,
   );
 
   const editorial = await fetchManual(`${publicOrigin}/sitemap.xml`);
@@ -1104,10 +1169,6 @@ async function rehearseStandaloneRollback(publicPort: number, upstreamPort: numb
   const contact = await fetchManual(`${publicOrigin}/contact`);
   const quote = await fetchManual(`${publicOrigin}/request-a-quote`);
   const shopRobots = await fetchManual(`${upstreamOrigin}/robots.txt`);
-  const hasNoIndex = (html: string) => {
-    const content = html.match(/name="robots"[^>]*content="([^"]*)"/i)?.[1] ?? "";
-    return /(?:^|,\s*)noindex(?:,|$)/i.test(content);
-  };
   record(
     "private builds keep marketing and shop pages noindex",
     contact.response.status === 200 && quote.response.status === 200 &&
@@ -1775,6 +1836,7 @@ async function main(): Promise<void> {
       "performance",
       "hosted cache and hosted rollback — the local rehearsal rebuilds loopback processes only",
       "direct upstream indexing — shop composite robots disallow all, but noindex headers are not host-matched because they would ride the rewrite. Hosted protection is unresolved",
+      "shop /manage authorization is a separate deployment gate — routing and noindex are not staff authorization",
       "draft business pages still 404 and block cutover",
       "remote image optimizer",
       "no Vercel project was provisioned and no deployment ran",
@@ -1819,7 +1881,7 @@ Catalog data source: ${evidence.catalog.label} Protocol \`${evidence.catalog.pro
 
 Shop request log lines: ${shopLines}. Action ids come from server-reference-manifest exported names and must also appear in a client chunk emitted by the rendered product page: add \`${evidence.actionIds.add}\` in \`${evidence.actionIds.renderedAddChunk}\`, update \`${evidence.actionIds.update}\`.
 
-The production product route renders the labeled synthetic row through the public origin. The probe reads that page's add-action id from the client chunk the page serves, posts that action with the rendered product identity, then renders the cart and updates the quantity. This is mocked catalog data, not Convex persistence or live inventory. Foreign-origin rejection requires a request-specific CSRF diagnostic and no replacement cart cookie. Account and payment failures are not authenticated functionality. Browser interaction was not run.
+The production product route renders the labeled synthetic row through the public origin. The probe reads that page's add-action id from the client chunk the page serves, posts that action with the rendered product identity, then renders the cart and updates the quantity. This is mocked catalog data, not Convex persistence or live inventory. A separate GET /manage/listings checks the management document's robots meta and does not submit the form or call a management mutation. Foreign-origin rejection requires a request-specific CSRF diagnostic and no replacement cart cookie. Account and payment failures are not authenticated functionality. Browser interaction was not run.
 
 | Check | Result | Detail |
 | --- | --- | --- |
