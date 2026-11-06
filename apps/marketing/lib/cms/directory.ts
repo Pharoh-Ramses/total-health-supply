@@ -9,15 +9,30 @@ export type PublicPracticeLink = {
   href: string;
 };
 
+export type PracticeDirectoryMode = "published" | "selected";
+
 export type PracticeDirectoryModel = {
+  mode: PracticeDirectoryMode;
   links: PublicPracticeLink[];
   omitted: string[];
 };
 
-export type PracticeDirectorySource = Pick<
-  Extract<MarketingSection, { _type: "practiceDirectory" }>,
-  "mode" | "practices"
->;
+type PracticeDirectorySection = Extract<MarketingSection, { _type: "practiceDirectory" }>;
+
+export type PracticeDirectorySource = Pick<PracticeDirectorySection, "practices"> & {
+  mode?: string | null;
+};
+
+export const emptyPracticeDirectory: PracticeDirectoryModel = {
+  mode: "published",
+  links: [],
+  omitted: [],
+};
+
+function readPracticeDirectoryMode(value: string | null | undefined): PracticeDirectoryMode {
+  // Studio initialValue is published. Draft stega and unknown strings are not another mode.
+  return value && stegaClean(value).trim() === "selected" ? "selected" : "published";
+}
 
 export function publicPracticeLinks(index: PublishedIndex): PublicPracticeLink[] {
   return publicIndexEntries(index)
@@ -34,12 +49,9 @@ export function resolvePracticeDirectory(
   index: PublishedIndex,
 ): PracticeDirectoryModel {
   const published = publicPracticeLinks(index);
-  if (section.mode === "published") {
-    return { links: published, omitted: [] };
-  }
-  if (section.mode !== "selected") {
-    const unreachable: never = section.mode;
-    return unreachable;
+  const mode = readPracticeDirectoryMode(section.mode);
+  if (mode === "published") {
+    return { mode, links: published, omitted: [] };
   }
 
   const byHref = new Map(published.map((link) => [link.href, link]));
@@ -66,7 +78,7 @@ export function resolvePracticeDirectory(
     });
   }
 
-  return { links, omitted };
+  return { mode, links, omitted };
 }
 
 export function paintPracticeDirectory(linkCount: number, draft: boolean): boolean {

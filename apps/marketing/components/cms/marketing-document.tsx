@@ -9,6 +9,7 @@ import { JsonLdScript } from "@/components/json-ld";
 import { PublicHighlightCard } from "@/components/public-highlight-card";
 import { ShopSearchForm } from "@/components/shop-search-form";
 import {
+  emptyPracticeDirectory,
   paintPracticeDirectory,
   resolvePracticeDirectory,
   type PracticeDirectoryModel,
@@ -128,7 +129,7 @@ export async function MarketingDocument({
       ) : null}
       {page.sections.map((section) => {
         if (section._type === "practiceDirectory") {
-          const model = context.directories.get(section._key) ?? { links: [], omitted: [] };
+          const model = context.directories.get(section._key) ?? emptyPracticeDirectory;
           if (!paintPracticeDirectory(model.links.length, context.draft)) return null;
         }
         return (
@@ -357,7 +358,7 @@ function DirectorySection({
   section: Extract<MarketingSection, { _type: "practiceDirectory" }>;
   context: RenderContext;
 }) {
-  const model = context.directories.get(section._key) ?? { links: [], omitted: [] };
+  const model = context.directories.get(section._key) ?? emptyPracticeDirectory;
   return (
     <div className={sectionPad}>
       <SectionHeading page={context.page} sectionKey={section._key} text={section.heading} />
@@ -375,18 +376,12 @@ function DirectorySection({
           ))}
         </ul>
       ) : null}
-      {context.draft ? <DirectoryDiagnostic section={section} model={model} /> : null}
+      {context.draft ? <DirectoryDiagnostic model={model} /> : null}
     </div>
   );
 }
 
-function DirectoryDiagnostic({
-  section,
-  model,
-}: {
-  section: Extract<MarketingSection, { _type: "practiceDirectory" }>;
-  model: PracticeDirectoryModel;
-}) {
+function DirectoryDiagnostic({ model }: { model: PracticeDirectoryModel }) {
   const notes: string[] = [];
   if (model.omitted.length > 0) {
     notes.push(
@@ -395,7 +390,7 @@ function DirectoryDiagnostic({
   }
   if (model.links.length === 0 && model.omitted.length === 0) {
     notes.push(
-      section.mode === "published"
+      model.mode === "published"
         ? "No public practice pages are available for this directory."
         : "This directory has no selected practices.",
     );

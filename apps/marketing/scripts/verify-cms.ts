@@ -1,7 +1,10 @@
+import { stegaClean } from "next-sanity";
+import { stegaEncodeSourceMap, type ContentSourceMap } from "@sanity/client/stega";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { evaluate, parse } from "groq-js";
 
 import { policyHtmlToPortableText } from "../lib/cms/html-policy";
 import { decideImportDelete, decideImportWrite } from "../lib/cms/import-decide";
@@ -18,6 +21,7 @@ import {
 import { publicIndexEntries } from "../lib/cms/index-model";
 import { hrefForLink } from "../lib/cms/links";
 import { assertSingleLeadingHero } from "../lib/cms/paths";
+import { PAGE_BY_PATH_QUERY } from "../lib/cms/queries";
 import { uniqueSlugMessage } from "../sanity/schemaTypes/index";
 import { visiblePlainText } from "../lib/cms/portable-text";
 import { previewRedirectPath } from "../lib/cms/preview-path";
@@ -26,6 +30,7 @@ import type { PublishedIndex } from "../lib/cms/types";
 import { defaultHomepageContent } from "../lib/content/homepage-defaults";
 import { defaultPracticeSolutions } from "../lib/content/practice-solution-defaults";
 import { defaultMarketingOrigin, marketingCanonical } from "../lib/origins";
+import { studioUrl } from "../sanity/project";
 import { marketingSitemap } from "../lib/seo/marketing-index";
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -470,6 +475,134 @@ assert.equal(
 );
 assert.equal(paintPracticeDirectory(0, true), true, "draft still explains an empty directory");
 assert.equal(paintPracticeDirectory(publishedDirectory.links.length, false), true);
+
+function encodeCmsField(value: string, field: string): string {
+  const sourcePath = `$['${field}']`;
+  const sourceMap: ContentSourceMap = {
+    documents: [{ _id: "homePage", _type: "homePage" }],
+    paths: [sourcePath],
+    mappings: {
+      [sourcePath]: {
+        type: "value",
+        source: { type: "documentValue", document: 0, path: 0 },
+      },
+    },
+  };
+  const encoded = stegaEncodeSourceMap({ [field]: value }, sourceMap, {
+    enabled: true,
+    studioUrl,
+  });
+  const fieldValue = encoded[field];
+  if (typeof fieldValue !== "string") {
+    throw new Error(`encoder did not return a string for ${field}`);
+  }
+  return fieldValue;
+}
+
+const queriedDirectory = await evaluate(parse(PAGE_BY_PATH_QUERY), {
+  dataset: [
+    {
+      _id: "homePage",
+      _type: "homePage",
+      title: "Home",
+      sections: [
+        {
+          _key: "dir",
+          _type: "practiceDirectory",
+          heading: "Practices",
+          mode: "published",
+          practices: [],
+        },
+      ],
+    },
+  ],
+  params: { path: "/", slug: "" },
+});
+const queriedJson = JSON.stringify(await queriedDirectory.get());
+assert.equal(
+  queriedJson.includes('"mode":"published"'),
+  true,
+  "the page query returns the stored directory mode with no runtime check",
+);
+
+const stegaPublishedMode = encodeCmsField("published", "mode");
+const stegaSelectedMode = encodeCmsField("selected", "mode");
+const stegaVariant = encodeCmsField("benefit", "variant");
+assert.notEqual(stegaPublishedMode, "published", "the client encodes directory mode");
+assert.equal(stegaClean(stegaPublishedMode), "published");
+assert.notEqual(stegaSelectedMode, "selected");
+assert.equal(stegaVariant, "benefit", "the client leaves variant unencoded");
+
+const stegaPublished = resolvePracticeDirectory(
+  { mode: stegaPublishedMode, practices: [practiceHidden, practiceA] },
+  directoryIndex,
+);
+assert.equal(
+  stegaPublished.links.length,
+  publishedDirectory.links.length,
+  "a stega published directory still has links",
+);
+assert.equal(stegaPublished.mode, "published");
+assert.deepEqual(
+  stegaPublished.links.map((link) => link.href),
+  publishedDirectory.links.map((link) => link.href),
+  "stega published mode lists the same public practices",
+);
+
+const stegaSelected = resolvePracticeDirectory(
+  {
+    mode: stegaSelectedMode,
+    practices: [
+      { ...practiceA, directoryLabel: encodeCmsField(practiceA.directoryLabel, "directoryLabel") },
+      practiceHidden,
+    ],
+  },
+  directoryIndex,
+);
+assert.equal(stegaSelected.mode, "selected");
+assert.equal(stegaSelected.links.length, 1, "a stega selected directory still has links");
+assert.deepEqual(
+  stegaSelected.links.map((link) => ({ href: link.href, label: link.label })),
+  [{ href: "/a-care", label: "A care" }],
+  "stega selected mode keeps the public selection and its label",
+);
+assert.deepEqual(stegaSelected.omitted, ["Hidden care"]);
+
+const defaultDirectory = resolvePracticeDirectory(
+  { mode: null, practices: [practiceA] },
+  directoryIndex,
+);
+assert.equal(defaultDirectory.mode, "published");
+assert.deepEqual(
+  defaultDirectory.links.map((link) => link.href),
+  publishedDirectory.links.map((link) => link.href),
+  "a missing mode uses the schema initial value published",
+);
+
+const blankDirectory = resolvePracticeDirectory({ mode: "  ", practices: null }, directoryIndex);
+assert.equal(blankDirectory.mode, "published");
+assert.deepEqual(
+  blankDirectory.links.map((link) => link.href),
+  publishedDirectory.links.map((link) => link.href),
+  "a blank mode uses the schema initial value published",
+);
+
+const malformedDirectory = resolvePracticeDirectory(
+  { mode: "not-a-mode", practices: [practiceA] },
+  directoryIndex,
+);
+assert.equal(malformedDirectory.mode, "published");
+assert.equal(
+  malformedDirectory.links.length,
+  publishedDirectory.links.length,
+  "a mode outside the schema list still returns a directory model",
+);
+assert.deepEqual(
+  malformedDirectory.links.map((link) => link.href),
+  publishedDirectory.links.map((link) => link.href),
+  "a mode outside the schema list uses the published initial value",
+);
+assert.deepEqual(malformedDirectory.omitted, []);
 
 assert.deepEqual(
   publicPracticeLinks(directoryIndex).map((link) => link.href),
