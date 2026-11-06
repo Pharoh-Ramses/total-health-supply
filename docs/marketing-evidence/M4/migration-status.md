@@ -1,6 +1,6 @@
 # Marketing migration status
 
-Snapshot for the unmerged stack. Heads below are the GitHub heads observed with this review, except PR 40's evidence commit, which is the child of `1e070f8`. Nothing here is a cutover approval or a stack merge recommendation. No exact-head browser or performance verdict exists.
+Snapshot for the unmerged stack. PR37–39 heads are the GitHub heads observed during review. PR40 includes the root's application fix `a7066c1` after the earlier independent metadata finding. Nothing here is a cutover approval or a stack merge recommendation. No exact-head browser or performance verdict exists.
 
 ## Checkpoints
 
@@ -10,7 +10,7 @@ PR 38, `feat/marketing-m2` at `9fcf45f`, base `feat/marketing-m1`. Development d
 
 PR 39, `feat/marketing-m3` at `ffbdba6`, base `feat/marketing-m2`. The local anonymous intake loopback recorded contact and quote receipts, replay, conflict, and restart recovery. Notification notice stayed `unconfigured`. No SendGrid send was proven. WMS `/intake` authorization is source order: `requireWmsAccess()` before the private readers. Signed-in staff recovery was not exercised. [M3 root review](../M3/root-review.md).
 
-PR 40, `t3/m4-native-routing-foundation`, base `feat/marketing-m3`. Local composite routing, `/shop-static` assets, discovery documents, and a loopback rollback rebuild are in the branch. The Bun production loopback at application head `1e070f8` fails one check: `/manage/listings` is `noindex` and its social images use `http://localhost:3000`. See [final-review.md](./final-review.md).
+PR 40, `t3/m4-native-routing-foundation`, base `feat/marketing-m3`. Local composite routing, `/shop-static` assets, discovery documents, private indexing, and a loopback rollback rebuild are in the branch. Root fixed the management social-image origin finding in `a7066c1` and the strengthened Bun loopback passed afterward. A fresh committed-source pass remains before final handoff. See [final-review.md](./final-review.md).
 
 ## Still open
 
@@ -20,7 +20,6 @@ PR 40, `t3/m4-native-routing-foundation`, base `feat/marketing-m3`. Local compos
 - Live intake: deploy the separate intake backend and set server-only intake settings, including a verified trusted network header. The M3 loopback used a local anonymous backend and did not send mail.
 - Live catalog and warehouse inventory. The M4 catalog is a read-only local fixture.
 - Shop `/manage` authorization. Routing and `noindex` do not authorize merchandising mutations.
-- Management social URLs. The management root layout has no `metadataBase`, so Open Graph resolves to `http://localhost:3000`.
 - Browser journeys, media, and performance.
 - Hosted cache, protection so the upstream host is not indexed on its own, and rollback of an immutable previous shop artifact.
 - Operator review, a marketing Vercel project, and an explicit deploy. Preview checks on the existing shop and WMS projects do not create that project.

@@ -2,8 +2,8 @@
   "unit": "M4",
   "scope": "local asset ownership, discovery, and rollback rehearsal",
   "indexing": "THS_SITE_INDEXING=public for this proof only. An unset value is private. Direct upstream indexing is not solved.",
-  "passed": false,
-  "startingHead": "1e070f87b299ba60e14a79057b5573690bd44ef2",
+  "passed": true,
+  "startingHead": "256e6b618f93f451f6ebaaafbe50ea9ac51ab8a9",
   "publicOrigin": "http://127.0.0.1:3002",
   "upstreamOrigin": "http://127.0.0.1:3000",
   "topology": "composite",
@@ -100,10 +100,10 @@
   ],
   "cookieDomain": false,
   "actionIds": {
-    "add": "4017a642ae618aefe1ff2a9c1a6645eab21df46343",
-    "update": "60d9307c31249a3adf070bac4769fc4ae30390e896",
+    "add": "408af6540fb7dd2948c60c00c207054d1a7bddc1e1",
+    "update": "601a525bb261d9937c69532b65d85fda3b41b4f331",
     "manifestIds": 2,
-    "renderedAddChunk": "/shop-static/_next/static/chunks/2rhvzf_re54ct.js"
+    "renderedAddChunk": "/shop-static/_next/static/chunks/1ie2jkryrzss2.js"
   },
   "collisions": [
     {
@@ -237,8 +237,8 @@
       "publicType": "application/xml",
       "upstreamType": "application/xml",
       "sameBytes": "no",
-      "publicSha256": "5a89ce4a1e83a3db04a6abcf60c6762d129590bbd8edbbbe9cb9909667736fc3",
-      "upstreamSha256": "6fece3f447ec1ff2635b3c735448079b63a8d0f9cc2ea724300d8881c7d87566"
+      "publicSha256": "780db5f8083c120e0b9a112792150f1927654a3493d30f961e93c8069fba2034",
+      "upstreamSha256": "4659f9d55df9a3a952287506186a36ee548b5f776de8a6a54c519a9b78982f00"
     },
     {
       "path": "/site.webmanifest",
@@ -259,8 +259,8 @@
       "publicType": "text/html; charset=utf-8",
       "upstreamType": "text/html; charset=utf-8",
       "sameBytes": "no",
-      "publicSha256": "1ce7bc2f76878f58a4d27bf343509ba9fa395b153bfcbb98a42f3224cbd3ae9a",
-      "upstreamSha256": "7b0708e83a0995a49b84dcc10310b025e0f69e1ded297e5fcc102937164b3d42"
+      "publicSha256": "d5ae4d610ec1efcac433ae42ae2644d6699fb9f44d88e79689c8bcdf73b43ea9",
+      "upstreamSha256": "b900f9f8f8bbaf7f973d2f78341d70e4ab4e46460561aa66f146d9664fa80538"
     },
     {
       "path": "/favicon-32x32.png",
@@ -513,12 +513,12 @@
     {
       "name": "management listings stay noindex",
       "ok": true,
-      "detail": "status 200 robots noindex, nofollow, nocache googlebot absent header absent writes 0 shop 2 wholesale false"
+      "detail": "status 200 robots noindex, nofollow, nocache googlebot noindex, nofollow header absent writes 0 shop 2 wholesale false"
     },
     {
       "name": "management social URLs stay on the public origin",
-      "ok": false,
-      "detail": "og http://localhost:3000/opengraph-image?69bd1daae3076105"
+      "ok": true,
+      "detail": "og http://127.0.0.1:3002/shop-static/opengraph-image twitter http://127.0.0.1:3002/shop-static/opengraph-image"
     },
     {
       "name": "editorial sitemap",
@@ -553,7 +553,7 @@
     {
       "name": "rendered product emits add action",
       "ok": true,
-      "detail": "/shop-static/_next/static/chunks/2rhvzf_re54ct.js"
+      "detail": "/shop-static/_next/static/chunks/1ie2jkryrzss2.js"
     },
     {
       "name": "add action host-only cookie",

@@ -1,5 +1,9 @@
 # M4 final independent review
 
+## Root resolution after this review
+
+The defect below was fixed in application commit `a7066c18fdd5a8f89a4d142c6fc6910cde810279`. The management root now uses the shared page metadata builder with `noIndex: true` and sets `metadataBase` from the configured site origin. The strengthened probe requires both management Open Graph and Twitter images to use the public `/shop-static/opengraph-image` URL. Root's Bun 1.3.14 production loopback passed after the fix, including private standalone rebuilding. That run started at `256e6b6` with the subsequently committed fix in the working tree. A fresh committed-source pass is the final verification step. The original independent finding and failed receipt history below are retained for review; this resolution is not a browser, hosted deployment, or merge verdict.
+
 Reviewer pass on `t3/m4-native-routing-foundation`. Application behavior was not edited. No subagents, worktrees, deploys, or cloud writes were started. Browser interaction was not run.
 
 ## Verdict
