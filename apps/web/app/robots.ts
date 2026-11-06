@@ -1,27 +1,9 @@
 import type { MetadataRoute } from "next";
 
+import { readPublicTopologyKind, readSiteIndexing } from "@ths/site-routing";
+import { shopRobotsPolicy } from "@/lib/seo/robots-policy";
 import { getSiteUrl } from "@/lib/seo/site";
 import { getRobotsSitemapUrls } from "@/lib/seo/sitemap-data";
-
-const PRIVATE_PATHS = [
-  "/admin",
-  "/manage",
-  "/api/",
-  "/account",
-  "/checkout",
-  "/cart",
-];
-
-const AI_CRAWLERS = [
-  "GPTBot",
-  "ChatGPT-User",
-  "ClaudeBot",
-  "PerplexityBot",
-  "Google-Extended",
-  "Applebot-Extended",
-  "CCBot",
-  "anthropic-ai",
-];
 
 function pathFromPublicUrl(value: string | undefined): string | null {
   if (!value) return null;
@@ -44,28 +26,19 @@ function privateAuthPaths(): string[] {
 }
 
 /**
- * Allow public catalog crawls (including AI answer engines); keep admin, APIs,
- * account, checkout, and auth routes private. Prefix form covers trailing-slash
- * variants.
+ * Standalone keeps the public catalog policy. Composite shop robots stay closed:
+ * marketing owns the public robots file, and a host check would ride the rewrite.
  */
 export default async function robots(): Promise<MetadataRoute.Robots> {
-  const disallow = [...PRIVATE_PATHS, ...privateAuthPaths()];
-  const sitemap = await getRobotsSitemapUrls();
-
-  return {
-    rules: [
-      {
-        userAgent: "*",
-        allow: "/",
-        disallow,
-      },
-      {
-        userAgent: AI_CRAWLERS,
-        allow: "/",
-        disallow,
-      },
-    ],
-    sitemap,
-    host: getSiteUrl(),
-  };
+  const topology = readPublicTopologyKind(process.env);
+  const indexing = readSiteIndexing(process.env);
+  const sitemap =
+    indexing === "public" && topology === "standalone" ? await getRobotsSitemapUrls() : [];
+  return shopRobotsPolicy({
+    origin: getSiteUrl(),
+    topology,
+    indexing,
+    authPaths: privateAuthPaths(),
+    sitemapUrls: sitemap,
+  });
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { AccountShell } from "@/components/account/account-shell";
+import { ZoneLink } from "@/components/zone-link";
 import { CustomerUnmatched } from "@/components/account/customer-unmatched";
 import { MembershipSummary } from "@/components/account/membership-summary";
 import { getCustomerSession } from "@/lib/commerce/customer-session";
@@ -43,12 +44,12 @@ export default async function AccountMembershipsPage() {
             Need a practice account or wholesale plan? Contact support and we
             will link it here.
           </p>
-          <Link
+          <ZoneLink
             href="/contact"
             className="mt-4 inline-flex font-display text-sm font-medium text-primary hover:underline"
           >
             Contact support
-          </Link>
+          </ZoneLink>
         </div>
       )}
 

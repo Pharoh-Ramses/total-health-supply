@@ -7,6 +7,7 @@ import {
 } from "@/lib/catalog/queries";
 import { getPracticeSolutionNav } from "@/lib/content/get-practice-solution";
 import { defaultPracticeSolutionSlugs } from "@/lib/content/practice-solution-defaults";
+import { SHOP_CATALOG_SITEMAP_PATH } from "@ths/site-routing";
 import { absoluteUrl } from "@/lib/seo/site";
 
 export const PRODUCTS_PER_SITEMAP = 4_000;
@@ -98,6 +99,43 @@ export async function getPracticeSitemapEntries(): Promise<SitemapEntry[]> {
     warnSitemap("practice-solutions", error);
     return practiceEntriesFromSlugs(defaultPracticeSolutionSlugs);
   }
+}
+
+export function escapeSitemapXml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;");
+}
+
+export function renderSitemapIndex(locations: readonly string[]): string {
+  const body = locations
+    .map((location) => `  <sitemap><loc>${escapeSitemapXml(location)}</loc></sitemap>`)
+    .join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</sitemapindex>\n`;
+}
+
+export function productShardLocations(shardCount: number): string[] {
+  if (!Number.isInteger(shardCount) || shardCount <= 0) return [];
+  return Array.from({ length: shardCount }, (_, id) => absoluteUrl(`/products/sitemap/${id}.xml`));
+}
+
+export async function getCatalogSitemapEntries(): Promise<SitemapEntry[]> {
+  const now = new Date();
+  const categories = await getCategorySitemapEntries();
+  return [
+    entry("/products", { changeFrequency: "daily", priority: 0.9, lastModified: now }),
+    entry("/categories", { changeFrequency: "weekly", priority: 0.8, lastModified: now }),
+    ...categories,
+  ];
+}
+
+export async function catalogSitemapIndexLocations(): Promise<string[]> {
+  const productCount = await countPublishedProductsForSitemap();
+  const shardCount = productCount > 0 ? Math.ceil(productCount / PRODUCTS_PER_SITEMAP) : 0;
+  return [absoluteUrl(SHOP_CATALOG_SITEMAP_PATH), ...productShardLocations(shardCount)];
 }
 
 export async function getCategorySitemapEntries(): Promise<SitemapEntry[]> {

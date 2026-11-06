@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { readSiteIndexing } from "@ths/site-routing";
+import { shopAssetUrl } from "@/lib/seo/asset-path";
 import { absoluteUrl, getSiteUrl } from "@/lib/seo/site";
 
 export const SITE_NAME = "Total Health Supply";
@@ -21,12 +23,19 @@ export const SITE_KEYWORDS = [
   "urgent care supplies",
 ];
 
-export const DEFAULT_SHARE_IMAGE = {
-  url: "/opengraph-image",
-  width: 1200,
-  height: 630,
-  alt: SITE_DEFAULT_TITLE,
-} as const;
+function defaultShareImage(): {
+  url: string;
+  width: number;
+  height: number;
+  alt: string;
+} {
+  return {
+    url: shopAssetUrl("/opengraph-image"),
+    width: 1200,
+    height: 630,
+    alt: SITE_DEFAULT_TITLE,
+  };
+}
 
 export type BuildPageMetadataInput = {
   title?: string;
@@ -40,6 +49,7 @@ export type BuildPageMetadataInput = {
 export function defaultOpenGraph(
   overrides: NonNullable<Metadata["openGraph"]> = {},
 ): NonNullable<Metadata["openGraph"]> {
+  const shareImage = defaultShareImage();
   return {
     type: "website",
     locale: "en_US",
@@ -49,10 +59,10 @@ export function defaultOpenGraph(
     url: getSiteUrl(),
     images: [
       {
-        url: DEFAULT_SHARE_IMAGE.url,
-        width: DEFAULT_SHARE_IMAGE.width,
-        height: DEFAULT_SHARE_IMAGE.height,
-        alt: DEFAULT_SHARE_IMAGE.alt,
+        url: shareImage.url,
+        width: shareImage.width,
+        height: shareImage.height,
+        alt: shareImage.alt,
       },
     ],
     ...overrides,
@@ -66,7 +76,7 @@ export function defaultTwitter(
     card: "summary_large_image",
     title: SITE_DEFAULT_TITLE,
     description: SITE_DEFAULT_DESCRIPTION,
-    images: [DEFAULT_SHARE_IMAGE.url],
+    images: [defaultShareImage().url],
     ...overrides,
   };
 }
@@ -96,6 +106,7 @@ export function buildPageMetadata({
   const resolvedDescription =
     description?.trim() || SITE_DEFAULT_DESCRIPTION;
   const resolvedSocialTitle = socialTitle(resolvedTitle);
+  const resolvedNoIndex = noIndex || readSiteIndexing(process.env) === "private";
   const canonicalPath = path
     ? path.startsWith("/")
       ? path
@@ -109,7 +120,7 @@ export function buildPageMetadata({
     description: resolvedDescription,
     ...(pageUrl
       ? { url: pageUrl }
-      : noIndex
+      : resolvedNoIndex
         ? {}
         : { url: getSiteUrl() }),
     ...(ogImage
@@ -128,7 +139,7 @@ export function buildPageMetadata({
 
   // noIndex without path: do not advertise a page URL (avoids layout canonical
   // inheritance issues on private child routes like /account/*).
-  if (!pageUrl && noIndex) {
+  if (!pageUrl && resolvedNoIndex) {
     delete openGraph.url;
   }
 
@@ -144,7 +155,7 @@ export function buildPageMetadata({
       description: resolvedDescription,
       ...(ogImage ? { images: [ogImage] } : {}),
     }),
-    robots: noIndex
+    robots: resolvedNoIndex
       ? { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } }
       : {
           index: true,

@@ -18,7 +18,9 @@ import {
   defaultOpenGraph,
   defaultTwitter,
 } from "@/lib/seo/metadata";
+import { shopAssetUrl } from "@/lib/seo/asset-path";
 import { getSiteUrl } from "@/lib/seo/site";
+import { readSiteIndexing } from "@ths/site-routing";
 
 import "../globals.css";
 
@@ -59,14 +61,17 @@ export const metadata: Metadata = {
   referrer: "origin-when-cross-origin",
   openGraph: defaultOpenGraph(),
   twitter: defaultTwitter(),
-  manifest: "/site.webmanifest",
+  manifest: shopAssetUrl("/site.webmanifest"),
   icons: {
     icon: [
-      { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
-      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+      { url: shopAssetUrl("/favicon-16x16.png"), sizes: "16x16", type: "image/png" },
+      { url: shopAssetUrl("/favicon-32x32.png"), sizes: "32x32", type: "image/png" },
     ],
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    apple: [{ url: shopAssetUrl("/apple-touch-icon.png"), sizes: "180x180", type: "image/png" }],
   },
+  ...(readSiteIndexing(process.env) === "private"
+    ? { robots: { index: false, follow: false, nocache: true } }
+    : {}),
   formatDetection: {
     email: false,
     address: false,

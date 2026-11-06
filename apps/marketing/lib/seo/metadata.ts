@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { readSiteIndexing } from "@ths/site-routing";
 
 import { absoluteUrl, getSiteUrl } from "@/lib/seo/site";
 
@@ -93,6 +94,7 @@ export function buildPageMetadata({
   const resolvedDescription =
     description?.trim() || SITE_DEFAULT_DESCRIPTION;
   const resolvedSocialTitle = socialTitle(resolvedTitle);
+  const resolvedNoIndex = noIndex || readSiteIndexing(process.env) === "private";
   const canonicalPath = path
     ? path.startsWith("/")
       ? path
@@ -106,7 +108,7 @@ export function buildPageMetadata({
     description: resolvedDescription,
     ...(pageUrl
       ? { url: pageUrl }
-      : noIndex
+      : resolvedNoIndex
         ? {}
         : { url: getSiteUrl() }),
     ...(ogImage
@@ -125,7 +127,7 @@ export function buildPageMetadata({
 
   // noIndex without path: do not advertise a page URL (avoids layout canonical
   // inheritance issues on private child routes like /account/*).
-  if (!pageUrl && noIndex) {
+  if (!pageUrl && resolvedNoIndex) {
     delete openGraph.url;
   }
 
@@ -141,7 +143,7 @@ export function buildPageMetadata({
       description: resolvedDescription,
       ...(ogImage ? { images: [ogImage] } : {}),
     }),
-    robots: noIndex
+    robots: resolvedNoIndex
       ? { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } }
       : {
           index: true,

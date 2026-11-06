@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
+import { ZoneLink } from "@/components/zone-link";
 import type { NavItem } from "@/lib/nav-config";
 import { cn } from "@/lib/utils";
 
@@ -68,7 +68,7 @@ function NavLink({
   onNavigate?: () => void;
 }) {
   return (
-    <Link
+    <ZoneLink
       href={href}
       onClick={onNavigate}
       className={cn(
@@ -79,7 +79,7 @@ function NavLink({
       )}
     >
       {label}
-    </Link>
+    </ZoneLink>
   );
 }
 
@@ -165,7 +165,7 @@ function NavDropdown({
           className="absolute left-0 top-[calc(100%+4px)] z-[var(--z-dropdown)] min-w-[15rem] overflow-hidden rounded-lg border border-border bg-bg py-1 shadow-[var(--shadow-dropdown)]"
         >
           {item.items.map((link) => (
-            <Link
+            <ZoneLink
               key={link.label}
               href={link.href}
               role="menuitem"
@@ -176,7 +176,7 @@ function NavDropdown({
               className="block px-4 py-2.5 font-display text-sm text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
             >
               {link.label}
-            </Link>
+            </ZoneLink>
           ))}
         </div>
       )}

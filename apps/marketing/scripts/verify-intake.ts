@@ -326,6 +326,10 @@ assert.equal(
 assert.equal(isReservedSlug("request-a-quote"), false);
 assert.equal(isReservedSlug("how-ordering-works"), false);
 assert.equal(isReservedSlug("contact"), true);
+assert.equal(isReservedSlug("shop"), true);
+assert.equal(isReservedSlug("member"), true);
+assert.equal(isReservedSlug("shop-static"), true);
+assert.equal(isReservedSlug("__clerk"), true);
 
 assert.equal(existsSync(path.join(appRoot, "app/api/contact/route.ts")), false);
 assert.equal(existsSync(path.join(appRoot, "app/api/intake/route.ts")), true);

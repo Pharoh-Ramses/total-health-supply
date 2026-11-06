@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import { ZoneLink } from "@/components/zone-link";
 import { useMemo, useState } from "react";
 
 import { AddToCartButton } from "@/components/cart/add-to-cart-button";
@@ -436,12 +436,12 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
               Accept the Subscribe &amp; Save terms to continue.
             </p>
           ) : null}
-          <Link
+          <ZoneLink
             href="/contact"
             className="inline-flex h-12 items-center justify-center rounded-md border border-border bg-surface px-6 font-display text-base font-medium text-ink transition-colors hover:bg-surface-raised"
           >
             Request quote
-          </Link>
+          </ZoneLink>
         </div>
 
         <dl className="mt-10 grid gap-4 border-t border-border pt-8 sm:grid-cols-2">

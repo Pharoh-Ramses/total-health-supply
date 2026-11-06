@@ -14,6 +14,24 @@ import { productSectionState } from "../lib/product-section";
 import { publicPromotionCopy } from "../lib/public-copy";
 import { isMarketingPath, marketingAssetPaths, marketingRoutes } from "../lib/routes";
 import { marketingRobots, marketingSitemap } from "../lib/seo/marketing-index";
+import { buildPageMetadata } from "../lib/seo/metadata";
+
+const previousIndexing = process.env.THS_SITE_INDEXING;
+try {
+  for (const mode of [undefined, "private", "public"]) {
+    if (mode === undefined) delete process.env.THS_SITE_INDEXING;
+    else process.env.THS_SITE_INDEXING = mode;
+    const robots = buildPageMetadata({ path: "/contact" }).robots;
+    assert.ok(robots && typeof robots === "object");
+    assert.equal(robots.index, mode === "public", `page indexing in ${mode ?? "default"} mode`);
+  }
+  const robots = buildPageMetadata({ path: "/contact", noIndex: true }).robots;
+  assert.ok(robots && typeof robots === "object");
+  assert.equal(robots.index, false, "page noindex overrides public site indexing");
+} finally {
+  if (previousIndexing === undefined) delete process.env.THS_SITE_INDEXING;
+  else process.env.THS_SITE_INDEXING = previousIndexing;
+}
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const origins = {
@@ -68,8 +86,26 @@ assert.equal(new URL(gloveSku).searchParams.get("q"), "GLV 300/BX");
 
 const fromContent = resolvePublicHref("/search?q=nitrile+gloves", origins);
 assert.equal(fromContent.kind, "shop");
-assert.equal(fromContent.href, `${origins.shop}/search?q=nitrile%20gloves`);
+assert.equal(fromContent.href, `${origins.shop}/search?q=nitrile+gloves`);
 assert.equal(new URL(fromContent.href).searchParams.get("q"), "nitrile gloves");
+
+const searchWithPage = resolvePublicHref("/search?q=a&page=2&q=b#r", origins);
+assert.equal(searchWithPage.kind, "shop");
+assert.equal(searchWithPage.href, `${origins.shop}/search?q=a&page=2&q=b#r`);
+
+const productWithQuery = resolvePublicHref(
+  "/products/sku?campaign=m4&campaign=b#details",
+  origins,
+);
+assert.deepEqual(productWithQuery, {
+  kind: "shop",
+  href: `${origins.shop}/products/sku?campaign=m4&campaign=b#details`,
+});
+
+assert.deepEqual(resolvePublicHref("/shop?x=1", origins), {
+  kind: "marketing",
+  href: "/shop?x=1",
+});
 
 assert.deepEqual(resolvePublicHref("/products/nitrile-gloves", origins), {
   kind: "shop",
@@ -166,6 +202,47 @@ assert.equal(
         robots.rules.disallow.includes("/api/draft-mode")
     : false,
   true,
+);
+
+const compositeRobots = marketingRobots(origins.marketing, {
+  topology: "composite",
+  indexing: "public",
+});
+assert.equal(Array.isArray(compositeRobots.sitemap), true);
+assert.deepEqual(compositeRobots.sitemap, [
+  `${origins.marketing}/sitemap.xml`,
+  `${origins.marketing}/shop-static/sitemap-index.xml`,
+]);
+const compositeRules =
+  compositeRobots.rules && !Array.isArray(compositeRobots.rules) ? compositeRobots.rules : null;
+assert.equal(compositeRules !== null, true);
+assert.equal(
+  Array.isArray(compositeRules?.allow) &&
+    compositeRules.allow.includes("/products") &&
+    compositeRules.allow.includes("/categories"),
+  true,
+);
+assert.equal(
+  Array.isArray(compositeRules?.disallow) &&
+    compositeRules.disallow.includes("/cart") &&
+    compositeRules.disallow.includes("/account") &&
+    compositeRules.disallow.includes("/api/") &&
+    compositeRules.disallow.includes("/studio") &&
+    compositeRules.disallow.includes("/sign-in") &&
+    !compositeRules.disallow.includes("/products") &&
+    !compositeRules.disallow.includes("/categories"),
+  true,
+);
+const privateRobots = marketingRobots(origins.marketing, {
+  topology: "composite",
+  indexing: "private",
+});
+assert.equal(privateRobots.sitemap, undefined);
+assert.equal(
+  privateRobots.rules && !Array.isArray(privateRobots.rules)
+    ? privateRobots.rules.disallow
+    : null,
+  "/",
 );
 
 const highlight = parsePublicHighlight({
