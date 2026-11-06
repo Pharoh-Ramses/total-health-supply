@@ -133,8 +133,10 @@ export function policyHtmlToPortableText(html: string): PolicyTransform {
     }
     if (tag === "strong" || tag === "b" || tag === "em" || tag === "i") {
       const mark = tag === "em" || tag === "i" ? "em" : "strong";
-      if (closing) markStack.splice(markStack.lastIndexOf(mark), 1);
-      else markStack.push(mark);
+      if (closing) {
+        const index = markStack.lastIndexOf(mark);
+        if (index >= 0) markStack.splice(index, 1);
+      } else markStack.push(mark);
       continue;
     }
     if (tag === "a") {

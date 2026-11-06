@@ -75,6 +75,10 @@ assert.deepEqual(resolvePublicHref("/products/nitrile-gloves", origins), {
   kind: "shop",
   href: `${origins.shop}/products/nitrile-gloves`,
 });
+assert.deepEqual(resolvePublicHref("/products/percent%?campaign=m1#details", origins), {
+  kind: "shop",
+  href: `${origins.shop}/products/percent%?campaign=m1#details`,
+});
 assert.deepEqual(resolvePublicHref("/cart", origins), {
   kind: "shop",
   href: `${origins.shop}/cart`,

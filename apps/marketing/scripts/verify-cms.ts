@@ -39,6 +39,9 @@ const policies = readdirSync(legalDir)
 
 assert.equal(policies.length, 3);
 
+const unmatchedClose = policyHtmlToPortableText("<p><em>Before</strong> after</em></p>");
+assert.equal(unmatchedClose.blocks.flatMap((block) => block.children).every((span) => span.marks.includes("em")), true);
+
 const injected = policyHtmlToPortableText(
   "<div data-widget_type=\"text-editor.default\"><p>Allowed</p><script>no</script><iframe src=\"https://evil.example\"></iframe></div>",
 );
