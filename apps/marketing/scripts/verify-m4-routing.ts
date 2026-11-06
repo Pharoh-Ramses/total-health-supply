@@ -1013,13 +1013,17 @@ async function recordPublicDiscovery(
     listings.text.match(/property="og:image"[^>]*content="([^"]*)"/i)?.[1] ??
     listings.text.match(/content="([^"]*)"[^>]*property="og:image"/i)?.[1] ??
     "absent";
+  const listingTwitter =
+    listings.text.match(/name="twitter:image"[^>]*content="([^"]*)"/i)?.[1] ??
+    listings.text.match(/content="([^"]*)"[^>]*name="twitter:image"/i)?.[1] ?? "absent";
+  const managementImage = `${publicOrigin}/shop-static/opengraph-image`;
   record(
     "management social URLs stay on the public origin",
     listings.response.status === 200 &&
       !listings.text.includes("localhost") &&
-      !listingOg.includes("localhost") &&
-      (listingOg === "absent" || listingOg.startsWith(publicOrigin) || listingOg.startsWith("/")),
-    `og ${listingOg}`,
+      listingOg.startsWith(managementImage) &&
+      listingTwitter.startsWith(managementImage),
+    `og ${listingOg} twitter ${listingTwitter}`,
   );
 
   const editorial = await fetchManual(`${publicOrigin}/sitemap.xml`);
