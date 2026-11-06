@@ -88,6 +88,7 @@ Do not cut over until the applicable approvals and checks below are complete:
 - A fresh identification of the current production shop deployment and its immutable URL.
 - Published business homepage, practice, and legal pages. Anonymous `/` is still the marketing 404.
 - Signed-in shop Clerk through the public origin and WMS staff recovery on its separate host. A synthetic Clerk 500 is not an authenticated journey.
+- Verify authorization for shop `/manage` and its backend operations separately. Routing and `noindex` do not grant staff authorization; this migration preserves the existing management implementation.
 - Real catalog inventory. The loopback catalog is a read-only local fixture.
 - Browser journeys, including cart and account.
 - Performance and hosted cache behavior.
