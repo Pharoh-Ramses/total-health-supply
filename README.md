@@ -1,8 +1,9 @@
 # Total Health Supply
 
-Turborepo with three surfaces sharing one Convex backend:
+Turborepo with four surfaces sharing one Convex backend:
 
-- `apps/web` — THS ecommerce site (Square checkout) plus `/manage` merchandising (retail prices, promotions). The public catalog is Convex storefront listings from the WMS.
+- `apps/web` — THS shop (Square checkout) plus `/manage` merchandising (retail prices, promotions). The public catalog is Convex storefront listings from the WMS.
+- `apps/marketing` — public marketing pages. Practice pages, contact, and policies. Supply links open the shop.
 - `apps/wms` — warehouse: SKUs, inventory, wholesale clients, fulfillment.
 - `packages/backend` — Convex schema and functions (the database).
 
@@ -22,13 +23,14 @@ npm run dev:backend
 npm run dev
 ```
 
-- THS site: http://localhost:3000
+- THS shop: http://localhost:3000
 - Merchandising: http://localhost:3000/manage
 - WMS: http://localhost:3001
+- Marketing: http://localhost:3002 (`npm run dev:marketing`)
 
 Load the demo warehouse from `/manage`. The WMS at port 3001 is the warehouse portal.
 
-Vercel: set the project Root Directory to `apps/web` for the storefront. The WMS is a second Next app (`apps/wms`) and should be a separate project when it is deployed.
+Vercel: set the project Root Directory to `apps/web` for the shop. The WMS is a separate Next app (`apps/wms`). Marketing (`apps/marketing`) is a separate Next app and is not the production storefront.
 
 ## Test
 
