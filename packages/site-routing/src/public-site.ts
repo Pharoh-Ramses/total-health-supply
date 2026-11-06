@@ -11,10 +11,17 @@ export type SiteTopology =
 
 export const SHOP_ASSET_PREFIX = "/shop-static";
 export const SHOP_IMAGE_PATH = "/shop-static/_next/image";
+export const SHOP_CATALOG_SITEMAP_PATH = "/shop-static/catalog/sitemap.xml";
+export const SHOP_SITEMAP_INDEX_PATH = "/shop-static/sitemap-index.xml";
 
 const TOPOLOGY_ENV = "THS_SITE_TOPOLOGY";
+const PUBLIC_TOPOLOGY_ENV = "NEXT_PUBLIC_THS_SITE_TOPOLOGY";
+const INDEXING_ENV = "THS_SITE_INDEXING";
 const PUBLIC_ORIGIN_ENV = "NEXT_PUBLIC_SITE_URL";
 const UPSTREAM_ORIGIN_ENV = "SHOP_UPSTREAM_ORIGIN";
+
+export type PublicTopologyKind = "standalone" | "composite";
+export type SiteIndexing = "private" | "public";
 
 const shopPagePrefixes = [
   "/products",
@@ -88,6 +95,47 @@ export function shouldHardNavigate(
   if (topology !== "composite") return false;
   const path = href.split(/[?#]/, 1)[0] ?? href;
   return !isShopOwnedPathname(path);
+}
+
+export function readPublicTopologyKind(
+  env: Readonly<Record<string, string | undefined>>,
+): PublicTopologyKind {
+  const raw = env[PUBLIC_TOPOLOGY_ENV]?.trim() || env[TOPOLOGY_ENV]?.trim() || "";
+  if (raw === "" || raw === "standalone") return "standalone";
+  if (raw === "composite") return "composite";
+  throw new Error(`${PUBLIC_TOPOLOGY_ENV} must be standalone or composite.`);
+}
+
+export function readSiteIndexing(
+  env: Readonly<Record<string, string | undefined>>,
+): SiteIndexing {
+  const raw = env[INDEXING_ENV]?.trim() ?? "";
+  if (raw === "" || raw === "private") return "private";
+  if (raw === "public") return "public";
+  throw new Error(`${INDEXING_ENV} must be private or public.`);
+}
+
+export function shopOwnedAssetPath(file: string, topology: PublicTopologyKind): string {
+  if (
+    !file.startsWith("/") ||
+    file.startsWith("//") ||
+    file.includes("..") ||
+    file.includes("\\") ||
+    file.includes("?") ||
+    file.includes("#")
+  ) {
+    throw new Error("Shop asset path must be a root-relative file path.");
+  }
+  switch (topology) {
+    case "standalone":
+      return file;
+    case "composite":
+      return `${SHOP_ASSET_PREFIX}${file}`;
+    default: {
+      const unreachable: never = topology;
+      return unreachable;
+    }
+  }
 }
 
 export function readSiteTopology(

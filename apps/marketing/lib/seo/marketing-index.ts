@@ -3,6 +3,7 @@ import type { MetadataRoute } from "next";
 import type { IndexEntry } from "@/lib/cms/index-model";
 import { marketingCanonical, type Origin } from "@/lib/origins";
 import type { RouteKind } from "@/lib/routes";
+import { SHOP_SITEMAP_INDEX_PATH } from "@ths/site-routing";
 
 const CHANGE_FREQUENCY: Record<
   RouteKind,
@@ -57,7 +58,54 @@ const SHOP_OWNED_PREFIXES = [
   "/api/shipstation",
 ] as const;
 
-export function marketingRobots(origin: Origin): MetadataRoute.Robots {
+const COMPOSITE_PRIVATE_PREFIXES = [
+  "/cart",
+  "/checkout",
+  "/account",
+  "/member",
+  "/sign-in",
+  "/sign-up",
+  "/manage",
+  "/__clerk",
+  "/api/",
+  "/studio",
+  "/api/draft-mode",
+] as const;
+
+export type MarketingDiscoveryMode = {
+  topology: "standalone" | "composite";
+  indexing: "private" | "public";
+};
+
+const STANDALONE_PUBLIC: MarketingDiscoveryMode = {
+  topology: "standalone",
+  indexing: "public",
+};
+
+export function marketingRobots(
+  origin: Origin,
+  mode: MarketingDiscoveryMode = STANDALONE_PUBLIC,
+): MetadataRoute.Robots {
+  if (mode.indexing === "private") {
+    return {
+      rules: { userAgent: "*", disallow: "/" },
+      host: origin,
+    };
+  }
+  if (mode.topology === "composite") {
+    return {
+      rules: {
+        userAgent: "*",
+        allow: ["/", "/products", "/categories"],
+        disallow: [...COMPOSITE_PRIVATE_PREFIXES],
+      },
+      sitemap: [
+        marketingCanonical("/sitemap.xml", origin),
+        marketingCanonical(SHOP_SITEMAP_INDEX_PATH, origin),
+      ],
+      host: origin,
+    };
+  }
   return {
     rules: {
       userAgent: "*",

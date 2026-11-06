@@ -2,11 +2,16 @@ import assert from "node:assert/strict";
 
 import {
   SHOP_ASSET_PREFIX,
+  SHOP_CATALOG_SITEMAP_PATH,
   SHOP_IMAGE_PATH,
+  SHOP_SITEMAP_INDEX_PATH,
   isShopOwnedPathname,
   marketingShopRedirects,
+  readPublicTopologyKind,
+  readSiteIndexing,
   readSiteTopology,
   reservedCmsSlugs,
+  shopOwnedAssetPath,
   shopRewriteSources,
   shouldHardNavigate,
 } from "./public-site.ts";
@@ -114,6 +119,25 @@ assert.equal(shouldHardNavigate("/", "composite"), true);
 assert.equal(shouldHardNavigate("/products?q=1", "composite"), false);
 assert.equal(shouldHardNavigate("/contact", "standalone"), false);
 assert.equal(shouldHardNavigate("mailto:care@example.com", "standalone"), true);
+
+assert.equal(readSiteIndexing({}), "private");
+assert.equal(readSiteIndexing({ THS_SITE_INDEXING: "private" }), "private");
+assert.equal(readSiteIndexing({ THS_SITE_INDEXING: "public" }), "public");
+assert.throws(() => readSiteIndexing({ THS_SITE_INDEXING: "all" }), /THS_SITE_INDEXING/);
+assert.equal(readPublicTopologyKind({}), "standalone");
+assert.equal(
+  readPublicTopologyKind({ NEXT_PUBLIC_THS_SITE_TOPOLOGY: "composite" }),
+  "composite",
+);
+assert.equal(shopOwnedAssetPath("/favicon-32x32.png", "standalone"), "/favicon-32x32.png");
+assert.equal(
+  shopOwnedAssetPath("/favicon-32x32.png", "composite"),
+  "/shop-static/favicon-32x32.png",
+);
+assert.equal(shopOwnedAssetPath("/opengraph-image", "composite"), "/shop-static/opengraph-image");
+assert.throws(() => shopOwnedAssetPath("../favicon.ico", "composite"), /root-relative/);
+assert.equal(isShopOwnedPathname(SHOP_CATALOG_SITEMAP_PATH), true);
+assert.equal(isShopOwnedPathname(SHOP_SITEMAP_INDEX_PATH), true);
 
 for (const slug of ["shop", "member", "shop-static", "__clerk", "products", "contact"]) {
   assert.equal(reservedCmsSlugs.includes(slug), true, slug);

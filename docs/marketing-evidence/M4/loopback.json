@@ -1,8 +1,9 @@
 {
   "unit": "M4",
-  "scope": "local native routing foundation",
+  "scope": "local asset ownership, discovery, and rollback rehearsal",
+  "indexing": "THS_SITE_INDEXING=public for this proof only. An unset value is private. Direct upstream indexing is not solved.",
   "passed": true,
-  "startingHead": "7fc42bbeedd683a00a7dd3cebd5d63c1ba096717",
+  "startingHead": "c744b202c3e43773b49ca02c8e7133ff39d8b1a3",
   "publicOrigin": "http://127.0.0.1:3002",
   "upstreamOrigin": "http://127.0.0.1:3000",
   "topology": "composite",
@@ -29,7 +30,7 @@
       "categories:getBySlug",
       "categories:listRoots"
     ],
-    "allowed": 17,
+    "allowed": 31,
     "rejectedQueries": 0,
     "rejectedWrites": 0
   },
@@ -99,10 +100,10 @@
   ],
   "cookieDomain": false,
   "actionIds": {
-    "add": "4089d5d867dc4ae528c32402d24b15aea6411336fd",
-    "update": "60556a35fffaafba7df60ecac473669d034526776a",
+    "add": "40bd0249116f9008e559781ca3f5007420c065d544",
+    "update": "602d6da73dfefc3d9f4db0ac1bddbb800cfc2072b7",
     "manifestIds": 2,
-    "renderedAddChunk": "/shop-static/_next/static/chunks/170up_mvq2atg.js"
+    "renderedAddChunk": "/shop-static/_next/static/chunks/10mm-_upzbgb6.js"
   },
   "collisions": [
     {
@@ -225,8 +226,8 @@
       "publicType": "text/plain",
       "upstreamType": "text/plain",
       "sameBytes": "no",
-      "publicSha256": "3b8027c13482e55b2a28f696549000370c5a381661e170c8d9ba0943af975b05",
-      "upstreamSha256": "ba56c3e971fcf651de19ccb8337d9d8823b0f6c554ae21687cc4dabfb6f12b3b"
+      "publicSha256": "50b2d26434a28b2edad7d33d475fd4da3fabc032fa3ae281729f9e5cd399862d",
+      "upstreamSha256": "08860b5b9a0587032f3e792c583b3637a8ef67546956fd5972752a1195a0c4cb"
     },
     {
       "path": "/sitemap.xml",
@@ -236,8 +237,8 @@
       "publicType": "application/xml",
       "upstreamType": "application/xml",
       "sameBytes": "no",
-      "publicSha256": "b43c60826ee6ed5354d20d103a5e504926f9d22ce90ef3f2d173dcad0a900e47",
-      "upstreamSha256": "e2fc9b4ebc9d04a5d8698d81664cb2fcf2fda6d948bc2b1bc9d1ff017adf1b8f"
+      "publicSha256": "cfda7e8e950560d10819938f301158286029cfa93a84aa4b535f3944f3f83aa6",
+      "upstreamSha256": "2a46eac95db7cfdd86981099e9c5d809a0b2425b83ad779aba31ca33d5a696fc"
     },
     {
       "path": "/site.webmanifest",
@@ -258,8 +259,8 @@
       "publicType": "text/html; charset=utf-8",
       "upstreamType": "text/html; charset=utf-8",
       "sameBytes": "no",
-      "publicSha256": "ef5921ff4ee1bca6d42964b46aeb0bf974ba4aedb717723627669de8d77b0eb4",
-      "upstreamSha256": "79494e1fbfbb0a3ac2dfff7d1dda16c14ed342e84ff9297ca1c5826a621d620d"
+      "publicSha256": "851d44ca19bc2ee4e0d15d09c35fe7697ab2d8171b447fbdfdd5d1af76ba9981",
+      "upstreamSha256": "1e98a442d62504b1a7342a152ad7d1039bb06d14b2a88f12d79683e0f30f3fb0"
     },
     {
       "path": "/favicon-32x32.png",
@@ -455,9 +456,89 @@
       "detail": "status 200 title true add true sku true wholesale-hidden true"
     },
     {
+      "name": "shop metadata uses public shop-static assets",
+      "ok": true,
+      "detail": "canonical true robots index, follow header absent"
+    },
+    {
+      "name": "marketing metadata keeps root assets",
+      "ok": true,
+      "detail": "contact icons true"
+    },
+    {
+      "name": "public /shop-static/favicon-32x32.png",
+      "ok": true,
+      "detail": "status 200 type image/png disk true"
+    },
+    {
+      "name": "public /shop-static/apple-touch-icon.png",
+      "ok": true,
+      "detail": "status 200 type image/png disk true"
+    },
+    {
+      "name": "public /shop-static/android-chrome-512x512.png",
+      "ok": true,
+      "detail": "status 200 type image/png disk true"
+    },
+    {
+      "name": "public /shop-static/ths-logo.svg",
+      "ok": true,
+      "detail": "status 200 type image/svg+xml disk true"
+    },
+    {
+      "name": "shop manifest",
+      "ok": true,
+      "detail": "status 200 type application/manifest+json; charset=utf-8 start /products"
+    },
+    {
+      "name": "open graph image ownership",
+      "ok": true,
+      "detail": "shop 200 1200x630 marketing 200 image/png"
+    },
+    {
+      "name": "marketing root icon stays on marketing",
+      "ok": true,
+      "detail": "status 200 type image/png"
+    },
+    {
+      "name": "composite robots",
+      "ok": true,
+      "detail": "public 200 upstream 200"
+    },
+    {
+      "name": "editorial sitemap",
+      "ok": true,
+      "detail": "status 200 urls 3 leak none"
+    },
+    {
+      "name": "catalog sitemap",
+      "ok": true,
+      "detail": "status 200 urls 3 leak none"
+    },
+    {
+      "name": "catalog sitemap index",
+      "ok": true,
+      "detail": "status 200 type application/xml; charset=utf-8 cache public, max-age=3600 locs 2"
+    },
+    {
+      "name": "product sitemap shard",
+      "ok": true,
+      "detail": "status 200 urls 1 leak none"
+    },
+    {
+      "name": "llms stays marketing",
+      "ok": true,
+      "detail": "status 200"
+    },
+    {
+      "name": "shop served its namespaced assets",
+      "ok": true,
+      "detail": "shop request log"
+    },
+    {
       "name": "rendered product emits add action",
       "ok": true,
-      "detail": "/shop-static/_next/static/chunks/170up_mvq2atg.js"
+      "detail": "/shop-static/_next/static/chunks/10mm-_upzbgb6.js"
     },
     {
       "name": "add action host-only cookie",
@@ -477,7 +558,7 @@
     {
       "name": "quantity update",
       "ok": true,
-      "detail": "status 200 cookie 4 sent json length 437 rendered 200 four true value true shop GET /cart no-action no-cart-cookie bytes 0 - | GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - | POST /cart action cart-cookie bytes 446 value-bytes 437 items 1 33 | GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - type text/x-component cookies ths-cart markers M4 local synthetic,itemCount body 2:\"$Sreact.fragment\" 3:I[339756,[\"/shop-static/_next/static/chunks/2xi8blr--fs4h.js\",\"/shop-static/_next/static/chunks/3exokyziuuf9m.js\"],\"default\"] 4:I[837457,[\"/shop-static/_next"
+      "detail": "status 200 cookie 4 sent json length 437 rendered 200 four true value true shop GET /cart no-action no-cart-cookie bytes 0 - | GET /cart no-action no-cart-cookie bytes 0 - | GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - | GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - | POST /cart action cart-cookie bytes 446 value-bytes 437 items 1 33 | POST /cart action cart-cookie bytes 446 value-bytes 437 items 1 33 | GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - | GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - type text/x-component cookies ths-cart markers M4 local synthetic,itemCount body 2:\"$Sreact.fragment\" 3:I[339756,[\"/shop-static/_next/static/chunks/2xi8blr--fs4h.js\",\"/shop-static/_next/static/chunks/3exokyziuuf9m.js\"],\"default\"] 4:I[837457,[\"/shop-static/_next"
     },
     {
       "name": "foreign origin rejected",
@@ -492,7 +573,7 @@
     {
       "name": "no marketing fallback on shop",
       "ok": true,
-      "detail": "shop lines 50"
+      "detail": "shop lines 120"
     },
     {
       "name": "shop saw optimizer and cart post",
@@ -503,6 +584,21 @@
       "name": "collision inventory",
       "ok": true,
       "detail": "16 overlapping public files"
+    },
+    {
+      "name": "standalone marketing releases shop routes",
+      "ok": true,
+      "detail": "products 404"
+    },
+    {
+      "name": "standalone shop keeps legacy asset URLs",
+      "ok": true,
+      "detail": "status 200 chunk /_next/static/chunks/3i1leki-k283w.js"
+    },
+    {
+      "name": "standalone legacy icon",
+      "ok": true,
+      "detail": "status 200 type image/png"
     }
   ],
   "openGates": [
@@ -510,12 +606,11 @@
     "mocked catalog fixture is not Convex persistence or live inventory",
     "signed-in Clerk and WMS — account and payment 500s are not authenticated functionality",
     "performance",
-    "hosted cache and rollback",
-    "composite robots and sitemap — marketing robots.ts was not switched",
-    "public file moves and root metadata ownership",
+    "hosted cache and hosted rollback — the local rehearsal rebuilds loopback processes only",
+    "direct upstream indexing — shop composite robots disallow all, but noindex headers are not host-matched because they would ride the rewrite. Hosted protection is unresolved",
     "draft business pages still 404 and block cutover",
     "remote image optimizer",
-    "shop metadataBase falls back to http://localhost:3000 for social images — SEO follow-up, not a redirect leak"
+    "no Vercel project was provisioned and no deployment ran"
   ],
   "notClaimed": "M4 migration is not complete and no public cutover was performed."
 }

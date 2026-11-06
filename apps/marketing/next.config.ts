@@ -2,11 +2,13 @@ import type { NextConfig } from "next";
 
 import {
   marketingShopRedirects,
+  readSiteIndexing,
   readSiteTopology,
   shopRewriteSources,
 } from "../../packages/site-routing/src/public-site.ts";
 
 const topology = readSiteTopology(process.env);
+const siteIndexing = readSiteIndexing(process.env);
 
 const s3EndpointHostname = process.env.AWS_ENDPOINT_URL_S3
   ? new URL(process.env.AWS_ENDPOINT_URL_S3).hostname
@@ -44,9 +46,16 @@ const nextConfig: NextConfig = {
         env: {
           NEXT_PUBLIC_MARKETING_URL: topology.publicOrigin,
           NEXT_PUBLIC_SHOP_URL: topology.publicOrigin,
+          NEXT_PUBLIC_THS_SITE_TOPOLOGY: topology.kind,
+          THS_SITE_INDEXING: siteIndexing,
         },
       }
-    : {}),
+    : {
+        env: {
+          NEXT_PUBLIC_THS_SITE_TOPOLOGY: "standalone",
+          THS_SITE_INDEXING: siteIndexing,
+        },
+      }),
   images: {
     formats: ["image/avif", "image/webp"],
     qualities: [75],

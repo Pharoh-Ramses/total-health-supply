@@ -5,6 +5,7 @@ import {
 import { FOOTER_ADDRESS, footerSocialLinks } from "@/lib/footer-config";
 import type { StockStatus } from "@/lib/catalog/types";
 import { SITE_DEFAULT_DESCRIPTION, SITE_NAME } from "@/lib/seo/metadata";
+import { shopAssetUrl } from "@/lib/seo/asset-path";
 import { absoluteUrl, getSiteUrl } from "@/lib/seo/site";
 
 export type JsonLd = Record<string, unknown>;
@@ -59,8 +60,8 @@ export function organizationJsonLd(): JsonLd {
     "@type": ["Organization", "MedicalOrganization"],
     name: SITE_NAME,
     url: siteUrl,
-    logo: absoluteUrl("/android-chrome-512x512.png"),
-    image: absoluteUrl("/opengraph-image"),
+    logo: absoluteUrl(shopAssetUrl("/android-chrome-512x512.png")),
+    image: absoluteUrl(shopAssetUrl("/opengraph-image")),
     description: SITE_DEFAULT_DESCRIPTION,
     email: CONTACT_EMAIL,
     telephone: organizationTelephone(),

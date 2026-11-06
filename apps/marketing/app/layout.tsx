@@ -11,6 +11,7 @@ import {
   defaultOpenGraph,
   defaultTwitter,
 } from "@/lib/seo/metadata";
+import { readSiteIndexing } from "@ths/site-routing";
 import { getSiteUrl } from "@/lib/seo/site";
 
 import "./globals.css";
@@ -59,6 +60,9 @@ export const metadata: Metadata = {
     ],
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
+  ...(readSiteIndexing(process.env) === "private"
+    ? { robots: { index: false, follow: false, nocache: true } }
+    : {}),
   formatDetection: {
     email: false,
     address: false,

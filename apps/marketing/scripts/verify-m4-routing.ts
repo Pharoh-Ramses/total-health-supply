@@ -131,6 +131,8 @@ let catalogOrigin = "";
 let startingHead = "";
 let failureExcerpt = "";
 let catalogServer: http.Server | null = null;
+let marketingServer: ChildProcess | null = null;
+let shopServer: ChildProcess | null = null;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -157,7 +159,10 @@ function record(name: string, ok: boolean, detail: string): void {
   else console.log(`ok ${name}`);
 }
 
-function childEnv(extra: Record<string, string>): NodeJS.ProcessEnv {
+function childEnv(
+  extra: Record<string, string>,
+  topology: "composite" | "standalone" = "composite",
+): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { NODE_ENV: "production" };
   for (const key of keptEnv) {
     const value = process.env[key];
@@ -165,12 +170,19 @@ function childEnv(extra: Record<string, string>): NodeJS.ProcessEnv {
   }
   for (const key of scrubbedKeys) env[key] = "";
   env.NEXT_TELEMETRY_DISABLED = "1";
-  env.THS_SITE_TOPOLOGY = "composite";
-  env.NEXT_PUBLIC_THS_SITE_TOPOLOGY = "composite";
+  env.THS_SITE_INDEXING = "public";
+  if (topology === "composite") {
+    env.THS_SITE_TOPOLOGY = "composite";
+    env.NEXT_PUBLIC_THS_SITE_TOPOLOGY = "composite";
+  }
   env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = `pk_test_${Buffer.from("clerk.local$", "utf8").toString("base64")}`;
   env.NEXT_PUBLIC_CLERK_SIGN_IN_URL = "/sign-in";
   env.NEXT_PUBLIC_CLERK_SIGN_UP_URL = "/sign-up";
   for (const [key, value] of Object.entries(extra)) env[key] = value;
+  if (topology === "standalone") {
+    delete env.THS_SITE_TOPOLOGY;
+    delete env.NEXT_PUBLIC_THS_SITE_TOPOLOGY;
+  }
   return env;
 }
 
@@ -214,7 +226,9 @@ function startLogged(
   logPath: string,
 ): ChildProcess {
   const out = createWriteStream(logPath, { flags: "w" });
-  const child = spawn(process.execPath, [nextBin, ...args], {
+  // Bun does not load NODE_OPTIONS=--require. --preload wraps node:http for the shop log.
+  const runtimeArgs = args[0] === "start" ? ["--preload", hookPath, nextBin, ...args] : [nextBin, ...args];
+  const child = spawn(process.execPath, runtimeArgs, {
     cwd,
     env,
     detached: true,
@@ -229,23 +243,34 @@ function startLogged(
   return child;
 }
 
+function stopProcess(child: ChildProcess | null): void {
+  if (!child?.pid || child.exitCode !== null) return;
+  try {
+    process.kill(-child.pid, "SIGTERM");
+  } catch {
+    try {
+      child.kill("SIGTERM");
+    } catch {
+      // already exited
+    }
+  }
+}
+
 function stopChildren(): void {
   if (catalogServer) {
     catalogServer.close();
     catalogServer = null;
   }
-  for (const child of children) {
-    if (!child.pid) continue;
-    try {
-      process.kill(-child.pid, "SIGTERM");
-    } catch {
-      try {
-        child.kill("SIGTERM");
-      } catch {
-        // already exited
-      }
-    }
+  for (const child of children) stopProcess(child);
+}
+
+async function waitPortClosed(port: number): Promise<void> {
+  const started = Date.now();
+  while (Date.now() - started < 15_000) {
+    if (!(await portOpen(port))) return;
+    await delay(200);
   }
+  throw new Error(`Port ${port} stayed open after the server stopped.`);
 }
 
 async function waitExit(child: ChildProcess, logPath: string, label: string): Promise<void> {
@@ -760,6 +785,348 @@ async function renderedShopScripts(html: string): Promise<Map<string, string>> {
   return bodies;
 }
 
+function citesRootAsset(html: string, assetPath: string): boolean {
+  const origin = publicOrigin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const asset = assetPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?:href|content)=["'](?:${origin})?${asset}(?:["'?])`).test(html);
+}
+
+function xmlLocs(xml: string): string[] {
+  return [...xml.matchAll(/<loc>([^<]*)<\/loc>/g)].map((match) =>
+    (match[1] ?? "").replaceAll("&amp;", "&"),
+  );
+}
+
+function isUrlSet(xml: string): boolean {
+  return xml.includes("<urlset") && xml.includes("</urlset>") && !xml.includes("<sitemapindex");
+}
+
+function isSitemapIndex(xml: string): boolean {
+  return (
+    xml.includes("<sitemapindex") &&
+    xml.includes("</sitemapindex>") &&
+    !xml.includes("<urlset") &&
+    !xml.includes("<url>")
+  );
+}
+
+function privateDiscoveryLeak(value: string): string | null {
+  const markers = [
+    upstreamOrigin,
+    "localhost:3000",
+    "wholesalePrice",
+    "/cart",
+    "/checkout",
+    "/account",
+    "/manage",
+    "/sign-in",
+    "/sign-up",
+    "/member",
+    "/studio",
+    "/api/",
+    "/__clerk",
+  ];
+  return markers.find((marker) => value.includes(marker)) ?? null;
+}
+
+async function recordPublicDiscovery(
+  productHtml: string,
+  productRobotsHeader: string | null,
+  contactHtml: string,
+): Promise<void> {
+  const productCanonical = `${publicOrigin}/products/${PRODUCT_ID}`;
+  const productRobots = productHtml.match(/name="robots"[^>]*content="([^"]*)"/i)?.[1] ?? "";
+  record(
+    "shop metadata uses public shop-static assets",
+    productHtml.includes(productCanonical) &&
+      productHtml.includes('rel="canonical"') &&
+      productHtml.includes("/shop-static/favicon-32x32.png") &&
+      productHtml.includes("/shop-static/apple-touch-icon.png") &&
+      productHtml.includes("/shop-static/site.webmanifest") &&
+      productHtml.includes("/shop-static/opengraph-image") &&
+      productHtml.includes("/shop-static/ths-logo.svg") &&
+      productHtml.includes(`${publicOrigin}/shop-static/android-chrome-512x512.png`) &&
+      !citesRootAsset(productHtml, "/favicon-32x32.png") &&
+      !citesRootAsset(productHtml, "/site.webmanifest") &&
+      !citesRootAsset(productHtml, "/opengraph-image") &&
+      !productHtml.includes('"/icon?') &&
+      !productHtml.includes("/apple-icon") &&
+      !productHtml.includes("localhost:3000") &&
+      !productHtml.includes(upstreamOrigin) &&
+      !/noindex/i.test(productRobots) &&
+      !(productRobotsHeader && /noindex/i.test(productRobotsHeader)),
+    `canonical ${productHtml.includes(productCanonical)} robots ${productRobots || "absent"} header ${productRobotsHeader ?? "absent"}`,
+  );
+
+  record(
+    "marketing metadata keeps root assets",
+    contactHtml.includes("/favicon-32x32.png") &&
+      contactHtml.includes("/opengraph-image") &&
+      !contactHtml.includes("/shop-static/opengraph-image") &&
+      !contactHtml.includes("/shop-static/site.webmanifest") &&
+      !contactHtml.includes(upstreamOrigin) &&
+      !contactHtml.includes("localhost:3000"),
+    `contact icons ${contactHtml.includes("/favicon-32x32.png")}`,
+  );
+
+  const assetCases: Array<{ path: string; mime: RegExp; disk: string | null }> = [
+    { path: "/shop-static/favicon-32x32.png", mime: /^image\/png/, disk: "public/shop-static/favicon-32x32.png" },
+    { path: "/shop-static/apple-touch-icon.png", mime: /^image\/png/, disk: "public/shop-static/apple-touch-icon.png" },
+    { path: "/shop-static/android-chrome-512x512.png", mime: /^image\/png/, disk: "public/shop-static/android-chrome-512x512.png" },
+    { path: "/shop-static/ths-logo.svg", mime: /svg/, disk: "public/shop-static/ths-logo.svg" },
+  ];
+  for (const asset of assetCases) {
+    const fetched = await fetchManual(`${publicOrigin}${asset.path}`);
+    const type = fetched.response.headers.get("content-type") ?? "";
+    const disk = asset.disk ? await readFile(path.join(shopDir, asset.disk)) : null;
+    const same = disk ? sha256(disk) === sha256(fetched.bytes) : true;
+    record(
+      `public ${asset.path}`,
+      fetched.response.status === 200 && asset.mime.test(type) && same,
+      `status ${fetched.response.status} type ${type} disk ${same}`,
+    );
+  }
+
+  const manifest = await fetchManual(`${publicOrigin}/shop-static/site.webmanifest`);
+  let manifestOk = false;
+  let manifestDetail = `status ${manifest.response.status}`;
+  if (manifest.response.status === 200) {
+    const parsed: unknown = JSON.parse(manifest.text);
+    const icons =
+      isRecord(parsed) && Array.isArray(parsed.icons) ? parsed.icons : [];
+    const iconSources = icons.filter(isRecord).map((icon) => icon.src);
+    manifestOk =
+      isRecord(parsed) &&
+      parsed.start_url === "/products" &&
+      parsed.id === "/products" &&
+      iconSources.every((src) => typeof src === "string" && src.startsWith("/shop-static/")) &&
+      (manifest.response.headers.get("content-type") ?? "").includes("manifest") &&
+      !manifest.text.includes(upstreamOrigin) &&
+      !manifest.text.includes("localhost");
+    manifestDetail = `status ${manifest.response.status} type ${manifest.response.headers.get("content-type")} start ${isRecord(parsed) ? String(parsed.start_url) : "invalid"}`;
+  }
+  record("shop manifest", manifestOk, manifestDetail);
+
+  const shopOg = await fetchManual(`${publicOrigin}/shop-static/opengraph-image`);
+  const marketingOg = await fetchManual(`${publicOrigin}/opengraph-image`);
+  const shopOgSize = imageSize(shopOg.bytes);
+  const marketingOgSize = imageSize(marketingOg.bytes);
+  record(
+    "open graph image ownership",
+    shopOg.response.status === 200 &&
+      marketingOg.response.status === 200 &&
+      (shopOg.response.headers.get("content-type") ?? "").startsWith("image/png") &&
+      (marketingOg.response.headers.get("content-type") ?? "").startsWith("image/") &&
+      shopOgSize?.width === 1200 &&
+      shopOgSize.height === 630 &&
+      marketingOgSize !== null,
+    `shop ${shopOg.response.status} ${shopOgSize?.width ?? 0}x${shopOgSize?.height ?? 0} marketing ${marketingOg.response.status} ${marketingOg.response.headers.get("content-type")}`,
+  );
+
+  const marketingIcon = await fetchManual(`${publicOrigin}/favicon-32x32.png`);
+  record(
+    "marketing root icon stays on marketing",
+    marketingIcon.response.status === 200 &&
+      (marketingIcon.response.headers.get("content-type") ?? "").startsWith("image/png"),
+    `status ${marketingIcon.response.status} type ${marketingIcon.response.headers.get("content-type")}`,
+  );
+
+  const robots = await fetchManual(`${publicOrigin}/robots.txt`);
+  const robotLines = robots.text.split("\n").map((line) => line.trim());
+  const upstreamRobots = await fetchManual(`${upstreamOrigin}/robots.txt`);
+  record(
+    "composite robots",
+    robots.response.status === 200 &&
+      (robots.response.headers.get("content-type") ?? "").includes("text/plain") &&
+      robotLines.includes("Allow: /products") &&
+      robotLines.includes("Allow: /categories") &&
+      robotLines.includes("Disallow: /cart") &&
+      robotLines.includes("Disallow: /account") &&
+      robotLines.includes("Disallow: /api/") &&
+      robotLines.includes("Disallow: /studio") &&
+      robotLines.includes(`Sitemap: ${publicOrigin}/sitemap.xml`) &&
+      robotLines.includes(`Sitemap: ${publicOrigin}/shop-static/sitemap-index.xml`) &&
+      !robotLines.some((line) => line.startsWith("Disallow: /products")) &&
+      !robotLines.some((line) => line.startsWith("Disallow: /categories")) &&
+      !robots.text.includes(upstreamOrigin) &&
+      !robots.text.includes("localhost:3000") &&
+      upstreamRobots.response.status === 200 &&
+      upstreamRobots.text.includes("Disallow: /") &&
+      !upstreamRobots.text.includes("Sitemap:") &&
+      !upstreamRobots.response.headers.get("x-robots-tag"),
+    `public ${robots.response.status} upstream ${upstreamRobots.response.status}`,
+  );
+
+  const editorial = await fetchManual(`${publicOrigin}/sitemap.xml`);
+  const editorialLocs = xmlLocs(editorial.text);
+  record(
+    "editorial sitemap",
+    editorial.response.status === 200 &&
+      (editorial.response.headers.get("content-type") ?? "").includes("xml") &&
+      isUrlSet(editorial.text) &&
+      editorialLocs.some((loc) => loc.startsWith(publicOrigin)) &&
+      editorialLocs.every((loc) => loc.startsWith(publicOrigin)) &&
+      !editorialLocs.some((loc) => loc.includes("/products") || loc.includes("/shop-static")) &&
+      privateDiscoveryLeak(editorial.text) === null,
+    `status ${editorial.response.status} urls ${editorialLocs.length} leak ${privateDiscoveryLeak(editorial.text) ?? "none"}`,
+  );
+
+  const catalog = await fetchManual(`${publicOrigin}/shop-static/catalog/sitemap.xml`);
+  const catalogLocs = xmlLocs(catalog.text);
+  record(
+    "catalog sitemap",
+    catalog.response.status === 200 &&
+      (catalog.response.headers.get("content-type") ?? "").includes("xml") &&
+      isUrlSet(catalog.text) &&
+      catalogLocs.includes(`${publicOrigin}/products`) &&
+      catalogLocs.includes(`${publicOrigin}/categories`) &&
+      catalogLocs.includes(`${publicOrigin}/categories/${CATEGORY_SLUG}`) &&
+      !catalogLocs.some((loc) => loc.includes("/products/")) &&
+      !catalogLocs.some((loc) => loc.includes("/contact")) &&
+      privateDiscoveryLeak(catalog.text) === null,
+    `status ${catalog.response.status} urls ${catalogLocs.length} leak ${privateDiscoveryLeak(catalog.text) ?? "none"}`,
+  );
+
+  const index = await fetchManual(`${publicOrigin}/shop-static/sitemap-index.xml`);
+  const indexLocs = xmlLocs(index.text);
+  const indexCache = index.response.headers.get("cache-control") ?? "";
+  record(
+    "catalog sitemap index",
+    index.response.status === 200 &&
+      (index.response.headers.get("content-type") ?? "").includes("xml") &&
+      isSitemapIndex(index.text) &&
+      indexLocs.includes(`${publicOrigin}/shop-static/catalog/sitemap.xml`) &&
+      indexLocs.includes(`${publicOrigin}/products/sitemap/0.xml`) &&
+      !indexCache.includes("no-store") &&
+      privateDiscoveryLeak(index.text) === null,
+    `status ${index.response.status} type ${index.response.headers.get("content-type")} cache ${indexCache || "absent"} locs ${indexLocs.length}`,
+  );
+
+  const shard = await fetchManual(`${publicOrigin}/products/sitemap/0.xml`);
+  const shardLocs = xmlLocs(shard.text);
+  record(
+    "product sitemap shard",
+    shard.response.status === 200 &&
+      (shard.response.headers.get("content-type") ?? "").includes("xml") &&
+      isUrlSet(shard.text) &&
+      shardLocs.includes(`${publicOrigin}/products/${PRODUCT_ID}`) &&
+      shardLocs.every((loc) => loc.startsWith(`${publicOrigin}/products/`)) &&
+      privateDiscoveryLeak(shard.text) === null,
+    `status ${shard.response.status} urls ${shardLocs.length} leak ${privateDiscoveryLeak(shard.text) ?? "none"}`,
+  );
+
+  const llms = await fetchManual(`${publicOrigin}/llms.txt`);
+  record(
+    "llms stays marketing",
+    llms.response.status === 200 &&
+      (llms.response.headers.get("content-type") ?? "").includes("text/plain") &&
+      llms.text.includes(publicOrigin) &&
+      !llms.text.includes(upstreamOrigin) &&
+      !llms.text.includes("localhost:3000"),
+    `status ${llms.response.status}`,
+  );
+
+  const shopLog = await readFile(shopRequestLog, "utf8").catch(() => "");
+  record(
+    "shop served its namespaced assets",
+    ["/shop-static/favicon-32x32.png", "/shop-static/site.webmanifest", "/shop-static/opengraph-image", "/shop-static/catalog/sitemap.xml", "/shop-static/sitemap-index.xml"].every(
+      (path) => shopLog.includes(`GET ${path}`),
+    ),
+    "shop request log",
+  );
+}
+
+async function rehearseStandaloneRollback(publicPort: number, upstreamPort: number): Promise<void> {
+  stopProcess(marketingServer);
+  stopProcess(shopServer);
+  await Promise.all([waitPortClosed(publicPort), waitPortClosed(upstreamPort)]);
+  await rm(path.join(shopDir, ".next"), { recursive: true, force: true });
+  await rm(path.join(marketingDir, ".next"), { recursive: true, force: true });
+  const marketingEnv = childEnv(
+    {
+      NEXT_PUBLIC_SITE_URL: publicOrigin,
+      NEXT_PUBLIC_MARKETING_URL: publicOrigin,
+      NEXT_PUBLIC_SHOP_URL: upstreamOrigin,
+      THS_SITE_INDEXING: "public",
+    },
+    "standalone",
+  );
+  const shopEnv = childEnv(
+    {
+      NEXT_PUBLIC_SITE_URL: upstreamOrigin,
+      NEXT_PUBLIC_MARKETING_URL: publicOrigin,
+      NEXT_PUBLIC_SHOP_URL: publicOrigin,
+      NEXT_PUBLIC_CONVEX_URL: catalogOrigin,
+      THS_SITE_INDEXING: "public",
+    },
+    "standalone",
+  );
+  const marketingBuildLog = path.join(privateDir, "standalone-marketing-build.log");
+  const shopBuildLog = path.join(privateDir, "standalone-shop-build.log");
+  const marketingBuild = startLogged(["build"], marketingDir, marketingEnv, marketingBuildLog);
+  const shopBuild = startLogged(["build"], shopDir, shopEnv, shopBuildLog);
+  await Promise.all([
+    waitExit(marketingBuild, marketingBuildLog, "standalone marketing build"),
+    waitExit(shopBuild, shopBuildLog, "standalone shop build"),
+  ]);
+  const marketingStartLog = path.join(privateDir, "standalone-marketing-start.log");
+  const shopStartLog = path.join(privateDir, "standalone-shop-start.log");
+  marketingServer = startLogged(
+    ["start", "--hostname", "127.0.0.1", "--port", String(publicPort)],
+    marketingDir,
+    marketingEnv,
+    marketingStartLog,
+  );
+  shopServer = startLogged(
+    ["start", "--hostname", "127.0.0.1", "--port", String(upstreamPort)],
+    shopDir,
+    shopEnv,
+    shopStartLog,
+  );
+  await Promise.all([
+    waitReady(marketingServer, marketingStartLog, publicPort, "standalone marketing"),
+    waitReady(shopServer, shopStartLog, upstreamPort, "standalone shop"),
+  ]);
+  const products = await fetchManual(`${publicOrigin}/products`);
+  const robots = await fetchManual(`${publicOrigin}/robots.txt`);
+  const robotLines = robots.text.split("\n").map((line) => line.trim());
+  record(
+    "standalone marketing releases shop routes",
+    products.response.status === 404 &&
+      products.text.includes("We can't find that page") &&
+      !products.text.includes("Medical product catalog") &&
+      robotLines.includes("Disallow: /products") &&
+      robotLines.includes(`Sitemap: ${publicOrigin}/sitemap.xml`) &&
+      !robots.text.includes("/shop-static/sitemap-index.xml"),
+    `products ${products.response.status}`,
+  );
+  const product = await fetchManual(`${upstreamOrigin}/products/${PRODUCT_ID}`);
+  const chunk = staticPaths(product.text).find((item) => item.endsWith(".js"));
+  const chunkBody = chunk ? await fetchManual(`${upstreamOrigin}${chunk}`) : null;
+  record(
+    "standalone shop keeps legacy asset URLs",
+    product.response.status === 200 &&
+      product.text.includes(`${upstreamOrigin}/products/${PRODUCT_ID}`) &&
+      product.text.includes('rel="canonical"') &&
+      product.text.includes("/favicon-32x32.png") &&
+      product.text.includes("/site.webmanifest") &&
+      product.text.includes("/opengraph-image") &&
+      product.text.includes("/ths-logo.svg") &&
+      !product.text.includes("/shop-static/") &&
+      chunk !== undefined &&
+      chunk.startsWith("/_next/static/") &&
+      chunkBody?.response.status === 200,
+    `status ${product.response.status} chunk ${chunk ?? "missing"}`,
+  );
+  const legacyIcon = await fetchManual(`${upstreamOrigin}/favicon-32x32.png`);
+  record(
+    "standalone legacy icon",
+    legacyIcon.response.status === 200 &&
+      (legacyIcon.response.headers.get("content-type") ?? "").startsWith("image/png"),
+    `status ${legacyIcon.response.status} type ${legacyIcon.response.headers.get("content-type")}`,
+  );
+}
+
 async function main(): Promise<void> {
   startingHead = execFileSync("git", ["rev-parse", "HEAD"], {
     cwd: repoRoot,
@@ -838,13 +1205,13 @@ async function main(): Promise<void> {
 
   const marketingStartLog = path.join(privateDir, "marketing-start.log");
   const shopStartLog = path.join(privateDir, "shop-start.log");
-  const shopServer = startLogged(
+  shopServer = startLogged(
     ["start", "--hostname", "127.0.0.1", "--port", String(upstreamPort)],
     shopDir,
-    { ...shopEnv, NODE_OPTIONS: `--require ${hookPath}`, M4_REQUEST_LOG: shopRequestLog },
+    { ...shopEnv, M4_REQUEST_LOG: shopRequestLog },
     shopStartLog,
   );
-  const marketingServer = startLogged(
+  marketingServer = startLogged(
     ["start", "--hostname", "127.0.0.1", "--port", String(publicPort)],
     marketingDir,
     shared,
@@ -1129,6 +1496,11 @@ async function main(): Promise<void> {
     productRendered,
     `status ${productPage.response.status} title ${productPage.text.includes(PRODUCT_TITLE)} add ${productPage.text.includes("Add to cart")} sku ${productPage.text.includes(PRODUCT_SKU)} wholesale-hidden ${!productPage.text.includes("77.77")}`,
   );
+  await recordPublicDiscovery(
+    productPage.text,
+    productPage.response.headers.get("x-robots-tag"),
+    contact.text,
+  );
 
   const ids = await actionIds();
   const productChunks = await renderedShopScripts(productPage.text);
@@ -1337,12 +1709,21 @@ async function main(): Promise<void> {
   }
   record("collision inventory", true, `${overlap.length} overlapping public files`);
 
+  try {
+    await rehearseStandaloneRollback(publicPort, upstreamPort);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    record("standalone rollback rehearsal", false, redact(message).slice(-2000));
+  }
+
   const upstreamLeak = checks.some((check) => containsUpstream(check.detail) && check.name.includes("redirect"));
   if (upstreamLeak) record("upstream host leak", false, "a redirect detail contained the upstream origin");
 
   const evidence = {
     unit: "M4",
-    scope: "local native routing foundation",
+    scope: "local asset ownership, discovery, and rollback rehearsal",
+    indexing:
+      "THS_SITE_INDEXING=public for this proof only. An unset value is private. Direct upstream indexing is not solved.",
     passed: checks.every((check) => check.ok),
     startingHead,
     publicOrigin,
@@ -1377,12 +1758,11 @@ async function main(): Promise<void> {
       "mocked catalog fixture is not Convex persistence or live inventory",
       "signed-in Clerk and WMS — account and payment 500s are not authenticated functionality",
       "performance",
-      "hosted cache and rollback",
-      "composite robots and sitemap — marketing robots.ts was not switched",
-      "public file moves and root metadata ownership",
+      "hosted cache and hosted rollback — the local rehearsal rebuilds loopback processes only",
+      "direct upstream indexing — shop composite robots disallow all, but noindex headers are not host-matched because they would ride the rewrite. Hosted protection is unresolved",
       "draft business pages still 404 and block cutover",
       "remote image optimizer",
-      "shop metadataBase falls back to http://localhost:3000 for social images — SEO follow-up, not a redirect leak",
+      "no Vercel project was provisioned and no deployment ran",
     ],
     notClaimed: "M4 migration is not complete and no public cutover was performed.",
   };
@@ -1430,9 +1810,9 @@ The production product route renders the labeled synthetic row through the publi
 | --- | --- | --- |
 ${rows}
 
-## Collisions for the next unit
+## Root file overlap
 
-Public origin serves the marketing copy of overlapping root files. Nothing was moved.
+Shop metadata files are also served under \`/shop-static\`. Root copies stay for standalone mode and for the optimizer. This table records that overlap. It does not remove marketing's root files.
 
 | Path | Kind | Same bytes | Public status | Upstream status |
 | --- | --- | --- | --- | --- |
@@ -1442,7 +1822,7 @@ ${collisionRows}
 
 ${evidence.openGates.map((gate) => `- ${gate}`).join("\n")}
 
-To return to standalone mode, unset \`THS_SITE_TOPOLOGY\` and \`NEXT_PUBLIC_THS_SITE_TOPOLOGY\`, rebuild both apps, and restart them with standalone origins. Changing runtime environment variables alone does not replace compiled asset URLs. Standalone configs omit the marketing rewrites, shop asset prefix, image path, and allowed action origins. This script does not rehearse that rollback. The pre-M4 shop deployment remains the public front door.
+To return to standalone mode, unset \`THS_SITE_TOPOLOGY\` and \`NEXT_PUBLIC_THS_SITE_TOPOLOGY\`, rebuild both apps, and restart them with standalone origins. Changing runtime environment variables alone does not replace compiled asset URLs. Standalone configs omit the marketing rewrites, shop asset prefix, image path, and allowed action origins. This script rehearses that rebuild on loopback after the composite checks. The pre-M4 shop deployment remains the public front door. Hosted rollback was not run.
 
 Result: ${evidence.passed ? "pass" : "fail"}.
 `;

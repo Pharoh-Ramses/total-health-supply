@@ -182,6 +182,47 @@ assert.equal(
   true,
 );
 
+const compositeRobots = marketingRobots(origins.marketing, {
+  topology: "composite",
+  indexing: "public",
+});
+assert.equal(Array.isArray(compositeRobots.sitemap), true);
+assert.deepEqual(compositeRobots.sitemap, [
+  `${origins.marketing}/sitemap.xml`,
+  `${origins.marketing}/shop-static/sitemap-index.xml`,
+]);
+const compositeRules =
+  compositeRobots.rules && !Array.isArray(compositeRobots.rules) ? compositeRobots.rules : null;
+assert.equal(compositeRules !== null, true);
+assert.equal(
+  Array.isArray(compositeRules?.allow) &&
+    compositeRules.allow.includes("/products") &&
+    compositeRules.allow.includes("/categories"),
+  true,
+);
+assert.equal(
+  Array.isArray(compositeRules?.disallow) &&
+    compositeRules.disallow.includes("/cart") &&
+    compositeRules.disallow.includes("/account") &&
+    compositeRules.disallow.includes("/api/") &&
+    compositeRules.disallow.includes("/studio") &&
+    compositeRules.disallow.includes("/sign-in") &&
+    !compositeRules.disallow.includes("/products") &&
+    !compositeRules.disallow.includes("/categories"),
+  true,
+);
+const privateRobots = marketingRobots(origins.marketing, {
+  topology: "composite",
+  indexing: "private",
+});
+assert.equal(privateRobots.sitemap, undefined);
+assert.equal(
+  privateRobots.rules && !Array.isArray(privateRobots.rules)
+    ? privateRobots.rules.disallow
+    : null,
+  "/",
+);
+
 const highlight = parsePublicHighlight({
   skuId: "sku_public",
   sku: "GLV 300/BX",

@@ -2,12 +2,14 @@ import type { NextConfig } from "next";
 
 import {
   marketingShopRedirects,
+  readSiteIndexing,
   readSiteTopology,
   SHOP_ASSET_PREFIX,
   SHOP_IMAGE_PATH,
 } from "../../packages/site-routing/src/public-site.ts";
 
 const topology = readSiteTopology(process.env);
+const siteIndexing = readSiteIndexing(process.env);
 
 const s3EndpointHostname = process.env.AWS_ENDPOINT_URL_S3
   ? new URL(process.env.AWS_ENDPOINT_URL_S3).hostname
@@ -63,12 +65,21 @@ const nextConfig: NextConfig = {
         assetPrefix: SHOP_ASSET_PREFIX,
         // Next rewrites /shop-static/_next/:path+ to /_next/:path+ itself.
         // images.path uses that same prefix, so the optimizer does not need a second namespace.
-        env: { NEXT_PUBLIC_THS_SITE_TOPOLOGY: topology.kind },
+        env: {
+          NEXT_PUBLIC_THS_SITE_TOPOLOGY: topology.kind,
+          NEXT_PUBLIC_SITE_URL: topology.publicOrigin,
+          THS_SITE_INDEXING: siteIndexing,
+        },
         experimental: {
           serverActions: { allowedOrigins: [topology.publicHost] },
         },
       }
-    : {}),
+    : {
+        env: {
+          NEXT_PUBLIC_THS_SITE_TOPOLOGY: "standalone",
+          THS_SITE_INDEXING: siteIndexing,
+        },
+      }),
   images: {
     ...(topology.kind === "composite" ? { path: SHOP_IMAGE_PATH } : {}),
     formats: ["image/avif", "image/webp"],
