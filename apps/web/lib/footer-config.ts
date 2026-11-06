@@ -1,3 +1,5 @@
+import { marketingPracticePages } from "@ths/site-routing";
+
 export type FooterLink = {
   label: string;
   href?: string;
@@ -23,20 +25,12 @@ export const FOOTER_ADDRESS = {
   cityStateZip: `${footerCity}, ${footerRegion} ${footerPostalCode}`,
 };
 
-export const footerSolutionLinks: FooterLink[] = [
-  { label: "Peptides & IV Solutions", href: "/peptides-iv-solutions" },
-  { label: "Urgent Care Solutions", href: "/urgent-care-solutions" },
-  { label: "MedSPA Solutions", href: "/medspa-solutions" },
-  { label: "Obgyn Clinic Solutions", href: "/obgyn-solutions" },
-  { label: "SUD Solutions", href: "/sud-solutions" },
-  {
-    label: "Direct Primary Care Solutions",
-    href: "/direct-primary-care-solutions",
-  },
-  { label: "Concierge Medical Solutions", href: "/concierge-medical-solutions" },
-  { label: "Laboratory Solutions", href: "/laboratory-solutions" },
-  { label: "Assisted Living Solutions", href: "/assisted-living-solutions" },
-];
+export const footerSolutionLinks: FooterLink[] = marketingPracticePages.map(
+  ({ title, slug }) => ({
+    label: title,
+    href: `/${slug}`,
+  }),
+);
 
 export const footerAccountLinks: FooterLink[] = [
   { label: "Contact Us", href: "/contact" },

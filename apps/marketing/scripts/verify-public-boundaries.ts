@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { defaultPracticeSolutions } from "../lib/content/practice-solution-defaults";
 import { parsePublicHighlight } from "../lib/highlights";
 import { resolvePublicHref, shopSearchHref } from "../lib/links";
 import {
@@ -60,16 +61,25 @@ const policyPaths = [
 const routes = marketingRoutes();
 assert.deepEqual(
   routes.map((route) => route.path),
-  ["/", "/contact", "/request-a-quote", "/how-ordering-works"],
+  ["/", "/contact", "/request-a-quote", "/how-ordering-works", ...practicePaths, ...policyPaths],
 );
 assert.deepEqual(
   routes.filter((route) => route.kind === "practice").map((route) => route.path),
-  [],
+  practicePaths,
 );
 assert.deepEqual(
   routes.filter((route) => route.kind === "policy").map((route) => route.path),
-  [],
+  policyPaths,
 );
+assert.deepEqual(
+  defaultPracticeSolutions.map(({ slug }) => `/${slug}`).sort(),
+  [...practicePaths].sort(),
+  "every practice route has fallback content",
+);
+for (const routePath of policyPaths) {
+  assert.equal(existsSync(path.join(appRoot, "content/legal", `${routePath.slice(1)}.html`)), true);
+  assert.equal(existsSync(path.join(appRoot, "content/legal", `${routePath.slice(1)}.meta.json`)), true);
+}
 assert.equal(isMarketingPath("/contact"), true);
 assert.equal(isMarketingPath("/request-a-quote"), true);
 assert.equal(isMarketingPath("/how-ordering-works"), true);

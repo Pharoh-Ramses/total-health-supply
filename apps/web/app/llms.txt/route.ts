@@ -1,3 +1,5 @@
+import { getLinkOrigins } from "@/lib/link-origins";
+
 import { SITE_DEFAULT_DESCRIPTION, SITE_NAME } from "@/lib/seo/metadata";
 import { getSiteUrl } from "@/lib/seo/site";
 
@@ -6,6 +8,7 @@ export const revalidate = 3600;
 /** Plain-text site summary for AI crawlers and answer engines. */
 export function GET(): Response {
   const site = getSiteUrl();
+  const marketing = getLinkOrigins().marketing;
   const body = `# ${SITE_NAME}
 
 > ${SITE_DEFAULT_DESCRIPTION}
@@ -14,22 +17,12 @@ ${SITE_NAME} is a wholesale medical and surgical supply catalog for licensed cli
 
 ## Primary pages
 
-- [Home](${site}/): Catalog overview, practice solutions, and current promotions
+- [Shop](${site}/): Search, catalog, categories, and cart
 - [Product catalog](${site}/products): Searchable SKU catalog
 - [Categories](${site}/categories): Medical supply departments
-- [Contact](${site}/contact): Customer care in Irvine, CA
+- [Contact](${marketing}/contact): Customer care in Irvine, CA
 
-## Practice solutions
-
-- [Peptides & IV](${site}/peptides-iv-solutions)
-- [Urgent care](${site}/urgent-care-solutions)
-- [MedSPA](${site}/medspa-solutions)
-- [OB/GYN](${site}/obgyn-solutions)
-- [SUD clinics](${site}/sud-solutions)
-- [Direct primary care](${site}/direct-primary-care-solutions)
-- [Concierge medical](${site}/concierge-medical-solutions)
-- [Laboratory](${site}/laboratory-solutions)
-- [Assisted living](${site}/assisted-living-solutions)
+Practice information and policies are at ${marketing}.
 
 ## Search
 

@@ -1,7 +1,4 @@
-import {
-  defaultPracticeSolutionSlugs,
-  getDefaultPracticeSolution,
-} from "@/lib/content/practice-solution-defaults";
+import { marketingPracticePages } from "@ths/site-routing";
 
 export type NavLink = {
   label: string;
@@ -18,24 +15,16 @@ export type NavItem =
       items: NavLink[];
     };
 
-function buildPracticeNavItems(): NavLink[] {
-  return defaultPracticeSolutionSlugs.map((slug) => {
-    const page = getDefaultPracticeSolution(slug)!;
-    return {
-      label: page.title,
-      href: `/${slug}`,
-    };
-  });
-}
-
-/** Static fallback for client components that cannot await nav data. */
 export const primaryNav: NavItem[] = [
   { type: "link", label: "Shop", href: "/products" },
   { type: "link", label: "Categories", href: "/categories" },
   {
     type: "dropdown",
     label: "Practices",
-    items: buildPracticeNavItems(),
+    items: marketingPracticePages.map(({ title, slug }) => ({
+      label: title,
+      href: `/${slug}`,
+    })),
   },
   {
     type: "dropdown",

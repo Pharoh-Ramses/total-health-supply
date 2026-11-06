@@ -5,13 +5,23 @@ import {
   SHOP_CATALOG_SITEMAP_PATH,
   SHOP_IMAGE_PATH,
   SHOP_SITEMAP_INDEX_PATH,
+  defaultMarketingOrigin,
+  defaultShopOrigin,
   isShopOwnedPathname,
+  marketingHomeHref,
+  marketingCodePaths,
+  marketingPracticePages,
+  marketingPolicyPages,
   marketingShopRedirects,
+  readLinkOrigins,
   readPublicTopologyKind,
   readSiteIndexing,
   readSiteTopology,
   reservedCmsSlugs,
+  resolveShopHref,
+  shopEditorialRedirects,
   shopOwnedAssetPath,
+  shopPathOwnership,
   shopRewriteSources,
   shouldHardNavigate,
 } from "./public-site.ts";
@@ -123,24 +133,195 @@ assert.equal(shouldHardNavigate("mailto:care@example.com", "standalone"), true);
 assert.equal(readSiteIndexing({}), "private");
 assert.equal(readSiteIndexing({ THS_SITE_INDEXING: "private" }), "private");
 assert.equal(readSiteIndexing({ THS_SITE_INDEXING: "public" }), "public");
-assert.throws(() => readSiteIndexing({ THS_SITE_INDEXING: "all" }), /THS_SITE_INDEXING/);
+assert.throws(
+  () => readSiteIndexing({ THS_SITE_INDEXING: "all" }),
+  /THS_SITE_INDEXING/,
+);
 assert.equal(readPublicTopologyKind({}), "standalone");
 assert.equal(
   readPublicTopologyKind({ NEXT_PUBLIC_THS_SITE_TOPOLOGY: "composite" }),
   "composite",
 );
-assert.equal(shopOwnedAssetPath("/favicon-32x32.png", "standalone"), "/favicon-32x32.png");
+assert.equal(
+  shopOwnedAssetPath("/favicon-32x32.png", "standalone"),
+  "/favicon-32x32.png",
+);
 assert.equal(
   shopOwnedAssetPath("/favicon-32x32.png", "composite"),
   "/shop-static/favicon-32x32.png",
 );
-assert.equal(shopOwnedAssetPath("/opengraph-image", "composite"), "/shop-static/opengraph-image");
-assert.throws(() => shopOwnedAssetPath("../favicon.ico", "composite"), /root-relative/);
+assert.equal(
+  shopOwnedAssetPath("/opengraph-image", "composite"),
+  "/shop-static/opengraph-image",
+);
+assert.throws(
+  () => shopOwnedAssetPath("../favicon.ico", "composite"),
+  /root-relative/,
+);
 assert.equal(isShopOwnedPathname(SHOP_CATALOG_SITEMAP_PATH), true);
 assert.equal(isShopOwnedPathname(SHOP_SITEMAP_INDEX_PATH), true);
 
-for (const slug of ["shop", "member", "shop-static", "__clerk", "products", "contact"]) {
+for (const slug of [
+  "shop",
+  "member",
+  "shop-static",
+  "__clerk",
+  "products",
+  "contact",
+]) {
   assert.equal(reservedCmsSlugs.includes(slug), true, slug);
 }
 
+const localOrigins = readLinkOrigins({});
+assert.equal(localOrigins.marketing, defaultMarketingOrigin);
+assert.equal(localOrigins.shop, defaultShopOrigin);
+assert.deepEqual(shopPathOwnership("/contact"), {
+  owner: "marketing",
+  shopRequest: "redirect",
+});
+assert.deepEqual(shopPathOwnership("/privacy-policy"), {
+  owner: "marketing",
+  shopRequest: "redirect",
+});
+assert.deepEqual(shopPathOwnership("/"), {
+  owner: "shop",
+  shopRequest: "render",
+});
+assert.equal(marketingHomeHref(localOrigins), defaultMarketingOrigin);
+assert.equal(
+  resolveShopHref("/contact?sku=1#form", localOrigins),
+  `${defaultMarketingOrigin}/contact?sku=1#form`,
+);
+assert.equal(resolveShopHref("/products?q=1", localOrigins), "/products?q=1");
+assert.equal(
+  resolveShopHref("/urgent-care-solutions", localOrigins),
+  `${defaultMarketingOrigin}/urgent-care-solutions`,
+);
+assert.equal(
+  resolveShopHref("mailto:care@example.com", localOrigins),
+  "mailto:care@example.com",
+);
+assert.equal(resolveShopHref("/", localOrigins), "/");
+
+assert.throws(
+  () => readLinkOrigins({ NEXT_PUBLIC_SITE_URL: "https://shop.example.com" }),
+  /NEXT_PUBLIC_MARKETING_URL/,
+);
+assert.throws(
+  () =>
+    readLinkOrigins(
+      { NEXT_PUBLIC_MARKETING_URL: "https://example.com" },
+      "marketing",
+    ),
+  /NEXT_PUBLIC_SHOP_URL/,
+);
+assert.throws(
+  () => readLinkOrigins({ NODE_ENV: "production" }),
+  /NEXT_PUBLIC_MARKETING_URL/,
+);
+for (const key of [
+  "NEXT_PUBLIC_MARKETING_URL",
+  "NEXT_PUBLIC_SHOP_URL",
+  "NEXT_PUBLIC_SITE_URL",
+]) {
+  for (const value of [
+    "not-a-url",
+    "https://example.com/path",
+    "http://example.com",
+    "https://example.com/",
+  ]) {
+    assert.throws(
+      () => readLinkOrigins({ [key]: value }),
+      /origin/,
+      `${key} ${value}`,
+    );
+  }
+}
+assert.throws(
+  () => readLinkOrigins({ NEXT_PUBLIC_THS_SITE_TOPOLOGY: "invalid" }),
+  /TOPOLOGY/,
+);
+assert.deepEqual(
+  readLinkOrigins(
+    { NEXT_PUBLIC_SITE_URL: "http://localhost:3002" },
+    "marketing",
+  ),
+  localOrigins,
+);
+assert.equal(
+  readLinkOrigins(
+    {
+      NEXT_PUBLIC_SITE_URL: "https://example.com",
+      NEXT_PUBLIC_SHOP_URL: "https://shop.example.com",
+    },
+    "marketing",
+  ).marketing,
+  "https://example.com",
+);
+for (const path of marketingCodePaths) {
+  assert.equal(shopPathOwnership(path).owner, "marketing");
+  assert.equal(
+    resolveShopHref(`${path}/?a=1#form`, localOrigins),
+    `${defaultMarketingOrigin}${path}?a=1#form`,
+  );
+}
+assert.equal(marketingPracticePages.length, 9);
+assert.equal(marketingPolicyPages.length, 3);
+
+const explicit = readLinkOrigins({
+  NEXT_PUBLIC_SITE_URL: "https://totalhealth.supply",
+  NEXT_PUBLIC_MARKETING_URL: "https://www.totalhealth.supply",
+});
+assert.equal(explicit.marketing, "https://www.totalhealth.supply");
+const publishedRedirects = shopEditorialRedirects({
+  NEXT_PUBLIC_SITE_URL: "https://totalhealth.supply",
+  NEXT_PUBLIC_MARKETING_URL: "https://www.totalhealth.supply",
+});
+assert.equal(publishedRedirects[0]?.source, "/contact");
+assert.equal(
+  publishedRedirects[0]?.destination,
+  "https://www.totalhealth.supply/contact",
+);
+assert.equal(publishedRedirects[0]?.permanent, true);
+
+const localRedirects = shopEditorialRedirects({});
+assert.equal(
+  localRedirects.find((rule) => rule.source === "/contact/")?.destination,
+  `${defaultMarketingOrigin}/contact`,
+);
+assert.equal(localRedirects[0]?.permanent, false);
+
+const compositeLinks = readLinkOrigins({
+  NEXT_PUBLIC_THS_SITE_TOPOLOGY: "composite",
+  NEXT_PUBLIC_SITE_URL: "http://127.0.0.1:3002",
+});
+assert.equal(compositeLinks.marketing, "http://127.0.0.1:3002");
+assert.equal(compositeLinks.shop, "http://127.0.0.1:3002");
+assert.equal(resolveShopHref("/contact", compositeLinks), "/contact");
+assert.equal(marketingHomeHref(compositeLinks), "/");
+const compositeRedirects = shopEditorialRedirects({
+  THS_SITE_TOPOLOGY: "composite",
+  NEXT_PUBLIC_SITE_URL: "http://127.0.0.1:3002",
+  SHOP_UPSTREAM_ORIGIN: "http://127.0.0.1:3000",
+});
+assert.equal(
+  compositeRedirects.find((rule) => rule.source === "/request-a-quote")
+    ?.destination,
+  "http://127.0.0.1:3002/request-a-quote",
+);
+assert.throws(
+  () =>
+    readLinkOrigins({
+      NEXT_PUBLIC_MARKETING_URL: "http://127.0.0.1:3000",
+      NEXT_PUBLIC_SHOP_URL: "http://127.0.0.1:3000",
+    }),
+  /differ/,
+);
+assert.equal(
+  readLinkOrigins({
+    ...valid,
+    NEXT_PUBLIC_MARKETING_URL: "https://other.example.com",
+  }).marketing,
+  valid.NEXT_PUBLIC_SITE_URL,
+);
 console.log("site routing checks ok");

@@ -1124,7 +1124,7 @@ async function rehearseStandaloneRollback(publicPort: number, upstreamPort: numb
     {
       NEXT_PUBLIC_SITE_URL: upstreamOrigin,
       NEXT_PUBLIC_MARKETING_URL: publicOrigin,
-      NEXT_PUBLIC_SHOP_URL: publicOrigin,
+      NEXT_PUBLIC_SHOP_URL: upstreamOrigin,
       NEXT_PUBLIC_CONVEX_URL: catalogOrigin,
       THS_SITE_INDEXING: "private",
     },
@@ -1303,14 +1303,14 @@ async function main(): Promise<void> {
   ]);
 
   const home = await fetchManual(`${publicOrigin}/`);
-  const homeMarketing404 =
-    home.response.status === 404 &&
-    home.text.includes("We can't find that page") &&
+  const homeMarketing =
+    home.response.status === 200 &&
+    home.text.includes("Medical supplies for clinics") &&
     !home.text.includes("This page is not in the catalog") &&
     !home.text.includes("Medical product catalog");
   record(
-    "marketing root 404",
-    homeMarketing404,
+    "marketing root fallback",
+    homeMarketing,
     `status ${home.response.status}`,
   );
 
@@ -1841,7 +1841,7 @@ async function main(): Promise<void> {
       "hosted cache and hosted rollback — the local rehearsal rebuilds loopback processes only",
       "direct upstream indexing — shop composite robots disallow all, but noindex headers are not host-matched because they would ride the rewrite. Hosted protection is unresolved",
       "shop /manage authorization is a separate deployment gate — routing and noindex are not staff authorization",
-      "draft business pages still 404 and block cutover",
+      "fallback business content is available; hosted content review remains a cutover gate",
       "remote image optimizer",
       "no Vercel project was provisioned and no deployment ran",
     ],

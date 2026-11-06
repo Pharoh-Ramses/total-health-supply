@@ -60,6 +60,64 @@ export const marketingShopRedirects = [
   { source: "/shop/", destination: "/products" },
 ] as const;
 
+export const defaultMarketingOrigin = parseSiteOrigin(
+  "http://localhost:3002",
+  "default marketing origin",
+);
+export const defaultShopOrigin = parseSiteOrigin(
+  "http://localhost:3000",
+  "default shop origin",
+);
+
+export const marketingPracticePages = [
+  { slug: "peptides-iv-solutions", title: "Peptides & IV Solutions" },
+  { slug: "urgent-care-solutions", title: "Urgent Care Solutions" },
+  { slug: "medspa-solutions", title: "MedSPA Solutions" },
+  { slug: "sud-solutions", title: "SUD Solutions" },
+  {
+    slug: "direct-primary-care-solutions",
+    title: "Direct Primary Care Solutions",
+  },
+  { slug: "obgyn-solutions", title: "OBGYN Solutions" },
+  { slug: "laboratory-solutions", title: "Laboratory Solutions" },
+  { slug: "assisted-living-solutions", title: "Assisted Living Solutions" },
+  { slug: "concierge-medical-solutions", title: "Concierge Medical Solutions" },
+] as const;
+
+export const marketingPolicyPages = [
+  { slug: "privacy-policy", title: "Privacy Policy" },
+  { slug: "fulfillment-policy-page", title: "Fulfillment & Return Policy" },
+  {
+    slug: "credit-program-terms-and-conditions",
+    title: "Credit Program Terms and Conditions",
+  },
+] as const;
+
+export const marketingCodePaths = [
+  "/contact",
+  "/request-a-quote",
+  "/how-ordering-works",
+  ...marketingPracticePages.map(({ slug }) => `/${slug}`),
+  ...marketingPolicyPages.map(({ slug }) => `/${slug}`),
+] as const;
+
+export type AppName = "marketing" | "shop";
+
+export type LinkOrigins = {
+  marketing: SiteOrigin;
+  shop: SiteOrigin;
+};
+
+export type ShopPathOwnership =
+  | { owner: "marketing"; shopRequest: "redirect" }
+  | { owner: "shop"; shopRequest: "render" };
+
+export type EditorialRedirect = {
+  source: string;
+  destination: string;
+  permanent: boolean;
+};
+
 const ownedPrefixes = [...shopPagePrefixes, ...shopApiPrefixes] as const;
 const exactOwnedPaths = new Set<string>(shopExactPaths);
 
@@ -78,6 +136,96 @@ export function isShopOwnedPathname(pathname: string): boolean {
     if (path === prefix || path.startsWith(`${prefix}/`)) return true;
   }
   return exactOwnedPaths.has(path);
+}
+
+export function isMarketingCodePath(pathname: string): boolean {
+  return (marketingCodePaths as readonly string[]).includes(
+    normalizePathname(pathname),
+  );
+}
+
+export function shopPathOwnership(pathname: string): ShopPathOwnership {
+  if (isMarketingCodePath(pathname)) {
+    return { owner: "marketing", shopRequest: "redirect" };
+  }
+  return { owner: "shop", shopRequest: "render" };
+}
+
+export function readLinkOrigins(
+  env: Readonly<Record<string, string | undefined>>,
+  app: AppName = "shop",
+): LinkOrigins {
+  const kind = readPublicTopologyKind(env);
+  if (kind === "composite") {
+    const publicOrigin = parseSiteOrigin(
+      env.NEXT_PUBLIC_SITE_URL,
+      "NEXT_PUBLIC_SITE_URL",
+    );
+    return { marketing: publicOrigin, shop: publicOrigin };
+  }
+  const marketing = optionalOrigin(
+    env.NEXT_PUBLIC_MARKETING_URL,
+    "NEXT_PUBLIC_MARKETING_URL",
+  );
+  const shop = optionalOrigin(env.NEXT_PUBLIC_SHOP_URL, "NEXT_PUBLIC_SHOP_URL");
+  const site = optionalOrigin(env.NEXT_PUBLIC_SITE_URL, "NEXT_PUBLIC_SITE_URL");
+
+  const marketingOrigin = marketing ?? (app === "marketing" ? site : null);
+  const shopOrigin = shop ?? (app === "shop" ? site : null);
+  const hasPublicOrigin = [marketingOrigin, shopOrigin].some(
+    (origin) => origin && !isLoopbackOrigin(origin),
+  );
+  if (hasPublicOrigin || env.NODE_ENV === "production") {
+    if (!marketingOrigin)
+      throw new Error(
+        "NEXT_PUBLIC_MARKETING_URL is required for standalone public sites.",
+      );
+    if (!shopOrigin)
+      throw new Error(
+        "NEXT_PUBLIC_SHOP_URL is required for standalone public sites.",
+      );
+  }
+  const origins = {
+    marketing: marketingOrigin ?? defaultMarketingOrigin,
+    shop: shopOrigin ?? defaultShopOrigin,
+  };
+  if (origins.marketing === origins.shop) {
+    throw new Error(
+      "Standalone marketing and shop origins must differ. Use composite topology for one public origin.",
+    );
+  }
+  return origins;
+}
+
+export function marketingHomeHref(origins: LinkOrigins): string {
+  if (origins.marketing === origins.shop) return "/";
+  return origins.marketing;
+}
+
+export function resolveShopHref(href: string, origins: LinkOrigins): string {
+  const split = splitRelativeHref(href);
+  if (!split) return href;
+  const ownership = shopPathOwnership(split.path);
+  if (ownership.shopRequest !== "redirect") return href;
+  if (origins.marketing === origins.shop) return split.path + split.suffix;
+  return `${origins.marketing}${split.path}${split.suffix}`;
+}
+
+export function shopEditorialRedirects(
+  env: Readonly<Record<string, string | undefined>>,
+): readonly EditorialRedirect[] {
+  const origins = readLinkOrigins(env);
+  const marketing = origins.marketing;
+  const listen =
+    optionalOrigin(env.SHOP_UPSTREAM_ORIGIN, "SHOP_UPSTREAM_ORIGIN") ??
+    optionalOrigin(env.NEXT_PUBLIC_SHOP_URL, "NEXT_PUBLIC_SHOP_URL");
+  if (listen && marketing === listen) return [];
+  if (!listen && origins.shop === marketing) return [];
+  const permanent = !isLoopbackOrigin(marketing);
+  return marketingCodePaths.flatMap((path) => [
+    { source: path, destination: `${marketing}${path}`, permanent },
+    { source: `${path}/`, destination: `${marketing}${path}`, permanent },
+  ]);
 }
 
 export function shouldHardNavigate(
@@ -100,7 +248,8 @@ export function shouldHardNavigate(
 export function readPublicTopologyKind(
   env: Readonly<Record<string, string | undefined>>,
 ): PublicTopologyKind {
-  const raw = env[PUBLIC_TOPOLOGY_ENV]?.trim() || env[TOPOLOGY_ENV]?.trim() || "";
+  const raw =
+    env[PUBLIC_TOPOLOGY_ENV]?.trim() || env[TOPOLOGY_ENV]?.trim() || "";
   if (raw === "" || raw === "standalone") return "standalone";
   if (raw === "composite") return "composite";
   throw new Error(`${PUBLIC_TOPOLOGY_ENV} must be standalone or composite.`);
@@ -115,7 +264,10 @@ export function readSiteIndexing(
   throw new Error(`${INDEXING_ENV} must be private or public.`);
 }
 
-export function shopOwnedAssetPath(file: string, topology: PublicTopologyKind): string {
+export function shopOwnedAssetPath(
+  file: string,
+  topology: PublicTopologyKind,
+): string {
   if (
     !file.startsWith("/") ||
     file.startsWith("//") ||
@@ -147,10 +299,18 @@ export function readSiteTopology(
     throw new Error(`${TOPOLOGY_ENV} must be standalone or composite.`);
   }
 
-  const publicOrigin = requiredOrigin(env[PUBLIC_ORIGIN_ENV], PUBLIC_ORIGIN_ENV);
-  const upstreamOrigin = requiredOrigin(env[UPSTREAM_ORIGIN_ENV], UPSTREAM_ORIGIN_ENV);
+  const publicOrigin = parseSiteOrigin(
+    env[PUBLIC_ORIGIN_ENV],
+    PUBLIC_ORIGIN_ENV,
+  );
+  const upstreamOrigin = parseSiteOrigin(
+    env[UPSTREAM_ORIGIN_ENV],
+    UPSTREAM_ORIGIN_ENV,
+  );
   if (publicOrigin === upstreamOrigin) {
-    throw new Error("Composite upstream origin must differ from the public origin.");
+    throw new Error(
+      "Composite upstream origin must differ from the public origin.",
+    );
   }
 
   return {
@@ -183,6 +343,40 @@ function firstSegment(path: string): string {
   return path.split("/").filter(Boolean)[0] ?? "";
 }
 
+function optionalOrigin(
+  raw: string | undefined,
+  name: string,
+): SiteOrigin | null {
+  if (!raw?.trim()) return null;
+  return parseSiteOrigin(raw, name);
+}
+
+function isLoopbackOrigin(origin: SiteOrigin): boolean {
+  const hostname = new URL(origin).hostname;
+  return (
+    hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]"
+  );
+}
+
+function splitRelativeHref(
+  href: string,
+): { path: string; suffix: string } | null {
+  if (
+    href.startsWith("#") ||
+    href.startsWith("mailto:") ||
+    href.startsWith("tel:") ||
+    href.startsWith("http://") ||
+    href.startsWith("https://")
+  ) {
+    return null;
+  }
+  const suffixStart = href.search(/[?#]/);
+  const rawPath = suffixStart === -1 ? href : href.slice(0, suffixStart);
+  const suffix = suffixStart === -1 ? "" : href.slice(suffixStart);
+  if (!rawPath.startsWith("/") || rawPath.startsWith("//")) return null;
+  return { path: normalizePathname(rawPath), suffix };
+}
+
 function normalizePathname(pathname: string): string {
   const withSlash = pathname.startsWith("/") ? pathname : `/${pathname}`;
   if (withSlash.length > 1 && withSlash.endsWith("/")) {
@@ -191,7 +385,10 @@ function normalizePathname(pathname: string): string {
   return withSlash === "" ? "/" : withSlash;
 }
 
-function requiredOrigin(raw: string | undefined, name: string): SiteOrigin {
+export function parseSiteOrigin(
+  raw: string | undefined,
+  name: string,
+): SiteOrigin {
   const trimmed = raw?.trim() ?? "";
   if (!isSiteOrigin(trimmed)) {
     throw new Error(
@@ -215,6 +412,6 @@ function isSiteOrigin(value: string): value is SiteOrigin {
   const loopback =
     url.hostname === "localhost" ||
     url.hostname === "127.0.0.1" ||
-    url.hostname === "::1";
+    url.hostname === "[::1]";
   return loopback || url.protocol === "https:";
 }

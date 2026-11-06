@@ -43,10 +43,6 @@ export type ProductListItem = {
   imageAlt: string | null;
 };
 
-export type SolutionProductListItem = ProductListItem & {
-  categoryIds?: string[];
-};
-
 export type ProductDetail = ProductListItem & {
   shortDescriptionHtml: string | null;
   descriptionHtml: string | null;

@@ -1,3 +1,7 @@
+import {
+  marketingPracticePages,
+  marketingPolicyPages,
+} from "@ths/site-routing";
 import { stegaClean } from "next-sanity";
 
 import type { PublishedIndex } from "@/lib/cms/types";
@@ -57,7 +61,9 @@ export function indexEntries(index: PublishedIndex): IndexEntry[] {
     const title = clean(page.title);
     if (!slug || !title || codePaths.has(`/${slug}`)) continue;
     const label =
-      page._type === "practicePage" ? clean(page.directoryLabel) || title : title;
+      page._type === "practicePage"
+        ? clean(page.directoryLabel) || title
+        : title;
     entries.push({
       path: `/${slug}`,
       kind:
@@ -73,6 +79,31 @@ export function indexEntries(index: PublishedIndex): IndexEntry[] {
     });
   }
 
+  const fallbacks: IndexEntry[] = [
+    {
+      path: "/",
+      kind: "home",
+      title: "Total Health Supply",
+      label: "Home",
+      noIndex: false,
+    },
+    ...marketingPracticePages.map(({ slug, title }) => ({
+      path: `/${slug}`,
+      kind: "practice" as const,
+      title,
+      label: title,
+      noIndex: false,
+    })),
+    ...marketingPolicyPages.map(({ slug, title }) => ({
+      path: `/${slug}`,
+      kind: "policy" as const,
+      title,
+      label: title,
+      noIndex: false,
+    })),
+  ];
+  const paths = new Set(entries.map((entry) => entry.path));
+  entries.push(...fallbacks.filter((entry) => !paths.has(entry.path)));
   entries.push(...CODE_ROUTES);
   return entries;
 }
