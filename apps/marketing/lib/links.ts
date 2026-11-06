@@ -85,11 +85,6 @@ function classifyPath(url: URL, origins: Origins): ResolvedHref {
     return { kind: "shop", href: shopSearchHref(query, origins.shop) };
   }
 
-  if (pathname.startsWith("/products/")) {
-    const slug = decodeURIComponent(pathname.slice("/products/".length));
-    return { kind: "shop", href: shopProductHref(slug, origins.shop) };
-  }
-
   if (isShopPathname(pathname)) {
     return { kind: "shop", href: `${origins.shop}${pathname}${suffix}` };
   }
