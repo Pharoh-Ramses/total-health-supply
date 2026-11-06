@@ -1,23 +1,42 @@
 import { stegaClean } from "next-sanity";
 
 import type { PublishedIndex } from "@/lib/cms/types";
+import type { RouteKind } from "@/lib/routes";
 
 export type IndexEntry = {
   path: string;
-  kind: "home" | "practice" | "landing" | "policy" | "contact";
+  kind: RouteKind;
   title: string;
   label: string;
   updatedAt?: string | null;
   noIndex: boolean;
 };
 
-const CODE_CONTACT: IndexEntry = {
-  path: "/contact",
-  kind: "contact",
-  title: "Contact",
-  label: "Contact",
-  noIndex: false,
-};
+const CODE_ROUTES: IndexEntry[] = [
+  {
+    path: "/contact",
+    kind: "contact",
+    title: "Contact",
+    label: "Contact",
+    noIndex: false,
+  },
+  {
+    path: "/request-a-quote",
+    kind: "quote",
+    title: "Request pricing",
+    label: "Request pricing",
+    noIndex: false,
+  },
+  {
+    path: "/how-ordering-works",
+    kind: "ordering",
+    title: "How ordering works",
+    label: "How ordering works",
+    noIndex: false,
+  },
+];
+
+const codePaths = new Set(CODE_ROUTES.map((entry) => entry.path));
 
 export function indexEntries(index: PublishedIndex): IndexEntry[] {
   const entries: IndexEntry[] = [];
@@ -36,7 +55,7 @@ export function indexEntries(index: PublishedIndex): IndexEntry[] {
   for (const page of index.pages) {
     const slug = clean(page.slug);
     const title = clean(page.title);
-    if (!slug || !title) continue;
+    if (!slug || !title || codePaths.has(`/${slug}`)) continue;
     const label =
       page._type === "practicePage" ? clean(page.directoryLabel) || title : title;
     entries.push({
@@ -54,7 +73,7 @@ export function indexEntries(index: PublishedIndex): IndexEntry[] {
     });
   }
 
-  entries.push(CODE_CONTACT);
+  entries.push(...CODE_ROUTES);
   return entries;
 }
 

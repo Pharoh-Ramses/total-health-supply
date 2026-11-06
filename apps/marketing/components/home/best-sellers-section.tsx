@@ -26,11 +26,12 @@ export function BestSellersSection({
               id="best-sellers-heading"
               className="font-display text-2xl font-semibold text-ink sm:text-3xl"
             >
-              Best sellers
+              Featured supplies
             </h2>
             <p className="mt-2 max-w-2xl text-pretty text-ink-secondary">
-              Popular items ready to order — browse the full catalog with{" "}
-              {productCount.toLocaleString()}+ SKUs.
+              Selected catalog items. A listing is not a sales ranking or a
+              promise of immediate dispatch. Browse{" "}
+              {productCount.toLocaleString()}+ SKUs in the shop.
             </p>
           </div>
           <AppAnchor

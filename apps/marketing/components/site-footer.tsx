@@ -104,7 +104,9 @@ export function SiteFooter({
             </p>
           </div>
 
-          <FooterNavColumn title="Solutions" links={solutionLinks} />
+          {solutionLinks.length > 0 ? (
+            <FooterNavColumn title="Ordering" links={solutionLinks} />
+          ) : null}
 
           <FooterNavColumn title="Account & Support" links={footerAccountLinks} />
 

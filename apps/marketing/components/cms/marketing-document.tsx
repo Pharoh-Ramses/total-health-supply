@@ -1,5 +1,6 @@
 import { PortableText, type PortableTextComponents } from "@portabletext/react";
 import Image from "next/image";
+import { draftMode } from "next/headers";
 import { createDataAttribute, stegaClean } from "next-sanity";
 
 import { AppAnchor } from "@/components/app-anchor";
@@ -13,14 +14,19 @@ import { visiblePlainText } from "@/lib/cms/portable-text";
 import { itemDomId, sectionDomId } from "@/lib/cms/paths";
 import { readPublishedIndex } from "@/lib/cms/readers";
 import type { MarketingLink, MarketingPage, MarketingSection } from "@/lib/cms/types";
+import {
+  collectionDiagnostics,
+  orderCuratedHighlights,
+  suppliesHeading,
+} from "@/lib/featured-supplies";
 import type { PublicHighlight } from "@/lib/highlights";
 import {
   getLiveCatalogCounts,
-  getPublicHighlights,
+  getPublicHighlightsByIds,
   getPublicPromotionsById,
   type PublicPromotionCard,
 } from "@/lib/public-catalog";
-import { faqJsonLd, jsonLdGraph, webPageJsonLd } from "@/lib/seo/json-ld";
+import { faqJsonLd, itemListJsonLd, jsonLdGraph, webPageJsonLd } from "@/lib/seo/json-ld";
 import { SITE_DEFAULT_DESCRIPTION, SITE_NAME } from "@/lib/seo/metadata";
 import { studioUrl } from "@/sanity/project";
 
@@ -71,6 +77,8 @@ type RenderContext = {
   brandCount: number | null;
   promotions: Map<string, PublicPromotionCard>;
   highlights: PublicHighlight[];
+  highlightsUnavailable: boolean;
+  draft: boolean;
   directory: Array<{ id: string; title: string; label: string; href: string }>;
 };
 
@@ -81,7 +89,15 @@ export async function MarketingDocument({
   page: MarketingPage;
   path: "/" | `/${string}`;
 }) {
-  const context = await renderContext(page);
+  const draft = (await draftMode()).isEnabled;
+  const context = await renderContext(page, draft);
+  let directorySeen = false;
+  const sections = page.sections.filter((section) => {
+    if (section._type !== "practiceDirectory") return true;
+    if (directorySeen || !draft) return false;
+    directorySeen = true;
+    return true;
+  });
   const faqs = faqPairs(page);
   const title = stegaClean(page.seo?.title)?.trim() || stegaClean(page.title) || "Page";
   const description =
@@ -104,7 +120,7 @@ export async function MarketingDocument({
           />
         </div>
       ) : null}
-      {page.sections.map((section) => (
+      {sections.map((section) => (
         <SectionFrame key={section._key} page={page} section={section}>
           <SectionBody section={section} context={context} />
         </SectionFrame>
@@ -113,7 +129,7 @@ export async function MarketingDocument({
   );
 }
 
-async function renderContext(page: MarketingPage): Promise<RenderContext> {
+async function renderContext(page: MarketingPage, draft: boolean): Promise<RenderContext> {
   const needsCounts = page.sections.some(
     (section) =>
       section._type === "benefits" &&
@@ -124,20 +140,25 @@ async function renderContext(page: MarketingPage): Promise<RenderContext> {
   const promotionIds = page.sections.flatMap((section) =>
     section._type === "promotionReference" ? (section.promotionIds ?? []) : [],
   );
-  const needsHighlights = page.sections.some(
-    (section) =>
-      section._type === "productCollection" || section._type === "workflowKit",
-  );
-  const needsDirectory = page.sections.some(
-    (section) => section._type === "practiceDirectory" && section.mode === "published",
-  );
+  const productIds = page.sections.flatMap((section) => {
+    if (section._type === "productCollection") return section.productIds ?? [];
+    if (section._type === "workflowKit") {
+      return (section.kits ?? []).flatMap((kit) => kit.productIds ?? []);
+    }
+    return [];
+  });
+  const needsDirectory =
+    draft &&
+    page.sections.some(
+      (section) => section._type === "practiceDirectory" && section.mode === "published",
+    );
 
   const [counts, promotions, highlights, index] = await Promise.all([
     needsCounts ? getLiveCatalogCounts() : Promise.resolve(null),
     promotionIds.length > 0
       ? getPublicPromotionsById(promotionIds)
       : Promise.resolve(new Map<string, PublicPromotionCard>()),
-    needsHighlights ? getPublicHighlights(24) : Promise.resolve([]),
+    productIds.length > 0 ? getPublicHighlightsByIds(productIds) : Promise.resolve([]),
     needsDirectory ? readPublishedIndex({ stega: false }) : Promise.resolve(null),
   ]);
 
@@ -146,7 +167,9 @@ async function renderContext(page: MarketingPage): Promise<RenderContext> {
     productCount: counts?.productCount ?? null,
     brandCount: counts?.brandCount ?? null,
     promotions,
-    highlights,
+    highlights: highlights ?? [],
+    highlightsUnavailable: highlights === null,
+    draft,
     directory: index
       ? publicIndexEntries(index)
           .filter((entry) => entry.kind === "practice")
@@ -290,32 +313,13 @@ function DirectorySection({
   section: Extract<MarketingSection, { _type: "practiceDirectory" }>;
   context: RenderContext;
 }) {
-  const practices =
-    section.mode === "selected"
-      ? (section.practices ?? [])
-          .filter((practice) => practice.slug)
-          .map((practice) => ({
-            id: practice._id,
-            title: practice.title,
-            label: practice.directoryLabel || practice.title,
-            href: `/${stegaClean(practice.slug)}`,
-          }))
-      : context.directory;
+  if (!context.draft) return null;
   return (
-    <div className="mx-auto w-full max-w-7xl px-6 py-14">
-      <SectionHeading page={context.page} sectionKey={section._key} text={section.heading} />
-      <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {practices.map((practice) => (
-          <li key={practice.id}>
-            <AppAnchor
-              href={practice.href}
-              className="block rounded-lg border border-border px-4 py-3 font-display text-sm font-medium text-ink hover:border-primary"
-            >
-              {practice.label}
-            </AppAnchor>
-          </li>
-        ))}
-      </ul>
+    <div className="mx-auto w-full max-w-7xl px-6 py-6">
+      <p className="rounded-md border border-border bg-surface px-4 py-3 text-sm text-ink-secondary">
+        Editor note for {stegaClean(section.heading)}: care settings are listed once, in the header.
+        This section is not shown on the public page.
+      </p>
     </div>
   );
 }
@@ -455,26 +459,53 @@ function ProductSection({
   section: Extract<MarketingSection, { _type: "productCollection" }>;
   context: RenderContext;
 }) {
-  const wanted = new Set((section.productIds ?? []).map((id) => stegaClean(id)));
-  const products = context.highlights.filter((item) => wanted.has(item.id));
+  const ids = (section.productIds ?? []).map((id) => stegaClean(id)).filter(Boolean);
+  const curated = orderCuratedHighlights(ids, context.highlights);
+  const heading = suppliesHeading(stegaClean(section.heading));
   const category = stegaClean(section.categorySlug)?.trim();
+  const shopHref = category ? `/categories/${category}` : "/products";
+  const notes = collectionDiagnostics({
+    missing: curated.missing,
+    heldForReview: curated.heldForReview,
+    unavailable: context.highlightsUnavailable,
+  });
   return (
     <div className="mx-auto w-full max-w-7xl px-6 py-14">
-      <SectionHeading page={context.page} sectionKey={section._key} text={section.heading} />
-      {category ? (
-        <AppAnchor href={`/categories/${category}`} className="mt-4 inline-flex text-sm font-medium text-primary">
-          Browse category
+      <SectionHeading page={context.page} sectionKey={section._key} text={heading} />
+      {curated.products.length > 0 ? (
+        <>
+          <JsonLdScript
+            data={itemListJsonLd({
+              name: heading,
+              items: curated.products.map((product) => ({
+                name: product.title,
+                path: `/products/${product.slug}`,
+                image: product.imageUrl,
+              })),
+            })}
+          />
+          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {curated.products.map((product) => (
+              <li key={product.id} className="rounded-lg border border-border p-4">
+                <AppAnchor href={`/products/${product.slug}`} className="font-display text-sm font-medium text-ink">
+                  {product.title}
+                </AppAnchor>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <AppAnchor href={shopHref} className="mt-4 inline-flex text-sm font-medium text-primary">
+          Shop supplies
         </AppAnchor>
+      )}
+      {context.draft && notes.length > 0 ? (
+        <ul className="mt-4 space-y-2 text-sm text-ink-secondary">
+          {notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
       ) : null}
-      <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {products.map((product) => (
-          <li key={product.id} className="rounded-lg border border-border p-4">
-            <AppAnchor href={`/products/${product.slug}`} className="font-display text-sm font-medium text-ink">
-              {product.title}
-            </AppAnchor>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
@@ -491,8 +522,11 @@ function KitSection({
       <SectionHeading page={context.page} sectionKey={section._key} text={section.heading} />
       <ul className="mt-8 grid gap-4 md:grid-cols-2">
         {(section.kits ?? []).map((kit) => {
-          const wanted = new Set((kit.productIds ?? []).map((id) => stegaClean(id)));
-          const products = context.highlights.filter((item) => wanted.has(item.id));
+          const curated = orderCuratedHighlights(
+            (kit.productIds ?? []).map((id) => stegaClean(id)).filter(Boolean),
+            context.highlights,
+          );
+          const products = curated.products;
           return (
             <li key={kit._key} id={itemDomId(context.page._id, section._key, kit._key)} className="rounded-lg border border-border p-5">
               <h3 className="font-display text-lg font-semibold text-ink">{kit.title}</h3>
@@ -509,7 +543,11 @@ function KitSection({
                     </li>
                   ))}
                 </ul>
-              ) : null}
+              ) : (
+                <AppAnchor href="/products" className="mt-3 inline-flex text-sm font-medium text-primary">
+                  Shop supplies
+                </AppAnchor>
+              )}
             </li>
           );
         })}
@@ -609,12 +647,25 @@ function QuoteSection({
   section: Extract<MarketingSection, { _type: "quoteCta" }>;
   context: RenderContext;
 }) {
+  const practice =
+    context.page._type === "practicePage"
+      ? stegaClean(context.page.directoryLabel || context.page.title || "").trim()
+      : "";
+  const href = practice
+    ? `/request-a-quote?practice=${encodeURIComponent(practice)}`
+    : "/request-a-quote";
+  const label = stegaClean(section.link?.label ?? "").trim() || "Request pricing";
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-14 text-center">
       <SectionHeading page={context.page} sectionKey={section._key} text={section.heading} />
       {section.text ? <p className="mt-3 text-ink-secondary">{section.text}</p> : null}
+      <p className="mt-3 text-sm text-ink-secondary">
+        A pricing request is not an agreed price or an order.
+      </p>
       <div className="mt-5">
-        <CmsLink link={section.link} className={primaryButtonClass} />
+        <AppAnchor href={href} className={primaryButtonClass}>
+          {label}
+        </AppAnchor>
       </div>
     </div>
   );

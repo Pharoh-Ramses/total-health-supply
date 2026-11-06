@@ -36,6 +36,30 @@ export async function getPublicHighlights(
   }
 }
 
+export async function getPublicHighlightsByIds(
+  ids: readonly string[],
+): Promise<PublicHighlight[] | null> {
+  const wanted = ids.map((id) => stegaClean(id).trim()).filter(Boolean).slice(0, 50);
+  if (wanted.length === 0) return [];
+  const client = convexClient();
+  if (!client) return null;
+
+  try {
+    const rows = await client.query(api.storefronts.getListingsByIds, {
+      storefrontSlug: THS_STOREFRONT_SLUG,
+      skuIds: [...wanted],
+      now: Date.now(),
+    });
+    return rows.flatMap((row) => {
+      const highlight = parsePublicHighlight(row);
+      return highlight ? [highlight] : [];
+    });
+  } catch {
+    console.warn("[marketing] curated highlights unavailable");
+    return null;
+  }
+}
+
 export async function getPublicCatalogCounts(): Promise<{
   productCount: number;
   brandCount: number;

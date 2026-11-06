@@ -17,7 +17,7 @@ const glovePromo: PromoCard = {
   enabled: true,
   eyebrow: "Limited time",
   headline: "Nitrile exam glove sale",
-  description: "$12.85 per 300/bx — in stock and ready to ship.",
+  description: "$12.85 per 300/bx while the promotion lasts. A listing is not immediate dispatch.",
   ctaLabel: "Shop gloves",
   ctaHref: "/search?q=nitrile+gloves",
   emphasis: "featured",
@@ -31,7 +31,7 @@ export const defaultHomepageContent: HomepageDefaults = {
     metaTitle:
       "Total Health Supply — Medical Supplies for Clinics & Care Facilities",
     metaDescription:
-      "Search and order medical supplies for clinics and care facilities. Fast SKU lookup across 68,000+ products with clear pricing and stock status.",
+      "Search and order medical supplies for clinics and care facilities. Fast SKU lookup across 68,000+ products with published pricing. A listing is not immediate dispatch.",
     focusKeyword: "medical supplies",
   },
   announcement: {
@@ -71,7 +71,7 @@ export const defaultHomepageContent: HomepageDefaults = {
       enabled: true,
       eyebrow: "Restock essentials",
       headline: "PPE & infection control",
-      description: "Gloves, masks, and surface disinfectants ready to ship.",
+      description: "Gloves, masks, and surface disinfectants listed for clinics to order.",
       ctaLabel: "Browse PPE",
       ctaHref: "/search?q=ppe",
       emphasis: "standard",

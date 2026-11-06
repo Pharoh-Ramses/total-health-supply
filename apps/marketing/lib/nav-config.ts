@@ -14,11 +14,12 @@ export type NavItem =
     };
 
 export const primaryNav: NavItem[] = [
-  { type: "link", label: "Shop", href: "/products" },
-  { type: "link", label: "Categories", href: "/categories" },
+  { type: "link", label: "Shop supplies", href: "/products" },
+  { type: "link", label: "Request pricing", href: "/request-a-quote" },
+  { type: "link", label: "How ordering works", href: "/how-ordering-works" },
   {
     type: "dropdown",
-    label: "Account info",
+    label: "Account",
     href: "/account",
     items: [
       { label: "Sign up / Log in", href: "/sign-in" },
@@ -29,7 +30,7 @@ export const primaryNav: NavItem[] = [
       { label: "Profile & security", href: "/account/settings" },
     ],
   },
-  { type: "link", label: "Contact us", href: "/contact" },
+  { type: "link", label: "Contact", href: "/contact" },
   { type: "link", label: "Cart", href: "/cart" },
 ];
 

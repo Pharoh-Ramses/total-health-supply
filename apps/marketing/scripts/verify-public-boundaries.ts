@@ -42,7 +42,7 @@ const policyPaths = [
 const routes = marketingRoutes();
 assert.deepEqual(
   routes.map((route) => route.path),
-  ["/", "/contact"],
+  ["/", "/contact", "/request-a-quote", "/how-ordering-works"],
 );
 assert.deepEqual(
   routes.filter((route) => route.kind === "practice").map((route) => route.path),
@@ -53,6 +53,8 @@ assert.deepEqual(
   [],
 );
 assert.equal(isMarketingPath("/contact"), true);
+assert.equal(isMarketingPath("/request-a-quote"), true);
+assert.equal(isMarketingPath("/how-ordering-works"), true);
 assert.equal(isMarketingPath("/products"), false);
 assert.equal(isMarketingPath("/search"), false);
 

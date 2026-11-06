@@ -10,6 +10,12 @@ import type { NavItem } from "@/lib/nav-config";
 export function MobileNav({ items }: { items: NavItem[] }) {
   const [open, setOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  function closeMenu(restoreFocus: boolean) {
+    setOpen(false);
+    if (restoreFocus) buttonRef.current?.focus();
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -20,23 +26,37 @@ export function MobileNav({ items }: { items: NavItem[] }) {
         event.target instanceof Node &&
         !panelRef.current.contains(event.target)
       ) {
-        setOpen(false);
+        closeMenu(false);
       }
     }
 
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      closeMenu(true);
+    }
+
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, [open]);
 
   return (
     <div ref={panelRef} className="relative lg:hidden">
       <button
+        ref={buttonRef}
         type="button"
         className="inline-flex size-10 items-center justify-center rounded-md border border-border text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
         aria-expanded={open}
         aria-controls="mobile-nav-panel"
         aria-label={open ? "Close menu" : "Open menu"}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          if (open) closeMenu(true);
+          else setOpen(true);
+        }}
       >
         {open ? <CloseIcon /> : <MenuIcon />}
       </button>
@@ -47,26 +67,26 @@ export function MobileNav({ items }: { items: NavItem[] }) {
           className="absolute right-0 top-[calc(100%+8px)] z-[var(--z-dropdown)] w-[min(100vw-3rem,22rem)] overflow-hidden rounded-lg border border-border bg-bg shadow-[var(--shadow-dropdown)]"
         >
           <div className="border-b border-border p-4">
-            <ShopSearchForm variant="header" />
+            <ShopSearchForm variant="menu" />
           </div>
           <div className="max-h-[min(70dvh,32rem)] overflow-y-auto p-3">
             <HeaderNav
               items={items}
               orientation="vertical"
-              onNavigate={() => setOpen(false)}
+              onNavigate={() => closeMenu(false)}
             />
           </div>
           <div className="flex flex-wrap gap-2 border-t border-border p-4">
             <AppAnchor
               href="/sign-in"
-              onClick={() => setOpen(false)}
+              onClick={() => closeMenu(false)}
               className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-surface px-3.5 font-display text-sm font-medium text-ink"
             >
               Sign in
             </AppAnchor>
             <AppAnchor
               href="/sign-up"
-              onClick={() => setOpen(false)}
+              onClick={() => closeMenu(false)}
               className="inline-flex h-9 items-center justify-center rounded-md border border-transparent bg-primary px-3.5 font-display text-sm font-medium text-bg"
             >
               Create account
