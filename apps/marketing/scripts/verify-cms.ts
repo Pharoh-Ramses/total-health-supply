@@ -10,6 +10,11 @@ import {
   SYNTHETIC_SLUG,
   planContentImport,
 } from "../lib/cms/import-plan";
+import {
+  paintPracticeDirectory,
+  publicPracticeLinks,
+  resolvePracticeDirectory,
+} from "../lib/cms/directory";
 import { publicIndexEntries } from "../lib/cms/index-model";
 import { hrefForLink } from "../lib/cms/links";
 import { assertSingleLeadingHero } from "../lib/cms/paths";
@@ -338,6 +343,139 @@ assert.equal(indexed.filter((entry) => entry.path === "/request-a-quote").length
 assert.equal(indexed.find((entry) => entry.path === "/request-a-quote")?.title, "Request pricing");
 assert.equal(indexed.find((entry) => entry.path === "/request-a-quote")?.kind, "quote");
 assert.equal(urls.some((url) => url.includes(SYNTHETIC_SLUG)), false);
+
+const directoryIndex = {
+  settings: null,
+  home: index.home,
+  pages: [
+    {
+      _id: "practice-b",
+      _type: "practicePage",
+      title: "B Care Solutions",
+      slug: "b-care",
+      directoryLabel: "B care",
+      directoryOrder: 2,
+      noIndex: false,
+      _updatedAt: "2026-01-02T00:00:00.000Z",
+    },
+    {
+      _id: "practice-a",
+      _type: "practicePage",
+      title: "A Care Solutions",
+      slug: "a-care",
+      directoryLabel: "A care",
+      directoryOrder: 1,
+      noIndex: false,
+      _updatedAt: "2026-01-03T00:00:00.000Z",
+    },
+    {
+      _id: "practice-hidden",
+      _type: "practicePage",
+      title: "Hidden Care Solutions",
+      slug: "hidden-care",
+      directoryLabel: "Hidden care",
+      directoryOrder: 0,
+      noIndex: true,
+      _updatedAt: "2026-01-04T00:00:00.000Z",
+    },
+    {
+      _id: "policy",
+      _type: "policyPage",
+      title: "Privacy",
+      slug: "privacy-policy",
+      directoryLabel: null,
+      directoryOrder: null,
+      noIndex: false,
+      _updatedAt: "2026-01-05T00:00:00.000Z",
+    },
+  ],
+} satisfies PublishedIndex;
+
+const practiceA = {
+  _id: "practice-a",
+  title: "A Care Solutions",
+  slug: "a-care",
+  directoryLabel: "A care",
+  directoryOrder: 1,
+};
+const practiceB = {
+  _id: "practice-b",
+  title: "B Care Solutions",
+  slug: "b-care",
+  directoryLabel: "B care",
+  directoryOrder: 2,
+};
+const practiceHidden = {
+  _id: "practice-hidden",
+  title: "Hidden Care Solutions",
+  slug: "hidden-care",
+  directoryLabel: "Hidden care",
+  directoryOrder: 0,
+};
+
+const publishedDirectory = resolvePracticeDirectory(
+  { mode: "published", practices: [practiceHidden, practiceA] },
+  directoryIndex,
+);
+assert.deepEqual(
+  publishedDirectory.links.map((link) => link.href),
+  ["/b-care", "/a-care"],
+  "published directory lists every public practice in index order",
+);
+assert.deepEqual(publishedDirectory.omitted, []);
+assert.deepEqual(
+  publishedDirectory.links.map((link) => link.label),
+  ["B care", "A care"],
+);
+
+const selectedDirectory = resolvePracticeDirectory(
+  {
+    mode: "selected",
+    practices: [practiceA, practiceHidden, practiceB, practiceA],
+  },
+  directoryIndex,
+);
+assert.deepEqual(
+  selectedDirectory.links.map((link) => ({ href: link.href, label: link.label })),
+  [
+    { href: "/a-care", label: "A care" },
+    { href: "/b-care", label: "B care" },
+  ],
+  "selected directory keeps authored order and only public destinations",
+);
+assert.deepEqual(selectedDirectory.omitted, ["Hidden care"]);
+
+const secondPublished = resolvePracticeDirectory(
+  { mode: "published", practices: null },
+  directoryIndex,
+);
+assert.deepEqual(
+  [publishedDirectory.links.map((link) => link.href), secondPublished.links.map((link) => link.href)],
+  [
+    ["/b-care", "/a-care"],
+    ["/b-care", "/a-care"],
+  ],
+  "each practice directory resolves on its own",
+);
+
+const emptyDirectory = resolvePracticeDirectory(
+  { mode: "published", practices: null },
+  { settings: null, home: null, pages: [] },
+);
+assert.deepEqual(emptyDirectory.links, []);
+assert.equal(
+  paintPracticeDirectory(emptyDirectory.links.length, false),
+  false,
+  "an empty public directory does not paint a frame",
+);
+assert.equal(paintPracticeDirectory(0, true), true, "draft still explains an empty directory");
+assert.equal(paintPracticeDirectory(publishedDirectory.links.length, false), true);
+
+assert.deepEqual(
+  publicPracticeLinks(directoryIndex).map((link) => link.href),
+  ["/b-care", "/a-care"],
+  "footer care links are the public practice index",
+);
 
 console.log("marketing cms checks ok");
 console.log(

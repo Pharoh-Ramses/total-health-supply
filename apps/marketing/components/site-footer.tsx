@@ -16,7 +16,7 @@ import {
 } from "@/lib/footer-config";
 
 type SiteFooterProps = {
-  solutionLinks: FooterLink[];
+  careLinks: FooterLink[];
   legalLinks: FooterLink[];
   contactEmail?: string | null;
   contactPhone?: string | null;
@@ -25,16 +25,18 @@ type SiteFooterProps = {
 function FooterNavColumn({
   title,
   links,
+  id,
 }: {
   title: string;
   links: FooterLink[];
+  id?: string;
 }) {
   return (
     <div>
-      <h2 className="font-display text-sm font-semibold text-ink">{title}</h2>
+      <h2 id={id} className="font-display text-sm font-semibold text-ink">{title}</h2>
       <ul className="mt-4 space-y-2.5">
         {links.map((link) => (
-          <li key={link.label}>
+          <li key={link.href ?? link.label}>
             {link.href ? (
               <AppAnchor
                 href={link.href}
@@ -81,7 +83,7 @@ function SocialIcon({ label }: { label: (typeof footerSocialLinks)[number]["labe
 }
 
 export function SiteFooter({
-  solutionLinks,
+  careLinks,
   legalLinks,
   contactEmail,
   contactPhone,
@@ -104,8 +106,8 @@ export function SiteFooter({
             </p>
           </div>
 
-          {solutionLinks.length > 0 ? (
-            <FooterNavColumn title="Ordering" links={solutionLinks} />
+          {careLinks.length > 0 ? (
+            <FooterNavColumn id="care-settings" title="Care settings" links={careLinks} />
           ) : null}
 
           <FooterNavColumn title="Account & Support" links={footerAccountLinks} />

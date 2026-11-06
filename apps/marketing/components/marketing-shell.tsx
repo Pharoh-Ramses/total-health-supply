@@ -6,6 +6,7 @@ import { MarketingVisualEditing } from "@/components/sanity/draft-visual-editing
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { SkipToContent } from "@/components/skip-to-content";
+import { publicPracticeLinks } from "@/lib/cms/directory";
 import { publicIndexEntries } from "@/lib/cms/index-model";
 import { readPublishedIndex } from "@/lib/cms/readers";
 import { navFromIndex } from "@/lib/nav-data";
@@ -41,7 +42,10 @@ export async function MarketingShell({
         {children}
       </main>
       <SiteFooter
-        solutionLinks={[]}
+        careLinks={publicPracticeLinks(index).map((link) => ({
+          label: link.label,
+          href: link.href,
+        }))}
         legalLinks={entries
           .filter((entry) => entry.kind === "policy")
           .map((entry) => ({ label: entry.title, href: entry.path }))}

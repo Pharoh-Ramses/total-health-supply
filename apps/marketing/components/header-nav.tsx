@@ -14,6 +14,9 @@ type HeaderNavProps = {
   onNavigate?: () => void;
 };
 
+const focusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg";
+
 export function HeaderNav({
   items,
   className,
@@ -26,7 +29,7 @@ export function HeaderNav({
     <ul
       className={cn(
         orientation === "horizontal"
-          ? "flex flex-wrap items-center gap-0.5"
+          ? "flex flex-wrap items-center gap-x-1 gap-y-1"
           : "flex flex-col gap-1",
         className,
       )}
@@ -39,6 +42,7 @@ export function HeaderNav({
               label={item.label}
               active={isActive(pathname, item.href)}
               onNavigate={onNavigate}
+              block={orientation === "vertical"}
             />
           </li>
         ) : (
@@ -61,18 +65,23 @@ function NavLink({
   label,
   active,
   onNavigate,
+  block = false,
 }: {
   href: string;
   label: string;
   active?: boolean;
   onNavigate?: () => void;
+  block?: boolean;
 }) {
   return (
     <AppAnchor
       href={href}
       onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
       className={cn(
-        "inline-flex items-center rounded-md px-3 py-2 font-display text-sm font-medium transition-colors",
+        "inline-flex min-h-11 items-center rounded-md px-3 font-display text-sm font-medium transition-colors",
+        focusRing,
+        block && "w-full",
         active
           ? "bg-primary-subtle text-primary"
           : "text-ink-secondary hover:bg-surface hover:text-ink",
@@ -97,12 +106,13 @@ function NavDropdown({
   const menuId = useId();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const active =
     (item.href && isActive(pathname, item.href)) ||
     item.items.some((link) => isActive(pathname, link.href));
 
   useEffect(() => {
-    if (orientation === "vertical") return;
+    if (!open || orientation === "vertical") return;
 
     function handleClickOutside(event: MouseEvent) {
       if (
@@ -115,7 +125,10 @@ function NavDropdown({
     }
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setOpen(false);
+      buttonRef.current?.focus();
     }
 
     document.addEventListener("mousedown", handleClickOutside);
@@ -124,15 +137,15 @@ function NavDropdown({
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [orientation]);
+  }, [open, orientation]);
 
   if (orientation === "vertical") {
     return (
       <div className="flex flex-col gap-1">
-        <span className="px-3 py-1 font-display text-xs font-semibold text-muted">
+        <span className="px-3 pt-2 font-display text-xs font-semibold text-muted">
           {item.label}
         </span>
-        <ul className="flex flex-col gap-0.5 pl-2">
+        <ul className="flex flex-col gap-0.5">
           {item.items.map((link) => (
             <li key={link.label}>
               <NavLink
@@ -140,6 +153,7 @@ function NavDropdown({
                 label={link.label}
                 active={isActive(pathname, link.href)}
                 onNavigate={onNavigate}
+                block
               />
             </li>
           ))}
@@ -151,44 +165,44 @@ function NavDropdown({
   return (
     <div ref={containerRef} className="relative">
       <button
+        ref={buttonRef}
         type="button"
         className={cn(
-          "inline-flex items-center gap-1 rounded-md px-3 py-2 font-display text-sm font-medium transition-colors",
+          "inline-flex min-h-11 items-center gap-1 rounded-md px-3 font-display text-sm font-medium transition-colors",
+          focusRing,
           active || open
             ? "bg-primary-subtle text-primary"
             : "text-ink-secondary hover:bg-surface hover:text-ink",
         )}
         aria-expanded={open}
-        aria-haspopup="menu"
-        aria-controls={menuId}
+        aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((value) => !value)}
       >
         {item.label}
         <ChevronIcon open={open} />
       </button>
 
-      {open && (
-        <div
+      {open ? (
+        <ul
           id={menuId}
-          role="menu"
-          className="absolute left-0 top-[calc(100%+4px)] z-[var(--z-dropdown)] min-w-[15rem] overflow-hidden rounded-lg border border-border bg-bg py-1 shadow-[var(--shadow-dropdown)]"
+          className="absolute left-0 top-[calc(100%+4px)] z-[var(--z-dropdown)] min-w-60 max-w-[min(20rem,calc(100vw-2rem))] max-h-[calc(100dvh-9rem)] overflow-y-auto rounded-lg border border-border bg-bg py-1 shadow-[var(--shadow-dropdown)]"
         >
           {item.items.map((link) => (
-            <AppAnchor
-              key={link.label}
-              href={link.href}
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                onNavigate?.();
-              }}
-              className="block px-4 py-2.5 font-display text-sm text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
-            >
-              {link.label}
-            </AppAnchor>
+            <li key={link.label}>
+              <NavLink
+                href={link.href}
+                label={link.label}
+                active={isActive(pathname, link.href)}
+                block
+                onNavigate={() => {
+                  setOpen(false);
+                  onNavigate?.();
+                }}
+              />
+            </li>
           ))}
-        </div>
-      )}
+        </ul>
+      ) : null}
     </div>
   );
 }
