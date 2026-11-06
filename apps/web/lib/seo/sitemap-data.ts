@@ -5,18 +5,10 @@ import {
   getProductSitemapEntries as getCatalogProductSitemapEntries,
   countPublishedProductsForSitemap as countCatalogProducts,
 } from "@/lib/catalog/queries";
-import { getPracticeSolutionNav } from "@/lib/content/get-practice-solution";
-import { defaultPracticeSolutionSlugs } from "@/lib/content/practice-solution-defaults";
 import { SHOP_CATALOG_SITEMAP_PATH } from "@ths/site-routing";
 import { absoluteUrl } from "@/lib/seo/site";
 
 export const PRODUCTS_PER_SITEMAP = 4_000;
-
-export const LEGAL_SITEMAP_PATHS = [
-  "/privacy-policy",
-  "/fulfillment-policy-page",
-  "/credit-program-terms-and-conditions",
-] as const;
 
 export type SitemapEntry = MetadataRoute.Sitemap[number];
 
@@ -36,69 +28,12 @@ function entry(
   };
 }
 
-function practiceEntriesFromSlugs(slugs: string[]): SitemapEntry[] {
-  return slugs.map((slug) =>
-    entry(`/${slug}`, {
-      changeFrequency: "monthly",
-      priority: 0.7,
-    }),
-  );
-}
-
 export function getStaticSitemapEntries(): SitemapEntry[] {
-  const now = new Date();
-
-  const core: SitemapEntry[] = [
-    entry("/", { changeFrequency: "daily", priority: 1, lastModified: now }),
-    entry("/products", {
-      changeFrequency: "daily",
-      priority: 0.9,
-      lastModified: now,
-    }),
-    entry("/categories", {
-      changeFrequency: "weekly",
-      priority: 0.8,
-      lastModified: now,
-    }),
-    entry("/contact", {
-      changeFrequency: "monthly",
-      priority: 0.6,
-      lastModified: now,
-    }),
+  return [
+    entry("/", { changeFrequency: "daily", priority: 1 }),
+    entry("/products", { changeFrequency: "daily", priority: 0.9 }),
+    entry("/categories", { changeFrequency: "weekly", priority: 0.8 }),
   ];
-
-  const legal = LEGAL_SITEMAP_PATHS.map((path) =>
-    entry(path, {
-      changeFrequency: "yearly",
-      priority: 0.3,
-      lastModified: now,
-    }),
-  );
-
-  const practiceFallback = practiceEntriesFromSlugs(
-    defaultPracticeSolutionSlugs,
-  ).map((item) => ({ ...item, lastModified: now }));
-
-  return [...core, ...legal, ...practiceFallback];
-}
-
-export async function getPracticeSitemapEntries(): Promise<SitemapEntry[]> {
-  try {
-    const nav = getPracticeSolutionNav();
-    if (nav.length === 0) {
-      return practiceEntriesFromSlugs(defaultPracticeSolutionSlugs);
-    }
-
-    return nav.map((item) =>
-      entry(`/${item.slug}`, {
-        changeFrequency: "monthly",
-        priority: 0.7,
-      }),
-    );
-  } catch (error) {
-    warnSitemap("practice-solutions", error);
-    return practiceEntriesFromSlugs(defaultPracticeSolutionSlugs);
-  }
 }
 
 export function escapeSitemapXml(value: string): string {
@@ -112,30 +47,47 @@ export function escapeSitemapXml(value: string): string {
 
 export function renderSitemapIndex(locations: readonly string[]): string {
   const body = locations
-    .map((location) => `  <sitemap><loc>${escapeSitemapXml(location)}</loc></sitemap>`)
+    .map(
+      (location) =>
+        `  <sitemap><loc>${escapeSitemapXml(location)}</loc></sitemap>`,
+    )
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</sitemapindex>\n`;
 }
 
 export function productShardLocations(shardCount: number): string[] {
   if (!Number.isInteger(shardCount) || shardCount <= 0) return [];
-  return Array.from({ length: shardCount }, (_, id) => absoluteUrl(`/products/sitemap/${id}.xml`));
+  return Array.from({ length: shardCount }, (_, id) =>
+    absoluteUrl(`/products/sitemap/${id}.xml`),
+  );
 }
 
 export async function getCatalogSitemapEntries(): Promise<SitemapEntry[]> {
   const now = new Date();
   const categories = await getCategorySitemapEntries();
   return [
-    entry("/products", { changeFrequency: "daily", priority: 0.9, lastModified: now }),
-    entry("/categories", { changeFrequency: "weekly", priority: 0.8, lastModified: now }),
+    entry("/products", {
+      changeFrequency: "daily",
+      priority: 0.9,
+      lastModified: now,
+    }),
+    entry("/categories", {
+      changeFrequency: "weekly",
+      priority: 0.8,
+      lastModified: now,
+    }),
     ...categories,
   ];
 }
 
 export async function catalogSitemapIndexLocations(): Promise<string[]> {
   const productCount = await countPublishedProductsForSitemap();
-  const shardCount = productCount > 0 ? Math.ceil(productCount / PRODUCTS_PER_SITEMAP) : 0;
-  return [absoluteUrl(SHOP_CATALOG_SITEMAP_PATH), ...productShardLocations(shardCount)];
+  const shardCount =
+    productCount > 0 ? Math.ceil(productCount / PRODUCTS_PER_SITEMAP) : 0;
+  return [
+    absoluteUrl(SHOP_CATALOG_SITEMAP_PATH),
+    ...productShardLocations(shardCount),
+  ];
 }
 
 export async function getCategorySitemapEntries(): Promise<SitemapEntry[]> {
@@ -151,12 +103,6 @@ export async function getCategorySitemapEntries(): Promise<SitemapEntry[]> {
     warnSitemap("categories", error);
     return [];
   }
-}
-
-export async function getLegalSitemapEntries(): Promise<SitemapEntry[]> {
-  return LEGAL_SITEMAP_PATHS.map((path) =>
-    entry(path, { changeFrequency: "yearly", priority: 0.3 }),
-  );
 }
 
 export async function countPublishedProductsForSitemap(): Promise<number> {
@@ -214,11 +160,7 @@ export async function getRobotsSitemapUrls(): Promise<string[]> {
 
 export async function getIndexSitemapEntries(): Promise<SitemapEntry[]> {
   const now = new Date();
-  const [practices, legal, categories] = await Promise.all([
-    getPracticeSitemapEntries(),
-    getLegalSitemapEntries(),
-    getCategorySitemapEntries(),
-  ]);
+  const categories = await getCategorySitemapEntries();
 
   const staticCore = [
     entry("/", { changeFrequency: "daily", priority: 1, lastModified: now }),
@@ -232,15 +174,10 @@ export async function getIndexSitemapEntries(): Promise<SitemapEntry[]> {
       priority: 0.8,
       lastModified: now,
     }),
-    entry("/contact", {
-      changeFrequency: "monthly",
-      priority: 0.6,
-      lastModified: now,
-    }),
   ];
 
   const byUrl = new Map<string, SitemapEntry>();
-  for (const item of [...staticCore, ...practices, ...legal, ...categories]) {
+  for (const item of [...staticCore, ...categories]) {
     byUrl.set(item.url, item);
   }
 

@@ -1,138 +1,51 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
-import { AnnouncementBar } from "@/components/home/announcement-bar";
-import { BestSellersSection } from "@/components/home/best-sellers-section";
-import { HeroSection } from "@/components/home/hero-section";
-import { HomeFaqSection } from "@/components/home/home-faq-section";
-import { IndustryStrip } from "@/components/home/industry-strip";
-import { PartnersSection } from "@/components/home/partners-section";
-import { PracticeNavSection } from "@/components/home/practice-nav-section";
-import { PromotionsSection } from "@/components/home/promotions-section";
-import { TestimonialsSection } from "@/components/home/testimonials-section";
-import { TrustSection } from "@/components/home/trust-section";
-import { JsonLdScript } from "@/components/json-ld";
-import { getHomepageData } from "@/lib/content/get-homepage-data";
-import { getThsPromotions } from "@/lib/convex/promotions";
-import { HOME_FAQS } from "@/lib/seo/home-faqs";
-import {
-  faqJsonLd,
-  itemListJsonLd,
-  jsonLdGraph,
-  webPageJsonLd,
-  websiteJsonLd,
-} from "@/lib/seo/json-ld";
+import { PageHeader } from "@/components/page-header";
+import { ProductSearch } from "@/components/product-search";
 import {
   SITE_DEFAULT_DESCRIPTION,
-  SITE_DEFAULT_TITLE,
-  SITE_NAME,
   buildPageMetadata,
 } from "@/lib/seo/metadata";
 
-export const revalidate = 3600;
+const TITLE = "Order medical supplies";
 
-export async function generateMetadata(): Promise<Metadata> {
-  try {
-    const { content } = await getHomepageData();
-    const title = content.seo.metaTitle?.trim() || SITE_DEFAULT_TITLE;
-    const description =
-      content.seo.metaDescription?.trim() || SITE_DEFAULT_DESCRIPTION;
+export const metadata: Metadata = buildPageMetadata({
+  title: TITLE,
+  description: SITE_DEFAULT_DESCRIPTION,
+  path: "/",
+});
 
-    return {
-      ...buildPageMetadata({
-        title,
-        description,
-        path: "/",
-      }),
-      // Avoid layout title template doubling the full brand title.
-      title: { absolute: title },
-    };
-  } catch {
-    return {
-      ...buildPageMetadata({
-        title: SITE_DEFAULT_TITLE,
-        description: SITE_DEFAULT_DESCRIPTION,
-        path: "/",
-      }),
-      title: { absolute: SITE_DEFAULT_TITLE },
-    };
-  }
-}
-
-export default async function HomePage() {
-  const [{ content, stats }, convexPromotions] = await Promise.all([
-    getHomepageData(),
-    getThsPromotions(),
-  ]);
-
-  const pageTitle = content.seo.metaTitle?.trim() || SITE_DEFAULT_TITLE;
-  const pageDescription =
-    content.seo.metaDescription?.trim() || SITE_DEFAULT_DESCRIPTION;
-
-  const graphNodes = [
-    websiteJsonLd(),
-    webPageJsonLd({
-      name: pageTitle,
-      description: pageDescription,
-      path: "/",
-    }),
-    faqJsonLd(HOME_FAQS),
-  ];
-
-  if (content.bestSellers.length > 0) {
-    graphNodes.push(
-      itemListJsonLd({
-        name: "Best sellers",
-        description: `Popular medical supplies from ${SITE_NAME}`,
-        items: content.bestSellers.map((product) => ({
-          name: product.title,
-          path: `/products/${product.slug}`,
-          image: product.imageUrl,
-        })),
-      }),
-    );
-  }
-
+export default function ShopHomePage() {
   return (
-    <>
-      <JsonLdScript data={jsonLdGraph(graphNodes)} />
-      <AnnouncementBar announcement={content.announcement} />
-      <HeroSection
-        content={{
-          heroHeadline: content.heroHeadline,
-          heroDescription: content.heroDescription,
-          heroPromo: content.heroPromo,
-        }}
-      />
-      <IndustryStrip segments={content.industrySegments} />
-      <PracticeNavSection
-        headline={content.practiceNavHeadline}
-        links={content.practiceNavLinks}
-      />
-      <PromotionsSection
-        headline={content.promotionsHeadline}
-        promotions={
-          convexPromotions.length > 0 ? convexPromotions : content.promotions
-        }
-      />
-      <TrustSection
-        headline={content.trustHeadline}
-        imageUrl={content.trustImageUrl}
-        imageAlt={content.trustImageAlt}
-        stats={content.trustStats}
-      />
-      <BestSellersSection
-        products={content.bestSellers}
-        productCount={stats.productCount}
-      />
-      <TestimonialsSection
-        headline={content.testimonialsHeadline}
-        testimonials={content.testimonials}
-      />
-      <HomeFaqSection />
-      <PartnersSection
-        headline={content.partnersHeadline}
-        partners={content.partners}
-      />
-    </>
+    <div className="mx-auto w-full max-w-7xl px-6 py-10 lg:py-14">
+      <PageHeader
+        eyebrow="Shop"
+        title={TITLE}
+        description="Search the catalog by name or SKU, then open a department or the full product list."
+      >
+        <ProductSearch variant="hero" />
+      </PageHeader>
+      <div className="mt-8 flex flex-wrap gap-3">
+        <Link
+          href="/products"
+          className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 font-display text-sm font-medium text-bg transition-[background-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:bg-primary-hover active:scale-[0.98] motion-reduce:transform-none"
+        >
+          Browse catalog
+        </Link>
+        <Link
+          href="/categories"
+          className="inline-flex h-11 items-center justify-center rounded-md border border-border bg-bg px-5 font-display text-sm font-medium text-ink transition-colors hover:bg-surface"
+        >
+          Shop by category
+        </Link>
+        <Link
+          href="/cart"
+          className="inline-flex h-11 items-center justify-center rounded-md border border-border bg-bg px-5 font-display text-sm font-medium text-ink transition-colors hover:bg-surface"
+        >
+          View cart
+        </Link>
+      </div>
+    </div>
   );
 }

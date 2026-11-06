@@ -437,7 +437,7 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
             </p>
           ) : null}
           <ZoneLink
-            href="/contact"
+            href="/request-a-quote"
             className="inline-flex h-12 items-center justify-center rounded-md border border-border bg-surface px-6 font-display text-base font-medium text-ink transition-colors hover:bg-surface-raised"
           >
             Request quote
