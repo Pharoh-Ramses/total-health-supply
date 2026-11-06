@@ -2,11 +2,11 @@
 
 This is a loopback proof of the native composite router. It is not a public cutover.
 
-Starting head `c744b202c3e43773b49ca02c8e7133ff39d8b1a3`. Public origin `http://127.0.0.1:3002`. Shop upstream `http://127.0.0.1:3000`. Catalog fixture `http://127.0.0.1:3222`. No Convex deployment was selected. Sanity was read anonymously from published `ls1p5cep/development` only. Inherited deployment, mail, payment, and shipping variables were set empty before Next loaded local env files. The cart cookie value is not recorded.
+Starting head `9520a3b02e1ab948b5bc424f73ad138a0f64058f`. Public origin `http://127.0.0.1:3002`. Shop upstream `http://127.0.0.1:3000`. Catalog fixture `http://127.0.0.1:3222`. No Convex deployment was selected. Sanity was read anonymously from published `ls1p5cep/development` only. Inherited deployment, mail, payment, and shipping variables were set empty before Next loaded local env files. The cart cookie value is not recorded.
 
 Catalog data source: Mocked catalog DTO derived from the storefront catalog row and public mappers. One labeled synthetic product. Not Convex persistence and not live warehouse inventory. Protocol `Convex HTTP POST /api/query with convex_encoded_json`. Persistence `none`. Live inventory `false`. Cloud proxy `false`. Allowed reads 31. Rejected unknown reads 0. Rejected writes 0.
 
-Shop request log lines: 120. Action ids come from server-reference-manifest exported names and must also appear in a client chunk emitted by the rendered product page: add `40bd0249116f9008e559781ca3f5007420c065d544` in `/shop-static/_next/static/chunks/10mm-_upzbgb6.js`, update `602d6da73dfefc3d9f4db0ac1bddbb800cfc2072b7`.
+Shop request log lines: 60. Action ids come from server-reference-manifest exported names and must also appear in a client chunk emitted by the rendered product page: add `404c5db62bcf2d941bf4887b85a97d2e0cbb27ef9b` in `/shop-static/_next/static/chunks/1e76yq6f5lttg.js`, update `60bc2a5cb6904241307ee4adf9f2c7f38848626642`.
 
 The production product route renders the labeled synthetic row through the public origin. The probe reads that page's add-action id from the client chunk the page serves, posts that action with the rendered product identity, then renders the cart and updates the quantity. This is mocked catalog data, not Convex persistence or live inventory. Foreign-origin rejection requires a request-specific CSRF diagnostic and no replacement cart cookie. Account and payment failures are not authenticated functionality. Browser interaction was not run.
 
@@ -53,17 +53,18 @@ The production product route renders the labeled synthetic row through the publi
 | product sitemap shard | pass | status 200 urls 1 leak none |
 | llms stays marketing | pass | status 200 |
 | shop served its namespaced assets | pass | shop request log |
-| rendered product emits add action | pass | /shop-static/_next/static/chunks/10mm-_upzbgb6.js |
+| rendered product emits add action | pass | /shop-static/_next/static/chunks/1e76yq6f5lttg.js |
 | add action host-only cookie | pass | status 200 attributes path,expires,max-age,httponly,samesite type text/x-component cookies ths-cart markers M4 local synthetic,itemCount body 2:"$Sreact.fragment" 3:I[339756,["/shop-static/_next/static/chunks/2xi8blr--fs4h.js","/shop-static/_next/static/chunks/3exokyziuuf9m.js"],"default"] 4:I[837457,["/shop-static/_next |
 | marketing get preserves cart cookie | pass | status 200 |
 | rendered cart emits update action | pass | status 200 scripts 15 |
-| quantity update | pass | status 200 cookie 4 sent json length 437 rendered 200 four true value true shop GET /cart no-action no-cart-cookie bytes 0 - / GET /cart no-action no-cart-cookie bytes 0 - / GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - / GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - / POST /cart action cart-cookie bytes 446 value-bytes 437 items 1 33 / POST /cart action cart-cookie bytes 446 value-bytes 437 items 1 33 / GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - / GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - type text/x-component cookies ths-cart markers M4 local synthetic,itemCount body 2:"$Sreact.fragment" 3:I[339756,["/shop-static/_next/static/chunks/2xi8blr--fs4h.js","/shop-static/_next/static/chunks/3exokyziuuf9m.js"],"default"] 4:I[837457,["/shop-static/_next |
+| quantity update | pass | status 200 cookie 4 sent json length 437 rendered 200 four true value true shop GET /cart no-action no-cart-cookie bytes 0 - / GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - / POST /cart action cart-cookie bytes 446 value-bytes 437 items 1 33 / GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - type text/x-component cookies ths-cart markers M4 local synthetic,itemCount body 2:"$Sreact.fragment" 3:I[339756,["/shop-static/_next/static/chunks/2xi8blr--fs4h.js","/shop-static/_next/static/chunks/3exokyziuuf9m.js"],"default"] 4:I[837457,["/shop-static/_next |
 | foreign origin rejected | pass | status 500 CSRF diagnostic true no replacement cart cookie true |
 | shop saw search query | pass | shop request log |
-| no marketing fallback on shop | pass | shop lines 120 |
+| no marketing fallback on shop | pass | shop lines 60 |
 | shop saw optimizer and cart post | pass | shop request log |
 | collision inventory | pass | 16 overlapping public files |
 | standalone marketing releases shop routes | pass | products 404 |
+| private builds keep marketing and shop pages noindex | pass | private standalone contact, quote, and product HTML plus both robots documents |
 | standalone shop keeps legacy asset URLs | pass | status 200 chunk /_next/static/chunks/3i1leki-k283w.js |
 | standalone legacy icon | pass | status 200 type image/png |
 

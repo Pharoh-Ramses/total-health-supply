@@ -226,8 +226,8 @@ function startLogged(
   logPath: string,
 ): ChildProcess {
   const out = createWriteStream(logPath, { flags: "w" });
-  // Bun does not load NODE_OPTIONS=--require. --preload wraps node:http for the shop log.
-  const runtimeArgs = args[0] === "start" ? ["--preload", hookPath, nextBin, ...args] : [nextBin, ...args];
+  const preloadFlag = process.versions.bun ? "--preload" : "--require";
+  const runtimeArgs = args[0] === "start" ? [preloadFlag, hookPath, nextBin, ...args] : [nextBin, ...args];
   const child = spawn(process.execPath, runtimeArgs, {
     cwd,
     env,
@@ -1047,7 +1047,7 @@ async function rehearseStandaloneRollback(publicPort: number, upstreamPort: numb
       NEXT_PUBLIC_SITE_URL: publicOrigin,
       NEXT_PUBLIC_MARKETING_URL: publicOrigin,
       NEXT_PUBLIC_SHOP_URL: upstreamOrigin,
-      THS_SITE_INDEXING: "public",
+      THS_SITE_INDEXING: "private",
     },
     "standalone",
   );
@@ -1057,7 +1057,7 @@ async function rehearseStandaloneRollback(publicPort: number, upstreamPort: numb
       NEXT_PUBLIC_MARKETING_URL: publicOrigin,
       NEXT_PUBLIC_SHOP_URL: publicOrigin,
       NEXT_PUBLIC_CONVEX_URL: catalogOrigin,
-      THS_SITE_INDEXING: "public",
+      THS_SITE_INDEXING: "private",
     },
     "standalone",
   );
@@ -1095,12 +1095,27 @@ async function rehearseStandaloneRollback(publicPort: number, upstreamPort: numb
     products.response.status === 404 &&
       products.text.includes("We can't find that page") &&
       !products.text.includes("Medical product catalog") &&
-      robotLines.includes("Disallow: /products") &&
-      robotLines.includes(`Sitemap: ${publicOrigin}/sitemap.xml`) &&
+      robotLines.includes("Disallow: /") &&
+      !robotLines.some((line) => line.startsWith("Sitemap:")) &&
       !robots.text.includes("/shop-static/sitemap-index.xml"),
     `products ${products.response.status}`,
   );
   const product = await fetchManual(`${upstreamOrigin}/products/${PRODUCT_ID}`);
+  const contact = await fetchManual(`${publicOrigin}/contact`);
+  const quote = await fetchManual(`${publicOrigin}/request-a-quote`);
+  const shopRobots = await fetchManual(`${upstreamOrigin}/robots.txt`);
+  const hasNoIndex = (html: string) => {
+    const content = html.match(/name="robots"[^>]*content="([^"]*)"/i)?.[1] ?? "";
+    return /(?:^|,\s*)noindex(?:,|$)/i.test(content);
+  };
+  record(
+    "private builds keep marketing and shop pages noindex",
+    contact.response.status === 200 && quote.response.status === 200 &&
+      product.response.status === 200 && hasNoIndex(contact.text) &&
+      hasNoIndex(quote.text) && hasNoIndex(product.text) &&
+      shopRobots.text.includes("Disallow: /") && !shopRobots.text.includes("Sitemap:"),
+    "private standalone contact, quote, and product HTML plus both robots documents",
+  );
   const chunk = staticPaths(product.text).find((item) => item.endsWith(".js"));
   const chunkBody = chunk ? await fetchManual(`${upstreamOrigin}${chunk}`) : null;
   record(

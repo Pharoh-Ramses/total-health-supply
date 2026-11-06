@@ -3,7 +3,7 @@
   "scope": "local asset ownership, discovery, and rollback rehearsal",
   "indexing": "THS_SITE_INDEXING=public for this proof only. An unset value is private. Direct upstream indexing is not solved.",
   "passed": true,
-  "startingHead": "c744b202c3e43773b49ca02c8e7133ff39d8b1a3",
+  "startingHead": "9520a3b02e1ab948b5bc424f73ad138a0f64058f",
   "publicOrigin": "http://127.0.0.1:3002",
   "upstreamOrigin": "http://127.0.0.1:3000",
   "topology": "composite",
@@ -100,10 +100,10 @@
   ],
   "cookieDomain": false,
   "actionIds": {
-    "add": "40bd0249116f9008e559781ca3f5007420c065d544",
-    "update": "602d6da73dfefc3d9f4db0ac1bddbb800cfc2072b7",
+    "add": "404c5db62bcf2d941bf4887b85a97d2e0cbb27ef9b",
+    "update": "60bc2a5cb6904241307ee4adf9f2c7f38848626642",
     "manifestIds": 2,
-    "renderedAddChunk": "/shop-static/_next/static/chunks/10mm-_upzbgb6.js"
+    "renderedAddChunk": "/shop-static/_next/static/chunks/1e76yq6f5lttg.js"
   },
   "collisions": [
     {
@@ -237,8 +237,8 @@
       "publicType": "application/xml",
       "upstreamType": "application/xml",
       "sameBytes": "no",
-      "publicSha256": "cfda7e8e950560d10819938f301158286029cfa93a84aa4b535f3944f3f83aa6",
-      "upstreamSha256": "2a46eac95db7cfdd86981099e9c5d809a0b2425b83ad779aba31ca33d5a696fc"
+      "publicSha256": "c3e0db19b8b803f0b28a454d96b5ae13c022e24f0ffd1c7f414a71a38d801768",
+      "upstreamSha256": "4bb3542b907812b4749c3e0ef6f10f3bd6b9336d3b09cf832a1978bc256c9946"
     },
     {
       "path": "/site.webmanifest",
@@ -259,8 +259,8 @@
       "publicType": "text/html; charset=utf-8",
       "upstreamType": "text/html; charset=utf-8",
       "sameBytes": "no",
-      "publicSha256": "851d44ca19bc2ee4e0d15d09c35fe7697ab2d8171b447fbdfdd5d1af76ba9981",
-      "upstreamSha256": "1e98a442d62504b1a7342a152ad7d1039bb06d14b2a88f12d79683e0f30f3fb0"
+      "publicSha256": "1ae97a378726df5ad96721cba70896632ab936a0990560c12301e72448cce375",
+      "upstreamSha256": "6aae831750e69dd7b68276785345150d79a1f874b94c4d01fcf4aab12bdbddaf"
     },
     {
       "path": "/favicon-32x32.png",
@@ -538,7 +538,7 @@
     {
       "name": "rendered product emits add action",
       "ok": true,
-      "detail": "/shop-static/_next/static/chunks/10mm-_upzbgb6.js"
+      "detail": "/shop-static/_next/static/chunks/1e76yq6f5lttg.js"
     },
     {
       "name": "add action host-only cookie",
@@ -558,7 +558,7 @@
     {
       "name": "quantity update",
       "ok": true,
-      "detail": "status 200 cookie 4 sent json length 437 rendered 200 four true value true shop GET /cart no-action no-cart-cookie bytes 0 - | GET /cart no-action no-cart-cookie bytes 0 - | GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - | GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - | POST /cart action cart-cookie bytes 446 value-bytes 437 items 1 33 | POST /cart action cart-cookie bytes 446 value-bytes 437 items 1 33 | GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - | GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - type text/x-component cookies ths-cart markers M4 local synthetic,itemCount body 2:\"$Sreact.fragment\" 3:I[339756,[\"/shop-static/_next/static/chunks/2xi8blr--fs4h.js\",\"/shop-static/_next/static/chunks/3exokyziuuf9m.js\"],\"default\"] 4:I[837457,[\"/shop-static/_next"
+      "detail": "status 200 cookie 4 sent json length 437 rendered 200 four true value true shop GET /cart no-action no-cart-cookie bytes 0 - | GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - | POST /cart action cart-cookie bytes 446 value-bytes 437 items 1 33 | GET /cart no-action cart-cookie bytes 446 value-bytes 437 items 1 - type text/x-component cookies ths-cart markers M4 local synthetic,itemCount body 2:\"$Sreact.fragment\" 3:I[339756,[\"/shop-static/_next/static/chunks/2xi8blr--fs4h.js\",\"/shop-static/_next/static/chunks/3exokyziuuf9m.js\"],\"default\"] 4:I[837457,[\"/shop-static/_next"
     },
     {
       "name": "foreign origin rejected",
@@ -573,7 +573,7 @@
     {
       "name": "no marketing fallback on shop",
       "ok": true,
-      "detail": "shop lines 120"
+      "detail": "shop lines 60"
     },
     {
       "name": "shop saw optimizer and cart post",
@@ -589,6 +589,11 @@
       "name": "standalone marketing releases shop routes",
       "ok": true,
       "detail": "products 404"
+    },
+    {
+      "name": "private builds keep marketing and shop pages noindex",
+      "ok": true,
+      "detail": "private standalone contact, quote, and product HTML plus both robots documents"
     },
     {
       "name": "standalone shop keeps legacy asset URLs",

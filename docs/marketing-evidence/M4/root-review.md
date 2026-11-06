@@ -19,3 +19,13 @@ The independent pass at `7fc42bb` added a probe-owned read-only catalog fixture 
 That review and Cursor identified three contact links still using `next/link`, plus composite marketing links that could point at the standalone shop origin. Root changed those three contact controls to `ZoneLink`. Composite marketing config now derives both public marketing and shop URL values from the already validated public origin, without exposing the upstream. Standalone configuration remains unchanged.
 
 The probe now deliberately sets the shop URL to the internal origin and the marketing URL to an unrelated `.invalid` origin. It requires the rendered marketing navigation to retain the validated public cart/catalog URLs. This new check failed before the config fix. After the fix the full production-mode loopback passed, including the rendered product, cart update, optimizer, and CSRF checks. Marketing and shop tests and lint on the changed files passed. Signed-in navigation remains an open browser/auth gate.
+
+## Assets, discovery, and private indexing review
+
+Root reviewed the asset/discovery implementation at `9520a3b`. The runbook now records that both configs require the upstream origin for composite validation, indexing changes require matching build/runtime configuration and a rebuild, and cloud intake deployment plus server-only settings remain necessary before intake can work publicly. WMS recovery stays on its separate host.
+
+The marketing page metadata builder initially returned `index: true` even when the root layout required private indexing. Installed Next documents shallow metadata merging, so the child robots object replaces the layout object. A new default/private/public regression failed with `page indexing in default mode: true !== false`. The page builder now combines the site policy with the page's own noindex flag.
+
+The full production-mode verifier then passed public composite asset/discovery checks and rebuilt both apps in private standalone mode. Actual contact, quote, and product HTML all contained `noindex`, both robots documents disallowed crawling, and legacy standalone asset URLs remained valid. The catalog remained a read-only local fixture; this is not browser or live inventory evidence.
+
+The verifier also exposed a runtime assumption: launching via `bun x tsx` used Node, whose child process rejected Bun's `--preload` flag. The runner now selects `--require` under Node and `--preload` under Bun. The successful root rerun used `bun x tsx` after this fix. Marketing tests, changed-file lint and typecheck, shop tests, and site-routing checks passed. The next independent pass should exercise Bun directly as well.

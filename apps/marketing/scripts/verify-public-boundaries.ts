@@ -14,6 +14,24 @@ import { productSectionState } from "../lib/product-section";
 import { publicPromotionCopy } from "../lib/public-copy";
 import { isMarketingPath, marketingAssetPaths, marketingRoutes } from "../lib/routes";
 import { marketingRobots, marketingSitemap } from "../lib/seo/marketing-index";
+import { buildPageMetadata } from "../lib/seo/metadata";
+
+const previousIndexing = process.env.THS_SITE_INDEXING;
+try {
+  for (const mode of [undefined, "private", "public"]) {
+    if (mode === undefined) delete process.env.THS_SITE_INDEXING;
+    else process.env.THS_SITE_INDEXING = mode;
+    const robots = buildPageMetadata({ path: "/contact" }).robots;
+    assert.ok(robots && typeof robots === "object");
+    assert.equal(robots.index, mode === "public", `page indexing in ${mode ?? "default"} mode`);
+  }
+  const robots = buildPageMetadata({ path: "/contact", noIndex: true }).robots;
+  assert.ok(robots && typeof robots === "object");
+  assert.equal(robots.index, false, "page noindex overrides public site indexing");
+} finally {
+  if (previousIndexing === undefined) delete process.env.THS_SITE_INDEXING;
+  else process.env.THS_SITE_INDEXING = previousIndexing;
+}
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const origins = {
