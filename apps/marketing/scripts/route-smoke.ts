@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 
-import { marketingCanonical, readOrigin, defaultMarketingOrigin, defaultShopOrigin } from "../lib/origins";
-import { marketingAssetPaths } from "../lib/routes";
+import {
+  marketingCanonical,
+  readOrigin,
+  defaultMarketingOrigin,
+  defaultShopOrigin,
+} from "../lib/origins";
+import { marketingAssetPaths, marketingRoutes } from "../lib/routes";
 
 const base = readOrigin(process.env.SMOKE_BASE, defaultMarketingOrigin);
 const shop = readOrigin(process.env.NEXT_PUBLIC_SHOP_URL, defaultShopOrigin);
@@ -14,11 +19,19 @@ assert.equal(contactHtml.includes("Assign SKUs in the WMS"), false);
 
 const home = await fetch(`${base}/`);
 const homeHtml = await home.text();
-assert.equal(home.status === 200 || home.status === 404, true, `home status ${home.status}`);
+assert.equal(home.status, 200, "marketing home fallback");
 assert.equal(homeHtml.includes("Assign SKUs in the WMS"), false);
-if (home.status === 200) {
-  assert.match(homeHtml, new RegExp(`action="${shop}/search"`));
-  assert.match(homeHtml, /name="q"/);
+assert.match(homeHtml, new RegExp(`action="${shop}/search"`));
+assert.match(homeHtml, /name="q"/);
+
+for (const route of marketingRoutes()) {
+  const response = await fetch(`${base}${route.path}`);
+  assert.equal(response.status, 200, route.path);
+  assert.equal(
+    canonicalHref(await response.text()),
+    marketingCanonical(route.path, base),
+    route.path,
+  );
 }
 
 const missing = await fetch(`${base}/not-a-marketing-page`);
@@ -42,8 +55,14 @@ const sitemap = await fetch(`${base}/sitemap.xml`);
 assert.equal(sitemap.status, 200);
 const sitemapBody = await sitemap.text();
 assert.equal(sitemapBody.includes(marketingCanonical("/contact", base)), true);
-assert.equal(sitemapBody.includes(marketingCanonical("/request-a-quote", base)), true);
-assert.equal(sitemapBody.includes(marketingCanonical("/how-ordering-works", base)), true);
+assert.equal(
+  sitemapBody.includes(marketingCanonical("/request-a-quote", base)),
+  true,
+);
+assert.equal(
+  sitemapBody.includes(marketingCanonical("/how-ordering-works", base)),
+  true,
+);
 assert.equal(sitemapBody.includes(`${shop}/`), false);
 assert.equal(sitemapBody.includes("/products"), false);
 
@@ -74,7 +93,10 @@ assert.equal(
   `intake status ${intake.status}`,
 );
 const intakeBody: unknown = await intake.json();
-assert.equal(isRecord(intakeBody) && typeof intakeBody.outcome === "string", true);
+assert.equal(
+  isRecord(intakeBody) && typeof intakeBody.outcome === "string",
+  true,
+);
 
 console.log("marketing route smoke ok");
 

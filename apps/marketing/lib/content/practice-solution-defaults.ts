@@ -1,3 +1,4 @@
+import { marketingPracticePages } from "@ths/site-routing";
 import type { PracticeSolutionPage } from "@/lib/content/practice-solution-types";
 
 export const PRACTICE_SOLUTION_HEADLINES = {
@@ -1198,8 +1199,8 @@ export const defaultPracticeSolutions: PracticeSolutionPage[] = [
   },
 ];
 
-export const defaultPracticeSolutionSlugs = defaultPracticeSolutions.map(
-  (page) => page.slug,
+export const defaultPracticeSolutionSlugs: string[] = marketingPracticePages.map(
+  ({ slug }) => slug,
 );
 
 export function getDefaultPracticeSolution(

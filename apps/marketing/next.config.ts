@@ -3,12 +3,18 @@ import type { NextConfig } from "next";
 import {
   marketingShopRedirects,
   readSiteIndexing,
+  readLinkOrigins,
   readSiteTopology,
   shopRewriteSources,
 } from "../../packages/site-routing/src/public-site.ts";
 
 const topology = readSiteTopology(process.env);
 const siteIndexing = readSiteIndexing(process.env);
+const routingEnv = {
+  ...process.env,
+  NEXT_PUBLIC_THS_SITE_TOPOLOGY: topology.kind,
+};
+const origins = readLinkOrigins(routingEnv, "marketing");
 
 const s3EndpointHostname = process.env.AWS_ENDPOINT_URL_S3
   ? new URL(process.env.AWS_ENDPOINT_URL_S3).hostname
@@ -40,22 +46,14 @@ if (s3EndpointHostname) {
 }
 
 const nextConfig: NextConfig = {
+  env: {
+    NEXT_PUBLIC_MARKETING_URL: origins.marketing,
+    NEXT_PUBLIC_SHOP_URL: origins.shop,
+    NEXT_PUBLIC_SITE_URL: origins.marketing,
+    NEXT_PUBLIC_THS_SITE_TOPOLOGY: topology.kind,
+    THS_SITE_INDEXING: siteIndexing,
+  },
   transpilePackages: ["@ths/backend", "@ths/site-routing"],
-  ...(topology.kind === "composite"
-    ? {
-        env: {
-          NEXT_PUBLIC_MARKETING_URL: topology.publicOrigin,
-          NEXT_PUBLIC_SHOP_URL: topology.publicOrigin,
-          NEXT_PUBLIC_THS_SITE_TOPOLOGY: topology.kind,
-          THS_SITE_INDEXING: siteIndexing,
-        },
-      }
-    : {
-        env: {
-          NEXT_PUBLIC_THS_SITE_TOPOLOGY: "standalone",
-          THS_SITE_INDEXING: siteIndexing,
-        },
-      }),
   images: {
     formats: ["image/avif", "image/webp"],
     qualities: [75],

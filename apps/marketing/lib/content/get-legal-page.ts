@@ -1,13 +1,10 @@
+import { marketingPolicyPages } from "@ths/site-routing";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { LegalPage } from "@/lib/content/legal-page-types";
 
-export const LEGAL_PAGE_SLUGS = [
-  "privacy-policy",
-  "fulfillment-policy-page",
-  "credit-program-terms-and-conditions",
-] as const;
+export const LEGAL_PAGE_SLUGS = marketingPolicyPages.map(({ slug }) => slug);
 
 export type LegalPageSlug = (typeof LEGAL_PAGE_SLUGS)[number];
 

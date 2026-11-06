@@ -1,3 +1,4 @@
+import { marketingPracticePages, marketingPolicyPages } from "@ths/site-routing";
 import { stegaClean } from "next-sanity";
 import { stegaEncodeSourceMap, type ContentSourceMap } from "@sanity/client/stega";
 import assert from "node:assert/strict";
@@ -340,6 +341,8 @@ const urls = marketingSitemap(defaultMarketingOrigin, indexed).map((entry) => en
 assert.deepEqual(urls, [
   defaultMarketingOrigin,
   marketingCanonical("/urgent-care-solutions", defaultMarketingOrigin),
+  ...marketingPracticePages.filter(({ slug }) => slug !== "urgent-care-solutions").map(({ slug }) => marketingCanonical(`/${slug}`, defaultMarketingOrigin)),
+  ...marketingPolicyPages.map(({ slug }) => marketingCanonical(`/${slug}`, defaultMarketingOrigin)),
   marketingCanonical("/contact", defaultMarketingOrigin),
   marketingCanonical("/request-a-quote", defaultMarketingOrigin),
   marketingCanonical("/how-ordering-works", defaultMarketingOrigin),
@@ -424,13 +427,13 @@ const publishedDirectory = resolvePracticeDirectory(
 );
 assert.deepEqual(
   publishedDirectory.links.map((link) => link.href),
-  ["/b-care", "/a-care"],
+  ["/b-care", "/a-care", ...marketingPracticePages.map(({ slug }) => `/${slug}`)],
   "published directory lists every public practice in index order",
 );
 assert.deepEqual(publishedDirectory.omitted, []);
 assert.deepEqual(
   publishedDirectory.links.map((link) => link.label),
-  ["B care", "A care"],
+  ["B care", "A care", ...marketingPracticePages.map(({ title }) => title)],
 );
 
 const selectedDirectory = resolvePracticeDirectory(
@@ -457,8 +460,8 @@ const secondPublished = resolvePracticeDirectory(
 assert.deepEqual(
   [publishedDirectory.links.map((link) => link.href), secondPublished.links.map((link) => link.href)],
   [
-    ["/b-care", "/a-care"],
-    ["/b-care", "/a-care"],
+    ["/b-care", "/a-care", ...marketingPracticePages.map(({ slug }) => `/${slug}`)],
+    ["/b-care", "/a-care", ...marketingPracticePages.map(({ slug }) => `/${slug}`)],
   ],
   "each practice directory resolves on its own",
 );
@@ -467,9 +470,9 @@ const emptyDirectory = resolvePracticeDirectory(
   { mode: "published", practices: null },
   { settings: null, home: null, pages: [] },
 );
-assert.deepEqual(emptyDirectory.links, []);
+assert.deepEqual(emptyDirectory.links.map((link) => link.href), marketingPracticePages.map(({ slug }) => `/${slug}`));
 assert.equal(
-  paintPracticeDirectory(emptyDirectory.links.length, false),
+  paintPracticeDirectory(0, false),
   false,
   "an empty public directory does not paint a frame",
 );
@@ -606,7 +609,7 @@ assert.deepEqual(malformedDirectory.omitted, []);
 
 assert.deepEqual(
   publicPracticeLinks(directoryIndex).map((link) => link.href),
-  ["/b-care", "/a-care"],
+  ["/b-care", "/a-care", ...marketingPracticePages.map(({ slug }) => `/${slug}`)],
   "footer care links are the public practice index",
 );
 

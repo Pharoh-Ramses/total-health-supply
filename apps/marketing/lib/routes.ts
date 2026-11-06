@@ -1,3 +1,8 @@
+import {
+  marketingPracticePages,
+  marketingPolicyPages,
+} from "@ths/site-routing";
+
 export const ROUTE_KINDS = [
   "home",
   "practice",
@@ -20,6 +25,14 @@ const routes = [
   { kind: "contact", path: "/contact" },
   { kind: "quote", path: "/request-a-quote" },
   { kind: "ordering", path: "/how-ordering-works" },
+  ...marketingPracticePages.map(({ slug }) => ({
+    kind: "practice" as const,
+    path: `/${slug}`,
+  })),
+  ...marketingPolicyPages.map(({ slug }) => ({
+    kind: "policy" as const,
+    path: `/${slug}`,
+  })),
 ] as const satisfies readonly MarketingRoute[];
 
 export function marketingRoutes(): readonly MarketingRoute[] {
