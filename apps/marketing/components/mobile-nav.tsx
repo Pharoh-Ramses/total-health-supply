@@ -49,7 +49,7 @@ export function MobileNav({ items }: { items: NavItem[] }) {
       <button
         ref={buttonRef}
         type="button"
-        className="inline-flex size-10 items-center justify-center rounded-md border border-border text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
+        className="inline-flex size-11 items-center justify-center rounded-md border border-border text-ink-secondary transition-colors hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
         aria-expanded={open}
         aria-controls="mobile-nav-panel"
         aria-label={open ? "Close menu" : "Open menu"}
@@ -80,14 +80,14 @@ export function MobileNav({ items }: { items: NavItem[] }) {
             <AppAnchor
               href="/sign-in"
               onClick={() => closeMenu(false)}
-              className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-surface px-3.5 font-display text-sm font-medium text-ink"
+              className="inline-flex min-h-11 items-center justify-center rounded-md border border-border bg-surface px-3.5 font-display text-sm font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
               Sign in
             </AppAnchor>
             <AppAnchor
               href="/sign-up"
               onClick={() => closeMenu(false)}
-              className="inline-flex h-9 items-center justify-center rounded-md border border-transparent bg-primary px-3.5 font-display text-sm font-medium text-bg"
+              className="inline-flex min-h-11 items-center justify-center rounded-md border border-transparent bg-primary px-3.5 font-display text-sm font-medium text-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
               Create account
             </AppAnchor>
