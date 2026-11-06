@@ -2,11 +2,11 @@
 
 This is a loopback proof of the native composite router. It is not a public cutover.
 
-Starting head `256e6b618f93f451f6ebaaafbe50ea9ac51ab8a9`. Public origin `http://127.0.0.1:3002`. Shop upstream `http://127.0.0.1:3000`. Catalog fixture `http://127.0.0.1:3222`. No Convex deployment was selected. Sanity was read anonymously from published `ls1p5cep/development` only. Inherited deployment, mail, payment, and shipping variables were set empty before Next loaded local env files. The cart cookie value is not recorded.
+Starting head `7325f9597544556a1906e2cba03ea24011d46424`. Public origin `http://127.0.0.1:3002`. Shop upstream `http://127.0.0.1:3000`. Catalog fixture `http://127.0.0.1:3222`. No Convex deployment was selected. Sanity was read anonymously from published `ls1p5cep/development` only. Inherited deployment, mail, payment, and shipping variables were set empty before Next loaded local env files. The cart cookie value is not recorded.
 
 Catalog data source: Mocked catalog DTO derived from the storefront catalog row and public mappers. One labeled synthetic product. Not Convex persistence and not live warehouse inventory. Protocol `Convex HTTP POST /api/query with convex_encoded_json`. Persistence `none`. Live inventory `false`. Cloud proxy `false`. Allowed reads 31. Rejected unknown reads 0. Rejected writes 0.
 
-Shop request log lines: 122. Action ids come from server-reference-manifest exported names and must also appear in a client chunk emitted by the rendered product page: add `408af6540fb7dd2948c60c00c207054d1a7bddc1e1` in `/shop-static/_next/static/chunks/1ie2jkryrzss2.js`, update `601a525bb261d9937c69532b65d85fda3b41b4f331`.
+Shop request log lines: 122. Action ids come from server-reference-manifest exported names and must also appear in a client chunk emitted by the rendered product page: add `40934a605c37d2b7f3e6228b591f2afc9f0459db61` in `/shop-static/_next/static/chunks/0mgleor0xh4jn.js`, update `600313077d612e45160e505dcca3ce5ccb7ac25f6e`.
 
 The production product route renders the labeled synthetic row through the public origin. The probe reads that page's add-action id from the client chunk the page serves, posts that action with the rendered product identity, then renders the cart and updates the quantity. This is mocked catalog data, not Convex persistence or live inventory. A separate GET /manage/listings checks the management document's robots meta and does not submit the form or call a management mutation. Foreign-origin rejection requires a request-specific CSRF diagnostic and no replacement cart cookie. Account and payment failures are not authenticated functionality. Browser interaction was not run.
 
@@ -56,7 +56,7 @@ The production product route renders the labeled synthetic row through the publi
 | product sitemap shard | pass | status 200 urls 1 leak none |
 | llms stays marketing | pass | status 200 |
 | shop served its namespaced assets | pass | shop request log |
-| rendered product emits add action | pass | /shop-static/_next/static/chunks/1ie2jkryrzss2.js |
+| rendered product emits add action | pass | /shop-static/_next/static/chunks/0mgleor0xh4jn.js |
 | add action host-only cookie | pass | status 200 attributes path,expires,max-age,httponly,samesite type text/x-component cookies ths-cart markers M4 local synthetic,itemCount body 2:"$Sreact.fragment" 3:I[339756,["/shop-static/_next/static/chunks/2xi8blr--fs4h.js","/shop-static/_next/static/chunks/3exokyziuuf9m.js"],"default"] 4:I[837457,["/shop-static/_next |
 | marketing get preserves cart cookie | pass | status 200 |
 | rendered cart emits update action | pass | status 200 scripts 15 |

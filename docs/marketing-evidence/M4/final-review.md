@@ -2,9 +2,17 @@
 
 ## Root resolution after this review
 
-The defect below was fixed in application commit `a7066c18fdd5a8f89a4d142c6fc6910cde810279`. The management root now uses the shared page metadata builder with `noIndex: true` and sets `metadataBase` from the configured site origin. The strengthened probe requires both management Open Graph and Twitter images to use the public `/shop-static/opengraph-image` URL. Root's Bun 1.3.14 production loopback passed after the fix, including private standalone rebuilding. That run started at `256e6b6` with the subsequently committed fix in the working tree. A fresh committed-source pass is the final verification step. The original independent finding and failed receipt history below are retained for review; this resolution is not a browser, hosted deployment, or merge verdict.
+The defect recorded in the historical sections below was fixed in application commit `a7066c18fdd5a8f89a4d142c6fc6910cde810279`. The management root uses the shared page metadata builder with `noIndex: true` and sets `metadataBase` from the configured site origin. The probe requires both management Open Graph and Twitter images to use the public `/shop-static/opengraph-image` URL.
 
-Reviewer pass on `t3/m4-native-routing-foundation`. Application behavior was not edited. No subagents, worktrees, deploys, or cloud writes were started. Browser interaction was not run.
+The clean committed-source pass is [committed-head-review.md](./committed-head-review.md). Reviewed HEAD `7325f9597544556a1906e2cba03ea24011d46424`. From this worktree, `/tmp/bun-1.3.14/bin/bun apps/marketing/scripts/verify-m4-routing.ts` exited 0: 58 checks, `startingHead` equal to that commit, management `noindex, nofollow, nocache`, both social images `http://127.0.0.1:3002/shop-static/opengraph-image`, the mocked cart, CSRF rejection, and the private standalone rebuild. An earlier Bun pass started at `256e6b6` while the fix was still in the working tree. That limitation is historical.
+
+The management social-origin finding is resolved for this local loopback. The historical sections keep the original failure. `loopback.md` and `loopback.json` now store the `7325f95` receipt. This resolution is not a browser, hosted deployment, or stack merge verdict.
+
+## Historical independent finding
+
+The sections below are the independent review written before application commit `a7066c1`. They record the localhost social-image failure. Later loopback receipts replaced `loopback.md` and `loopback.json`. This narrative is the retained failure record.
+
+Reviewer pass on `t3/m4-native-routing-foundation`. Application behavior was not edited in that pass. No subagents, worktrees, deploys, or cloud writes were started. Browser interaction was not run.
 
 ## Verdict
 

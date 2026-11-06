@@ -3,7 +3,7 @@
   "scope": "local asset ownership, discovery, and rollback rehearsal",
   "indexing": "THS_SITE_INDEXING=public for this proof only. An unset value is private. Direct upstream indexing is not solved.",
   "passed": true,
-  "startingHead": "256e6b618f93f451f6ebaaafbe50ea9ac51ab8a9",
+  "startingHead": "7325f9597544556a1906e2cba03ea24011d46424",
   "publicOrigin": "http://127.0.0.1:3002",
   "upstreamOrigin": "http://127.0.0.1:3000",
   "topology": "composite",
@@ -100,10 +100,10 @@
   ],
   "cookieDomain": false,
   "actionIds": {
-    "add": "408af6540fb7dd2948c60c00c207054d1a7bddc1e1",
-    "update": "601a525bb261d9937c69532b65d85fda3b41b4f331",
+    "add": "40934a605c37d2b7f3e6228b591f2afc9f0459db61",
+    "update": "600313077d612e45160e505dcca3ce5ccb7ac25f6e",
     "manifestIds": 2,
-    "renderedAddChunk": "/shop-static/_next/static/chunks/1ie2jkryrzss2.js"
+    "renderedAddChunk": "/shop-static/_next/static/chunks/0mgleor0xh4jn.js"
   },
   "collisions": [
     {
@@ -237,8 +237,8 @@
       "publicType": "application/xml",
       "upstreamType": "application/xml",
       "sameBytes": "no",
-      "publicSha256": "780db5f8083c120e0b9a112792150f1927654a3493d30f961e93c8069fba2034",
-      "upstreamSha256": "4659f9d55df9a3a952287506186a36ee548b5f776de8a6a54c519a9b78982f00"
+      "publicSha256": "4e7c72c7bdcc393f7b0a4ee5f74275a2d164e179a471c339c358415ee8a19989",
+      "upstreamSha256": "c4f923d17ab9959980b8bca375be8e22baf07173c6a5df83a4f2f02868588a32"
     },
     {
       "path": "/site.webmanifest",
@@ -259,8 +259,8 @@
       "publicType": "text/html; charset=utf-8",
       "upstreamType": "text/html; charset=utf-8",
       "sameBytes": "no",
-      "publicSha256": "d5ae4d610ec1efcac433ae42ae2644d6699fb9f44d88e79689c8bcdf73b43ea9",
-      "upstreamSha256": "b900f9f8f8bbaf7f973d2f78341d70e4ab4e46460561aa66f146d9664fa80538"
+      "publicSha256": "034a173d93d79d32d8a5cafc8c0f9ebdfad421b823ce5bf7cef8a988798880e7",
+      "upstreamSha256": "4bab8cdc61de93675ca74a09833da21b23fa8f5cbb8d728d7aaa67371dd4f7c8"
     },
     {
       "path": "/favicon-32x32.png",
@@ -553,7 +553,7 @@
     {
       "name": "rendered product emits add action",
       "ok": true,
-      "detail": "/shop-static/_next/static/chunks/1ie2jkryrzss2.js"
+      "detail": "/shop-static/_next/static/chunks/0mgleor0xh4jn.js"
     },
     {
       "name": "add action host-only cookie",

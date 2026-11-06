@@ -1,6 +1,6 @@
 # Marketing migration status
 
-Snapshot for the unmerged stack. PR37–39 heads are the GitHub heads observed during review. PR40 includes the root's application fix `a7066c1` after the earlier independent metadata finding. Nothing here is a cutover approval or a stack merge recommendation. No exact-head browser or performance verdict exists.
+Snapshot for the unmerged stack. PR37–39 heads are the GitHub heads observed during review. PR40 includes the root's application fix `a7066c1` and the committed-source loopback in [committed-head-review.md](./committed-head-review.md). Nothing here is a cutover approval or a stack merge recommendation. No exact-head browser or performance verdict exists.
 
 ## Checkpoints
 
@@ -10,7 +10,7 @@ PR 38, `feat/marketing-m2` at `9fcf45f`, base `feat/marketing-m1`. Development d
 
 PR 39, `feat/marketing-m3` at `ffbdba6`, base `feat/marketing-m2`. The local anonymous intake loopback recorded contact and quote receipts, replay, conflict, and restart recovery. Notification notice stayed `unconfigured`. No SendGrid send was proven. WMS `/intake` authorization is source order: `requireWmsAccess()` before the private readers. Signed-in staff recovery was not exercised. [M3 root review](../M3/root-review.md).
 
-PR 40, `t3/m4-native-routing-foundation`, base `feat/marketing-m3`. Local composite routing, `/shop-static` assets, discovery documents, private indexing, and a loopback rollback rebuild are in the branch. Root fixed the management social-image origin finding in `a7066c1` and the strengthened Bun loopback passed afterward. A fresh committed-source pass remains before final handoff. See [final-review.md](./final-review.md).
+PR 40, `t3/m4-native-routing-foundation`, base `feat/marketing-m3`. Local composite routing, `/shop-static` assets, discovery documents, private indexing, and a loopback rollback rebuild are in the branch. Root fixed the management social-image origin finding in `a7066c1`. The committed-source Bun loopback at `7325f95` passed. See [committed-head-review.md](./committed-head-review.md) and [final-review.md](./final-review.md).
 
 ## Still open
 
