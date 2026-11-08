@@ -9,7 +9,11 @@ function subscribe() {
 
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
-  const mounted = useSyncExternalStore(subscribe, () => true, () => false);
+  const mounted = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
 
   const isDark = resolvedTheme === "dark";
 
@@ -25,7 +29,7 @@ export function ThemeToggle() {
             : "Switch to dark mode"
           : "Toggle color theme"
       }
-      className="inline-flex size-10 items-center justify-center rounded-md border border-border bg-bg text-ink-secondary transition-colors hover:border-border-strong hover:bg-surface hover:text-ink disabled:opacity-50"
+      className="inline-flex size-11 items-center justify-center rounded-md border border-border bg-bg text-ink-secondary transition-colors hover:border-border-strong hover:bg-surface hover:text-ink disabled:opacity-50"
     >
       {mounted && isDark ? <SunIcon /> : <MoonIcon />}
     </button>

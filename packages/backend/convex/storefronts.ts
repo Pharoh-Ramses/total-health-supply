@@ -13,6 +13,7 @@ import {
   loadListingsByIds,
   loadSitemapListings,
   searchListings,
+  searchListingsPage,
   stockFilterValidator,
 } from "./lib/catalog";
 import { canListDistributionClass } from "./lib/domain";
@@ -79,7 +80,9 @@ export const upsert = mutation({
     const slug = args.slug.trim().toLowerCase();
     const client = await ctx.db
       .query("clients")
-      .withIndex("by_slug", (q) => q.eq("slug", args.clientSlug.trim().toLowerCase()))
+      .withIndex("by_slug", (q) =>
+        q.eq("slug", args.clientSlug.trim().toLowerCase()),
+      )
       .unique();
     if (!client) throw new Error(`Unknown client ${args.clientSlug}`);
 
@@ -128,7 +131,8 @@ export const upsertListing = mutation({
         q.eq("slug", args.storefrontSlug.trim().toLowerCase()),
       )
       .unique();
-    if (!storefront) throw new Error(`Unknown storefront ${args.storefrontSlug}`);
+    if (!storefront)
+      throw new Error(`Unknown storefront ${args.storefrontSlug}`);
 
     const client = await ctx.db.get(storefront.clientId);
     if (!client) throw new Error("Storefront is missing a wholesale client.");
@@ -238,6 +242,21 @@ export const search = query({
       args.now,
     );
   },
+});
+
+export const searchPage = query({
+  args: {
+    storefrontSlug: v.string(),
+    query: v.string(),
+    cursor: v.union(v.string(), v.null()),
+    now: v.number(),
+  },
+  returns: v.object({
+    products: v.array(catalogItemValidator),
+    isDone: v.boolean(),
+    continueCursor: v.string(),
+  }),
+  handler: async (ctx, args) => await searchListingsPage(ctx, args),
 });
 
 export const facets = query({

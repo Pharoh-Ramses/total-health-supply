@@ -27,8 +27,6 @@ const VALID_SORT = new Set<CatalogSort>(
   CATALOG_SORT_OPTIONS.map((option) => option.value),
 );
 
-const VALID_STOCK = new Set<StockStatus>(["instock", "outofstock", "onbackorder"]);
-
 function parseList(value: string | string[] | undefined): string[] {
   const raw = Array.isArray(value) ? value.join(",") : (value ?? "");
   return [
@@ -50,20 +48,12 @@ export function parseCatalogParams(
     ? (sortParam as CatalogSort)
     : "title-asc";
 
-  const stockParam = searchParams.stock
-    ? String(searchParams.stock)
-    : null;
-  const stock =
-    stockParam && VALID_STOCK.has(stockParam as StockStatus)
-      ? (stockParam as StockStatus)
-      : null;
-
   const viewParam = String(searchParams.view ?? "list");
 
   return {
     categories: parseList(searchParams.category).slice(0, 1),
     brands: parseList(searchParams.brand).slice(0, 1),
-    stock,
+    stock: null,
     sort,
     view: viewParam === "grid" ? "grid" : "list",
     page,
@@ -135,5 +125,9 @@ export function clearCatalogFilters(params: CatalogParams): string {
 }
 
 export function hasActiveCatalogFilters(params: CatalogParams): boolean {
-  return params.categories.length > 0 || params.brands.length > 0 || params.stock != null;
+  return (
+    params.categories.length > 0 ||
+    params.brands.length > 0 ||
+    params.stock != null
+  );
 }

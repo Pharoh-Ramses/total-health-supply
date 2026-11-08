@@ -104,9 +104,13 @@ export function productJsonLd(input: {
   maxPrice?: number | null;
   offerCount?: number | null;
   stockStatus?: StockStatus | null;
+  stockConfirmed?: boolean;
 }): JsonLd {
   const url = absoluteUrl(input.path);
-  const availability = schemaAvailability(input.stockStatus);
+  const availability =
+    input.stockConfirmed === false
+      ? undefined
+      : schemaAvailability(input.stockStatus);
   const hasPriceRange =
     input.minPrice != null &&
     input.maxPrice != null &&

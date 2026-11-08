@@ -37,7 +37,7 @@ export function Badge({
 export function StockBadge({ status }: { status: StockStatus }) {
   switch (status) {
     case "instock":
-      return <Badge variant="success">In stock</Badge>;
+      return <Badge variant="neutral">Available to order</Badge>;
     case "onbackorder":
       return <Badge variant="warning">Backorder</Badge>;
     case "outofstock":

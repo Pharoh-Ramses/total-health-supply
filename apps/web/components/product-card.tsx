@@ -111,6 +111,11 @@ function ProductPrice({
       >
         {formatListPrice(product)}
       </p>
+      <p className="mt-1 max-w-48 font-display text-xs text-muted">
+        {product.packaging
+          ? `Packaging: ${product.packaging}`
+          : "Selling unit unconfirmed"}
+      </p>
       {product.onSale && product.regularPrice != null && (
         <p className="font-display text-xs text-muted line-through">
           {formatPrice(product.regularPrice)}
@@ -140,7 +145,9 @@ function ProductImage({
       <div
         className={[
           "flex items-center justify-center bg-surface font-display text-xs text-muted",
-          fill ? "absolute inset-0" : "size-[72px] shrink-0 rounded-md sm:size-[88px]",
+          fill
+            ? "absolute inset-0"
+            : "size-[72px] shrink-0 rounded-md sm:size-[88px]",
           className,
         ].join(" ")}
         aria-hidden

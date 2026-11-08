@@ -32,6 +32,7 @@ export type ProductListItem = {
   sku: string | null;
   price: number | null;
   regularPrice: number | null;
+  packaging?: string | null;
   onSale: boolean;
   stockStatus: StockStatus;
   productType?: string | null;

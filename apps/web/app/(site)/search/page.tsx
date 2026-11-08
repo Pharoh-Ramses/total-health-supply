@@ -5,7 +5,7 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageHeader } from "@/components/page-header";
 import { ProductCard } from "@/components/product-card";
 import { ProductSearch } from "@/components/product-search";
-import { searchProducts } from "@/lib/catalog/queries";
+import { searchProductsPage } from "@/lib/catalog/queries";
 import type { SearchResult } from "@/lib/catalog/types";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
@@ -19,27 +19,30 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 type PageProps = {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; cursor?: string }>;
 };
 
 export default async function SearchPage({ searchParams }: PageProps) {
-  const { q } = await searchParams;
+  const { q, cursor } = await searchParams;
   const query = q?.trim() ?? "";
 
   let results: SearchResult[] = [];
 
+  let nextCursor: string | null = null;
+  let unavailable = false;
   if (query.length >= 2) {
-    results = await searchProducts(query, 48);
+    try {
+      const page = await searchProductsPage(query, cursor ?? null);
+      results = page.products;
+      nextCursor = page.isDone ? null : page.continueCursor;
+    } catch {
+      unavailable = true;
+    }
   }
 
   return (
     <div className="mx-auto w-full max-w-7xl px-6 py-10 lg:py-12">
-      <Breadcrumbs
-        items={[
-          { name: "Home", href: "/" },
-          { name: "Search" },
-        ]}
-      />
+      <Breadcrumbs items={[{ name: "Home", href: "/" }, { name: "Search" }]} />
 
       <PageHeader
         eyebrow="Catalog search"
@@ -50,17 +53,33 @@ export default async function SearchPage({ searchParams }: PageProps) {
       </PageHeader>
 
       <div className="mt-8">
-        {query.length < 2 ? (
+        {unavailable ? (
+          <p role="alert" className="text-ink-secondary">
+            Search is temporarily unavailable. Please try again shortly, or{" "}
+            <Link href="/search" className="text-primary underline">
+              start a new search
+            </Link>
+            .
+          </p>
+        ) : query.length < 2 ? (
           <p className="text-ink-secondary">
-            Start typing a product name or SKU to see matching items from the catalog.
+            Start typing a product name or SKU to see matching items from the
+            catalog.
           </p>
         ) : (
           <>
             <p className="mb-6 font-display text-sm text-ink-secondary">
-              {results.length} result{results.length === 1 ? "" : "s"} for{" "}
-              <span className="font-medium text-ink">&ldquo;{query}&rdquo;</span>
+              {results.length} match{results.length === 1 ? "" : "es"} on this
+              page for{" "}
+              <span className="font-medium text-ink">
+                &ldquo;{query}&rdquo;
+              </span>
             </p>
 
+            <p className="mb-4 text-sm text-muted">
+              Refine your search with a product name, size, or exact SKU.
+              Results are ordered by relevance.
+            </p>
             {results.length > 0 ? (
               <div className="divide-y divide-border rounded-xl border border-border bg-bg px-4 sm:px-5">
                 {results.map((product, index) => (
@@ -80,13 +99,37 @@ export default async function SearchPage({ searchParams }: PageProps) {
                 </p>
                 <p className="mt-2 text-sm text-ink-secondary">
                   Try a different SKU or product name, or{" "}
-                  <Link href="/products" className="text-primary hover:underline">
+                  <Link
+                    href="/products"
+                    className="text-primary hover:underline"
+                  >
                     browse the full catalog
                   </Link>
                   .
                 </p>
               </div>
             )}
+            <nav
+              aria-label="Search results pages"
+              className="mt-6 flex flex-wrap gap-4"
+            >
+              {cursor && (
+                <Link
+                  className="text-primary underline"
+                  href={`/search?${new URLSearchParams({ q: query })}`}
+                >
+                  Back to first results
+                </Link>
+              )}
+              {nextCursor && (
+                <Link
+                  className="inline-flex min-h-11 items-center rounded-md bg-primary px-5 text-bg"
+                  href={`/search?${new URLSearchParams({ q: query, cursor: nextCursor })}`}
+                >
+                  Next results
+                </Link>
+              )}
+            </nav>
           </>
         )}
       </div>
