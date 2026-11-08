@@ -27,8 +27,13 @@ export default function HowOrderingWorksPage() {
       <section className="mx-auto w-full max-w-3xl px-6 py-14 lg:py-20">
         <ol className="space-y-8">
           {ORDERING_STEPS.map((step, index) => (
-            <li key={step.title} className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
-              <span className="font-display text-sm font-semibold text-primary">{index + 1}</span>
+            <li key={step.title} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-4">
+              <span
+                aria-hidden
+                className="inline-flex size-8 items-center justify-center rounded-full bg-primary-subtle font-display text-sm font-semibold text-primary"
+              >
+                {index + 1}
+              </span>
               <div>
                 <h2 className="font-display text-xl font-semibold text-ink">{step.title}</h2>
                 <p className="mt-2 text-pretty text-ink-secondary">{step.text}</p>

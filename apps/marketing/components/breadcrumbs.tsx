@@ -28,7 +28,7 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
               {item.href && !isLast ? (
                 <AppAnchor
                   href={item.href}
-                  className="truncate transition-colors hover:text-primary"
+                  className="-my-3 truncate py-3 transition-colors hover:text-primary"
                 >
                   {item.name}
                 </AppAnchor>

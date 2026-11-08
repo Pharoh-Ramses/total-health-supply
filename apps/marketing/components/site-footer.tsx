@@ -34,13 +34,13 @@ function FooterNavColumn({
   return (
     <div>
       <h2 id={id} className="font-display text-sm font-semibold text-ink">{title}</h2>
-      <ul className="mt-4 space-y-2.5">
+      <ul className="mt-3 sm:mt-4 sm:space-y-2.5">
         {links.map((link) => (
           <li key={link.href ?? link.label}>
             {link.href ? (
               <AppAnchor
                 href={link.href}
-                className="font-display text-sm text-ink-secondary transition-colors hover:text-primary"
+                className={footerLinkClass}
                 {...(link.external
                   ? { target: "_blank", rel: "noopener noreferrer" }
                   : {})}
@@ -82,6 +82,11 @@ function SocialIcon({ label }: { label: (typeof footerSocialLinks)[number]["labe
   }
 }
 
+const footerLinkClass =
+  "inline-flex min-h-11 items-center font-display text-sm text-ink-secondary transition-colors hover:text-primary sm:min-h-0";
+const contactLinkClass =
+  "inline-flex min-h-11 items-center font-display text-sm text-primary hover:underline sm:min-h-0";
+
 export function SiteFooter({
   careLinks,
   legalLinks,
@@ -94,8 +99,8 @@ export function SiteFooter({
   return (
     <footer className="mt-auto border-t border-border bg-surface">
       <div className="mx-auto w-full max-w-7xl px-6 py-12">
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
-          <div className="sm:col-span-2 lg:col-span-1">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-4 lg:gap-8">
+          <div className="col-span-2 lg:col-span-1">
             <SiteLogo compact />
             <p className="mt-4 max-w-xs text-pretty text-sm text-ink-secondary">
               {FOOTER_TAGLINE}
@@ -110,12 +115,12 @@ export function SiteFooter({
             <FooterNavColumn id="care-settings" title="Care settings" links={careLinks} />
           ) : null}
 
-          <FooterNavColumn title="Account & Support" links={footerAccountLinks} />
+          <FooterNavColumn title="Account & support" links={footerAccountLinks} />
 
-          <div className="space-y-8">
+          <div className="col-span-2 grid content-start gap-8 sm:grid-cols-2 lg:col-span-1 lg:grid-cols-1">
             <div>
               <h2 className="font-display text-sm font-semibold text-ink">
-                Office Hours
+                Office hours
               </h2>
               <p className="mt-4 font-display text-sm text-ink-secondary">
                 {FOOTER_OFFICE_HOURS}
@@ -124,7 +129,7 @@ export function SiteFooter({
 
             <div>
               <h2 className="font-display text-sm font-semibold text-ink">
-                Connect With Us
+                Connect with us
               </h2>
               <address className="mt-4 not-italic">
                 <p className="font-display text-sm text-ink-secondary">
@@ -133,32 +138,26 @@ export function SiteFooter({
                 <p className="font-display text-sm text-ink-secondary">
                   {FOOTER_ADDRESS.cityStateZip}
                 </p>
-                <p className="mt-2">
-                  <a
-                    href={phoneHref}
-                    className="font-display text-sm text-primary hover:underline"
-                  >
+                <p className="mt-1">
+                  <a href={phoneHref} className={contactLinkClass}>
                     {phone}
                   </a>
                 </p>
                 <p>
-                  <a
-                    href={`mailto:${email}`}
-                    className="font-display text-sm text-primary hover:underline"
-                  >
+                  <a href={`mailto:${email}`} className={contactLinkClass}>
                     {email}
                   </a>
                 </p>
               </address>
 
-              <ul className="mt-4 flex flex-wrap gap-2">
+              <ul className="mt-3 flex flex-wrap gap-2">
                 {footerSocialLinks.map((social) => (
                   <li key={social.label}>
                     <a
                       href={social.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex size-9 items-center justify-center rounded-full border border-border text-ink-secondary transition-colors hover:border-primary hover:bg-primary-subtle hover:text-primary"
+                      className="inline-flex size-11 items-center justify-center rounded-full border border-border text-ink-secondary transition-colors hover:border-primary hover:bg-primary-subtle hover:text-primary"
                       aria-label={social.label}
                     >
                       <SocialIcon label={social.label} />
@@ -167,30 +166,31 @@ export function SiteFooter({
                 ))}
               </ul>
             </div>
-
-            <ul className="space-y-2.5">
-              {legalLinks.map((link) => (
-                <li key={link.href ?? link.label}>
-                  <AppAnchor
-                    href={link.href ?? "/"}
-                    className="font-display text-sm text-ink-secondary transition-colors hover:text-primary"
-                  >
-                    {link.label}
-                  </AppAnchor>
-                </li>
-              ))}
-            </ul>
           </div>
         </div>
       </div>
 
       <div className="border-t border-border px-6 py-4">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mx-auto flex max-w-7xl flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          {legalLinks.length > 0 ? (
+            <nav aria-label="Policies" className="lg:order-2">
+              <ul className="flex flex-wrap gap-x-5">
+                {legalLinks.map((link) => (
+                  <li key={link.href ?? link.label}>
+                    <AppAnchor
+                      href={link.href ?? "/"}
+                      className="inline-flex min-h-11 items-center font-display text-xs text-ink-secondary transition-colors hover:text-primary lg:min-h-0"
+                    >
+                      {link.label}
+                    </AppAnchor>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : null}
           <p className="font-display text-xs text-muted">
-            © {new Date().getFullYear()} Total Health Supply. All rights reserved.
-          </p>
-          <p className="font-display text-xs text-muted">
-            Irvine, California · Medical &amp; surgical wholesale
+            <span>© {new Date().getFullYear()} Total Health Supply. All rights reserved.</span>{" "}
+            <span>Irvine, California · Medical &amp; surgical wholesale</span>
           </p>
         </div>
       </div>

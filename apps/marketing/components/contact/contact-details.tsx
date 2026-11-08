@@ -46,7 +46,7 @@ export function ContactDetails() {
             href={CONTACT_MAP_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-2 inline-block text-primary transition-colors hover:text-primary-hover"
+            className="mt-1 inline-flex min-h-11 items-center text-primary transition-colors hover:text-primary-hover sm:mt-2 sm:min-h-0"
           >
             Get directions
           </AppAnchor>
@@ -55,7 +55,7 @@ export function ContactDetails() {
         <ContactDetail label="Phone">
           <a
             href={CONTACT_PHONE_HREF}
-            className="text-primary transition-colors hover:text-primary-hover"
+            className="inline-flex min-h-11 items-center text-primary transition-colors hover:text-primary-hover sm:min-h-0"
           >
             {CONTACT_PHONE}
           </a>
@@ -64,7 +64,7 @@ export function ContactDetails() {
         <ContactDetail label="Email">
           <a
             href={`mailto:${CONTACT_EMAIL}`}
-            className="break-all text-primary transition-colors hover:text-primary-hover"
+            className="inline-flex min-h-11 items-center break-all text-primary transition-colors hover:text-primary-hover sm:min-h-0"
           >
             {CONTACT_EMAIL}
           </a>

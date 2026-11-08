@@ -19,6 +19,7 @@ import { hrefForLink } from "@/lib/cms/links";
 import { visiblePlainText } from "@/lib/cms/portable-text";
 import { itemDomId, sectionDomId } from "@/lib/cms/paths";
 import { readPublishedIndex } from "@/lib/cms/readers";
+import { groupBrowseRuns } from "@/lib/cms/section-runs";
 import type { MarketingLink, MarketingPage, MarketingSection } from "@/lib/cms/types";
 
 import {
@@ -38,6 +39,7 @@ import { SITE_DEFAULT_DESCRIPTION } from "@/lib/seo/metadata";
 import { studioUrl } from "@/sanity/project";
 
 type PartnerItem = NonNullable<Extract<MarketingSection, { _type: "partners" }>["items"]>[number];
+type ProductCollectionSection = Extract<MarketingSection, { _type: "productCollection" }>;
 
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg";
@@ -52,6 +54,17 @@ const portableTextComponents: PortableTextComponents = {
       <h4 className="font-display text-xl font-semibold text-ink">{children}</h4>
     ),
   },
+  list: {
+    bullet: ({ children }) => (
+      <ul className="list-disc space-y-1.5 pl-6 text-ink-secondary marker:text-primary">{children}</ul>
+    ),
+    number: ({ children }) => (
+      <ol className="list-decimal space-y-1.5 pl-6 text-ink-secondary marker:font-display marker:text-primary">
+        {children}
+      </ol>
+    ),
+  },
+  listItem: ({ children }) => <li className="text-pretty pl-1">{children}</li>,
   marks: {
     link: ({ children, value }) => {
       const href = typeof value?.href === "string" ? stegaClean(value.href) : "";
@@ -85,6 +98,7 @@ const portableTextComponents: PortableTextComponents = {
 
 type RenderContext = {
   page: MarketingPage;
+  breadcrumb: string | null;
   productCount: number | null;
   brandCount: number | null;
   promotions: Map<string, PublicPromotionCard>;
@@ -94,7 +108,7 @@ type RenderContext = {
   directories: Map<string, PracticeDirectoryModel>;
 };
 
-const sectionPad = "mx-auto w-full max-w-7xl px-6 py-14 sm:py-16 lg:py-20";
+const sectionPad = "mx-auto w-full max-w-7xl px-6 py-12 sm:py-14 lg:py-16";
 
 export async function MarketingDocument({
   page,
@@ -104,7 +118,8 @@ export async function MarketingDocument({
   path: "/" | `/${string}`;
 }) {
   const draft = (await draftMode()).isEnabled;
-  const context = await renderContext(page, draft);
+  const breadcrumb = path === "/" ? null : stegaClean(page.title) || "Page";
+  const context = await renderContext(page, breadcrumb, draft);
   const faqs = faqPairs(page);
   const title = stegaClean(page.seo?.title)?.trim() || stegaClean(page.title) || "Page";
   const description =
@@ -114,35 +129,39 @@ export async function MarketingDocument({
     ...(faqs.length > 0 ? [faqJsonLd(faqs)] : []),
   ];
 
+  const painted = page.sections.filter((section) => {
+    if (section._type !== "practiceDirectory") return true;
+    const model = context.directories.get(section._key) ?? emptyPracticeDirectory;
+    return paintPracticeDirectory(model.links.length, context.draft);
+  });
+  const runs = groupBrowseRuns(
+    painted,
+    (section): section is ProductCollectionSection =>
+      section._type === "productCollection" &&
+      curatedCollection(section, context).products.length === 0,
+  );
+
   return (
     <>
       <JsonLdScript data={jsonLdGraph(graph)} />
-      {path !== "/" ? (
-        <div className="mx-auto w-full max-w-7xl px-6 pt-8">
-          <Breadcrumbs
-            items={[
-              { name: "Home", href: "/" },
-              { name: stegaClean(page.title) ?? page.title ?? "Page" },
-            ]}
-          />
-        </div>
-      ) : null}
-      {page.sections.map((section) => {
-        if (section._type === "practiceDirectory") {
-          const model = context.directories.get(section._key) ?? emptyPracticeDirectory;
-          if (!paintPracticeDirectory(model.links.length, context.draft)) return null;
-        }
-        return (
-          <SectionFrame key={section._key} page={page} section={section}>
-            <SectionBody section={section} context={context} />
+      {runs.map((run) =>
+        run.kind === "single" ? (
+          <SectionFrame key={run.section._key} page={page} section={run.section}>
+            <SectionBody section={run.section} context={context} />
           </SectionFrame>
-        );
-      })}
+        ) : (
+          <BrowseRun key={run.sections[0]._key} sections={run.sections} context={context} />
+        ),
+      )}
     </>
   );
 }
 
-async function renderContext(page: MarketingPage, draft: boolean): Promise<RenderContext> {
+async function renderContext(
+  page: MarketingPage,
+  breadcrumb: string | null,
+  draft: boolean,
+): Promise<RenderContext> {
   const needsCounts = page.sections.some(
     (section) =>
       section._type === "benefits" &&
@@ -182,6 +201,7 @@ async function renderContext(page: MarketingPage, draft: boolean): Promise<Rende
 
   return {
     page,
+    breadcrumb,
     productCount: counts?.productCount ?? null,
     brandCount: counts?.brandCount ?? null,
     promotions,
@@ -209,18 +229,24 @@ function faqPairs(page: MarketingPage): Array<{ question: string; answer: string
 function SectionFrame({
   page,
   section,
+  className,
   children,
 }: {
   page: MarketingPage;
   section: MarketingSection;
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
     <section
       id={sectionDomId(page._id, section._key)}
       data-sanity={attribute(page._id, page._type, `sections[_key=="${safeKey(section._key)}"]`)}
-      aria-labelledby={`${sectionDomId(page._id, section._key)}-heading`}
-      className={sectionTone(section._type)}
+      aria-labelledby={
+        section._type === "productCollection" || section.heading
+          ? headingId(page, section._key)
+          : undefined
+      }
+      className={className ?? sectionTone(section._type)}
     >
       {children}
     </section>
@@ -313,7 +339,12 @@ function HeroSection({
         className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-[radial-gradient(ellipse_at_top,oklch(0.69_0.12_238/0.18),transparent_70%)]"
         aria-hidden
       />
-      <div className={`relative mx-auto grid w-full max-w-7xl gap-10 px-6 py-14 lg:items-center lg:gap-14 lg:py-20 ${hasImage ? "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]" : "justify-items-center text-center"}`}>
+      {context.breadcrumb ? (
+        <div className="relative mx-auto w-full max-w-7xl px-6 pt-6 sm:pt-8">
+          <Breadcrumbs items={[{ name: "Home", href: "/" }, { name: context.breadcrumb }]} />
+        </div>
+      ) : null}
+      <div className={`relative mx-auto grid w-full max-w-7xl gap-10 px-6 lg:items-center lg:gap-14 ${context.breadcrumb ? "pb-12 pt-2 lg:pb-16" : "py-14 lg:py-20"} ${hasImage ? "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]" : "justify-items-center text-center"}`}>
         <div>
           {section.eyebrow ? (
             <p className="font-display text-sm font-semibold tracking-tight text-primary">
@@ -342,8 +373,16 @@ function HeroSection({
           ) : null}
         </div>
         {image && alt ? (
-          <div className="relative min-h-[280px] overflow-hidden rounded-xl border border-border lg:min-h-[380px]">
-            <Image src={image} alt={alt} fill className="object-cover" sizes="(min-width: 1024px) 40vw, 100vw" />
+          <div className="relative aspect-[3/2] overflow-hidden rounded-xl border border-border bg-surface">
+            <Image
+              src={image}
+              alt={alt}
+              fill
+              loading="eager"
+              fetchPriority="high"
+              className="object-cover"
+              sizes="(min-width: 1280px) 520px, (min-width: 1024px) 40vw, 100vw"
+            />
           </div>
         ) : null}
       </div>
@@ -363,21 +402,51 @@ function DirectorySection({
     <div className={sectionPad}>
       <SectionHeading page={context.page} sectionKey={section._key} text={section.heading} />
       {model.links.length > 0 ? (
-        <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-8 grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
           {model.links.map((link) => (
             <li key={link.id} id={itemDomId(context.page._id, section._key, link.id)}>
-              <AppAnchor
-                href={link.href}
-                className={`flex min-h-11 items-center rounded-lg border border-border/80 bg-bg px-4 py-3 font-display text-sm font-medium text-ink transition-colors hover:border-border-strong hover:text-primary ${focusRing}`}
-              >
-                {link.label}
-              </AppAnchor>
+              <PracticeCard link={link} />
             </li>
           ))}
         </ul>
       ) : null}
       {context.draft ? <DirectoryDiagnostic model={model} /> : null}
     </div>
+  );
+}
+
+function PracticeCard({ link }: { link: PracticeDirectoryModel["links"][number] }) {
+  const src = sanityImageUrl(link.image, 800);
+  return (
+    <AppAnchor
+      href={link.href}
+      className={`group flex h-full items-center gap-4 overflow-hidden rounded-xl border border-border bg-bg p-2 pr-4 transition-[border-color,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:border-border-strong hover:shadow-[var(--shadow-dropdown)] sm:flex-col sm:items-stretch sm:gap-0 sm:p-0 ${focusRing}`}
+    >
+      {src ? (
+        <span className="relative block aspect-square w-16 shrink-0 overflow-hidden rounded-lg bg-surface sm:aspect-[2/1] sm:w-full sm:rounded-none">
+          <Image
+            src={src}
+            alt=""
+            fill
+            sizes="(min-width: 1280px) 400px, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 64px"
+            className="object-cover transition-transform duration-[var(--duration-normal)] ease-[var(--ease-out)] group-hover:scale-[1.03] motion-reduce:scale-none"
+          />
+        </span>
+      ) : (
+        <span aria-hidden className="hidden aspect-[2/1] w-full bg-primary-subtle sm:block" />
+      )}
+      <span className={`flex min-h-11 flex-1 items-center justify-between gap-3 sm:px-4 sm:py-3 ${src ? "" : "pl-2"}`}>
+        <span className="font-display text-base font-semibold text-ink transition-colors group-hover:text-primary">
+          {link.label}
+        </span>
+        <span
+          aria-hidden
+          className="font-display text-primary transition-transform duration-[var(--duration-fast)] ease-[var(--ease-out)] group-hover:translate-x-0.5 motion-reduce:translate-none"
+        >
+          →
+        </span>
+      </span>
+    </AppAnchor>
   );
 }
 
@@ -423,7 +492,12 @@ function BenefitsSection({
   return (
     <div className={sectionPad}>
       <SectionHeading page={context.page} sectionKey={section._key} text={section.heading} />
-      <ul className={benefitGrid(section.variant)}>
+      <ul
+        className={benefitGrid(
+          section.variant,
+          items.some(({ item }) => hrefForLink(item.link) !== null),
+        )}
+      >
         {items.map(({ item, value }) => {
           const audienceHref = section.variant === "audience" ? hrefForLink(item.link) : null;
           return (
@@ -435,18 +509,33 @@ function BenefitsSection({
                 context.page._type,
                 `sections[_key=="${safeKey(section._key)}"].items[_key=="${safeKey(item._key)}"]`,
               )}
-              className={`${benefitItemClass(section.variant)} ${section.variant === "audience" && !audienceHref ? "px-4 py-3" : ""}`}
+              className={benefitItemClass(section.variant)}
             >
               {audienceHref ? (
                 <AppAnchor
                   href={audienceHref}
-                  className={`flex min-h-11 items-center justify-between gap-4 rounded-lg px-4 py-3 text-ink transition-colors hover:bg-primary-subtle ${focusRing}`}
+                  className={`group flex h-full min-h-11 items-center justify-between gap-4 rounded-lg border border-border bg-bg px-4 py-3 text-ink transition-colors hover:border-primary/40 hover:bg-primary-subtle/60 ${focusRing}`}
+                  {...(audienceHref.startsWith("https://")
+                    ? { target: "_blank", rel: "noopener noreferrer" }
+                    : {})}
                 >
                   <div>
                     <BenefitCopy variant={section.variant} title={item.title} text={item.text} value={value} />
                   </div>
-                  <span aria-hidden className="text-primary">↗</span>
+                  <span
+                    aria-hidden
+                    className="font-display text-primary transition-transform duration-[var(--duration-fast)] ease-[var(--ease-out)] group-hover:translate-x-0.5 motion-reduce:translate-none"
+                  >
+                    {audienceHref.startsWith("https://") ? "↗" : "→"}
+                  </span>
                 </AppAnchor>
+              ) : section.variant === "audience" ? (
+                <div className="flex gap-3">
+                  <CheckIcon />
+                  <div>
+                    <BenefitCopy variant={section.variant} title={item.title} text={item.text} value={value} />
+                  </div>
+                </div>
               ) : (
                 <>
                   <BenefitCopy variant={section.variant} title={item.title} text={item.text} value={value} />
@@ -461,12 +550,14 @@ function BenefitsSection({
   );
 }
 
-function benefitGrid(variant: "audience" | "benefit" | "stat"): string {
+function benefitGrid(variant: "audience" | "benefit" | "stat", linked: boolean): string {
   switch (variant) {
     case "benefit":
       return "mt-10 grid gap-6 md:grid-cols-2 xl:grid-cols-3";
     case "audience":
-      return "mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3";
+      return linked
+        ? "mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+        : "mt-6 grid max-w-4xl gap-x-10 gap-y-4 sm:grid-cols-2";
     case "stat":
       return "mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-4";
     default: {
@@ -481,7 +572,7 @@ function benefitItemClass(variant: "audience" | "benefit" | "stat"): string {
     case "benefit":
       return "border border-border bg-transparent p-8";
     case "audience":
-      return "rounded-lg bg-primary-subtle";
+      return "";
     case "stat":
       return "";
     default: {
@@ -519,7 +610,7 @@ function BenefitCopy({
     return (
       <>
         {value ? <p className="font-display text-xs font-semibold text-primary">{value}</p> : null}
-        <h3 className="font-display text-sm font-semibold text-ink">{title}</h3>
+        <h3 className="text-pretty font-display text-base font-medium leading-snug text-ink">{title}</h3>
         {text ? <p className="mt-1 text-pretty text-sm text-ink-secondary">{text}</p> : null}
       </>
     );
@@ -534,6 +625,19 @@ function BenefitCopy({
       <h3 className="mt-2 font-display text-xl font-semibold text-ink">{title}</h3>
       {text ? <p className="mt-3 text-pretty text-ink-secondary">{text}</p> : null}
     </>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <span
+      aria-hidden
+      className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-primary"
+    >
+      <svg className="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+        <path d="m5 12.5 4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </span>
   );
 }
 
@@ -624,62 +728,123 @@ function PromotionSection({
   );
 }
 
+function curatedCollection(section: ProductCollectionSection, context: RenderContext) {
+  const ids = (section.productIds ?? []).map((id) => stegaClean(id)).filter(Boolean);
+  return orderCuratedHighlights(ids, context.highlights);
+}
+
 function ProductSection({
   section,
   context,
 }: {
-  section: Extract<MarketingSection, { _type: "productCollection" }>;
+  section: ProductCollectionSection;
   context: RenderContext;
 }) {
-  const ids = (section.productIds ?? []).map((id) => stegaClean(id)).filter(Boolean);
-  const curated = orderCuratedHighlights(ids, context.highlights);
+  const curated = curatedCollection(section, context);
   const heading = suppliesHeading(stegaClean(section.heading));
+  return (
+    <div className={sectionPad}>
+      <SectionHeading page={context.page} sectionKey={section._key} text={heading} />
+      <JsonLdScript
+        data={itemListJsonLd({
+          name: heading,
+          items: curated.products.map((product) => ({
+            name: product.title,
+            path: `/products/${product.slug}`,
+            image: product.imageUrl,
+          })),
+        })}
+      />
+      <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {curated.products.map((product, index) => (
+          <li key={product.id}>
+            <PublicHighlightCard item={product} priority={index < 4} />
+          </li>
+        ))}
+      </ul>
+      <CollectionNotes section={section} context={context} />
+    </div>
+  );
+}
+
+function BrowseRun({
+  sections,
+  context,
+}: {
+  sections: ProductCollectionSection[];
+  context: RenderContext;
+}) {
+  return (
+    <div className="border-y border-border bg-surface/70">
+      <div className="mx-auto grid w-full max-w-7xl grid-cols-2 gap-3 px-6 py-10 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5 lg:py-12">
+        {sections.map((section) => (
+          <SectionFrame
+            key={section._key}
+            page={context.page}
+            section={section}
+            className="group relative flex min-h-32 flex-col justify-between gap-4 rounded-lg border border-border bg-bg p-4 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:border-primary/40 hover:bg-primary-subtle/40 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-bg"
+          >
+            <CategoryTile section={section} context={context} />
+          </SectionFrame>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CategoryTile({
+  section,
+  context,
+}: {
+  section: ProductCollectionSection;
+  context: RenderContext;
+}) {
   const category = stegaClean(section.categorySlug)?.trim();
-  const shopHref = category ? `/categories/${category}` : "/products";
+  return (
+    <>
+      <h2
+        id={headingId(context.page, section._key)}
+        className="text-pretty font-display text-base font-semibold leading-snug text-ink"
+      >
+        <AppAnchor
+          href={category ? `/categories/${category}` : "/products"}
+          className="after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none"
+        >
+          {suppliesHeading(stegaClean(section.heading))}
+        </AppAnchor>
+      </h2>
+      <span aria-hidden className="font-display text-sm font-medium text-primary">
+        Shop supplies{" "}
+        <span className="inline-block transition-transform duration-[var(--duration-fast)] ease-[var(--ease-out)] group-hover:translate-x-0.5 motion-reduce:translate-none">
+          →
+        </span>
+      </span>
+      <CollectionNotes section={section} context={context} />
+    </>
+  );
+}
+
+function CollectionNotes({
+  section,
+  context,
+}: {
+  section: ProductCollectionSection;
+  context: RenderContext;
+}) {
+  if (!context.draft) return null;
+  const curated = curatedCollection(section, context);
   const notes = collectionDiagnostics({
     missing: curated.missing,
     heldForReview: curated.heldForReview,
     unavailable: context.highlightsUnavailable,
   });
+  if (notes.length === 0) return null;
   return (
-    <div className={curated.products.length > 0 ? sectionPad : "mx-auto w-full max-w-7xl border-b border-border px-6 py-6 sm:py-8"}>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <SectionHeading page={context.page} sectionKey={section._key} text={heading} />
-        {curated.products.length === 0 ? (
-          <AppAnchor href={shopHref} className={secondaryButtonClass}>
-            Shop supplies <span aria-hidden className="ml-2">→</span>
-          </AppAnchor>
-        ) : null}
-      </div>
-      {curated.products.length > 0 ? (
-        <>
-          <JsonLdScript
-            data={itemListJsonLd({
-              name: heading,
-              items: curated.products.map((product) => ({
-                name: product.title,
-                path: `/products/${product.slug}`,
-                image: product.imageUrl,
-              })),
-            })}
-          />
-          <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {curated.products.map((product, index) => (
-              <li key={product.id}>
-                <PublicHighlightCard item={product} priority={index < 4} />
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      {context.draft && notes.length > 0 ? (
-        <ul className="mt-4 space-y-2 text-sm text-ink-secondary">
-          {notes.map((note) => (
-            <li key={note}>{note}</li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
+    <ul className="relative mt-4 space-y-2 text-sm text-ink-secondary">
+      {notes.map((note) => (
+        <li key={note}>{note}</li>
+      ))}
+    </ul>
   );
 }
 
@@ -693,7 +858,7 @@ function KitSection({
   return (
     <div className={sectionPad}>
       <SectionHeading page={context.page} sectionKey={section._key} text={section.heading} />
-      <ul className="mt-10 grid gap-10 md:grid-cols-2">
+      <ul className="mt-8 grid gap-8 md:grid-cols-2 lg:grid-cols-3">
         {(section.kits ?? []).map((kit) => {
           const curated = orderCuratedHighlights(
             (kit.productIds ?? []).map((id) => stegaClean(id)).filter(Boolean),
@@ -718,7 +883,7 @@ function KitSection({
                 </ul>
               ) : (
                 <AppAnchor href="/products" className={`mt-3 inline-flex min-h-11 items-center text-sm font-medium text-primary ${focusRing}`}>
-                  Shop supplies
+                  Shop supplies <span aria-hidden className="ml-2">→</span>
                 </AppAnchor>
               )}
             </li>
@@ -823,23 +988,29 @@ function FaqSection({
   context: RenderContext;
 }) {
   return (
-    <div className="mx-auto w-full max-w-3xl px-6 py-14 sm:py-16 lg:py-20">
+    <div className={`${sectionPad} grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16`}>
       <SectionHeading page={context.page} sectionKey={section._key} text={section.heading} />
-      <div className="mt-8 divide-y divide-border border-y border-border">
+      <div className="divide-y divide-border border-y border-border">
         {section.items.map((item) => (
           <details key={item._key} id={itemDomId(context.page._id, section._key, item._key)} className="group">
             <summary
-              className={`cursor-pointer list-none py-1 marker:content-none [&::-webkit-details-marker]:hidden ${focusRing}`}
+              className={`cursor-pointer list-none rounded-sm py-2 marker:content-none [&::-webkit-details-marker]:hidden ${focusRing}`}
             >
               <span className="flex min-h-11 items-center justify-between gap-4">
-                <span className="font-display text-base font-medium text-ink">{item.question}</span>
-                <span aria-hidden className="w-6 shrink-0 text-center font-display text-lg leading-none text-muted">
-                  <span className="group-open:hidden">+</span>
-                  <span className="hidden group-open:inline">−</span>
+                <span className="text-pretty font-display text-base font-medium text-ink transition-colors group-hover:text-primary">
+                  {item.question}
+                </span>
+                <span
+                  aria-hidden
+                  className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-border text-ink-secondary transition-[transform,border-color,color] duration-[var(--duration-fast)] ease-[var(--ease-out)] group-open:rotate-45 group-open:border-primary/50 group-open:text-primary motion-reduce:transition-none"
+                >
+                  <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25">
+                    <path d="M12 5v14M5 12h14" strokeLinecap="round" />
+                  </svg>
                 </span>
               </span>
             </summary>
-            <div className="space-y-3 pb-5 pr-8">
+            <div className="max-w-2xl space-y-3 pb-6 pr-10">
               <PortableText value={item.answer} components={portableTextComponents} />
             </div>
           </details>
@@ -888,7 +1059,7 @@ function RichTextSection({
   context: RenderContext;
 }) {
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4 px-6 py-14 sm:py-16 lg:py-20">
+    <div className="mx-auto w-full max-w-3xl space-y-4 px-6 py-12 sm:py-14 lg:py-16">
       <SectionHeading page={context.page} sectionKey={section._key} text={section.heading} />
       <PortableText value={section.body} components={portableTextComponents} />
     </div>

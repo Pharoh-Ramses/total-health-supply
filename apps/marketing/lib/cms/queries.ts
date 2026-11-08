@@ -122,6 +122,7 @@ export const PUBLISHED_INDEX_QUERY = defineQuery(`{
     directoryLabel,
     directoryOrder,
     "noIndex": seo.noIndex,
+    "heroImage": sections[_type == "hero"][0].image ${imageProjection},
     _updatedAt
   }
 }`);

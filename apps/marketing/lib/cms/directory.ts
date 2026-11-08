@@ -1,5 +1,7 @@
+import type { SanityImageSource } from "@sanity/image-url";
 import { stegaClean } from "next-sanity";
 
+import { imageSourceFromAsset } from "@/lib/cms/images";
 import { publicIndexEntries } from "@/lib/cms/index-model";
 import type { MarketingSection, PublishedIndex } from "@/lib/cms/types";
 
@@ -11,9 +13,13 @@ export type PublicPracticeLink = {
 
 export type PracticeDirectoryMode = "published" | "selected";
 
+export type PracticeDirectoryLink = PublicPracticeLink & {
+  image: SanityImageSource | null;
+};
+
 export type PracticeDirectoryModel = {
   mode: PracticeDirectoryMode;
-  links: PublicPracticeLink[];
+  links: PracticeDirectoryLink[];
   omitted: string[];
 };
 
@@ -48,14 +54,23 @@ export function resolvePracticeDirectory(
   section: PracticeDirectorySource,
   index: PublishedIndex,
 ): PracticeDirectoryModel {
-  const published = publicPracticeLinks(index);
+  const heroImages = new Map(
+    index.pages.map((page) => [
+      `/${stegaClean(page.slug).trim()}`,
+      imageSourceFromAsset(page.heroImage),
+    ]),
+  );
+  const published = publicPracticeLinks(index).map((link) => ({
+    ...link,
+    image: heroImages.get(link.href) ?? null,
+  }));
   const mode = readPracticeDirectoryMode(section.mode);
   if (mode === "published") {
     return { mode, links: published, omitted: [] };
   }
 
   const byHref = new Map(published.map((link) => [link.href, link]));
-  const links: PublicPracticeLink[] = [];
+  const links: PracticeDirectoryLink[] = [];
   const omitted: string[] = [];
   const seen = new Set<string>();
 
@@ -75,6 +90,7 @@ export function resolvePracticeDirectory(
       id: practice._id,
       label: label || match.label,
       href,
+      image: match.image,
     });
   }
 
