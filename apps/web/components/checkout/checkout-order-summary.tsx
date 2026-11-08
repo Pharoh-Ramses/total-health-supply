@@ -9,13 +9,21 @@ function LineItem({ item }: { item: CheckoutLineItem }) {
   return (
     <li className="flex flex-col gap-1 border-b border-border px-5 py-4 last:border-b-0 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0">
-        <p className="font-display text-sm font-semibold text-ink">{item.title}</p>
+        <p className="font-display text-sm font-semibold text-ink">
+          {item.title}
+        </p>
         <p className="mt-1 font-display text-xs text-muted">
           Qty {item.quantity}
           {item.sku ? ` · SKU ${item.sku}` : ""}
           {item.purchaseType === "subscribe" && item.frequencyLabel
             ? ` · Subscribe & Save · ${item.frequencyLabel}`
             : ""}
+        </p>
+        <p className="mt-1 text-xs text-muted">
+          {formatMoneyFromCents(item.unitPriceCents)} per ordered unit ·{" "}
+          {item.packaging
+            ? `Packaging: ${item.packaging}`
+            : "Selling unit unconfirmed"}
         </p>
         {item.discountPercent > 0 ? (
           <p className="mt-1 font-display text-xs text-accent">
@@ -26,6 +34,12 @@ function LineItem({ item }: { item: CheckoutLineItem }) {
       <div className="text-left sm:text-right">
         <p className="font-display text-sm text-ink">
           {formatMoneyFromCents(item.lineTotalCents)}
+        </p>
+        <p className="mt-1 text-xs text-muted">
+          {formatMoneyFromCents(item.unitPriceCents)} per ordered unit ·{" "}
+          {item.packaging
+            ? `Packaging: ${item.packaging}`
+            : "Selling unit unconfirmed"}
         </p>
         {item.discountPercent > 0 ? (
           <p className="mt-1 font-display text-xs text-muted line-through">

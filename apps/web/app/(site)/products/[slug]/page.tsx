@@ -38,7 +38,9 @@ function productPlainDescription(
   return `${title} — medical supplies from Total Health Supply. Clear pricing and stock status for clinics and care facilities.`;
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
 
@@ -104,11 +106,14 @@ export default async function ProductPage({ params }: PageProps) {
             path: productPath,
             image: product.imageUrl,
             brand: product.brand?.title ?? null,
-            price: variable ? product.minVariationPrice ?? product.price : product.price,
+            price: variable
+              ? (product.minVariationPrice ?? product.price)
+              : product.price,
             minPrice: variable ? product.minVariationPrice : null,
             maxPrice: variable ? product.maxVariationPrice : null,
             offerCount: variable ? product.variationCount : 1,
             stockStatus: product.stockStatus,
+            stockConfirmed: false,
           }),
           breadcrumbJsonLd(breadcrumbItems),
         ])}

@@ -4,12 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:payments": "vitest run",
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start --port 3000",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx scripts/verify-order-note-unit.ts && tsx scripts/verify-order-source-mapping-unit.ts && tsx scripts/verify-shipstation-unit.ts && tsx scripts/verify-purchase-patterns.ts && tsx scripts/verify-seo-unit.ts && tsx scripts/verify-catalog-stock-unit.ts"
+    "test": "tsx scripts/verify-order-note-unit.ts && tsx scripts/verify-order-source-mapping-unit.ts && tsx scripts/verify-shipstation-unit.ts && tsx scripts/verify-purchase-patterns.ts && tsx scripts/verify-seo-unit.ts && tsx scripts/verify-catalog-stock-unit.ts && tsx scripts/verify-shopping-safety.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.5.3",
@@ -23,6 +24,7 @@
     "square": "^45.0.1"
   },
   "devDependencies": {
+    "vitest": "^3.2.4",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
