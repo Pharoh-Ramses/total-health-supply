@@ -63,7 +63,7 @@ export function AnnouncementBar({ announcement }: AnnouncementBarProps) {
           id={labelId}
           className="min-w-0 flex-1 font-display text-sm font-medium leading-snug"
         >
-          <span className="mr-2 inline-block rounded-sm bg-bg/15 px-1.5 py-0.5 text-[0.6875rem] font-semibold uppercase tracking-wide">
+          <span className="mr-2 inline-block rounded-sm bg-ink/20 px-1.5 py-0.5 text-[0.6875rem] font-semibold uppercase tracking-wide">
             Promo
           </span>
           {announcement.text}
@@ -83,7 +83,7 @@ export function AnnouncementBar({ announcement }: AnnouncementBarProps) {
           <button
             type="button"
             onClick={dismiss}
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-bg/80 transition-colors hover:bg-bg/10 hover:text-bg"
+            className="-my-2 -mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-bg/80 transition-colors hover:bg-bg/10 hover:text-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bg"
             aria-label="Dismiss announcement"
           >
             <svg

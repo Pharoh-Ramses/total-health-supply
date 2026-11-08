@@ -14,7 +14,7 @@ export function SiteLogo({ compact = false }: { compact?: boolean }) {
       <span className="flex flex-col gap-0 leading-none">
         <span
           className={[
-            "font-display font-semibold tracking-tight text-primary",
+            "font-display font-semibold tracking-tight text-brand",
             compact ? "text-sm" : "text-base sm:text-lg",
           ].join(" ")}
         >

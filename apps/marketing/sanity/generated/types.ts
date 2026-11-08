@@ -2627,7 +2627,7 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
 
 // Source: lib/cms/queries.ts
 // Variable: PUBLISHED_INDEX_QUERY
-// Query: {  "settings": *[_id == "siteSettings"][0]{    brandName,    defaultTitle,    defaultDescription,    announcementEnabled,    announcementText,    announcementLabel,    announcementHref,    contactEmail,    contactPhone  },  "home": *[_id == "homePage"][0]{    _id,    title,    "noIndex": seo.noIndex,    _updatedAt  },  "pages": *[_type in ["practicePage","landingPage","policyPage"] && defined(slug.current)] | order(directoryOrder asc, title asc) {    _id,    _type,    title,    "slug": slug.current,    directoryLabel,    directoryOrder,    "noIndex": seo.noIndex,    _updatedAt  }}
+// Query: {  "settings": *[_id == "siteSettings"][0]{    brandName,    defaultTitle,    defaultDescription,    announcementEnabled,    announcementText,    announcementLabel,    announcementHref,    contactEmail,    contactPhone  },  "home": *[_id == "homePage"][0]{    _id,    title,    "noIndex": seo.noIndex,    _updatedAt  },  "pages": *[_type in ["practicePage","landingPage","policyPage"] && defined(slug.current)] | order(directoryOrder asc, title asc) {    _id,    _type,    title,    "slug": slug.current,    directoryLabel,    directoryOrder,    "noIndex": seo.noIndex,    "heroImage": sections[_type == "hero"][0].image {  alt,  crop,  hotspot,  asset->{ _id }},    _updatedAt  }}
 export type PUBLISHED_INDEX_QUERY_RESULT = {
   settings:
     | {
@@ -2682,6 +2682,14 @@ export type PUBLISHED_INDEX_QUERY_RESULT = {
         directoryLabel: null;
         directoryOrder: null;
         noIndex: boolean | null;
+        heroImage: {
+          alt: string | null;
+          crop: SanityImageCrop | null;
+          hotspot: SanityImageHotspot | null;
+          asset: {
+            _id: string;
+          } | null;
+        } | null;
         _updatedAt: string;
       }
     | {
@@ -2692,6 +2700,14 @@ export type PUBLISHED_INDEX_QUERY_RESULT = {
         directoryLabel: null;
         directoryOrder: null;
         noIndex: boolean | null;
+        heroImage: {
+          alt: string | null;
+          crop: SanityImageCrop | null;
+          hotspot: SanityImageHotspot | null;
+          asset: {
+            _id: string;
+          } | null;
+        } | null;
         _updatedAt: string;
       }
     | {
@@ -2702,6 +2718,14 @@ export type PUBLISHED_INDEX_QUERY_RESULT = {
         directoryLabel: string;
         directoryOrder: number | null;
         noIndex: boolean | null;
+        heroImage: {
+          alt: string | null;
+          crop: SanityImageCrop | null;
+          hotspot: SanityImageHotspot | null;
+          asset: {
+            _id: string;
+          } | null;
+        } | null;
         _updatedAt: string;
       }
   >;
@@ -2711,7 +2735,7 @@ export type PUBLISHED_INDEX_QUERY_RESULT = {
 declare global {
   interface SanityQueries {
     '{\n  "count": count(*[($path == "/" && _id == "homePage") || ($path != "/" && slug.current == $slug && _type in ["practicePage","landingPage","policyPage"])]),\n  "page": *[($path == "/" && _id == "homePage") || ($path != "/" && slug.current == $slug && _type in ["practicePage","landingPage","policyPage"])][0]{\n    _id,\n    _type,\n    title,\n    "slug": slug.current,\n    directoryLabel,\n    directoryOrder,\n    effectiveDate,\n    seo,\n    sections[] {\n  _key,\n  _type,\n  _type == "hero" => {\n    eyebrow,\n    heading,\n    summary,\n    image {\n  alt,\n  crop,\n  hotspot,\n  asset->{ _id }\n},\n    primaryLink {\n  label,\n  destination,\n  shopPath,\n  href,\n  email,\n  phone,\n  page->{ _id, _type, title, "slug": slug.current }\n},\n    secondaryLink {\n  label,\n  destination,\n  shopPath,\n  href,\n  email,\n  phone,\n  page->{ _id, _type, title, "slug": slug.current }\n},\n    promotionId\n  },\n  _type == "practiceDirectory" => {\n    heading,\n    mode,\n    "practices": array::compact(practices[]->{ _id, title, "slug": slug.current, directoryLabel, directoryOrder })\n  },\n  _type == "benefits" => {\n    heading,\n    variant,\n    items[]{\n      _key,\n      title,\n      text,\n      value,\n      countSource,\n      link {\n  label,\n  destination,\n  shopPath,\n  href,\n  email,\n  phone,\n  page->{ _id, _type, title, "slug": slug.current }\n}\n    }\n  },\n  _type == "imageText" => {\n    heading,\n    body,\n    image {\n  alt,\n  crop,\n  hotspot,\n  asset->{ _id }\n},\n    alignment,\n    link {\n  label,\n  destination,\n  shopPath,\n  href,\n  email,\n  phone,\n  page->{ _id, _type, title, "slug": slug.current }\n}\n  },\n  _type == "orderingSteps" => {\n    heading,\n    steps[]{ _key, title, text, link {\n  label,\n  destination,\n  shopPath,\n  href,\n  email,\n  phone,\n  page->{ _id, _type, title, "slug": slug.current }\n} }\n  },\n  _type == "promotionReference" => { heading, promotionIds },\n  _type == "productCollection" => { heading, mode, productIds, categorySlug },\n  _type == "workflowKit" => {\n    heading,\n    kits[]{ _key, title, description, productIds }\n  },\n  _type == "testimonials" => {\n    heading,\n    "items": array::compact(items[]->{ _id, quote, author, role, organization })\n  },\n  _type == "partners" => {\n    heading,\n    "items": array::compact(items[]->{ _id, name, url, logo {\n  alt,\n  crop,\n  hotspot,\n  asset->{ _id }\n} })\n  },\n  _type == "faq" => {\n    heading,\n    items[]{ _key, question, answer }\n  },\n  _type == "quoteCta" => { heading, text, link {\n  label,\n  destination,\n  shopPath,\n  href,\n  email,\n  phone,\n  page->{ _id, _type, title, "slug": slug.current }\n} },\n  _type == "richText" => { heading, body }\n}\n  }\n}': PAGE_BY_PATH_QUERY_RESULT;
-    '{\n  "settings": *[_id == "siteSettings"][0]{\n    brandName,\n    defaultTitle,\n    defaultDescription,\n    announcementEnabled,\n    announcementText,\n    announcementLabel,\n    announcementHref,\n    contactEmail,\n    contactPhone\n  },\n  "home": *[_id == "homePage"][0]{\n    _id,\n    title,\n    "noIndex": seo.noIndex,\n    _updatedAt\n  },\n  "pages": *[_type in ["practicePage","landingPage","policyPage"] && defined(slug.current)] | order(directoryOrder asc, title asc) {\n    _id,\n    _type,\n    title,\n    "slug": slug.current,\n    directoryLabel,\n    directoryOrder,\n    "noIndex": seo.noIndex,\n    _updatedAt\n  }\n}': PUBLISHED_INDEX_QUERY_RESULT;
+    '{\n  "settings": *[_id == "siteSettings"][0]{\n    brandName,\n    defaultTitle,\n    defaultDescription,\n    announcementEnabled,\n    announcementText,\n    announcementLabel,\n    announcementHref,\n    contactEmail,\n    contactPhone\n  },\n  "home": *[_id == "homePage"][0]{\n    _id,\n    title,\n    "noIndex": seo.noIndex,\n    _updatedAt\n  },\n  "pages": *[_type in ["practicePage","landingPage","policyPage"] && defined(slug.current)] | order(directoryOrder asc, title asc) {\n    _id,\n    _type,\n    title,\n    "slug": slug.current,\n    directoryLabel,\n    directoryOrder,\n    "noIndex": seo.noIndex,\n    "heroImage": sections[_type == "hero"][0].image {\n  alt,\n  crop,\n  hotspot,\n  asset->{ _id }\n},\n    _updatedAt\n  }\n}': PUBLISHED_INDEX_QUERY_RESULT;
   }
 }
 // Lets @sanity/client releases that predate the global registry read it too

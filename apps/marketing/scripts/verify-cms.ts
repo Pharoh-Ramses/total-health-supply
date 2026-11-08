@@ -22,7 +22,9 @@ import {
 import { publicIndexEntries } from "../lib/cms/index-model";
 import { hrefForLink } from "../lib/cms/links";
 import { assertSingleLeadingHero } from "../lib/cms/paths";
-import { PAGE_BY_PATH_QUERY } from "../lib/cms/queries";
+import { groupBrowseRuns } from "../lib/cms/section-runs";
+import { sanityImageUrl } from "../lib/cms/images";
+import { PAGE_BY_PATH_QUERY, PUBLISHED_INDEX_QUERY } from "../lib/cms/queries";
 import { uniqueSlugMessage } from "../sanity/schemaTypes/index";
 import { visiblePlainText } from "../lib/cms/portable-text";
 import { previewRedirectPath } from "../lib/cms/preview-path";
@@ -364,6 +366,7 @@ const directoryIndex = {
       directoryLabel: "B care",
       directoryOrder: 2,
       noIndex: false,
+      heroImage: null,
       _updatedAt: "2026-01-02T00:00:00.000Z",
     },
     {
@@ -374,6 +377,7 @@ const directoryIndex = {
       directoryLabel: "A care",
       directoryOrder: 1,
       noIndex: false,
+      heroImage: null,
       _updatedAt: "2026-01-03T00:00:00.000Z",
     },
     {
@@ -384,6 +388,7 @@ const directoryIndex = {
       directoryLabel: "Hidden care",
       directoryOrder: 0,
       noIndex: true,
+      heroImage: null,
       _updatedAt: "2026-01-04T00:00:00.000Z",
     },
     {
@@ -394,6 +399,7 @@ const directoryIndex = {
       directoryLabel: null,
       directoryOrder: null,
       noIndex: false,
+      heroImage: null,
       _updatedAt: "2026-01-05T00:00:00.000Z",
     },
   ],
@@ -478,6 +484,91 @@ assert.equal(
 );
 assert.equal(paintPracticeDirectory(0, true), true, "draft still explains an empty directory");
 assert.equal(paintPracticeDirectory(publishedDirectory.links.length, false), true);
+
+const indexedWithHeroes = (await (
+  await evaluate(parse(PUBLISHED_INDEX_QUERY), {
+    dataset: [
+      { _id: "image-abc123-1280x854-jpg", _type: "sanity.imageAsset" },
+      {
+        _id: "practice-photo",
+        _type: "practicePage",
+        title: "Photo Care Solutions",
+        slug: { current: "photo-care" },
+        directoryLabel: "Photo care",
+        directoryOrder: 1,
+        sections: [
+          {
+            _key: "hero",
+            _type: "hero",
+            heading: "Photo care",
+            image: { alt: "Exam room", asset: { _ref: "image-abc123-1280x854-jpg" } },
+          },
+          { _key: "faq", _type: "faq", heading: "Questions", items: [] },
+        ],
+      },
+      {
+        _id: "practice-plain",
+        _type: "practicePage",
+        title: "Plain Care Solutions",
+        slug: { current: "plain-care" },
+        directoryLabel: "Plain care",
+        directoryOrder: 2,
+        sections: [{ _key: "hero", _type: "hero", heading: "Plain care" }],
+      },
+    ],
+  })
+).get()) as PublishedIndex;
+const heroDirectory = resolvePracticeDirectory(
+  { mode: "published", practices: null },
+  indexedWithHeroes,
+);
+const cardImage = (href: string) =>
+  sanityImageUrl(heroDirectory.links.find((link) => link.href === href)?.image);
+assert.match(
+  cardImage("/photo-care") ?? "",
+  /\/abc123-1280x854\.jpg\?/,
+  "a directory card shows the practice page's hero image",
+);
+assert.equal(cardImage("/plain-care"), null, "a practice without a hero image has no card image");
+const selectedHeroDirectory = resolvePracticeDirectory(
+  {
+    mode: "selected",
+    practices: [
+      {
+        _id: "practice-photo",
+        title: "Photo Care Solutions",
+        slug: "photo-care",
+        directoryLabel: "Photo care",
+        directoryOrder: 1,
+      },
+    ],
+  },
+  indexedWithHeroes,
+);
+assert.equal(
+  sanityImageUrl(selectedHeroDirectory.links[0]?.image),
+  cardImage("/photo-care"),
+  "a selected directory keeps the hero image of each chosen practice",
+);
+
+type RunFixture = { _key: string; categoryOnly: boolean };
+const sectionRuns = groupBrowseRuns(
+  [
+    { _key: "hero", categoryOnly: false },
+    { _key: "gloves", categoryOnly: true },
+    { _key: "gauze", categoryOnly: true },
+    { _key: "faq", categoryOnly: false },
+    { _key: "sharps", categoryOnly: true },
+  ] satisfies RunFixture[],
+  (section): section is RunFixture & { categoryOnly: true } => section.categoryOnly,
+);
+assert.deepEqual(
+  sectionRuns.map((run) =>
+    run.kind === "single" ? run.section._key : run.sections.map((section) => section._key),
+  ),
+  ["hero", ["gloves", "gauze"], "faq", ["sharps"]],
+  "adjacent category-only collections share one browse grid in page order",
+);
 
 function encodeCmsField(value: string, field: string): string {
   const sourcePath = `$['${field}']`;
