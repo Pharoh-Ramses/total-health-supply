@@ -49,6 +49,7 @@ const BRIDGE_TIMEOUT_MS: Record<BridgeOp, number> = {
   status: 45_000,
   check: 45_000,
   inventory_start: 55_000,
+  inventory_saved: 30_000,
   inventory_page: 55_000,
 };
 const INVENTORY_REQUEST_MAX_BYTES = 8_192;
@@ -172,10 +173,11 @@ export async function relayInventory(actor: WmsActor, request: Request): Promise
   const cfg = readQuickbooksConfig(process.env);
   if (!cfg.ok) return inventoryJson(blocked(cfg.problems));
   const environment = cfg.config.environment;
-  if (ask.op === "start") {
-    const posted = await postBridge(cfg.config, actor, { op: "inventory_start", environment });
+  if (ask.op !== "page") {
+    const op = ask.op === "start" ? "inventory_start" : "inventory_saved";
+    const posted = await postBridge(cfg.config, actor, { op, environment });
     if (!posted.ok) return inventoryJson(blocked(posted.problems));
-    const reply = parseReply("inventory_start", posted.json);
+    const reply = parseReply(op, posted.json);
     return inventoryJson(reply === null ? replyInvalid() : { kind: "start", start: reply.start });
   }
   const posted = await postBridge(cfg.config, actor, { op: "inventory_page", environment, cursor: ask.cursor });
@@ -184,7 +186,7 @@ export async function relayInventory(actor: WmsActor, request: Request): Promise
   return inventoryJson(reply === null ? replyInvalid() : { kind: "page", page: reply.page });
 }
 
-function parseInventoryRequest(text: string): { op: "start" } | { op: "page"; cursor: string } | null {
+function parseInventoryRequest(text: string): { op: "start" | "saved" } | { op: "page"; cursor: string } | null {
   if (text.length > INVENTORY_REQUEST_MAX_BYTES) return null;
   let body: unknown;
   try {
@@ -193,7 +195,7 @@ function parseInventoryRequest(text: string): { op: "start" } | { op: "page"; cu
     return null;
   }
   if (!isRecord(body)) return null;
-  if (body.op === "start" && Object.keys(body).length === 1) return { op: "start" };
+  if ((body.op === "start" || body.op === "saved") && Object.keys(body).length === 1) return { op: body.op };
   if (body.op === "page" && Object.keys(body).length === 2 && isCursorToken(body.cursor)) {
     return { op: "page", cursor: body.cursor };
   }

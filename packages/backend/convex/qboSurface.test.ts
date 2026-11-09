@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import * as bridge from "./qboBridge";
 import * as catalog from "./qboCatalog";
 import * as connection from "./qboConnection";
+import * as saves from "./qboSaved";
 import * as intuit from "./lib/qbo/intuit";
 
 test("QuickBooks Convex exports stay internal, and Intuit calls stay named", () => {
@@ -18,7 +19,8 @@ test("QuickBooks Convex exports stay internal, and Intuit calls stay named", () 
     "storeGrant",
   ]);
   expect(Object.keys(catalog).sort()).toEqual(["levelPage", "skuPage"]);
-  for (const value of [...Object.values(connection), ...Object.values(catalog)]) {
+  expect(Object.keys(saves).sort()).toEqual(["begin", "commit", "current", "header", "page", "sweep"]);
+  for (const value of [...Object.values(connection), ...Object.values(catalog), ...Object.values(saves)]) {
     expect("isInternal" in value && value.isInternal).toBe(true);
     expect("isPublic" in value).toBe(false);
     const isMutation = "isMutation" in value && value.isMutation === true;
@@ -41,16 +43,23 @@ test("QuickBooks Convex exports stay internal, and Intuit calls stay named", () 
   ]);
 });
 
-test("only the connection module names the QuickBooks tables", () => {
+test("only the owning module names each QuickBooks table", () => {
   const root = import.meta.dirname;
   const files = walk(root).filter((file) => !file.endsWith(".test.ts"));
-  const tableNames = ["qboAuthorizations", "qboConnections", "qboBridgeRequests"];
+  const owners: Record<string, string> = {
+    qboAuthorizations: "qboConnection.ts",
+    qboConnections: "qboConnection.ts",
+    qboBridgeRequests: "qboConnection.ts",
+    qboSaves: "qboSaved.ts",
+    qboSavedItems: "qboSaved.ts",
+    qboSaveIdChunks: "qboSaved.ts",
+  };
   for (const file of files) {
     const text = readFileSync(file, "utf8");
     const base = path.basename(file);
-    for (const table of tableNames) {
-      if (!text.includes(table)) continue;
-      expect(["qboConnection.ts", "schema.ts"]).toContain(base);
+    for (const [table, owner] of Object.entries(owners)) {
+      if (!new RegExp(`\\b${table}\\b`).test(text)) continue;
+      expect([owner, "schema.ts"]).toContain(base);
     }
     if (text.includes("lib/qbo/vault") || text.includes("lib/qbo/intuit")) {
       expect(base).toBe("qboBridge.ts");

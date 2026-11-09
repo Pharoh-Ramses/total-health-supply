@@ -4,15 +4,17 @@ import type { CompleteReport, ReadProgress } from "@ths/backend/qbo-collect";
 import type { ComparisonRow } from "@ths/backend/qbo-comparison";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { readInventory, type ReadOutcome } from "@/lib/inventory-read";
+import { readInventory, type ReadMode, type ReadOutcome } from "@/lib/inventory-read";
 import {
   ROW_GROUPS,
   countGroups,
   csvFileName,
   filterRows,
   notComparedText,
+  qboSourceText,
   rowCells,
   stoppedText,
+  summaryText,
   toCsv,
   windowText,
   type RowGroup,
@@ -26,9 +28,9 @@ const PAGE_SIZE = 200;
 
 type ReadState =
   | { kind: "idle" }
-  | { kind: "reading"; progress: ReadProgress | null }
-  | { kind: "stopped_by_user" }
-  | { kind: "done"; outcome: ReadOutcome };
+  | { kind: "reading"; mode: ReadMode; progress: ReadProgress | null }
+  | { kind: "stopped_by_user"; mode: ReadMode }
+  | { kind: "done"; mode: ReadMode; outcome: ReadOutcome };
 
 const count = new Intl.NumberFormat();
 
@@ -43,6 +45,19 @@ const RESULT_TONE: Record<ComparisonRow["kind"], string> = {
   qbo_no_sku: "bg-danger-subtle text-danger",
 };
 
+const READING_TEXT: Record<ReadMode, string> = {
+  saved: "Loading the saved QuickBooks read and the current WMS catalog. QuickBooks is not contacted.",
+  update: "Reading every QuickBooks item and the WMS catalog. The saved read is replaced only if this update finishes.",
+};
+
+async function load(mode: ReadMode, current: AbortController, setState: (state: ReadState) => void) {
+  const outcome = await readInventory(mode, current.signal, (progress) => {
+    if (!current.signal.aborted) setState({ kind: "reading", mode, progress });
+  });
+  if (current.signal.aborted || (outcome.kind === "failed" && outcome.failure.kind === "aborted")) return;
+  setState({ kind: "done", mode, outcome });
+}
+
 export function InventoryComparison({
   ready,
   connection,
@@ -54,34 +69,39 @@ export function InventoryComparison({
   sandbox: boolean;
   unavailableReason: string | null;
 }) {
-  const [state, setState] = useState<ReadState>({ kind: "idle" });
+  const [state, setState] = useState<ReadState>(() =>
+    ready ? { kind: "reading", mode: "saved", progress: null } : { kind: "idle" },
+  );
   const controller = useRef<AbortController | null>(null);
   const reading = state.kind === "reading";
 
-  useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    if (!ready) return;
+    const current = new AbortController();
+    controller.current = current;
+    void load("saved", current, setState);
+    return () => current.abort();
+  }, [ready]);
 
-  async function start() {
+  function update() {
     controller.current?.abort();
     const current = new AbortController();
     controller.current = current;
-    setState({ kind: "reading", progress: null });
-    const outcome = await readInventory(current.signal, (progress) => {
-      if (!current.signal.aborted) setState({ kind: "reading", progress });
-    });
-    if (current.signal.aborted || (outcome.kind === "failed" && outcome.failure.kind === "aborted")) return;
-    setState({ kind: "done", outcome });
+    setState({ kind: "reading", mode: "update", progress: null });
+    void load("update", current, setState);
   }
 
   function stop() {
+    if (state.kind !== "reading") return;
     controller.current?.abort();
-    setState({ kind: "stopped_by_user" });
+    setState({ kind: "stopped_by_user", mode: state.mode });
   }
 
   return (
     <div className="space-y-6">
       <section className="max-w-2xl rounded-lg border border-border p-5" aria-labelledby="inventory-read-heading">
         <h2 id="inventory-read-heading" className="font-display text-lg font-semibold">
-          Read QuickBooks
+          QuickBooks data
         </h2>
         <p className="mt-2 text-sm text-ink-secondary">{connection}</p>
         {sandbox ? (
@@ -90,8 +110,8 @@ export function InventoryComparison({
           </p>
         ) : null}
         <div className="mt-4 flex flex-wrap gap-3">
-          <button className={buttonClass} type="button" onClick={start} disabled={!ready || reading}>
-            {reading ? "Reading…" : state.kind === "idle" ? "Read QuickBooks inventory" : "Read again"}
+          <button className={buttonClass} type="button" onClick={update} disabled={!ready || reading}>
+            {reading && state.mode === "update" ? "Updating…" : "Update from QuickBooks"}
           </button>
           {reading ? (
             <button className={secondaryButtonClass} type="button" onClick={stop}>
@@ -101,12 +121,12 @@ export function InventoryComparison({
         </div>
         <p className="mt-3 font-display text-sm text-ink-secondary" role="status" aria-live="polite">
           {reading
-            ? "Reading both systems page by page."
+            ? READING_TEXT[state.mode]
             : ready
-              ? "Each read is fresh and reads every page of both systems. Leaving or reloading this page clears the result."
+              ? "This page compares the saved QuickBooks read with the WMS as it is now. QuickBooks is contacted only when you press Update from QuickBooks."
               : unavailableReason}
         </p>
-        {reading ? <Progress progress={state.progress} /> : null}
+        {reading ? <Progress mode={state.mode} progress={state.progress} /> : null}
       </section>
       <div aria-busy={reading}>
         <Result state={state} />
@@ -115,13 +135,21 @@ export function InventoryComparison({
   );
 }
 
-function Progress({ progress }: { progress: ReadProgress | null }) {
-  if (progress === null) return <p className="mt-2 font-display text-sm text-ink-secondary">Counting QuickBooks items…</p>;
+function Progress({ mode, progress }: { mode: ReadMode; progress: ReadProgress | null }) {
+  if (progress === null) {
+    return (
+      <p className="mt-2 font-display text-sm text-ink-secondary">
+        {mode === "saved" ? "Opening the saved read…" : "Counting QuickBooks items…"}
+      </p>
+    );
+  }
   const share = progress.qboExpected === 0 ? 1 : Math.min(1, progress.qbo / progress.qboExpected);
   return (
     <div className="mt-2 space-y-2 font-display text-sm text-ink-secondary">
       <p>
-        QuickBooks: {count.format(progress.qbo)} of {count.format(progress.qboExpected)} items counted at the start.
+        {mode === "saved"
+          ? `QuickBooks: ${count.format(progress.qbo)} of ${count.format(progress.qboExpected)} saved items.`
+          : `QuickBooks: ${count.format(progress.qbo)} of ${count.format(progress.qboExpected)} items counted at the start.`}
       </p>
       <div className="h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-surface-raised" aria-hidden="true">
         <div className="h-full bg-primary transition-[width]" style={{ width: `${Math.round(share * 100)}%` }} />
@@ -137,11 +165,21 @@ function Progress({ progress }: { progress: ReadProgress | null }) {
 function Result({ state }: { state: ReadState }) {
   if (state.kind === "idle" || state.kind === "reading") return null;
   if (state.kind === "stopped_by_user") {
-    return <Notice>The read was stopped. Nothing is shown, because part of the data was not read.</Notice>;
+    return (
+      <Notice>
+        {state.mode === "update"
+          ? "The update was stopped. Nothing was saved, and the saved read is unchanged."
+          : "Loading was stopped. Nothing is shown, because part of the data was not read."}
+      </Notice>
+    );
   }
   const outcome = state.outcome;
   if (outcome.kind === "complete") return <Report key={outcome.report.finishedAt} report={outcome.report} />;
-  if (outcome.kind === "stopped") return <Notice>{stoppedText(outcome.stop)}</Notice>;
+  const unchanged = state.mode === "update" ? " The saved read was not replaced." : "";
+  if (outcome.kind === "stopped") {
+    const savedNote = outcome.stop.kind === "save_refused" ? "" : unchanged;
+    return <Notice>{`${stoppedText(outcome.stop)}${savedNote}`}</Notice>;
+  }
   if (outcome.failure.kind === "aborted") return null;
   if (outcome.failure.kind === "blocked") {
     return (
@@ -155,7 +193,7 @@ function Result({ state }: { state: ReadState }) {
   const status = outcome.failure.status === null ? "no answer" : `HTTP ${outcome.failure.status}`;
   return (
     <Notice>
-      The WMS did not return a page of the read ({status}). Nothing is shown. Reload this page and read again.
+      {`The WMS did not return a page of the read (${status}). Nothing is shown.${unchanged} Reload this page to try again.`}
     </Notice>
   );
 }
@@ -209,16 +247,13 @@ function Report({ report }: { report: CompleteReport }) {
         <dl className="mt-3 grid gap-x-6 gap-y-3 font-display text-sm sm:grid-cols-2 lg:grid-cols-4">
           <Fact label="Environment" value={report.environment === "sandbox" ? "Sandbox (test company)" : "Production"} />
           <Fact label="Realm" value={report.realmId} />
-          <Fact label="Finished" value={new Date(report.finishedAt).toLocaleString()} />
+          <Fact label="QuickBooks data" value={qboSourceText(report)} />
           <Fact
             label="Read in full"
             value={`${count.format(report.qbo.items)} QuickBooks items, ${count.format(report.wms.skus)} WMS SKUs, ${count.format(report.wms.levels)} stock rows`}
           />
         </dl>
-        <p className="mt-3 text-sm text-ink-secondary">
-          Every QuickBooks item and every WMS SKU was read, and QuickBooks counted the same number of items when the read
-          finished. Nothing was imported or changed in either system.
-        </p>
+        <p className="mt-3 text-sm text-ink-secondary">{summaryText(report)}</p>
         <p className="mt-2 text-sm text-ink-secondary">{windowText(report)}</p>
         {notes.length > 0 ? (
           <ul className="mt-3 space-y-1 text-sm text-ink-secondary">

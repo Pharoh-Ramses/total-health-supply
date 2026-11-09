@@ -225,8 +225,20 @@ export const readStopV = v.union(
   v.object({ kind: v.literal("page_limit"), source: readSourceV, limit: v.number() }),
   v.object({ kind: v.literal("page_too_large"), source: readSourceV, page: v.number() }),
   v.object({ kind: v.literal("catalog_unavailable"), source: literals(["levels", "skus"]) }),
+  v.object({ kind: v.literal("no_saved_read") }),
+  v.object({ kind: v.literal("saved_unavailable") }),
+  v.object({
+    kind: v.literal("save_refused"),
+    reason: literals(["duplicate_id", "count_mismatch", "out_of_order", "closed"]),
+  }),
 );
 export type ReadStop = Infer<typeof readStopV>;
+
+export const qboSourceV = v.union(
+  v.object({ kind: v.literal("refresh") }),
+  v.object({ kind: v.literal("saved"), finishedAt: v.number() }),
+);
+export type QboSource = Infer<typeof qboSourceV>;
 
 const nextV = v.union(v.string(), v.null());
 export const readStartV = v.union(
@@ -238,6 +250,7 @@ export const readStartV = v.union(
     startedAt: v.number(),
     expiresAt: v.number(),
     qboCount: v.number(),
+    qboSource: qboSourceV,
     cursors: v.object({ levels: v.string(), skus: v.string(), qbo: v.string() }),
   }),
   v.object({ kind: v.literal("stopped"), stop: readStopV }),
@@ -264,7 +277,8 @@ const readBindingV = v.object({
 });
 const readCursorV = v.union(
   v.object({ read: readBindingV, source: literals(["levels", "skus"]), page: v.number(), after: nextV }),
-  v.object({ read: readBindingV, source: v.literal("qbo"), page: v.number(), start: v.number() }),
+  v.object({ read: readBindingV, source: v.literal("qbo"), page: v.number(), start: v.number(), saveId: v.string() }),
+  v.object({ read: readBindingV, source: v.literal("qbo_saved"), page: v.number(), saveId: v.string() }),
 );
 export type ReadBinding = Infer<typeof readBindingV>;
 export type ReadCursor = Infer<typeof readCursorV>;
@@ -280,6 +294,7 @@ export type BridgeRequest =
   | { op: "status" }
   | { op: "check"; environment: QboEnvironment }
   | { op: "inventory_start"; environment: QboEnvironment }
+  | { op: "inventory_saved"; environment: QboEnvironment }
   | { op: "inventory_page"; environment: QboEnvironment; cursor: string };
 export type BridgeOp = BridgeRequest["op"];
 
@@ -289,6 +304,7 @@ const BRIDGE_REPLY_V = {
   status: v.object({ status: connectionStatusV }),
   check: v.object({ outcome: literals(CHECK_OUTCOMES) }),
   inventory_start: v.object({ start: readStartV }),
+  inventory_saved: v.object({ start: readStartV }),
   inventory_page: v.object({ page: readPageV }),
 } satisfies Record<BridgeOp, AnyValidator>;
 export type BridgeReplies = { [Op in BridgeOp]: Infer<(typeof BRIDGE_REPLY_V)[Op]> };
@@ -561,7 +577,7 @@ function parseActor(value: unknown): BridgeActor | null {
 function parseRequest(value: unknown): BridgeRequest | null {
   if (!isRecord(value)) return null;
   if (value.op === "status") return { op: "status" };
-  if (value.op === "check" || value.op === "inventory_start") {
+  if (value.op === "check" || value.op === "inventory_start" || value.op === "inventory_saved") {
     if (!isQboEnvironment(value.environment)) return null;
     return { op: value.op, environment: value.environment };
   }

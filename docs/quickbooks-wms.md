@@ -59,13 +59,16 @@ A production **Connect** replaces the saved sandbox connection. Item IDs saved i
 
 1. Open **QuickBooks** in the sidebar and press **Compare inventory**.
 2. Check the company, environment, and realm on the page. A sandbox company is labeled as a test company.
-3. Press **Read QuickBooks inventory**. The page counts the QuickBooks items read so far and the WMS SKUs read so far. A company with tens of thousands of items takes a few minutes. To give up, press **Stop**.
-4. Pick a group, such as **Needs attention** or **Different**, and search by SKU, title, or QuickBooks item. Counts and search cover the whole read.
-5. To work in a spreadsheet, press **Download all rows as CSV**. The file holds every row that the current group and search match.
+3. The page loads the saved QuickBooks read and compares it with the WMS as it is now. It does not contact QuickBooks. The **QuickBooks data** line shows when the saved read finished.
+4. To read QuickBooks again, press **Update from QuickBooks**. The page counts the QuickBooks items and WMS SKUs read so far. A company with tens of thousands of items takes a few minutes. To give up, press **Stop**.
+5. Pick a group, such as **Needs attention** or **Different**, and search by SKU, title, or QuickBooks item. Counts and search cover the whole read.
+6. To work in a spreadsheet, press **Download all rows as CSV**. The file holds every row that the current group and search match.
 
-Each press reads both systems again and clears the previous result first, so an old result is never exported as the new one. Leaving or reloading the page clears the result. Nothing is stored.
+The first visit for a company has no saved read. Press **Update from QuickBooks** once to create it.
 
-A partial read shows no rows. Instead, the page names what stopped it, such as an Intuit outage, a changed item count, an expired read, or a reconnect to another company. That rule keeps an unread item from looking like an item that QuickBooks lacks. [QuickBooks inventory comparison rules](quickbooks-inventory-comparison.md) lists how a read is paged, how rows are matched, and when a read counts as complete.
+An update replaces the saved read only when every QuickBooks page arrives, no item repeats, and QuickBooks counts the same number of items at the end. If an update stops, the page names the reason and the previous saved read stays. Only the QuickBooks items are saved. WMS SKUs and stock are always read when the page opens, so a stock change shows on the next visit without an update.
+
+A partial read shows no rows. That rule keeps an unread item from looking like an item that QuickBooks lacks. [QuickBooks inventory comparison rules](quickbooks-inventory-comparison.md) lists how a read is paged and saved, how rows are matched, and when a read counts as complete.
 
 ## If the callback loses your session
 

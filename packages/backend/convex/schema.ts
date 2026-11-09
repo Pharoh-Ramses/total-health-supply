@@ -2,6 +2,7 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 import { qboAuthorizationFields, qboConnectionFields } from "./lib/qbo/model";
+import { qboSavedItemFields, qboSaveFields } from "./lib/qbo/saved";
 
 export const distributionClass = v.union(
   v.literal("otc"),
@@ -456,6 +457,21 @@ export default defineSchema({
     .index("by_org", ["orgId"]),
 
   qboConnections: defineTable(qboConnectionFields).index("by_org", ["orgId"]),
+
+  qboSaves: defineTable(qboSaveFields)
+    .index("by_key_status", ["orgId", "environment", "realmId", "status"])
+    .index("by_retain", ["retainUntil"]),
+
+  qboSavedItems: defineTable({ saveId: v.id("qboSaves"), ...qboSavedItemFields }).index("by_save_page_position", [
+    "saveId",
+    "page",
+    "position",
+  ]),
+
+  qboSaveIdChunks: defineTable({ saveId: v.id("qboSaves"), ordinal: v.number(), ids: v.array(v.string()) }).index(
+    "by_save_ordinal",
+    ["saveId", "ordinal"],
+  ),
 
   intakeRequests: defineTable({
     attemptId: v.string(),

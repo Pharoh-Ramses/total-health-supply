@@ -30,8 +30,8 @@ export default async function QuickBooksInventoryPage() {
         </Link>
         <h1 className="mt-1 font-display text-3xl font-semibold">Inventory comparison</h1>
         <p className="mt-2 max-w-2xl text-ink-secondary">
-          Reads every item in the connected QuickBooks company and every WMS SKU, page by page, then compares QuickBooks
-          on-hand with actual on-hand here. It does not import items, change stock, or write to QuickBooks.
+          Compares the saved QuickBooks items with every WMS SKU and actual on-hand here. Update from QuickBooks reads the
+          connected company again and saves it. Nothing here imports items, changes stock, or writes to QuickBooks.
         </p>
       </div>
       {view.problems.length > 0 ? (

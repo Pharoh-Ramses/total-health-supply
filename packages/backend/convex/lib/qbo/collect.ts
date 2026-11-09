@@ -1,5 +1,5 @@
 import { buildCatalog, compareInventory, type ComparisonRow, type NotCompared } from "./comparison";
-import type { LevelRow, QboEnvironment, QboItem, ReadPage, ReadSource, ReadStarted, ReadStop, SkuRow } from "./protocol";
+import type { LevelRow, QboEnvironment, QboItem, QboSource, ReadPage, ReadSource, ReadStarted, ReadStop, SkuRow } from "./protocol";
 
 export type CollectStop =
   | ReadStop
@@ -13,6 +13,7 @@ export type CompleteReport = {
   companyName: string | null;
   startedAt: number;
   finishedAt: number;
+  qboSource: QboSource;
   qbo: { items: number; pages: number; countAtStart: number; countAtEnd: number };
   wms: {
     skus: number;
@@ -136,6 +137,7 @@ export async function collectInventory<Failure>(
       companyName: start.companyName,
       startedAt: start.startedAt,
       finishedAt: (options.now ?? Date.now)(),
+      qboSource: start.qboSource,
       qbo: { items: items.length, pages: pages.qbo, countAtStart: start.qboCount, countAtEnd: state.countAtEnd },
       wms: {
         skus: skus.length,

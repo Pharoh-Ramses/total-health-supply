@@ -44,6 +44,7 @@ import {
   type ReadStop,
   type ReconnectReason,
 } from "./lib/qbo/protocol";
+import { sameSaveKey } from "./lib/qbo/saved";
 import { vaultFor, type SealBinding } from "./lib/qbo/vault";
 
 const EXCHANGE_BUDGET_MS = 15_000;
@@ -99,6 +100,8 @@ export const handle = httpAction(async (ctx, request) => {
         return jsonReply(200, await check(ctx, loaded.app, actor, body.environment));
       case "inventory_start":
         return jsonReply(200, { start: await inventoryStart(ctx, loaded.app, actor, body.environment) });
+      case "inventory_saved":
+        return jsonReply(200, { start: await inventorySaved(ctx, loaded.app, actor, body.environment) });
       case "inventory_page":
         return jsonReply(200, { page: await inventoryPage(ctx, loaded.app, actor, body.environment, body.cursor) });
     }
@@ -279,29 +282,76 @@ async function inventoryStart(
   if (snapshot === null || snapshot.realmId !== realmId || snapshot.environment !== environment) {
     return { kind: "stopped", stop: { kind: "connection_changed" } };
   }
-  const startedAt = Date.now();
-  const read: ReadBinding = {
-    userId: actor.userId,
+  const read = readBinding(actor, environment, realmId);
+  const companyName = snapshot.company?.name ?? null;
+  const saveId = await ctx.runMutation(internal.qboSaved.begin, {
     orgId: actor.orgId,
     environment,
     realmId,
-    startedAt,
-    expiresAt: startedAt + READ_TTL_MS,
-  };
+    companyName,
+    countAtStart: counted.value,
+    startedAt: read.startedAt,
+    expiresAt: read.expiresAt,
+  });
   const key = await app.bridgeKey();
   return {
     kind: "started",
     environment,
     realmId,
-    companyName: snapshot.company?.name ?? null,
-    startedAt,
+    companyName,
+    startedAt: read.startedAt,
     expiresAt: read.expiresAt,
     qboCount: counted.value,
+    qboSource: { kind: "refresh" },
     cursors: {
-      levels: await sealCursor(key, { read, source: "levels", page: 0, after: null }),
-      skus: await sealCursor(key, { read, source: "skus", page: 0, after: null }),
-      qbo: await sealCursor(key, { read, source: "qbo", page: 0, start: 1 }),
+      ...(await catalogCursors(key, read)),
+      qbo: await sealCursor(key, { read, source: "qbo", page: 0, start: 1, saveId }),
     },
+  };
+}
+
+async function inventorySaved(
+  ctx: ActionCtx,
+  app: IntuitApp,
+  actor: BridgeActor,
+  environment: QboEnvironment,
+): Promise<ReadStart> {
+  const snapshot = await ctx.runQuery(internal.qboConnection.snapshot, { orgId: actor.orgId });
+  if (snapshot === null) return { kind: "stopped", stop: { kind: "not_connected" } };
+  if (snapshot.environment !== environment) return { kind: "stopped", stop: { kind: "environment_changed" } };
+  const save = await ctx.runQuery(internal.qboSaved.current, {
+    orgId: actor.orgId,
+    environment,
+    realmId: snapshot.realmId,
+  });
+  if (save === null || save.finishedAt === null) return { kind: "stopped", stop: { kind: "no_saved_read" } };
+  const read = readBinding(actor, environment, snapshot.realmId);
+  const key = await app.bridgeKey();
+  return {
+    kind: "started",
+    environment,
+    realmId: snapshot.realmId,
+    companyName: snapshot.company?.name ?? save.companyName,
+    startedAt: read.startedAt,
+    expiresAt: read.expiresAt,
+    qboCount: save.itemCount,
+    qboSource: { kind: "saved", finishedAt: save.finishedAt },
+    cursors: {
+      ...(await catalogCursors(key, read)),
+      qbo: await sealCursor(key, { read, source: "qbo_saved", page: 0, saveId: save.saveId }),
+    },
+  };
+}
+
+function readBinding(actor: BridgeActor, environment: QboEnvironment, realmId: string): ReadBinding {
+  const startedAt = Date.now();
+  return { userId: actor.userId, orgId: actor.orgId, environment, realmId, startedAt, expiresAt: startedAt + READ_TTL_MS };
+}
+
+async function catalogCursors(key: BridgeKey, read: ReadBinding): Promise<{ levels: string; skus: string }> {
+  return {
+    levels: await sealCursor(key, { read, source: "levels", page: 0, after: null }),
+    skus: await sealCursor(key, { read, source: "skus", page: 0, after: null }),
   };
 }
 
@@ -319,7 +369,8 @@ async function inventoryPage(
   }
   if (Date.now() >= cursor.read.expiresAt) return { kind: "stopped", stop: { kind: "expired" } };
   if (cursor.page >= READ_PAGE_LIMIT) {
-    return { kind: "stopped", stop: { kind: "page_limit", source: cursor.source, limit: READ_PAGE_LIMIT } };
+    const source = cursor.source === "qbo_saved" ? "qbo" : cursor.source;
+    return { kind: "stopped", stop: { kind: "page_limit", source, limit: READ_PAGE_LIMIT } };
   }
   if (!(await sameReadCompany(ctx, cursor.read))) {
     return { kind: "stopped", stop: { kind: "connection_changed" } };
@@ -342,7 +393,8 @@ async function boundInventoryPage(
   key: BridgeKey,
   cursor: ReadCursor,
 ): Promise<ReadPage> {
-  if (cursor.source === "qbo") return itemPage(ctx, app, key, cursor);
+  if (cursor.source === "qbo") return refreshPage(ctx, app, key, cursor);
+  if (cursor.source === "qbo_saved") return savedPage(ctx, key, cursor);
   if (cursor.source === "levels") {
     const read = await catalogRows(cursor, (numItems) =>
       ctx.runQuery(internal.qboCatalog.levelPage, { after: cursor.after, numItems }),
@@ -386,6 +438,69 @@ function nextCatalogCursor(key: BridgeKey, cursor: CatalogCursor, after: string 
   return after === null ? null : sealCursor(key, { ...cursor, page: cursor.page + 1, after });
 }
 
+type RefreshCursor = Extract<ReadCursor, { source: "qbo" }>;
+type SaveHeader = NonNullable<Awaited<ReturnType<typeof loadSave>>>;
+
+function loadSave(ctx: ActionCtx, saveId: string) {
+  return ctx.runQuery(internal.qboSaved.header, { saveId });
+}
+
+async function refreshPage(ctx: ActionCtx, app: IntuitApp, key: BridgeKey, cursor: RefreshCursor): Promise<ReadPage> {
+  const save = await loadSave(ctx, cursor.saveId);
+  if (save === null || !sameSaveKey(save, cursor.read)) return { kind: "stopped", stop: { kind: "bad_cursor" } };
+  if (save.status === "failed") return refusedPage("closed");
+  if (cursor.page < save.pageCount) return storedPage(ctx, key, cursor, save);
+  if (save.status !== "open") return refusedPage("closed");
+  if (cursor.page !== save.pageCount || cursor.start !== save.nextStart) return refusedPage("out_of_order");
+  const page = await itemPage(ctx, app, key, cursor);
+  if (page.kind !== "qbo" && page.kind !== "qbo_last") return page;
+  const committed = await ctx.runMutation(internal.qboSaved.commit, {
+    saveId: save.saveId,
+    orgId: cursor.read.orgId,
+    page: cursor.page,
+    start: cursor.start,
+    items: page.items,
+    countAtEnd: page.kind === "qbo_last" ? page.countAtEnd : null,
+  });
+  if (committed.kind === "committed") return page;
+  if (committed.kind === "refused") return refusedPage(committed.reason);
+  const latest = await loadSave(ctx, cursor.saveId);
+  return latest === null ? refusedPage("closed") : storedPage(ctx, key, cursor, latest);
+}
+
+async function savedPage(
+  ctx: ActionCtx,
+  key: BridgeKey,
+  cursor: Extract<ReadCursor, { source: "qbo_saved" }>,
+): Promise<ReadPage> {
+  const save = await loadSave(ctx, cursor.saveId);
+  const viewable = save !== null && (save.status === "current" || save.status === "retained");
+  if (!viewable || !sameSaveKey(save, cursor.read) || cursor.page >= save.pageCount) {
+    return { kind: "stopped", stop: { kind: "saved_unavailable" } };
+  }
+  return storedPage(ctx, key, cursor, save);
+}
+
+async function storedPage(
+  ctx: ActionCtx,
+  key: BridgeKey,
+  cursor: Extract<ReadCursor, { source: "qbo" | "qbo_saved" }>,
+  save: SaveHeader,
+): Promise<ReadPage> {
+  const items = await ctx.runQuery(internal.qboSaved.page, { saveId: save.saveId, page: cursor.page });
+  const last = save.status !== "open" && cursor.page === save.pageCount - 1;
+  if (last) return { kind: "qbo_last", page: cursor.page, items, countAtEnd: save.itemCount };
+  const next =
+    cursor.source === "qbo"
+      ? await sealCursor(key, { ...cursor, page: cursor.page + 1, start: cursor.start + items.length })
+      : await sealCursor(key, { ...cursor, page: cursor.page + 1 });
+  return { kind: "qbo", page: cursor.page, items, next };
+}
+
+function refusedPage(reason: "duplicate_id" | "count_mismatch" | "out_of_order" | "closed"): ReadPage {
+  return { kind: "stopped", stop: { kind: "save_refused", reason } };
+}
+
 type ItemRead =
   | { kind: "more"; items: QboItem[] }
   | { kind: "last"; items: QboItem[]; countAtEnd: number }
@@ -397,7 +512,7 @@ async function itemPage(
   ctx: ActionCtx,
   app: IntuitApp,
   key: BridgeKey,
-  cursor: Extract<ReadCursor, { source: "qbo" }>,
+  cursor: RefreshCursor,
 ): Promise<ReadPage> {
   const result = await withAccessToken(
     ctx,

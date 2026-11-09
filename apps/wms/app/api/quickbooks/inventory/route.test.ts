@@ -53,6 +53,7 @@ const started: ReadStart = {
   startedAt: 1_762_600_000_000,
   expiresAt: 1_762_601_200_000,
   qboCount: 2,
+  qboSource: { kind: "refresh" },
   cursors: { levels: CURSOR, skus: CURSOR, qbo: CURSOR },
 };
 
@@ -198,7 +199,7 @@ test("the browser reader drives the route to a complete report and shows nothing
     return { page: pages.get(sourceOf.get(request.cursor ?? "") ?? "") };
   });
   const progress: number[] = [];
-  const outcome = await readInventory(new AbortController().signal, (step) => progress.push(step.qbo + step.skus + step.levels));
+  const outcome = await readInventory("update", new AbortController().signal, (step) => progress.push(step.qbo + step.skus + step.levels));
   expect(outcome).toMatchObject({
     kind: "complete",
     report: {
@@ -220,10 +221,10 @@ test("the browser reader reports a stopped page, a lost session, or an abort, an
       ? { start: started }
       : { page: { kind: "stopped", stop: { kind: "expired" } } },
   );
-  expect(await readInventory(new AbortController().signal, () => {})).toEqual({ kind: "stopped", stop: { kind: "expired" } });
+  expect(await readInventory("update", new AbortController().signal, () => {})).toEqual({ kind: "stopped", stop: { kind: "expired" } });
 
   vi.mocked(fetch).mockResolvedValueOnce(new Response("<html>sign in</html>", { status: 200, headers: { "content-type": "text/html" } }));
-  expect(await readInventory(new AbortController().signal, () => {})).toEqual({
+  expect(await readInventory("update", new AbortController().signal, () => {})).toEqual({
     kind: "failed",
     failure: { kind: "request_failed", status: 200 },
   });
@@ -233,7 +234,33 @@ test("the browser reader reports a stopped page, a lost session, or an abort, an
     controller.abort();
     throw new DOMException("aborted", "AbortError");
   });
-  expect(await readInventory(controller.signal, () => {})).toEqual({ kind: "failed", failure: { kind: "aborted" } });
+  expect(await readInventory("update", controller.signal, () => {})).toEqual({ kind: "failed", failure: { kind: "aborted" } });
+});
+
+test("a saved visit asks the bridge only for the saved read and reports where the QuickBooks data came from", async () => {
+  const cursors = { levels: cursorFor("l"), skus: cursorFor("s"), qbo: cursorFor("q") };
+  const savedStart: ReadStart = { ...started, qboSource: { kind: "saved", finishedAt: 1_762_500_000_000 }, cursors };
+  const pages = new Map<string, ReadPage>([
+    [cursors.levels, { kind: "levels", page: 0, rows: [], next: null }],
+    [cursors.skus, { kind: "skus", page: 0, rows: [], next: null }],
+    [cursors.qbo, { kind: "qbo_last", page: 0, items: [item("1", "A", 1)], countAtEnd: 1 }],
+  ]);
+  const ops: string[] = [];
+  routeBridge(async (request) => {
+    ops.push(request.op);
+    if (request.op === "inventory_saved") return { start: savedStart };
+    return { page: pages.get(request.cursor ?? "") };
+  });
+  const outcome = await readInventory("saved", new AbortController().signal, () => {});
+  expect(outcome).toMatchObject({ kind: "complete", report: { qboSource: { kind: "saved", finishedAt: 1_762_500_000_000 } } });
+  expect(ops).toEqual(["inventory_saved", "inventory_page", "inventory_page", "inventory_page"]);
+
+  routeBridge(async () => ({ start: { kind: "stopped", stop: { kind: "no_saved_read" } } }));
+  expect(await readInventory("saved", new AbortController().signal, () => {})).toEqual({
+    kind: "stopped",
+    stop: { kind: "no_saved_read" },
+  });
+  expect((await POST(ask({ op: "saved", cursor: CURSOR }))).status).toBe(400);
 });
 
 function ask(body: unknown, options: { origin?: string; contentType?: string } = {}): Request {
