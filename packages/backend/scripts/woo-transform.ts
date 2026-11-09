@@ -123,7 +123,7 @@ export function slugify(value: string): string {
     .slice(0, 80);
 }
 
-function normalizeTitle(title: string): string {
+export function normalizeTitle(title: string): string {
   return decodeEntities(title)
     .replace(/\s+- copy$/i, "")
     .replace(/\s+/g, " ")
@@ -172,7 +172,7 @@ function isProviderOnly(product: WooExportProduct): boolean {
   });
 }
 
-function isCatalogVisible(product: WooExportProduct): boolean {
+export function isCatalogVisible(product: WooExportProduct): boolean {
   if ((product.status ?? "publish") !== "publish") return false;
   return (product.catalogVisibility ?? "visible") !== "hidden";
 }
@@ -187,7 +187,7 @@ function pickParentPrice(product: WooExportProduct): number | null {
   return asPrice(product.price) ?? asPrice(product.regularPrice);
 }
 
-type Flattened = {
+export type Flattened = {
   sku: string;
   title: string;
   slug: string;
@@ -205,7 +205,7 @@ function brandTitle(product: WooExportProduct): string | undefined {
   return title ? decodeEntities(title) : undefined;
 }
 
-function flattenProduct(product: WooExportProduct): Flattened[] {
+export function flattenProduct(product: WooExportProduct): Flattened[] {
   const variations = product.variations ?? [];
   const distinctSkus = [
     ...new Set(

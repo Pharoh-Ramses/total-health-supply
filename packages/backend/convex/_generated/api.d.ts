@@ -40,6 +40,8 @@ import type * as lib_shipstation from "../lib/shipstation.js";
 import type * as lib_shipstationJobs from "../lib/shipstationJobs.js";
 import type * as lib_skuSearch from "../lib/skuSearch.js";
 import type * as lib_stock from "../lib/stock.js";
+import type * as lib_syncState from "../lib/syncState.js";
+import type * as lib_woo from "../lib/woo.js";
 import type * as migrations from "../migrations.js";
 import type * as overview from "../overview.js";
 import type * as procurement from "../procurement.js";
@@ -50,10 +52,13 @@ import type * as qboCatalog from "../qboCatalog.js";
 import type * as qboConnection from "../qboConnection.js";
 import type * as qboSaved from "../qboSaved.js";
 import type * as qboStock from "../qboStock.js";
+import type * as qboSync from "../qboSync.js";
 import type * as seed from "../seed.js";
 import type * as shipstation from "../shipstation.js";
 import type * as skus from "../skus.js";
 import type * as storefronts from "../storefronts.js";
+import type * as syncs from "../syncs.js";
+import type * as wooSync from "../wooSync.js";
 
 import type {
   ApiFromModules,
@@ -94,6 +99,8 @@ declare const fullApi: ApiFromModules<{
   "lib/shipstationJobs": typeof lib_shipstationJobs;
   "lib/skuSearch": typeof lib_skuSearch;
   "lib/stock": typeof lib_stock;
+  "lib/syncState": typeof lib_syncState;
+  "lib/woo": typeof lib_woo;
   migrations: typeof migrations;
   overview: typeof overview;
   procurement: typeof procurement;
@@ -104,10 +111,13 @@ declare const fullApi: ApiFromModules<{
   qboConnection: typeof qboConnection;
   qboSaved: typeof qboSaved;
   qboStock: typeof qboStock;
+  qboSync: typeof qboSync;
   seed: typeof seed;
   shipstation: typeof shipstation;
   skus: typeof skus;
   storefronts: typeof storefronts;
+  syncs: typeof syncs;
+  wooSync: typeof wooSync;
 }>;
 
 /**

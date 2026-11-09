@@ -13,6 +13,7 @@ import {
   qboTargetV,
 } from "./lib/qboStock";
 import { shipstationJobStateV } from "./lib/shipstation";
+import { integrationSyncFields } from "./lib/syncState";
 
 export const distributionClass = v.union(
   v.literal("otc"),
@@ -167,6 +168,8 @@ export default defineSchema({
     wooRetailPrice: v.optional(v.number()),
     wooCategoryIds: v.optional(v.array(v.number())),
     mergedWooCommerceIds: v.optional(v.array(v.number())),
+    /** False when the WooCommerce sync last saw this product hidden, unpublished, priceless, or trashed. */
+    wooListed: v.optional(v.boolean()),
     importListIndex: v.optional(v.number()),
     lowStockThreshold: v.optional(v.number()),
     photo: v.optional(
@@ -636,6 +639,8 @@ export default defineSchema({
     saveId: v.id("qboSaves"),
     ...qboSavedItemFields,
   }).index("by_save_page_position", ["saveId", "page", "position"]),
+
+  integrationSyncs: defineTable(integrationSyncFields).index("by_source", ["source"]),
 
   qboSaveIdChunks: defineTable({
     saveId: v.id("qboSaves"),

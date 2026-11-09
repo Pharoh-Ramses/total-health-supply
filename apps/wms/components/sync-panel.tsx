@@ -1,0 +1,93 @@
+"use client";
+
+import { useQuery } from "convex/react";
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+import { api } from "@ths/backend/api";
+import { NoticeLine, secondaryButton, when } from "@/components/ui";
+import { useCommand } from "@/components/use-command";
+
+type Source = "woo" | "qbo";
+
+const COPY: Record<Source, { name: string; unit: string }> = {
+  woo: { name: "WooCommerce catalog", unit: "products" },
+  qbo: { name: "QuickBooks items", unit: "items" },
+};
+
+/** Where the last sync stands, and the buttons that start one. Runs also start on a schedule. */
+export function SyncPanel({ source }: { source: Source }) {
+  const status = useQuery(api.syncs.status, {});
+  const command = useCommand();
+  const state = status?.[source];
+  const running = Boolean(state?.run);
+  const copy = COPY[source];
+
+  function started(result: { kind: "started" | "running"; mode: "full" | "changes" }) {
+    return result.kind === "running"
+      ? "A sync is already running."
+      : `Started a ${result.mode === "full" ? "full" : "changes-only"} sync.`;
+  }
+
+  let line: ReactNode = "Loading…";
+  if (state?.run) {
+    line = `Syncing since ${when(state.run.startedAt)}. ${state.run.processed.toLocaleString()} ${copy.unit} read in ${state.run.pages} pages.`;
+  } else if (state?.last?.outcome === "ok") {
+    const { finishedAt, mode, processed, created, updated } = state.last;
+    line =
+      source === "woo"
+        ? `Last ${mode === "full" ? "full" : "changes-only"} sync ${when(finishedAt)}. ${processed.toLocaleString()} read, ${created.toLocaleString()} new, ${updated.toLocaleString()} changed.`
+        : `Last read ${when(finishedAt)}. ${processed.toLocaleString()} items saved.`;
+  } else if (state?.last) {
+    line = `The last sync failed ${when(state.last.finishedAt)}. ${state.last.message ?? ""}`;
+  } else if (state) {
+    line = "Not synced yet.";
+  }
+
+  return (
+    <section className="space-y-2 rounded-lg border border-border bg-surface p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-display text-sm font-semibold">{copy.name}</h2>
+          <p className="font-display text-sm text-ink-secondary" aria-live="polite">
+            {line}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {source === "woo" ? (
+            <>
+              <button
+                className={secondaryButton}
+                disabled={running || command.busy}
+                onClick={() => command.run("sync.woo", { mode: "changes" }, started)}
+              >
+                Sync changes
+              </button>
+              <button
+                className={secondaryButton}
+                disabled={running || command.busy}
+                onClick={() => command.run("sync.woo", { mode: "full" }, started)}
+              >
+                Full sync
+              </button>
+            </>
+          ) : (
+            <>
+              <Link className={secondaryButton} href="/quickbooks/inventory">
+                Compare with warehouse stock
+              </Link>
+              <button
+                className={secondaryButton}
+                disabled={running || command.busy}
+                onClick={() => command.run("sync.qbo", {}, started)}
+              >
+                Read QuickBooks now
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+      <NoticeLine notice={command.notice} />
+    </section>
+  );
+}

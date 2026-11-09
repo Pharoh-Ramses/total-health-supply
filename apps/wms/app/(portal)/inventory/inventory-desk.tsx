@@ -14,6 +14,7 @@ import {
   linkClass,
   secondaryButton,
 } from "@/components/ui";
+import { SyncPanel } from "@/components/sync-panel";
 export function InventoryDesk({ skuFilter }: { skuFilter?: string }) {
   const params = useSearchParams();
   const [search, setSearch] = useState(skuFilter ?? "");
@@ -46,6 +47,7 @@ export function InventoryDesk({ skuFilter }: { skuFilter?: string }) {
         Actual warehouse stock. Available stock excludes units reserved for
         orders.
       </PageHeader>
+      <SyncPanel source="qbo" />
       <div className="flex flex-wrap gap-4 items-end">
         <Link
           href={low ? "/inventory" : "/inventory?view=low"}
