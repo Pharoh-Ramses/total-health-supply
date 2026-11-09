@@ -40,7 +40,8 @@
     "codegen": "convex codegen",
     "lint": "tsc --noEmit && bun scripts/codegen-api.ts --check",
     "test": "tsx domain.test.ts && tsx scripts/woo-transform.test.ts && tsx scripts/verify-intake-boundary.ts && vitest run --environment edge-runtime",
-    "woo:build-import": "tsx scripts/build-woo-import.ts"
+    "woo:build-import": "tsx scripts/build-woo-import.ts",
+    "verify:fulfillment": "vitest run --config verification/vitest.config.ts"
   },
   "dependencies": {
     "convex": "^1.31.0"
