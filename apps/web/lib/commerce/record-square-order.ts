@@ -1,9 +1,7 @@
 import type { CheckoutSummary } from "@/lib/cart/checkout";
 import type { CheckoutAddress } from "@/lib/checkout/address";
 import { toStorefrontAddress } from "@/lib/checkout/address";
-import { api } from "@ths/backend/api";
-import { requireConvexHttpClient } from "@/lib/convex/client";
-import { THS_STOREFRONT_SLUG } from "@/lib/catalog/storefront";
+import { storefrontCommand } from "@/lib/convex/command";
 import { centsToDollarString } from "@/lib/square/money";
 
 export type RecordSquareOrderInput = {
@@ -29,12 +27,15 @@ function dollarsFromCents(cents: number): number {
   return Number(centsToDollarString(cents));
 }
 
+/**
+ * Records the shopper order and its fulfillment in one Convex transaction.
+ * A line the warehouse cannot fulfill holds for staff; the paid record stays.
+ */
 export async function recordSquareOrder(
   input: RecordSquareOrderInput,
 ): Promise<RecordedSquareOrder> {
-  const client = requireConvexHttpClient();
   const email = input.email.trim().toLowerCase();
-  const recorded = await client.mutation(api.commerce.recordOrder, {
+  const recorded = await storefrontCommand("checkout.accept", {
     clerkUserId: input.clerkUserId,
     email,
     firstName: input.billing.firstName || input.shipping.firstName,
@@ -58,41 +59,15 @@ export async function recordSquareOrder(
     })),
   });
 
-  const fulfillmentItems = input.summary.items
-    .filter((item) => item.sku)
-    .map((item) => ({
-      sku: item.sku as string,
-      quantity: item.quantity,
-      sellUnitPrice: dollarsFromCents(item.unitPriceCents),
-    }));
-
-  if (fulfillmentItems.length > 0) {
-    try {
-      const fulfillmentOrderId = await client.mutation(api.fulfillment.submit, {
-        storefrontSlug: THS_STOREFRONT_SLUG,
-        externalOrderId: input.paymentId,
-        channel: "ths",
-        paymentStatus: input.paymentStatus === "COMPLETED" ? "paid" : "unpaid",
-        shipToName: `${input.shipping.firstName} ${input.shipping.lastName}`.trim(),
-        shipToAddress1: input.shipping.address1,
-        shipToAddress2: input.shipping.address2 || undefined,
-        shipToCity: input.shipping.city,
-        shipToState: input.shipping.state,
-        shipToPostcode: input.shipping.postcode,
-        shipToCountry: input.shipping.country || "US",
-        items: fulfillmentItems,
-      });
-      await client.mutation(api.commerce.attachFulfillment, {
-        orderId: recorded.orderId,
-        fulfillmentOrderId,
-      });
-    } catch (error) {
-      console.warn("[commerce] WMS fulfillment submit failed", error);
-    }
+  if (recorded.fulfillment.kind === "held") {
+    console.warn("[commerce] paid order held for warehouse staff", {
+      paymentId: input.paymentId,
+      reason: recorded.fulfillment.reason,
+    });
   }
 
   return {
-    orderId: recorded.orderId,
+    orderId: recorded.storefrontOrderId,
     orderNumber: recorded.orderNumber,
     customerId: recorded.customerId,
   };

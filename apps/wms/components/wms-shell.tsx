@@ -12,40 +12,48 @@ type NavLink = {
   href: string;
   label: string;
   exact?: boolean;
+  also?: string[];
 };
 
 const links: NavLink[] = [
   { href: "/", label: "Overview", exact: true },
+  { href: "/products", label: "Products" },
   { href: "/inventory", label: "Inventory" },
+  { href: "/receiving", label: "Receiving" },
   { href: "/orders", label: "Orders" },
-  { href: "/purchasing", label: "Purchasing" },
-  { href: "/skus", label: "SKUs" },
-  { href: "/upload", label: "Upload" },
-  { href: "/channels", label: "Channels" },
-  { href: "/quickbooks", label: "QuickBooks" },
-  { href: "/clients", label: "Clients" },
-  { href: "/intake", label: "Requests" },
+  {
+    href: "/settings",
+    label: "Settings",
+    also: ["/quickbooks", "/clients", "/channels", "/intake"],
+  },
 ];
+
+function under(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 function isActive(pathname: string, link: NavLink) {
   if (link.exact) return pathname === link.href;
-  return pathname === link.href || pathname.startsWith(`${link.href}/`);
+  return (
+    under(pathname, link.href) ||
+    (link.also ?? []).some((href) => under(pathname, href))
+  );
 }
 
 export function WmsShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  useEffect(() => {
-    setMenuOpen(false);
-  }, [pathname]);
+  const [openPath, setOpenPath] = useState<string | null>(null);
+  const menuOpen = openPath === pathname;
+  function setMenuOpen(open: boolean) {
+    setOpenPath(open ? pathname : null);
+  }
 
   useEffect(() => {
     if (!menuOpen) return;
     const panel = document.getElementById("wms-mobile-nav");
     panel?.querySelector("a")?.focus();
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setMenuOpen(false);
+      if (event.key === "Escape") setOpenPath(null);
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -64,8 +72,17 @@ export function WmsShell({ children }: { children: ReactNode }) {
       </div>
       {menuOpen ? (
         <div className="fixed inset-0 z-50 flex lg:hidden print:hidden">
-          <div id="wms-mobile-nav" className="h-full w-[min(18rem,calc(100vw-3rem))] bg-surface" role="dialog" aria-modal="true" aria-label="THS WMS">
-            <Sidebar pathname={pathname} onNavigate={() => setMenuOpen(false)} />
+          <div
+            id="wms-mobile-nav"
+            className="h-full w-[min(18rem,calc(100vw-3rem))] bg-surface"
+            role="dialog"
+            aria-modal="true"
+            aria-label="THS WMS"
+          >
+            <Sidebar
+              pathname={pathname}
+              onNavigate={() => setMenuOpen(false)}
+            />
           </div>
           <button
             type="button"
@@ -102,17 +119,30 @@ export function WmsShell({ children }: { children: ReactNode }) {
   );
 }
 
-function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+function Sidebar({
+  pathname,
+  onNavigate,
+}: {
+  pathname: string;
+  onNavigate?: () => void;
+}) {
   return (
     <div className="flex h-full min-h-0 flex-col bg-surface">
       <div className="px-4 pb-3 pt-5">
         <WmsLogo onNavigate={onNavigate} />
       </div>
-      <nav aria-label="THS WMS" className="wms-scroll flex-1 overflow-y-auto px-3 pb-6">
+      <nav
+        aria-label="THS WMS"
+        className="wms-scroll flex-1 overflow-y-auto px-3 pb-6"
+      >
         <ul>
           {links.map((link) => (
             <li key={link.href}>
-              <NavItem link={link} pathname={pathname} onNavigate={onNavigate} />
+              <NavItem
+                link={link}
+                pathname={pathname}
+                onNavigate={onNavigate}
+              />
             </li>
           ))}
         </ul>

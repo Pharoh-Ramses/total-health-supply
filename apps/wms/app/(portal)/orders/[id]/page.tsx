@@ -1,302 +1,241 @@
 "use client";
-
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
-
+import { useParams } from "next/navigation";
 import { api } from "@ths/backend/api";
 import type { Id } from "@ths/backend/dataModel";
-
-export default function OrderDetailPage() {
-  const params = useParams<{ id: string }>();
-  const router = useRouter();
-  const orderId = routeId(params.id);
-  const order = useQuery(api.fulfillment.get, orderId ? { orderId } : "skip");
-  const shipments = useQuery(
-    api.shipments.getShipments,
-    orderId ? { orderId } : "skip",
-  );
-  const invoice = useQuery(api.invoices.getByOrder, orderId ? { orderId } : "skip");
-  const qboRows = useQuery(
-    api.qbo.itemIdsForSkus,
-    order && order.lines.length > 0
-      ? { skus: order.lines.map((line) => line.sku) }
-      : "skip",
-  );
-  const ship = useMutation(api.fulfillment.ship);
-  const cancel = useMutation(api.fulfillment.cancel);
-  const markPaid = useMutation(api.payments.markPaid);
-  const createDraft = useMutation(api.invoices.createDraft);
-  const [status, setStatus] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function run(action: () => Promise<void>) {
-    setBusy(true);
-    setStatus(null);
-    try {
-      await action();
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Something went wrong.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (!orderId) {
-    return <p className="font-display text-sm text-ink-secondary">Order not found.</p>;
-  }
-  if (order === undefined) {
-    return <p className="font-display text-sm text-ink-secondary">Loading…</p>;
-  }
-  if (order === null) {
-    return <p className="font-display text-sm text-ink-secondary">Order not found.</p>;
-  }
-
-  const qboBySku = new Map((qboRows ?? []).map((row) => [row.sku, row.qboItemId]));
-  const canFulfill = order.status !== "shipped" && order.status !== "cancelled";
-  const shipStationKey = order.shipstationOrderKey || order.externalOrderId;
-
+import {
+  Empty,
+  Field,
+  NoticeLine,
+  PageHeader,
+  Section,
+  Table,
+  inputClass,
+  linkClass,
+  money,
+  primaryButton,
+  secondaryButton,
+} from "@/components/ui";
+import { useCommand } from "@/components/use-command";
+export default function OrderDetail() {
+  const { id } = useParams<{ id: Id<"fulfillmentOrders"> }>();
+  const data = useQuery(api.fulfillment.orderDetail, { orderId: id });
+  const command = useCommand();
+  if (data === undefined) return <Empty>Loading order…</Empty>;
+  if (!data) return <Empty>Order not found.</Empty>;
+  const o = data.order;
+  const closed = o.status === "shipped" || o.status === "cancelled";
   return (
     <div className="space-y-8">
-      <div>
-        <Link href="/orders" className="font-display text-sm text-primary">
-          All orders
-        </Link>
-        <h1 className="mt-2 font-display text-3xl font-semibold">{order.externalOrderId}</h1>
-        <p className="mt-2 text-ink-secondary">
-          {order.storefront?.name ?? "Unknown storefront"}. QuickBooks quantity at
-          order time is reserved to ship. The rest is purchased.
+      <PageHeader title={data.storefrontOrderNumber ?? o.externalOrderId}>
+        {data.storefrontName} · {o.paymentStatus ?? "unpaid"} ·{" "}
+        {data.view.queue.replaceAll("_", " ")}
+      </PageHeader>
+      <NoticeLine notice={command.notice} />
+      {data.view.exception && (
+        <p role="alert" className="rounded-lg border border-border p-4">
+          {data.view.exception.message}
         </p>
-      </div>
-
-      <section className="grid gap-4 lg:grid-cols-3">
-        <div className="rounded-lg border border-border bg-surface p-5">
-          <h2 className="font-display font-semibold">Ship to</h2>
-          <div className="mt-2 text-sm">
-            <p>{order.shipToName}</p>
-            <p>{order.shipToAddress1}</p>
-            {order.shipToAddress2 ? <p>{order.shipToAddress2}</p> : null}
-            <p>
-              {order.shipToCity}, {order.shipToState} {order.shipToPostcode}
-            </p>
-            <p>{order.shipToCountry}</p>
-          </div>
-          {order.packingSlipName ? (
-            <p className="mt-3 font-display text-xs text-muted">
-              Packing slip: {order.packingSlipName}
-            </p>
-          ) : null}
-        </div>
-        <dl className="grid gap-4 rounded-lg border border-border bg-surface p-5 sm:grid-cols-2 lg:col-span-2">
-          <Meta label="Channel" value={order.channel ?? "—"} />
-          <Meta label="Payment" value={order.paymentStatus ?? "—"} />
-          <Meta label="Status" value={order.status} />
-          <Meta label="Wholesale" value={money(order.wholesaleTotal)} />
-          <Meta
-            label="Sell total"
-            value={typeof order.sellTotal === "number" ? money(order.sellTotal) : "—"}
-          />
-          {order.shipstationOrderId != null ? (
-            <div>
-              <dt className="font-display text-xs font-medium text-muted">
-                ShipStation
-              </dt>
-              <dd className="mt-1">
-                <a
-                  href={`https://ship.shipstation.com/orders/all-orders-search-result?quickSearch=${encodeURIComponent(shipStationKey)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-primary underline-offset-2 hover:underline"
-                >
-                  Open in ShipStation
-                </a>
-              </dd>
-            </div>
-          ) : null}
-        </dl>
-      </section>
-
-      <div className="flex flex-wrap gap-2">
-        {canFulfill ? (
-          <>
+      )}
+      <Section title="Ship to">
+        <address className="not-italic text-sm">
+          {o.shipToName}
+          <br />
+          {o.shipToAddress1}
+          <br />
+          {o.shipToAddress2}
+          {o.shipToAddress2 && <br />}
+          {o.shipToCity}, {o.shipToState} {o.shipToPostcode}
+          <br />
+          {o.shipToCountry}
+        </address>
+      </Section>
+      <Table
+        head={[
+          "Product",
+          "Ordered",
+          "Reserved",
+          "Awaiting stock",
+          "Unit price",
+          "Weight oz",
+        ]}
+      >
+        {data.lines.map((l) => (
+          <tr key={l._id} className="border-b border-border">
+            <td className="py-3 pr-4">
+              <Link className={linkClass} href={`/products/${l.skuId}`}>
+                {l.sku}
+              </Link>
+              <span className="block text-xs text-muted">{l.title}</span>
+            </td>
+            <td className="pr-4">{l.quantity}</td>
+            <td className="pr-4">{l.reserved}</td>
+            <td className="pr-4">{l.unmet}</td>
+            <td className="pr-4">
+              {money(l.sellUnitPrice ?? l.wholesaleUnitPrice)}
+            </td>
+            <td>{l.weightOz ?? "Missing"}</td>
+          </tr>
+        ))}
+      </Table>
+      <Section title="Shipping">
+        <p className="text-sm">
+          ShipStation handoff is{" "}
+          {data.job?.state.kind ??
+            (data.legacySent
+              ? "created before this workflow"
+              : "waiting for payment and stock")}
+          . Printing happens in ShipStation. Creating a label does not dispatch
+          goods.
+        </p>
+        {data.job?.state.kind === "rejected" && (
+          <p role="alert">{data.job.state.message}</p>
+        )}
+        {o.shipstationOrderId && (
+          <p className="text-sm">
+            ShipStation shipment reference {o.shipstationOrderId}.{" "}
+            <a
+              href="https://ship.shipstation.com"
+              target="_blank"
+              rel="noreferrer"
+              className={linkClass}
+            >
+              Open ShipStation
+            </a>
+          </p>
+        )}
+        {data.shipments.map((s) => (
+          <p key={s._id} className="text-sm">
+            {s.state ?? "Legacy tracking"} · {s.carrierCode} ·{" "}
+            {s.trackingNumber ?? "No tracking number"}
+          </p>
+        ))}
+        {!closed && (
+          <div className="flex flex-wrap gap-3">
             <button
-              type="button"
-              disabled={busy}
-              className="h-10 rounded-md bg-primary px-4 font-display text-sm font-medium text-bg hover:bg-primary-hover disabled:opacity-60"
+              className={secondaryButton}
+              disabled={
+                command.busy ||
+                (!data.view.sendable &&
+                  data.job?.state.kind !== "unknown" &&
+                  data.job?.state.kind !== "rejected")
+              }
               onClick={() =>
-                run(async () => {
-                  await ship({ orderId: order._id });
-                  setStatus("Marked shipped.");
-                })
+                command.run(
+                  "order.retrySend",
+                  { orderId: id },
+                  () => "Shipment handoff queued or being checked.",
+                )
               }
             >
-              Mark shipped
+              Send or retry ShipStation
             </button>
             <button
-              type="button"
-              disabled={busy}
-              className="h-10 rounded-md border border-border px-4 font-display text-sm font-medium disabled:opacity-60"
+              className={primaryButton}
+              disabled={
+                command.busy ||
+                !data.view.sendable ||
+                (!data.legacySent && data.job?.state.kind !== "created")
+              }
               onClick={() =>
-                run(async () => {
-                  await cancel({ orderId: order._id });
-                  setStatus("Order cancelled.");
-                })
+                command.run(
+                  "order.markDispatched",
+                  { orderId: id },
+                  () => "Dispatched. Stock was consumed once.",
+                )
               }
             >
-              Cancel
+              Mark dispatched
             </button>
-          </>
-        ) : null}
-        {order.paymentStatus !== "paid" ? (
-          <button
-            type="button"
-            disabled={busy}
-            className="h-10 rounded-md border border-border px-4 font-display text-sm font-medium disabled:opacity-60"
-            onClick={() =>
-              run(async () => {
-                await markPaid({ orderId: order._id });
-                setStatus("Marked paid.");
-              })
-            }
-          >
-            Mark paid
-          </button>
-        ) : null}
-        <button
-          type="button"
-          disabled={busy}
-          className="h-10 rounded-md border border-border bg-bg px-4 font-display text-sm font-medium disabled:opacity-60"
-          onClick={() =>
-            run(async () => {
-              await createDraft({ orderId: order._id });
-              router.push(`/orders/${order._id}/invoice`);
-            })
-          }
-        >
-          {invoice ? "View invoice" : "Generate invoice"}
-        </button>
-      </div>
-      {status ? (
-        <p role="status" className="font-display text-sm text-ink-secondary">
-          {status}
-        </p>
-      ) : null}
-
-      <div className="overflow-x-auto">
-        <table className="w-full text-left font-display text-sm">
-          <thead className="border-b border-border text-muted">
-            <tr>
-              <th className="py-2 pr-4 font-medium">SKU</th>
-              <th className="py-2 pr-4 font-medium">Title</th>
-              <th className="py-2 pr-4 font-medium">QB at order</th>
-              <th className="py-2 pr-4 font-medium">Ship</th>
-              <th className="py-2 pr-4 font-medium">Procure</th>
-              <th className="py-2 font-medium">Purchasing</th>
-            </tr>
-          </thead>
-          <tbody>
-            {order.lines.map((line) => {
-              const task = order.procurementTasks.find((row) => row.lineId === line._id);
-              const qboItemId = qboBySku.get(line.sku);
-              return (
-                <tr key={line._id} className="border-b border-border align-top">
-                  <td className="py-3 pr-4">
-                    <Link
-                      href={`/inventory?sku=${encodeURIComponent(line.sku)}`}
-                      className="font-medium text-primary underline-offset-2 hover:underline"
-                    >
-                      {line.sku}
-                    </Link>
-                    {qboRows === undefined ? (
-                      <span className="mt-1 block text-xs text-muted">QuickBooks</span>
-                    ) : (
-                      <a
-                        href={quickBooksItemHref(qboItemId ?? null)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="mt-1 block text-xs text-primary underline-offset-2 hover:underline"
-                      >
-                        QuickBooks
-                      </a>
-                    )}
-                  </td>
-                  <td className="py-3 pr-4">{line.title}</td>
-                  <td className="py-3 pr-4">{line.qbOnHandAtOrder ?? "—"}</td>
-                  <td className="py-3 pr-4">{line.shipQty ?? "—"}</td>
-                  <td className="py-3 pr-4">{line.procureQty ?? "—"}</td>
-                  <td className="py-3">
-                    {task?.status ?? "—"}
-                    {task?.note ? (
-                      <span className="mt-1 block text-xs text-muted">{task.note}</span>
-                    ) : null}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      <section className="space-y-3">
-        <h2 className="font-display text-xl font-semibold">Shipments</h2>
-        {shipments === undefined ? (
-          <p className="font-display text-sm text-ink-secondary">Loading shipments…</p>
-        ) : shipments.length === 0 ? (
-          <p className="font-display text-sm text-ink-secondary">No shipments yet.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left font-display text-sm">
-              <thead className="border-b border-border text-muted">
-                <tr>
-                  <th className="py-2 pr-4 font-medium">Carrier</th>
-                  <th className="py-2 pr-4 font-medium">Tracking</th>
-                  <th className="py-2 pr-4 font-medium">Ship date</th>
-                  <th className="py-2 font-medium">Voided</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shipments.map((shipment) => (
-                  <tr key={shipment._id} className="border-b border-border">
-                    <td className="py-3 pr-4">{shipment.carrierCode ?? "—"}</td>
-                    <td className="py-3 pr-4">{shipment.trackingNumber ?? "—"}</td>
-                    <td className="py-3 pr-4">{shipment.shipDate ?? "—"}</td>
-                    <td className="py-3">{shipment.voided ? "Yes" : "No"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           </div>
         )}
-      </section>
-    </div>
-  );
-}
-
-function routeId(value: string | string[] | undefined): Id<"fulfillmentOrders"> | undefined {
-  const id = typeof value === "string" ? value : Array.isArray(value) ? value[0] : undefined;
-  if (!id) return undefined;
-  return id as Id<"fulfillmentOrders">;
-}
-
-function quickBooksItemHref(qboItemId: string | null) {
-  if (qboItemId) {
-    return `https://qbo.intuit.com/app/item?itemId=${encodeURIComponent(qboItemId)}`;
-  }
-  return "https://qbo.intuit.com/app/items";
-}
-
-function money(amount: number) {
-  return `$${amount.toFixed(2)}`;
-}
-
-function Meta({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="font-display text-xs font-medium text-muted">
-        {label}
-      </dt>
-      <dd className="mt-1 font-display">{value}</dd>
+      </Section>
+      {o.paymentStatus !== "paid" && !closed && (
+        <Section title="Confirm payment received">
+          <p className="text-sm">
+            Use this only after verifying payment outside the WMS. Record the
+            transaction reference or reconciliation evidence.
+          </p>
+          <form
+            className="flex flex-wrap items-end gap-3"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              await command.run(
+                "order.confirmPayment",
+                { orderId: id, note: String(f.get("note")) },
+                () => "Payment confirmed with your audit note.",
+              );
+            }}
+          >
+            <Field label="Payment evidence">
+              <input className={inputClass} name="note" required />
+            </Field>
+            <button className={secondaryButton} disabled={command.busy}>
+              Confirm paid
+            </button>
+          </form>
+        </Section>
+      )}
+      {!closed && (
+        <Section title="Cancel order">
+          <p className="text-sm">
+            An order already sent to ShipStation requires its shipment and any
+            label to be voided there before reservations can be released.
+          </p>
+          <button
+            className={secondaryButton}
+            disabled={command.busy}
+            onClick={() =>
+              command.run("order.cancel", { orderId: id }, (r) =>
+                r.kind === "needs_shipstation_void"
+                  ? "Void the shipment in ShipStation, then record that confirmation here."
+                  : r.kind === "shipstation_in_flight"
+                    ? "Not cancelled. The ShipStation send has no confirmed outcome yet. Check the handoff before cancelling again."
+                    : "Order cancelled.",
+              )
+            }
+          >
+            Cancel order
+          </button>
+          {(o.exception?.kind === "needs_shipstation_void" ||
+            o.exception?.kind === "created_after_cancel") && (
+            <form
+              className="flex flex-wrap gap-3 items-end"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget);
+                await command.run(
+                  "order.confirmVoided",
+                  { orderId: id, note: String(f.get("note")) },
+                  () => "ShipStation void confirmed and order cancelled.",
+                );
+              }}
+            >
+              <Field label="Void confirmation evidence">
+                <input className={inputClass} name="note" required />
+              </Field>
+              <button className={secondaryButton} disabled={command.busy}>
+                Confirm voided in ShipStation
+              </button>
+            </form>
+          )}
+        </Section>
+      )}
+      <p>
+        <Link className={linkClass} href={`/orders/${id}/invoice`}>
+          Invoice
+        </Link>{" "}
+        ·{" "}
+        <Link className={linkClass} href="/receiving/purchasing">
+          Purchasing
+        </Link>{" "}
+        ·{" "}
+        <Link className={linkClass} href="/orders">
+          All orders
+        </Link>
+      </p>
     </div>
   );
 }

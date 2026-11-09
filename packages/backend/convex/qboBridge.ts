@@ -6,6 +6,7 @@ import {
   exchangeCode,
   getCompanyInfo,
   intuitAppFromEnv,
+  postInventoryAdjustment,
   readItemPage,
   refreshTokens,
   authorizeUrl,
@@ -45,6 +46,7 @@ import {
   type ReconnectReason,
 } from "./lib/qbo/protocol";
 import { sameSaveKey } from "./lib/qbo/saved";
+import type { PostOutcome } from "./lib/qboStock";
 import { vaultFor, type SealBinding } from "./lib/qbo/vault";
 
 const EXCHANGE_BUDGET_MS = 15_000;
@@ -677,6 +679,54 @@ export async function withAccessToken<T>(
     }
   }
   return { kind: "busy" };
+}
+
+const ADJUSTMENT_BUDGET_MS = 25_000;
+
+/**
+ * Posts one stock job's frozen InventoryAdjustment through the stored
+ * connection. It refuses before any request when the connected company is not
+ * the one the job was built for.
+ */
+export async function postStockAdjustment(
+  ctx: ActionCtx,
+  input: { orgId: string; environment: QboEnvironment; realmId: string; requestId: string; body: string },
+): Promise<PostOutcome> {
+  const loaded = intuitAppFromEnv(process.env);
+  if (!loaded.ok) return { kind: "not_connected" };
+  if (loaded.environment !== input.environment) return { kind: "company_changed" };
+  const deadline = Date.now() + ADJUSTMENT_BUDGET_MS;
+  const result = await withAccessToken(
+    ctx,
+    loaded.app,
+    input.orgId,
+    async (grant): Promise<IntuitCall<{ kind: "posted"; id: string } | { kind: "company_changed" }>> => {
+      if (grant.realmId !== input.realmId || grant.environment !== input.environment) {
+        return { kind: "ok", value: { kind: "company_changed" } };
+      }
+      const posted = await postInventoryAdjustment(grant, { requestId: input.requestId, body: input.body }, { deadline });
+      return posted.kind === "ok" ? { kind: "ok", value: { kind: "posted", id: posted.value.id } } : posted;
+    },
+    { retryRejected: false, environment: input.environment },
+  );
+  switch (result.kind) {
+    case "not_connected":
+    case "reconnect_required":
+      return { kind: "not_connected" };
+    case "environment_changed":
+      return { kind: "company_changed" };
+    case "refresh_failed":
+    case "busy":
+      return { kind: "deferred", message: "QuickBooks sign-in could not be refreshed. Nothing was sent." };
+    case "called": {
+      const call = result.result;
+      if (call.kind === "ok") {
+        return call.value.kind === "posted" ? { kind: "posted", qboTxnId: call.value.id } : { kind: "company_changed" };
+      }
+      if (call.kind === "refused") return { kind: "rejected", fault: `QuickBooks ${call.status}${call.error ? ` ${call.error}` : ""}` };
+      return { kind: "ambiguous", message: `QuickBooks did not answer clearly${call.status ? ` (${call.status})` : ""}.` };
+    }
+  }
 }
 
 async function evidenceFromRefresh(

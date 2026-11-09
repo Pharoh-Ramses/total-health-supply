@@ -1,0 +1,187 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+export const inputClass =
+  "h-10 w-full rounded-md border border-border bg-bg px-3 font-display text-sm";
+export const textareaClass =
+  "min-h-28 w-full rounded-md border border-border bg-bg px-3 py-2 text-sm";
+export const primaryButton =
+  "inline-flex h-10 items-center rounded-md bg-primary px-4 font-display text-sm font-medium text-bg hover:bg-primary-hover disabled:opacity-60";
+export const secondaryButton =
+  "inline-flex h-10 items-center rounded-md border border-border bg-bg px-4 font-display text-sm font-medium hover:bg-surface disabled:opacity-60";
+export const linkClass = "text-primary underline-offset-2 hover:underline";
+
+export function PageHeader({
+  title,
+  children,
+  actions,
+}: {
+  title: string;
+  children?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <h1 className="font-display text-3xl font-semibold tracking-tight">
+          {title}
+        </h1>
+        {children ? (
+          <p className="mt-2 max-w-[65ch] text-ink-secondary">{children}</p>
+        ) : null}
+      </div>
+      {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
+    </header>
+  );
+}
+
+export function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className="block font-display text-sm">
+      <span className="mb-1 block text-ink-secondary">{label}</span>
+      {children}
+      {hint ? (
+        <span className="mt-1 block text-xs text-muted">{hint}</span>
+      ) : null}
+    </label>
+  );
+}
+
+export type Notice = { tone: "ok" | "error"; text: string } | null;
+
+export function NoticeLine({ notice }: { notice: Notice }) {
+  if (!notice) return null;
+  return (
+    <p
+      role={notice.tone === "error" ? "alert" : "status"}
+      className={`font-display text-sm ${notice.tone === "error" ? "font-medium text-ink" : "text-ink-secondary"}`}
+    >
+      {notice.tone === "error" ? "Not done: " : ""}
+      {notice.text}
+    </p>
+  );
+}
+
+export function Tabs({
+  label,
+  items,
+}: {
+  label: string;
+  items: Array<{
+    href: string;
+    label: string;
+    active: boolean;
+    count?: number | null;
+  }>;
+}) {
+  return (
+    <nav aria-label={label} className="flex flex-wrap gap-1">
+      {items.map((item) => (
+        <Link
+          key={item.href}
+          href={item.href}
+          aria-current={item.active ? "page" : undefined}
+          className={[
+            "rounded-md px-3 py-2 font-display text-sm font-medium",
+            item.active
+              ? "bg-primary-subtle text-primary"
+              : "text-ink-secondary hover:bg-surface hover:text-ink",
+          ].join(" ")}
+        >
+          {item.label}
+          {item.count != null ? (
+            <span className="ml-1.5 tabular-nums text-muted">{item.count}</span>
+          ) : null}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+export function LoadMore({
+  status,
+  onMore,
+}: {
+  status: "LoadingFirstPage" | "CanLoadMore" | "LoadingMore" | "Exhausted";
+  onMore: () => void;
+}) {
+  if (status === "Exhausted" || status === "LoadingFirstPage") return null;
+  return (
+    <button
+      type="button"
+      className={secondaryButton}
+      disabled={status === "LoadingMore"}
+      onClick={onMore}
+    >
+      {status === "LoadingMore" ? "Loading…" : "Load more"}
+    </button>
+  );
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <p className="font-display text-sm text-ink-secondary">{children}</p>;
+}
+
+export function money(amount: number | null | undefined): string {
+  return typeof amount === "number" ? `$${amount.toFixed(2)}` : "—";
+}
+
+export function when(at: number): string {
+  return new Date(at).toLocaleString("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
+export function Table({
+  head,
+  children,
+}: {
+  head: string[];
+  children: ReactNode;
+}) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-left font-display text-sm tabular-nums">
+        <thead className="border-b border-border text-muted">
+          <tr>
+            {head.map((label) => (
+              <th key={label} className="py-2 pr-4 font-medium last:pr-0">
+                {label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+export function Section({
+  title,
+  children,
+  actions,
+}: {
+  title: string;
+  children: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 className="font-display text-xl font-semibold">{title}</h2>
+        {actions}
+      </div>
+      {children}
+    </section>
+  );
+}

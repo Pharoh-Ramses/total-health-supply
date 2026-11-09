@@ -1,4 +1,4 @@
-import { mutation } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
 import {
   assignDenseCategoryIndexes,
   assignDenseListIndexes,
@@ -7,21 +7,23 @@ import {
   ensureCategory,
   writeListing,
 } from "./lib/listings";
+import { mainLevel, moveStock } from "./lib/stock";
 
-export const demo = mutation({
+export const demo = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const main =
-      (await ctx.db
-        .query("locations")
-        .withIndex("by_code", (q) => q.eq("code", "MAIN"))
-        .unique())?._id ??
-      (await ctx.db.insert("locations", {
+    const main = await ctx.db
+      .query("locations")
+      .withIndex("by_code", (q) => q.eq("code", "MAIN"))
+      .unique();
+    if (!main) {
+      await ctx.db.insert("locations", {
         code: "MAIN",
         name: "Irvine warehouse",
         kind: "warehouse",
         isDefault: true,
-      }));
+      });
+    }
 
     const qbo = await ctx.db
       .query("locations")
@@ -81,23 +83,9 @@ export const demo = mutation({
     });
 
     async function setLevel(skuId: typeof gloves, onHand: number) {
-      const existing = await ctx.db
-        .query("inventoryLevels")
-        .withIndex("by_sku_location", (q) =>
-          q.eq("skuId", skuId).eq("locationId", main),
-        )
-        .unique();
-      if (existing) {
-        await ctx.db.patch(existing._id, { onHand, reserved: existing.reserved });
-      } else {
-        await ctx.db.insert("inventoryLevels", {
-          skuId,
-          locationId: main,
-          onHand,
-          reserved: 0,
-        });
-      }
-      await ctx.db.patch(skuId, { qbOnHand: onHand });
+      const current = await mainLevel(ctx, skuId);
+      if (current.onHand === onHand) return;
+      await moveStock(ctx, { skuId, effect: { kind: "count", onHand: Math.max(onHand, current.reserved) }, cause: { note: "Demo seed" } });
     }
 
     await setLevel(gloves, 420);

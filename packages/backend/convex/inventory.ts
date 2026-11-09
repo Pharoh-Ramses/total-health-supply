@@ -1,168 +1,454 @@
+import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 
-import type { MutationCtx } from "./_generated/server";
-import { mutation, query } from "./_generated/server";
-import { applyMovement, availableQuantity } from "./lib/domain";
-import { syncListingsForSku } from "./lib/listings";
+import type { Doc, Id } from "./_generated/dataModel";
+import { internalMutation, query, type QueryCtx } from "./_generated/server";
+import { digestCanonical } from "./intakePayload";
+import { actorV, refuse, requireNote } from "./lib/command";
+import { allocateReceived, type Allocation } from "./lib/orderFlow";
+import { enqueueStockJob } from "./lib/qboJobs";
+import { productViewV, searchByV, skuPage } from "./lib/skuSearch";
+import { available, mainLevel, moveStock } from "./lib/stock";
 
-async function defaultLocation(ctx: MutationCtx) {
-  const main = await ctx.db
-    .query("locations")
-    .withIndex("by_code", (q) => q.eq("code", "MAIN"))
-    .unique();
-  if (main) return main._id;
-  const all = await ctx.db.query("locations").collect();
-  const fallback = all.find((row) => row.isDefault) ?? all[0];
-  if (!fallback) {
-    throw new Error("No inventory location exists. Seed the warehouse first.");
-  }
-  return fallback._id;
-}
+export const RECEIPT_LINE_LIMIT = 200;
+const REFERENCE_MAX = 80;
 
-export const listLevels = query({
-  args: {
-    limit: v.optional(v.number()),
-  },
-  handler: async (ctx, args) => {
-    const limit = Math.min(Math.max(args.limit ?? 100, 1), 200);
-    const levels = await ctx.db.query("inventoryLevels").take(limit);
-
-    const rows = [];
-    for (const level of levels) {
-      const sku = await ctx.db.get(level.skuId);
-      const location = await ctx.db.get(level.locationId);
-      rows.push({
-        ...level,
-        available: availableQuantity(level),
-        sku: sku?.sku ?? "unknown",
-        title: sku?.title ?? "Unknown SKU",
-        distributionClass: sku?.distributionClass ?? "unclassified",
-        locationCode: location?.code ?? "unknown",
-        locationName: location?.name ?? "Unknown location",
-      });
-    }
-
-    return rows.sort((a, b) => a.sku.localeCompare(b.sku));
-  },
+const receiptLineV = v.object({
+  sku: v.string(),
+  quantity: v.number(),
+  unitCost: v.optional(v.number()),
 });
 
-export const availabilityForSku = query({
-  args: { sku: v.string() },
+type ReceiptLineInput = { sku: string; quantity: number; unitCost?: number };
+
+function canonicalReceipt(input: {
+  reference: string;
+  supplier: string;
+  note: string;
+  lines: ReceiptLineInput[];
+}): string {
+  const lines = input.lines
+    .map((line) => ({
+      sku: line.sku.trim(),
+      quantity: line.quantity,
+      unitCost: line.unitCost ?? null,
+    }))
+    .sort(
+      (a, b) =>
+        a.sku.localeCompare(b.sku) ||
+        a.quantity - b.quantity ||
+        (a.unitCost ?? -1) - (b.unitCost ?? -1),
+    );
+  return JSON.stringify({
+    reference: input.reference,
+    supplier: input.supplier,
+    note: input.note,
+    lines,
+  });
+}
+
+async function describeAllocations(ctx: QueryCtx, allocations: Allocation[]) {
+  return await Promise.all(
+    allocations.map(async (allocation) => {
+      const [order, sku] = await Promise.all([
+        ctx.db.get(allocation.orderId),
+        ctx.db.get(allocation.skuId),
+      ]);
+      return {
+        ...allocation,
+        externalOrderId: order?.externalOrderId ?? "unknown",
+        sku: sku?.sku ?? "unknown",
+      };
+    }),
+  );
+}
+
+/**
+ * Posts a delivery atomically. The reference is the idempotency key: the same
+ * reference with the same contents returns the first result, and different
+ * contents under a used reference conflict without writing.
+ */
+export const postReceipt = internalMutation({
+  args: {
+    actor: actorV,
+    reference: v.string(),
+    supplier: v.optional(v.string()),
+    note: v.optional(v.string()),
+    lines: v.array(receiptLineV),
+  },
   handler: async (ctx, args) => {
-    const sku = await ctx.db
-      .query("skus")
-      .withIndex("by_sku", (q) => q.eq("sku", args.sku))
+    const reference = args.reference.trim();
+    if (reference === "" || reference.length > REFERENCE_MAX)
+      refuse(
+        "invalid_reference",
+        `A delivery reference of 1 to ${REFERENCE_MAX} characters is required.`,
+      );
+    if (args.lines.length === 0) refuse("no_lines", "Add at least one line.");
+    if (args.lines.length > RECEIPT_LINE_LIMIT)
+      refuse(
+        "too_many_lines",
+        `A delivery can have at most ${RECEIPT_LINE_LIMIT} lines.`,
+      );
+    const supplier = args.supplier?.trim() ?? "";
+    const note = args.note?.trim() ?? "";
+    const digest = await digestCanonical(
+      canonicalReceipt({ reference, supplier, note, lines: args.lines }),
+    );
+    const existing = await ctx.db
+      .query("receipts")
+      .withIndex("by_reference", (q) => q.eq("reference", reference))
       .unique();
-    if (!sku) return null;
+    if (existing) {
+      if (existing.digest !== digest)
+        return { kind: "conflict" as const, receiptId: existing._id };
+      return {
+        kind: "replayed" as const,
+        receiptId: existing._id,
+        units: existing.units,
+        allocations: await describeAllocations(ctx, existing.allocations),
+      };
+    }
 
-    const levels = await ctx.db
-      .query("inventoryLevels")
-      .withIndex("by_sku", (q) => q.eq("skuId", sku._id))
-      .collect();
+    const problems: string[] = [];
+    const resolved: Array<{
+      sku: Doc<"skus">;
+      quantity: number;
+      unitCost?: number;
+    }> = [];
+    for (const [index, line] of args.lines.entries()) {
+      const row = `Line ${index + 1}`;
+      if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0)
+        problems.push(`${row}: quantity must be a whole number above zero.`);
+      if (
+        line.unitCost !== undefined &&
+        !(Number.isFinite(line.unitCost) && line.unitCost >= 0)
+      )
+        problems.push(`${row}: cost must be zero or more.`);
+      const sku = await ctx.db
+        .query("skus")
+        .withIndex("by_sku", (q) => q.eq("sku", line.sku.trim()))
+        .unique();
+      if (!sku) problems.push(`${row}: no product has SKU ${line.sku}.`);
+      else
+        resolved.push({
+          sku,
+          quantity: line.quantity,
+          unitCost: line.unitCost,
+        });
+    }
+    if (problems.length > 0)
+      refuse("invalid_lines", problems.slice(0, 20).join(" "));
 
-    const onHand = levels.reduce((sum, level) => sum + level.onHand, 0);
-    const reserved = levels.reduce((sum, level) => sum + level.reserved, 0);
+    const units = resolved.reduce((sum, line) => sum + line.quantity, 0);
+    const receiptId = await ctx.db.insert("receipts", {
+      reference,
+      digest,
+      ...(supplier ? { supplier } : {}),
+      ...(note ? { note } : {}),
+      postedBy: args.actor.userId,
+      postedAt: Date.now(),
+      lineCount: resolved.length,
+      units,
+      allocations: [],
+    });
+    const perSku = new Map<Id<"skus">, number>();
+    for (const line of resolved) {
+      await ctx.db.insert("receiptLines", {
+        receiptId,
+        skuId: line.sku._id,
+        quantity: line.quantity,
+        ...(line.unitCost !== undefined ? { unitCost: line.unitCost } : {}),
+      });
+      await moveStock(ctx, {
+        skuId: line.sku._id,
+        effect: { kind: "receive", quantity: line.quantity },
+        cause: {
+          receiptId,
+          actorId: args.actor.userId,
+          note: `Delivery ${reference}`,
+        },
+      });
+      perSku.set(line.sku._id, (perSku.get(line.sku._id) ?? 0) + line.quantity);
+    }
+    const allocations: Allocation[] = [];
+    for (const [skuId, received] of perSku) {
+      allocations.push(
+        ...(await allocateReceived(ctx, {
+          skuId,
+          units: received,
+          receiptId,
+          actorId: args.actor.userId,
+        })),
+      );
+    }
+    await ctx.db.patch(receiptId, { allocations });
+    await enqueueStockJob(ctx, {
+      source: { kind: "receipt", receiptId },
+      note: `THS WMS delivery ${reference}${supplier ? ` from ${supplier}` : ""}`,
+      lines: [...perSku].map(([skuId, qtyDiff]) => ({ skuId, qtyDiff })),
+    });
     return {
-      sku: sku.sku,
-      onHand,
-      reserved,
-      available: availableQuantity({ onHand, reserved }),
+      kind: "posted" as const,
+      receiptId,
+      units,
+      allocations: await describeAllocations(ctx, allocations),
     };
   },
 });
 
-export const receive = mutation({
+/** A miscounted delivery line. Separate from posting so the receipt stays as recorded. */
+export const correctReceipt = internalMutation({
   args: {
-    sku: v.string(),
-    quantity: v.number(),
-    note: v.optional(v.string()),
+    actor: actorV,
+    correctionId: v.string(),
+    receiptId: v.id("receipts"),
+    skuId: v.id("skus"),
+    delta: v.number(),
+    reason: v.string(),
   },
   handler: async (ctx, args) => {
-    const sku = await ctx.db
-      .query("skus")
-      .withIndex("by_sku", (q) => q.eq("sku", args.sku.trim()))
-      .unique();
-    if (!sku) throw new Error(`Unknown SKU ${args.sku}`);
-
-    const locationId = await defaultLocation(ctx);
+    const receipt = await ctx.db.get(args.receiptId);
+    if (!receipt) refuse("not_found", "Delivery not found.");
+    const reason = requireNote(args.reason, "Correcting a delivery");
+    const operationId = args.correctionId.trim();
+    if (!operationId || operationId.length > 100)
+      refuse(
+        "invalid_reference",
+        "Enter a unique correction reference of up to 100 characters.",
+      );
+    const digest = await digestCanonical(
+      JSON.stringify({
+        receiptId: args.receiptId,
+        skuId: args.skuId,
+        delta: args.delta,
+        reason,
+      }),
+    );
     const existing = await ctx.db
-      .query("inventoryLevels")
-      .withIndex("by_sku_location", (q) =>
-        q.eq("skuId", sku._id).eq("locationId", locationId),
-      )
+      .query("receiptCorrections")
+      .withIndex("by_operation", (q) => q.eq("operationId", operationId))
       .unique();
-
-    const current = existing ?? { onHand: 0, reserved: 0 };
-    const next = applyMovement(current, "receive", args.quantity);
-    if (next.error) throw new Error(next.error);
-
-    const levelId = existing
-      ? (await ctx.db.patch(existing._id, next.level), existing._id)
-      : await ctx.db.insert("inventoryLevels", {
-          skuId: sku._id,
-          locationId,
-          ...next.level,
-        });
-
-    await ctx.db.insert("inventoryMovements", {
-      skuId: sku._id,
-      locationId,
-      type: "receive",
-      quantity: args.quantity,
-      note: args.note,
+    if (existing) {
+      if (existing.digest !== digest)
+        refuse(
+          "correction_conflict",
+          "This correction reference already has different contents. Check movement history before creating a new correction.",
+        );
+      return {
+        kind: "corrected" as const,
+        before: existing.before,
+        after: existing.after,
+        allocations: await describeAllocations(ctx, existing.allocations),
+      };
+    }
+    const lines = await ctx.db
+      .query("receiptLines")
+      .withIndex("by_receipt", (q) => q.eq("receiptId", receipt._id))
+      .collect();
+    if (!lines.some((line) => line.skuId === args.skuId))
+      refuse("not_on_receipt", "That product is not on this delivery.");
+    const moved = await moveStock(ctx, {
+      skuId: args.skuId,
+      effect: { kind: "correct", delta: args.delta },
+      cause: {
+        receiptId: receipt._id,
+        actorId: args.actor.userId,
+        note: `Correction to ${receipt.reference}: ${reason}`,
+      },
     });
-
-    await syncListingsForSku(ctx, sku._id);
-
-    return { levelId, ...next.level, available: availableQuantity(next.level) };
+    const allocations =
+      args.delta > 0
+        ? await allocateReceived(ctx, {
+            skuId: args.skuId,
+            units: args.delta,
+            receiptId: receipt._id,
+            actorId: args.actor.userId,
+          })
+        : [];
+    await enqueueStockJob(ctx, {
+      source: { kind: "manual", movementId: moved.movementId },
+      note: `THS WMS correction to delivery ${receipt.reference}: ${reason}`,
+      lines: [{ skuId: args.skuId, qtyDiff: args.delta }],
+    });
+    await ctx.db.insert("receiptCorrections", {
+      operationId,
+      digest,
+      receiptId: receipt._id,
+      actorId: args.actor.userId,
+      at: Date.now(),
+      before: moved.before,
+      after: moved.after,
+      allocations,
+    });
+    return {
+      kind: "corrected" as const,
+      before: moved.before,
+      after: moved.after,
+      allocations: await describeAllocations(ctx, allocations),
+    };
   },
 });
 
-export const adjust = mutation({
+/** A physical count. It can reach zero, never below what orders have reserved. */
+export const setCount = internalMutation({
   args: {
-    sku: v.string(),
+    actor: actorV,
+    skuId: v.id("skus"),
     onHand: v.number(),
-    note: v.optional(v.string()),
+    reason: v.string(),
   },
   handler: async (ctx, args) => {
-    const sku = await ctx.db
-      .query("skus")
-      .withIndex("by_sku", (q) => q.eq("sku", args.sku.trim()))
-      .unique();
-    if (!sku) throw new Error(`Unknown SKU ${args.sku}`);
-
-    const locationId = await defaultLocation(ctx);
-    const existing = await ctx.db
-      .query("inventoryLevels")
-      .withIndex("by_sku_location", (q) =>
-        q.eq("skuId", sku._id).eq("locationId", locationId),
-      )
-      .unique();
-
-    const current = existing ?? { onHand: 0, reserved: 0 };
-    const next = applyMovement(current, "adjust", args.onHand);
-    if (next.error) throw new Error(next.error);
-
-    if (existing) {
-      await ctx.db.patch(existing._id, next.level);
-    } else {
-      await ctx.db.insert("inventoryLevels", {
-        skuId: sku._id,
-        locationId,
-        ...next.level,
+    const reason = requireNote(args.reason, "A count correction");
+    const moved = await moveStock(ctx, {
+      skuId: args.skuId,
+      effect: { kind: "count", onHand: args.onHand },
+      cause: { actorId: args.actor.userId, note: reason },
+    });
+    const delta = moved.after.onHand - moved.before.onHand;
+    if (delta !== 0) {
+      await enqueueStockJob(ctx, {
+        source: { kind: "manual", movementId: moved.movementId },
+        note: `THS WMS count: ${reason}`,
+        lines: [{ skuId: args.skuId, qtyDiff: delta }],
       });
     }
+    return { kind: "set" as const, before: moved.before, after: moved.after };
+  },
+});
 
-    await ctx.db.insert("inventoryMovements", {
-      skuId: sku._id,
-      locationId,
-      type: "adjust",
-      quantity: args.onHand,
-      note: args.note,
+async function stockRow(ctx: QueryCtx, sku: Doc<"skus">) {
+  const level = await mainLevel(ctx, sku._id);
+  return {
+    skuId: sku._id,
+    sku: sku.sku,
+    title: sku.title,
+    status: sku.status,
+    onHand: level.onHand,
+    reserved: level.reserved,
+    available: available(level),
+    lowStockThreshold: sku.lowStockThreshold ?? null,
+    low:
+      sku.lowStockThreshold !== undefined &&
+      available(level) <= sku.lowStockThreshold,
+    legacyQbOnHand: sku.qbOnHand ?? null,
+  };
+}
+
+export const inventoryPage = query({
+  args: {
+    view: v.optional(productViewV),
+    search: v.optional(v.string()),
+    searchBy: v.optional(searchByV),
+    paginationOpts: paginationOptsValidator,
+  },
+  handler: async (ctx, args) => {
+    const page = await skuPage(ctx, {
+      view: args.view ?? "active",
+      search: args.search,
+      searchBy: args.searchBy,
+      paginationOpts: args.paginationOpts,
     });
+    return {
+      ...page,
+      page: await Promise.all(page.page.map((sku) => stockRow(ctx, sku))),
+    };
+  },
+});
 
-    await syncListingsForSku(ctx, sku._id);
+export const lowStockPage = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, args) => {
+    const page = await ctx.db
+      .query("inventoryLevels")
+      .withIndex("by_low", (q) => q.eq("low", true))
+      .paginate(args.paginationOpts);
+    const rows = await Promise.all(
+      page.page.map(async (level) => {
+        const sku = await ctx.db.get(level.skuId);
+        return sku ? await stockRow(ctx, sku) : null;
+      }),
+    );
+    return { ...page, page: rows.filter((row) => row !== null) };
+  },
+});
 
-    return { ...next.level, available: availableQuantity(next.level) };
+export const stockForSku = query({
+  args: { skuId: v.id("skus") },
+  handler: async (ctx, args) => {
+    const sku = await ctx.db.get(args.skuId);
+    return sku ? await stockRow(ctx, sku) : null;
+  },
+});
+
+export const movementsPage = query({
+  args: { skuId: v.id("skus"), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, args) => {
+    const page = await ctx.db
+      .query("inventoryMovements")
+      .withIndex("by_sku", (q) => q.eq("skuId", args.skuId))
+      .order("desc")
+      .paginate(args.paginationOpts);
+    const rows = await Promise.all(
+      page.page.map(async (movement) => {
+        const order = movement.fulfillmentOrderId
+          ? await ctx.db.get(movement.fulfillmentOrderId)
+          : null;
+        const receipt = movement.receiptId
+          ? await ctx.db.get(movement.receiptId)
+          : null;
+        return {
+          _id: movement._id,
+          at: movement._creationTime,
+          type: movement.type,
+          quantity: movement.quantity,
+          delta: movement.delta ?? null,
+          note: movement.note ?? null,
+          actorId: movement.actorId ?? null,
+          order: order
+            ? { _id: order._id, externalOrderId: order.externalOrderId }
+            : null,
+          receipt: receipt
+            ? { _id: receipt._id, reference: receipt.reference }
+            : null,
+        };
+      }),
+    );
+    return { ...page, page: rows };
+  },
+});
+
+export const receiptsPage = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, args) => {
+    return await ctx.db
+      .query("receipts")
+      .order("desc")
+      .paginate(args.paginationOpts);
+  },
+});
+
+export const receiptDetail = query({
+  args: { receiptId: v.id("receipts") },
+  handler: async (ctx, args) => {
+    const receipt = await ctx.db.get(args.receiptId);
+    if (!receipt) return null;
+    const lines = await ctx.db
+      .query("receiptLines")
+      .withIndex("by_receipt", (q) => q.eq("receiptId", receipt._id))
+      .collect();
+    return {
+      receipt,
+      lines: await Promise.all(
+        lines.map(async (line) => {
+          const sku = await ctx.db.get(line.skuId);
+          return {
+            ...line,
+            sku: sku?.sku ?? "unknown",
+            title: sku?.title ?? "Unknown SKU",
+          };
+        }),
+      ),
+      allocations: await describeAllocations(ctx, receipt.allocations),
+    };
   },
 });

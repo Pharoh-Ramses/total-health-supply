@@ -28,7 +28,7 @@ test("QuickBooks Convex exports stay internal, and Intuit calls stay named", () 
     expect(isMutation || isQuery).toBe(true);
   }
   expect("isHttp" in bridge.handle && bridge.handle.isHttp).toBe(true);
-  expect(Object.keys(bridge).sort()).toEqual(["handle", "withAccessToken"]);
+  expect(Object.keys(bridge).sort()).toEqual(["handle", "postStockAdjustment", "withAccessToken"]);
   expect(Object.keys(intuit).sort()).toEqual([
     "INTUIT",
     "ITEM_PAGE",
@@ -38,6 +38,7 @@ test("QuickBooks Convex exports stay internal, and Intuit calls stay named", () 
     "exchangeCode",
     "getCompanyInfo",
     "intuitAppFromEnv",
+    "postInventoryAdjustment",
     "readItemPage",
     "refreshTokens",
   ]);

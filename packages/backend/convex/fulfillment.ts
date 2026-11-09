@@ -1,97 +1,477 @@
+import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 
-import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
-import { mutation, query } from "./_generated/server";
-import { applyMovement, packingSlipName } from "./lib/domain";
-import { syncListingsForSku } from "./lib/listings";
-import { orderChannel, paymentStatus } from "./schema";
+import type { Doc, Id } from "./_generated/dataModel";
+import { internalMutation, query, type MutationCtx } from "./_generated/server";
+import { actorV, refuse, requireNote } from "./lib/command";
+import { packingSlipName } from "./lib/domain";
+import {
+  applyPayment,
+  loadOrderFacts,
+  refreshOrder,
+  setTaskStatus,
+} from "./lib/orderFlow";
+import { lineQuantities, orderQueueV } from "./lib/orders";
+import { enqueueStockJob } from "./lib/qboJobs";
+import { moveCounted } from "./lib/queues";
+import { setJobState } from "./lib/shipstationJobs";
+import { available, mainLevel, moveStock } from "./lib/stock";
+import { storefrontAddress, storefrontOrderLine } from "./schema";
+
+const THS_STOREFRONT_SLUG = "ths";
+
+const shipToV = {
+  shipToName: v.string(),
+  shipToAddress1: v.string(),
+  shipToAddress2: v.optional(v.string()),
+  shipToCity: v.string(),
+  shipToState: v.string(),
+  shipToPostcode: v.string(),
+  shipToCountry: v.optional(v.string()),
+};
+
+type ShipTo = {
+  shipToName: string;
+  shipToAddress1: string;
+  shipToAddress2?: string;
+  shipToCity: string;
+  shipToState: string;
+  shipToPostcode: string;
+  shipToCountry?: string;
+};
+
+type Item = { sku: string; quantity: number; sellUnitPrice?: number };
+type Resolved = {
+  sku: Doc<"skus">;
+  quantity: number;
+  wholesaleUnitPrice: number;
+  sellUnitPrice: number;
+};
+type Resolution =
+  | { ok: true; rows: Resolved[] }
+  | { ok: false; reason: string; detail: string };
 
 function roundCents(amount: number): number {
   return Math.round(amount * 100) / 100;
 }
 
-export const list = query({
-  args: {},
-  handler: async (ctx) => {
-    const orders = await ctx.db.query("fulfillmentOrders").take(100);
-    const rows = await Promise.all(
-      orders.map(async (order) => {
-        const storefront = await ctx.db.get(order.storefrontId);
-        const lines = await ctx.db
-          .query("fulfillmentLines")
-          .withIndex("by_order", (q) => q.eq("orderId", order._id))
-          .collect();
-        const detailed = await Promise.all(
-          lines.map(async (line) => {
-            const sku = await ctx.db.get(line.skuId);
-            return {
-              ...line,
-              sku: sku?.sku ?? "unknown",
-              title: sku?.title ?? "Unknown SKU",
-            };
-          }),
-        );
-        const procurementTasks = await ctx.db
-          .query("procurementTasks")
-          .withIndex("by_order", (q) => q.eq("orderId", order._id))
-          .collect();
-        return {
-          ...order,
-          storefrontSlug: storefront?.slug ?? "unknown",
-          storefrontName: storefront?.name ?? "Unknown storefront",
-          lineCount: lines.length,
-          unitCount: lines.reduce((sum, line) => sum + line.quantity, 0),
-          lines: detailed,
-          procurementTasks,
-        };
-      }),
-    );
-    return rows.sort((a, b) => b._creationTime - a._creationTime);
+async function storefrontBySlug(ctx: MutationCtx, slug: string) {
+  const storefront = await ctx.db
+    .query("storefronts")
+    .withIndex("by_slug", (q) => q.eq("slug", slug.trim().toLowerCase()))
+    .unique();
+  if (!storefront || storefront.status !== "active") return null;
+  const client = await ctx.db.get(storefront.clientId);
+  if (!client || client.status !== "active") return null;
+  return { storefront, client };
+}
+
+async function resolveItems(
+  ctx: MutationCtx,
+  storefront: Doc<"storefronts">,
+  client: Doc<"clients">,
+  items: Item[],
+): Promise<Resolution> {
+  if (items.length === 0)
+    return {
+      ok: false,
+      reason: "no_lines",
+      detail: "The order has no lines with a SKU.",
+    };
+  const rows: Resolved[] = [];
+  for (const item of items) {
+    if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) {
+      return {
+        ok: false,
+        reason: "invalid_quantity",
+        detail: `${item.sku} has quantity ${item.quantity}.`,
+      };
+    }
+    const sku = await ctx.db
+      .query("skus")
+      .withIndex("by_sku", (q) => q.eq("sku", item.sku.trim()))
+      .unique();
+    if (!sku)
+      return {
+        ok: false,
+        reason: "unknown_sku",
+        detail: `No product has SKU ${item.sku}.`,
+      };
+    const listing = await ctx.db
+      .query("storefrontListings")
+      .withIndex("by_storefront_sku", (q) =>
+        q.eq("storefrontId", storefront._id).eq("skuId", sku._id),
+      )
+      .unique();
+    if (!listing?.active)
+      return {
+        ok: false,
+        reason: "not_listed",
+        detail: `${sku.sku} is not published on ${storefront.name}.`,
+      };
+    const wholesale = await ctx.db
+      .query("wholesalePrices")
+      .withIndex("by_client_sku", (q) =>
+        q.eq("clientId", client._id).eq("skuId", sku._id),
+      )
+      .unique();
+    if (!wholesale && storefront.slug !== THS_STOREFRONT_SLUG)
+      return {
+        ok: false,
+        reason: "no_wholesale_price",
+        detail: `${sku.sku} has no wholesale price for ${client.name}.`,
+      };
+    const unitPrice =
+      wholesale?.unitPrice ?? item.sellUnitPrice ?? listing.retailPrice;
+    rows.push({
+      sku,
+      quantity: item.quantity,
+      wholesaleUnitPrice: unitPrice,
+      sellUnitPrice: item.sellUnitPrice ?? unitPrice,
+    });
+  }
+  return { ok: true, rows };
+}
+
+/** Inserts the order and reserves each line's ship quantity from free, paid or not. */
+async function insertOrder(
+  ctx: MutationCtx,
+  input: {
+    storefront: Doc<"storefronts">;
+    client: Doc<"clients">;
+    externalOrderId: string;
+    shipTo: ShipTo;
+    channel: NonNullable<Doc<"fulfillmentOrders">["channel"]>;
+    rows: Resolved[];
+    actorId?: string;
   },
+): Promise<Id<"fulfillmentOrders">> {
+  const slip = packingSlipName({
+    clientName: input.client.name,
+    packingSlipName: input.client.packingSlipName,
+    hideSupplierIdentity: input.client.hideSupplierIdentity,
+  });
+  const orderId = await ctx.db.insert("fulfillmentOrders", {
+    storefrontId: input.storefront._id,
+    externalOrderId: input.externalOrderId,
+    status: "received",
+    shipToName: input.shipTo.shipToName.trim(),
+    shipToAddress1: input.shipTo.shipToAddress1.trim(),
+    shipToAddress2: input.shipTo.shipToAddress2?.trim() || undefined,
+    shipToCity: input.shipTo.shipToCity.trim(),
+    shipToState: input.shipTo.shipToState.trim(),
+    shipToPostcode: input.shipTo.shipToPostcode.trim(),
+    shipToCountry: input.shipTo.shipToCountry?.trim() || "US",
+    wholesaleTotal: roundCents(
+      input.rows.reduce(
+        (sum, row) => sum + row.wholesaleUnitPrice * row.quantity,
+        0,
+      ),
+    ),
+    sellTotal: roundCents(
+      input.rows.reduce(
+        (sum, row) => sum + row.sellUnitPrice * row.quantity,
+        0,
+      ),
+    ),
+    channel: input.channel,
+    paymentStatus: "unpaid",
+    packingSlipName: slip.soldBy,
+  });
+  let anyReserved = false;
+  for (const row of input.rows) {
+    const shipQty = Math.min(
+      row.quantity,
+      available(await mainLevel(ctx, row.sku._id)),
+    );
+    if (shipQty > 0) {
+      await moveStock(ctx, {
+        skuId: row.sku._id,
+        effect: { kind: "reserve", quantity: shipQty },
+        cause: { orderId, actorId: input.actorId },
+      });
+      anyReserved = true;
+    }
+    await ctx.db.insert("fulfillmentLines", {
+      orderId,
+      skuId: row.sku._id,
+      quantity: row.quantity,
+      wholesaleUnitPrice: row.wholesaleUnitPrice,
+      shipQty,
+      procureQty: row.quantity - shipQty,
+      sellUnitPrice: row.sellUnitPrice,
+    });
+  }
+  if (anyReserved) await ctx.db.patch(orderId, { status: "reserved" });
+  return orderId;
+}
+
+const checkoutResultV = v.object({
+  storefrontOrderId: v.id("storefrontOrders"),
+  orderNumber: v.string(),
+  customerId: v.id("storefrontCustomers"),
+  fulfillment: v.union(
+    v.object({
+      kind: v.literal("accepted"),
+      orderId: v.id("fulfillmentOrders"),
+    }),
+    v.object({ kind: v.literal("held"), reason: v.string() }),
+  ),
 });
 
-export const get = query({
-  args: { orderId: v.id("fulfillmentOrders") },
-  handler: async (ctx, args) => {
-    const order = await ctx.db.get(args.orderId);
-    if (!order) return null;
-    const storefront = await ctx.db.get(order.storefrontId);
-    const lines = await ctx.db
-      .query("fulfillmentLines")
-      .withIndex("by_order", (q) => q.eq("orderId", order._id))
-      .collect();
-    const detailed = await Promise.all(
-      lines.map(async (line) => {
-        const sku = await ctx.db.get(line.skuId);
-        return {
-          ...line,
-          sku: sku?.sku ?? "unknown",
-          title: sku?.title ?? "Unknown SKU",
-        };
-      }),
-    );
-    const procurementTasks = await ctx.db
-      .query("procurementTasks")
-      .withIndex("by_order", (q) => q.eq("orderId", order._id))
-      .collect();
-    return { ...order, storefront, lines: detailed, procurementTasks };
-  },
-});
+function checkoutResult(order: Doc<"storefrontOrders">) {
+  return {
+    storefrontOrderId: order._id,
+    orderNumber: order.orderNumber,
+    customerId: order.customerId,
+    fulfillment: order.fulfillmentOrderId
+      ? { kind: "accepted" as const, orderId: order.fulfillmentOrderId }
+      : {
+          kind: "held" as const,
+          reason: order.fulfillmentHold?.reason ?? "unknown",
+        },
+  };
+}
 
-export const submit = mutation({
+async function fulfillCheckout(
+  ctx: MutationCtx,
+  storefrontOrder: Doc<"storefrontOrders">,
+  actorId?: string,
+) {
+  const found = await storefrontBySlug(ctx, THS_STOREFRONT_SLUG);
+  const squarePaymentIdForLookup = storefrontOrder.squarePaymentId;
+  if (found && squarePaymentIdForLookup) {
+    const existing = await ctx.db
+      .query("fulfillmentOrders")
+      .withIndex("by_storefront_external", (q) =>
+        q
+          .eq("storefrontId", found.storefront._id)
+          .eq("externalOrderId", squarePaymentIdForLookup),
+      )
+      .unique();
+    if (existing) {
+      await ctx.db.patch(storefrontOrder._id, {
+        fulfillmentOrderId: existing._id,
+        fulfillmentHold: undefined,
+        queue: "accepted",
+      });
+      await moveCounted(ctx, "checkout", storefrontOrder.queue, "accepted");
+      if (storefrontOrder.status === "processing")
+        await applyPayment(ctx, existing._id, {
+          kind: "square",
+          paymentId: squarePaymentIdForLookup,
+          status: "COMPLETED",
+          at: storefrontOrder.createdAt,
+        });
+      return;
+    }
+  }
+  const items = storefrontOrder.lineItems.map((line) => ({
+    sku: line.sku,
+    quantity: line.quantity,
+    sellUnitPrice: line.unitPrice,
+  }));
+  const resolved: Resolution = found
+    ? await resolveItems(ctx, found.storefront, found.client, items)
+    : {
+        ok: false,
+        reason: "no_storefront",
+        detail: "The THS storefront or its client is missing or paused.",
+      };
+  const squarePaymentId =
+    storefrontOrder.squarePaymentId ?? storefrontOrder.orderNumber;
+  if (!found || !resolved.ok) {
+    const hold = resolved.ok
+      ? { reason: "no_storefront", detail: "" }
+      : { reason: resolved.reason, detail: resolved.detail };
+    await ctx.db.patch(storefrontOrder._id, {
+      fulfillmentHold: { ...hold, at: Date.now() },
+      queue: "held",
+    });
+    await moveCounted(ctx, "checkout", storefrontOrder.queue, "held");
+    return;
+  }
+  const orderId = await insertOrder(ctx, {
+    storefront: found.storefront,
+    client: found.client,
+    externalOrderId: squarePaymentId,
+    shipTo: {
+      shipToName:
+        `${storefrontOrder.shipping.firstName} ${storefrontOrder.shipping.lastName}`.trim(),
+      shipToAddress1: storefrontOrder.shipping.address1,
+      shipToAddress2: storefrontOrder.shipping.address2,
+      shipToCity: storefrontOrder.shipping.city,
+      shipToState: storefrontOrder.shipping.state,
+      shipToPostcode: storefrontOrder.shipping.postcode,
+      shipToCountry: storefrontOrder.shipping.country,
+    },
+    channel: "ths",
+    rows: resolved.rows,
+    actorId,
+  });
+  await ctx.db.patch(storefrontOrder._id, {
+    fulfillmentOrderId: orderId,
+    queue: "accepted",
+  });
+  await moveCounted(ctx, "checkout", storefrontOrder.queue, "accepted");
+  if (
+    storefrontOrder.status === "processing" &&
+    storefrontOrder.squarePaymentId
+  ) {
+    await applyPayment(ctx, orderId, {
+      kind: "square",
+      paymentId: storefrontOrder.squarePaymentId,
+      status: "COMPLETED",
+      at: storefrontOrder.createdAt,
+    });
+  } else {
+    await refreshOrder(ctx, orderId);
+  }
+}
+
+/**
+ * Records the shopper's order and its fulfillment order in one transaction,
+ * keyed on the Square payment id. A line the warehouse cannot resolve holds
+ * the fulfillment instead of losing the paid storefront record.
+ */
+export const acceptCheckout = internalMutation({
   args: {
+    clerkUserId: v.string(),
+    email: v.string(),
+    firstName: v.optional(v.string()),
+    lastName: v.optional(v.string()),
+    squarePaymentId: v.string(),
+    paymentStatus: v.optional(v.string()),
+    total: v.number(),
+    environment: v.union(v.literal("sandbox"), v.literal("live")),
+    receiptUrl: v.optional(v.string()),
+    billing: storefrontAddress,
+    shipping: storefrontAddress,
+    lineItems: v.array(storefrontOrderLine),
+  },
+  returns: checkoutResultV,
+  handler: async (ctx, args) => {
+    const existing = await ctx.db
+      .query("storefrontOrders")
+      .withIndex("by_square_payment", (q) =>
+        q.eq("squarePaymentId", args.squarePaymentId),
+      )
+      .unique();
+    if (existing) return checkoutResult(existing);
+
+    const storefront = await ctx.db
+      .query("storefronts")
+      .withIndex("by_slug", (q) => q.eq("slug", THS_STOREFRONT_SLUG))
+      .unique();
+    if (!storefront)
+      refuse("no_storefront", "THS storefront is not configured.");
+    const clerkUserId = args.clerkUserId.trim();
+    const email = args.email.trim().toLowerCase();
+    let customer = await ctx.db
+      .query("storefrontCustomers")
+      .withIndex("by_storefront_clerk", (q) =>
+        q.eq("storefrontId", storefront._id).eq("clerkUserId", clerkUserId),
+      )
+      .unique();
+    if (!customer) {
+      const customerId = await ctx.db.insert("storefrontCustomers", {
+        storefrontId: storefront._id,
+        clerkUserId,
+        email,
+        firstName: args.firstName?.trim() || undefined,
+        lastName: args.lastName?.trim() || undefined,
+        billing: args.billing,
+        shipping: args.shipping,
+        ordersCount: 0,
+        totalSpent: 0,
+      });
+      customer = await ctx.db.get(customerId);
+      if (!customer) throw new Error("Unable to create customer.");
+    }
+    const suffix = args.squarePaymentId
+      .replace(/[^a-zA-Z0-9]/g, "")
+      .slice(-8)
+      .toUpperCase();
+    const completed = args.paymentStatus?.toUpperCase() === "COMPLETED";
+    const storefrontOrderId = await ctx.db.insert("storefrontOrders", {
+      storefrontId: storefront._id,
+      customerId: customer._id,
+      clerkUserId,
+      squarePaymentId: args.squarePaymentId,
+      orderNumber: `SQ-${suffix || Date.now().toString(36).toUpperCase()}`,
+      status: completed ? "processing" : "pending",
+      email,
+      total: args.total,
+      currency: "USD",
+      environment: args.environment,
+      receiptUrl: args.receiptUrl,
+      billing: args.billing,
+      shipping: args.shipping,
+      lineItems: args.lineItems,
+      createdAt: Date.now(),
+    });
+    await ctx.db.patch(customer._id, {
+      email,
+      firstName: args.firstName?.trim() || customer.firstName,
+      lastName: args.lastName?.trim() || customer.lastName,
+      billing: args.billing,
+      shipping: args.shipping,
+      ordersCount: customer.ordersCount + 1,
+      totalSpent: roundCents(customer.totalSpent + args.total),
+    });
+    const recorded = await ctx.db.get(storefrontOrderId);
+    if (!recorded) throw new Error("Storefront order vanished.");
+    await fulfillCheckout(ctx, recorded);
+    const final = await ctx.db.get(storefrontOrderId);
+    if (!final) throw new Error("Storefront order vanished.");
+    return checkoutResult(final);
+  },
+});
+
+export const retryHeldCheckout = internalMutation({
+  args: { actor: actorV, storefrontOrderId: v.id("storefrontOrders") },
+  handler: async (ctx, args) => {
+    const order = await ctx.db.get(args.storefrontOrderId);
+    if (!order) refuse("not_found", "Storefront order not found.");
+    if (order.fulfillmentOrderId) return checkoutResult(order);
+    await fulfillCheckout(ctx, order, args.actor.userId);
+    const final = await ctx.db.get(order._id);
+    if (!final) throw new Error("Storefront order vanished.");
+    return checkoutResult(final);
+  },
+});
+
+export const dismissHeldCheckout = internalMutation({
+  args: {
+    actor: actorV,
+    storefrontOrderId: v.id("storefrontOrders"),
+    note: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const order = await ctx.db.get(args.storefrontOrderId);
+    if (!order) refuse("not_found", "Storefront order not found.");
+    if (order.queue !== "held")
+      refuse("not_held", "This storefront order is not held.");
+    const note = requireNote(args.note, "Dismissing a held checkout");
+    await ctx.db.patch(order._id, {
+      queue: "accepted",
+      fulfillmentHold: {
+        reason: order.fulfillmentHold?.reason ?? "unknown",
+        detail: `Dismissed by ${args.actor.userId}: ${note}`,
+        at: Date.now(),
+      },
+    });
+    await moveCounted(ctx, "checkout", "held", "accepted");
+    return { kind: "dismissed" as const };
+  },
+});
+
+export const createManual = internalMutation({
+  args: {
+    actor: actorV,
     storefrontSlug: v.string(),
     externalOrderId: v.string(),
-    shipToName: v.string(),
-    shipToAddress1: v.string(),
-    shipToAddress2: v.optional(v.string()),
-    shipToCity: v.string(),
-    shipToState: v.string(),
-    shipToPostcode: v.string(),
-    shipToCountry: v.optional(v.string()),
-    channel: v.optional(orderChannel),
-    paymentStatus: v.optional(paymentStatus),
+    ...shipToV,
     items: v.array(
       v.object({
         sku: v.string(),
@@ -101,336 +481,328 @@ export const submit = mutation({
     ),
   },
   handler: async (ctx, args) => {
-    const storefront = await ctx.db
-      .query("storefronts")
-      .withIndex("by_slug", (q) =>
-        q.eq("slug", args.storefrontSlug.trim().toLowerCase()),
-      )
-      .unique();
-    if (!storefront || storefront.status !== "active") {
-      throw new Error(`Unknown or paused storefront ${args.storefrontSlug}`);
-    }
-
+    const found = await storefrontBySlug(ctx, args.storefrontSlug);
+    if (!found)
+      refuse(
+        "no_storefront",
+        `Unknown or paused storefront ${args.storefrontSlug}.`,
+      );
+    const externalOrderId = args.externalOrderId.trim();
+    if (!externalOrderId) refuse("invalid", "Their order ID is required.");
     const existing = await ctx.db
       .query("fulfillmentOrders")
       .withIndex("by_storefront_external", (q) =>
         q
-          .eq("storefrontId", storefront._id)
-          .eq("externalOrderId", args.externalOrderId.trim()),
+          .eq("storefrontId", found.storefront._id)
+          .eq("externalOrderId", externalOrderId),
       )
       .unique();
-    if (existing) {
-      return existing._id;
-    }
-
-    const client = await ctx.db.get(storefront.clientId);
-    if (!client || client.status !== "active") {
-      throw new Error("Wholesale client is missing or paused.");
-    }
-
-    const location = await ctx.db
-      .query("locations")
-      .withIndex("by_code", (q) => q.eq("code", "MAIN"))
-      .unique();
-    if (!location) throw new Error("MAIN warehouse location is missing.");
-
-    const qbRemaining = new Map<Id<"skus">, number>();
-    const resolved = [];
-    for (const item of args.items) {
-      if (item.quantity <= 0) {
-        throw new Error(`Invalid quantity for ${item.sku}`);
-      }
-      const sku = await ctx.db
-        .query("skus")
-        .withIndex("by_sku", (q) => q.eq("sku", item.sku.trim()))
-        .unique();
-      if (!sku) throw new Error(`Unknown SKU ${item.sku}`);
-
-      const listing = await ctx.db
-        .query("storefrontListings")
-        .withIndex("by_storefront_sku", (q) =>
-          q.eq("storefrontId", storefront._id).eq("skuId", sku._id),
-        )
-        .unique();
-      if (!listing?.active) {
-        throw new Error(`${sku.sku} is not listed on this storefront.`);
-      }
-
-      const wholesale = await ctx.db
-        .query("wholesalePrices")
-        .withIndex("by_client_sku", (q) =>
-          q.eq("clientId", client._id).eq("skuId", sku._id),
-        )
-        .unique();
-      if (!wholesale) {
-        throw new Error(`No wholesale price for ${sku.sku}.`);
-      }
-
-      const seen = qbRemaining.get(sku._id);
-      const qbAvailable = Math.max(0, seen ?? sku.qbOnHand ?? 0);
-      const shipQty = Math.min(qbAvailable, item.quantity);
-      const procureQty = item.quantity - shipQty;
-      qbRemaining.set(sku._id, qbAvailable - shipQty);
-
-      resolved.push({
-        sku,
-        quantity: item.quantity,
-        wholesaleUnitPrice: wholesale.unitPrice,
-        sellUnitPrice: item.sellUnitPrice ?? wholesale.unitPrice,
-        qbOnHandAtOrder: qbAvailable,
-        shipQty,
-        procureQty,
-      });
-    }
-
-    const slip = packingSlipName({
-      clientName: client.name,
-      packingSlipName: client.packingSlipName,
-      hideSupplierIdentity: client.hideSupplierIdentity,
-    });
-
-    const wholesaleTotal = resolved.reduce(
-      (sum, row) => sum + row.wholesaleUnitPrice * row.quantity,
-      0,
+    if (existing) return { kind: "existing" as const, orderId: existing._id };
+    const resolved = await resolveItems(
+      ctx,
+      found.storefront,
+      found.client,
+      args.items,
     );
-    const sellTotal = resolved.reduce(
-      (sum, row) => sum + row.sellUnitPrice * row.quantity,
-      0,
-    );
-    const anyShip = resolved.some((row) => row.shipQty > 0);
-
-    const orderId = await ctx.db.insert("fulfillmentOrders", {
-      storefrontId: storefront._id,
-      externalOrderId: args.externalOrderId.trim(),
-      status: anyShip ? "reserved" : "received",
-      shipToName: args.shipToName.trim(),
-      shipToAddress1: args.shipToAddress1.trim(),
-      shipToAddress2: args.shipToAddress2,
-      shipToCity: args.shipToCity.trim(),
-      shipToState: args.shipToState.trim(),
-      shipToPostcode: args.shipToPostcode.trim(),
-      shipToCountry: args.shipToCountry?.trim() || "US",
-      wholesaleTotal: roundCents(wholesaleTotal),
-      sellTotal: roundCents(sellTotal),
-      channel: args.channel ?? "manual",
-      paymentStatus: args.paymentStatus ?? "unpaid",
-      packingSlipName: slip.soldBy,
+    if (!resolved.ok) refuse(resolved.reason, resolved.detail);
+    const orderId = await insertOrder(ctx, {
+      storefront: found.storefront,
+      client: found.client,
+      externalOrderId,
+      shipTo: args,
+      channel: "manual",
+      rows: resolved.rows,
+      actorId: args.actor.userId,
     });
-
-    const touched = new Set<Id<"skus">>();
-    for (const row of resolved) {
-      if (row.shipQty > 0) {
-        const level = await ctx.db
-          .query("inventoryLevels")
-          .withIndex("by_sku_location", (q) =>
-            q.eq("skuId", row.sku._id).eq("locationId", location._id),
-          )
-          .unique();
-        const current = level ?? { onHand: 0, reserved: 0 };
-        const next = applyMovement(current, "reserve", row.shipQty);
-        if (next.error) throw new Error(next.error);
-
-        if (level) {
-          await ctx.db.patch(level._id, next.level);
-        } else {
-          await ctx.db.insert("inventoryLevels", {
-            skuId: row.sku._id,
-            locationId: location._id,
-            ...next.level,
-          });
-        }
-
-        await ctx.db.insert("inventoryMovements", {
-          skuId: row.sku._id,
-          locationId: location._id,
-          type: "reserve",
-          quantity: row.shipQty,
-          fulfillmentOrderId: orderId,
-        });
-        touched.add(row.sku._id);
-      }
-
-      const lineId = await ctx.db.insert("fulfillmentLines", {
-        orderId,
-        skuId: row.sku._id,
-        quantity: row.quantity,
-        wholesaleUnitPrice: row.wholesaleUnitPrice,
-        qbOnHandAtOrder: row.qbOnHandAtOrder,
-        shipQty: row.shipQty,
-        procureQty: row.procureQty,
-        sellUnitPrice: row.sellUnitPrice,
-      });
-
-      if (row.procureQty > 0) {
-        await ctx.db.insert("procurementTasks", {
-          orderId,
-          lineId,
-          skuId: row.sku._id,
-          quantity: row.procureQty,
-          status: "open",
-        });
-      }
-    }
-
-    for (const [skuId, remaining] of qbRemaining) {
-      const shipQty = resolved
-        .filter((row) => row.sku._id === skuId)
-        .reduce((sum, row) => sum + row.shipQty, 0);
-      if (shipQty > 0) {
-        await ctx.db.patch(skuId, { qbOnHand: remaining });
-        touched.add(skuId);
-      }
-    }
-
-    for (const skuId of touched) {
-      await syncListingsForSku(ctx, skuId);
-    }
-
-    const externalOrderId = args.externalOrderId.trim();
-    await ctx.db.patch(orderId, {
-      shipstationSync: "pending",
-      shipstationOrderKey: externalOrderId,
-    });
-    // convex-test fires runAfter(0) on a 1ms timer that writes after the next
-    // test replaces the in-memory database. Set SHIPSTATION_TEST_SCHEDULE=1 to
-    // exercise the schedule under fake timers.
-    const convexTestRuntime = (
-      globalThis as { Convex?: { transactionManager?: unknown } }
-    ).Convex?.transactionManager;
-    if (
-      convexTestRuntime == null ||
-      process.env.SHIPSTATION_TEST_SCHEDULE === "1"
-    ) {
-      await ctx.scheduler.runAfter(0, internal.shipstationSync.push, { orderId });
-    }
-
-    return orderId;
+    await refreshOrder(ctx, orderId);
+    return { kind: "created" as const, orderId };
   },
 });
 
-export const ship = mutation({
-  args: { orderId: v.id("fulfillmentOrders") },
+/** Staff payment confirmation. The note is the audit evidence; there is no public paid flag. */
+export const confirmPayment = internalMutation({
+  args: { actor: actorV, orderId: v.id("fulfillmentOrders"), note: v.string() },
   handler: async (ctx, args) => {
     const order = await ctx.db.get(args.orderId);
-    if (!order) throw new Error("Order not found.");
-    if (order.status === "shipped") return;
-    if (order.status === "cancelled") {
-      throw new Error("Cancelled orders cannot ship.");
-    }
+    if (!order) refuse("not_found", "Order not found.");
+    if (order.status === "cancelled")
+      refuse("cancelled", "A cancelled order cannot be marked paid.");
+    const note = requireNote(args.note, "Marking an order paid");
+    const result = await applyPayment(ctx, order._id, {
+      kind: "staff",
+      actorId: args.actor.userId,
+      note,
+      at: Date.now(),
+    });
+    return { kind: result };
+  },
+});
 
-    const location = await ctx.db
-      .query("locations")
-      .withIndex("by_code", (q) => q.eq("code", "MAIN"))
-      .unique();
-    if (!location) throw new Error("MAIN warehouse location is missing.");
-
-    const lines = await ctx.db
-      .query("fulfillmentLines")
-      .withIndex("by_order", (q) => q.eq("orderId", order._id))
-      .collect();
-
-    const touched = new Set<Id<"skus">>();
-    for (const line of lines) {
-      if (line.shipQty !== undefined && line.shipQty <= 0) continue;
-      const quantity = line.shipQty ?? line.quantity;
-      const level = await ctx.db
-        .query("inventoryLevels")
-        .withIndex("by_sku_location", (q) =>
-          q.eq("skuId", line.skuId).eq("locationId", location._id),
-        )
-        .unique();
-      if (!level) throw new Error("Missing inventory level for a shipped line.");
-      const next = applyMovement(level, "ship", quantity);
-      if (next.error) throw new Error(next.error);
-      await ctx.db.patch(level._id, next.level);
-      await ctx.db.insert("inventoryMovements", {
+async function releaseAndClose(
+  ctx: MutationCtx,
+  order: Doc<"fulfillmentOrders">,
+  actorId: string,
+) {
+  const lines = await ctx.db
+    .query("fulfillmentLines")
+    .withIndex("by_order", (q) => q.eq("orderId", order._id))
+    .collect();
+  for (const line of lines) {
+    const { reserved } = lineQuantities(line);
+    if (reserved > 0) {
+      await moveStock(ctx, {
         skuId: line.skuId,
-        locationId: location._id,
-        type: "ship",
-        quantity,
-        fulfillmentOrderId: order._id,
+        effect: { kind: "release", quantity: reserved },
+        cause: { orderId: order._id, actorId },
       });
-      touched.add(line.skuId);
     }
+  }
+  const tasks = await ctx.db
+    .query("procurementTasks")
+    .withIndex("by_order", (q) => q.eq("orderId", order._id))
+    .collect();
+  for (const task of tasks) {
+    if (task.status === "open") await setTaskStatus(ctx, task, "cancelled");
+  }
+  await ctx.db.patch(order._id, {
+    status: "cancelled",
+    cancelledAt: Date.now(),
+    exception: undefined,
+  });
+}
 
-    for (const skuId of touched) {
-      await syncListingsForSku(ctx, skuId);
+/**
+ * Cancels before ShipStation holds the shipment. Once ShipStation has it, the
+ * order waits for staff to void it there; this never pretends the remote work is gone.
+ */
+export const cancel = internalMutation({
+  args: { actor: actorV, orderId: v.id("fulfillmentOrders") },
+  handler: async (ctx, args) => {
+    const order = await ctx.db.get(args.orderId);
+    if (!order) refuse("not_found", "Order not found.");
+    if (order.status === "cancelled")
+      return { kind: "already_cancelled" as const };
+    if (order.status === "shipped")
+      refuse("dispatched", "A dispatched order cannot be cancelled.");
+    const { job, facts } = await loadOrderFacts(ctx, order);
+    if (job?.state.kind === "sending" || job?.state.kind === "unknown") {
+      return { kind: "shipstation_in_flight" as const };
     }
-
-    await ctx.db.patch(order._id, { status: "shipped" });
+    if (job?.state.kind === "created" || facts.legacySent) {
+      await ctx.db.patch(order._id, {
+        exception: {
+          kind: "needs_shipstation_void",
+          message:
+            "Cancel asked for. Void the shipment in ShipStation, then confirm the void here.",
+          at: Date.now(),
+        },
+      });
+      await refreshOrder(ctx, order._id);
+      return { kind: "needs_shipstation_void" as const };
+    }
+    if (job)
+      await setJobState(ctx, job._id, { kind: "withdrawn", at: Date.now() });
+    await releaseAndClose(ctx, order, args.actor.userId);
+    await refreshOrder(ctx, order._id);
+    return { kind: "cancelled" as const };
   },
 });
 
-export const cancel = mutation({
+export const confirmVoided = internalMutation({
+  args: { actor: actorV, orderId: v.id("fulfillmentOrders"), note: v.string() },
+  handler: async (ctx, args) => {
+    const order = await ctx.db.get(args.orderId);
+    if (!order) refuse("not_found", "Order not found.");
+    if (order.status === "cancelled")
+      return { kind: "already_cancelled" as const };
+    if (order.status === "shipped")
+      refuse("dispatched", "A dispatched order cannot be cancelled.");
+    const note = requireNote(args.note, "Confirming a ShipStation void");
+    const { job, facts } = await loadOrderFacts(ctx, order);
+    if (job?.state.kind !== "created" && !facts.legacySent)
+      refuse(
+        "not_remote",
+        "ShipStation does not hold this shipment. Cancel it normally.",
+      );
+    if (job)
+      await setJobState(ctx, job._id, {
+        kind: "withdrawn",
+        at: Date.now(),
+        note: `Voided in ShipStation: ${note}`,
+      });
+    await releaseAndClose(ctx, order, args.actor.userId);
+    await refreshOrder(ctx, order._id);
+    return { kind: "cancelled" as const };
+  },
+});
+
+/** Staff record that the parcel left. This is the only path that consumes reserved stock. */
+export const markDispatched = internalMutation({
+  args: { actor: actorV, orderId: v.id("fulfillmentOrders") },
+  handler: async (ctx, args) => {
+    const order = await ctx.db.get(args.orderId);
+    if (!order) refuse("not_found", "Order not found.");
+    if (order.status === "shipped")
+      return { kind: "already_dispatched" as const };
+    if (order.status === "cancelled")
+      refuse("cancelled", "A cancelled order cannot be dispatched.");
+    if (order.paymentStatus !== "paid")
+      refuse("unpaid", "Only paid orders can be dispatched.");
+    const { lines, job } = await loadOrderFacts(ctx, order);
+    if (job?.state.kind === "sending" || job?.state.kind === "unknown") {
+      refuse(
+        "shipstation_in_flight",
+        "The ShipStation send has no outcome yet. Check again before dispatching.",
+      );
+    }
+    const short = lines.filter((line) => lineQuantities(line).unmet > 0);
+    if (short.length > 0)
+      refuse("not_reserved", "Some units are still waiting on stock.");
+    const consumed: Array<{ skuId: Id<"skus">; qtyDiff: number }> = [];
+    for (const line of lines) {
+      const { reserved } = lineQuantities(line);
+      if (reserved <= 0) continue;
+      await moveStock(ctx, {
+        skuId: line.skuId,
+        effect: { kind: "consume", quantity: reserved },
+        cause: { orderId: order._id, actorId: args.actor.userId },
+      });
+      consumed.push({ skuId: line.skuId, qtyDiff: -reserved });
+    }
+    const now = Date.now();
+    await ctx.db.patch(order._id, {
+      status: "shipped",
+      dispatchedAt: now,
+      dispatchedBy: args.actor.userId,
+    });
+    if (job && job.state.kind !== "created")
+      await setJobState(ctx, job._id, {
+        kind: "withdrawn",
+        at: now,
+        note: "Dispatched without ShipStation.",
+      });
+    await enqueueStockJob(ctx, {
+      source: { kind: "dispatch", orderId: order._id },
+      note: `THS WMS dispatch of order ${order.externalOrderId}`,
+      lines: consumed,
+    });
+    await refreshOrder(ctx, order._id);
+    return { kind: "dispatched" as const };
+  },
+});
+
+const orderRow = async (
+  ctx: Parameters<typeof loadOrderFacts>[0],
+  order: Doc<"fulfillmentOrders">,
+) => {
+  const storefront = await ctx.db.get(order.storefrontId);
+  const loaded = await loadOrderFacts(ctx, order);
+  return {
+    _id: order._id,
+    _creationTime: order._creationTime,
+    externalOrderId: order.externalOrderId,
+    storefrontName: storefront?.name ?? "Unknown storefront",
+    shipToName: order.shipToName,
+    shipToCity: order.shipToCity,
+    shipToState: order.shipToState,
+    channel: order.channel ?? null,
+    paymentStatus: order.paymentStatus ?? "unpaid",
+    status: order.status,
+    wholesaleTotal: order.wholesaleTotal,
+    units: loaded.lines.reduce((sum, line) => sum + line.quantity, 0),
+    unmet: loaded.facts.lines.reduce((sum, line) => sum + line.unmet, 0),
+    queue: loaded.view.queue,
+    exception: loaded.view.exception,
+    shipstation:
+      loaded.job?.state.kind ?? (loaded.facts.legacySent ? "created" : null),
+  };
+};
+
+export const ordersPage = query({
+  args: {
+    queue: v.optional(orderQueueV),
+    paginationOpts: paginationOptsValidator,
+  },
+  handler: async (ctx, args) => {
+    const page = args.queue
+      ? await ctx.db
+          .query("fulfillmentOrders")
+          .withIndex("by_queue", (q) => q.eq("queue", args.queue))
+          .order("desc")
+          .paginate(args.paginationOpts)
+      : await ctx.db
+          .query("fulfillmentOrders")
+          .order("desc")
+          .paginate(args.paginationOpts);
+    return {
+      ...page,
+      page: await Promise.all(page.page.map((order) => orderRow(ctx, order))),
+    };
+  },
+});
+
+export const orderDetail = query({
   args: { orderId: v.id("fulfillmentOrders") },
   handler: async (ctx, args) => {
     const order = await ctx.db.get(args.orderId);
-    if (!order) throw new Error("Order not found.");
-    if (order.status === "cancelled") return;
-    if (order.status === "shipped") {
-      throw new Error("Shipped orders cannot be cancelled from the WMS.");
-    }
-
-    const location = await ctx.db
-      .query("locations")
-      .withIndex("by_code", (q) => q.eq("code", "MAIN"))
+    if (!order) return null;
+    const storefront = await ctx.db.get(order.storefrontId);
+    const loaded = await loadOrderFacts(ctx, order);
+    const storefrontOrder = await ctx.db
+      .query("storefrontOrders")
+      .withIndex("by_square_payment", (q) =>
+        q.eq("squarePaymentId", order.externalOrderId),
+      )
       .unique();
-    if (!location) throw new Error("MAIN warehouse location is missing.");
+    return {
+      order,
+      storefrontName: storefront?.name ?? "Unknown storefront",
+      storefrontOrderNumber: storefrontOrder?.orderNumber ?? null,
+      lines: loaded.lines.map((line, index) => ({
+        ...line,
+        ...lineQuantities(line),
+        sku: loaded.skus[index]?.sku ?? "unknown",
+        title: loaded.skus[index]?.title ?? "Unknown SKU",
+        weightOz: loaded.skus[index]?.weightOz ?? null,
+        qboItemId: loaded.skus[index]?.qboItemId ?? null,
+        task:
+          loaded.tasks.find(
+            (task) => task.lineId === line._id && task.status !== "cancelled",
+          ) ?? null,
+      })),
+      shipments: loaded.shipments,
+      job: loaded.job,
+      legacySent: loaded.facts.legacySent,
+      view: loaded.view,
+    };
+  },
+});
 
-    const lines = await ctx.db
-      .query("fulfillmentLines")
-      .withIndex("by_order", (q) => q.eq("orderId", order._id))
-      .collect();
-
-    const touched = new Set<Id<"skus">>();
-    for (const line of lines) {
-      const releaseQty = line.shipQty === undefined ? line.quantity : line.shipQty;
-      if (releaseQty > 0) {
-        const level = await ctx.db
-          .query("inventoryLevels")
-          .withIndex("by_sku_location", (q) =>
-            q.eq("skuId", line.skuId).eq("locationId", location._id),
-          )
-          .unique();
-        if (level) {
-          const next = applyMovement(level, "release", releaseQty);
-          if (next.error) throw new Error(next.error);
-          await ctx.db.patch(level._id, next.level);
-          await ctx.db.insert("inventoryMovements", {
-            skuId: line.skuId,
-            locationId: location._id,
-            type: "release",
-            quantity: releaseQty,
-            fulfillmentOrderId: order._id,
-          });
-          touched.add(line.skuId);
-        }
-      }
-
-      if (line.shipQty !== undefined && line.shipQty > 0) {
-        const sku = await ctx.db.get(line.skuId);
-        if (!sku) throw new Error("SKU missing while restoring QuickBooks quantity.");
-        await ctx.db.patch(sku._id, {
-          qbOnHand: (sku.qbOnHand ?? 0) + line.shipQty,
-        });
-        touched.add(sku._id);
-      }
-    }
-
-    const tasks = await ctx.db
-      .query("procurementTasks")
-      .withIndex("by_order", (q) => q.eq("orderId", order._id))
-      .collect();
-    for (const task of tasks) {
-      if (task.status === "open") {
-        await ctx.db.patch(task._id, { status: "cancelled" });
-      }
-    }
-
-    for (const skuId of touched) {
-      await syncListingsForSku(ctx, skuId);
-    }
-
-    await ctx.db.patch(order._id, { status: "cancelled" });
+export const heldCheckoutsPage = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, args) => {
+    const page = await ctx.db
+      .query("storefrontOrders")
+      .withIndex("by_queue", (q) => q.eq("queue", "held"))
+      .order("desc")
+      .paginate(args.paginationOpts);
+    return {
+      ...page,
+      page: page.page.map((order) => ({
+        _id: order._id,
+        orderNumber: order.orderNumber,
+        squarePaymentId: order.squarePaymentId ?? null,
+        email: order.email,
+        total: order.total,
+        status: order.status,
+        createdAt: order.createdAt,
+        hold: order.fulfillmentHold ?? null,
+        lines: order.lineItems.map((line) => ({
+          sku: line.sku,
+          title: line.title,
+          quantity: line.quantity,
+        })),
+      })),
+    };
   },
 });

@@ -22,7 +22,7 @@ The model carries it. Adding a product creates a SKU.
 
 ### Remove a product
 
-The model carries it. Removing a product archives the SKU. Archive keeps existing orders' reserved units and procurement tasks. It does not take the SKU off the storefront.
+The staff workflow separates unpublishing from archiving. Unpublishing removes the THS listing and preserves the SKU and history. Archiving also unpublishes and hides the product from the default staff view. Existing reservations and purchasing records remain. See [the staff workflow](wms-staff-workflow.md).
 
 ### Sync a receipt to QuickBooks
 

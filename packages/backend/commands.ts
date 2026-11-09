@@ -1,0 +1,50 @@
+import type { FunctionReference } from "convex/server";
+
+import { internal } from "./convex/_generated/api";
+
+/**
+ * Every staff write. The WMS server reaches these only through `/wms/command`
+ * with the WMS bearer, after `requireWmsAccess`; the route adds the actor.
+ */
+export const WMS_COMMANDS = {
+  "product.create": internal.skus.createProduct,
+  "product.edit": internal.skus.editProduct,
+  "product.setListing": internal.skus.setListing,
+  "product.publish": internal.skus.publish,
+  "product.unpublish": internal.skus.unpublish,
+  "product.archive": internal.skus.archive,
+  "product.restore": internal.skus.restore,
+  "product.photoUploadUrl": internal.skus.generatePhotoUploadUrl,
+  "product.attachPhoto": internal.skus.attachPhoto,
+  "product.removePhoto": internal.skus.removePhoto,
+  "product.import": internal.skus.importRows,
+  "stock.receive": internal.inventory.postReceipt,
+  "stock.correctReceipt": internal.inventory.correctReceipt,
+  "stock.setCount": internal.inventory.setCount,
+  "order.createManual": internal.fulfillment.createManual,
+  "order.confirmPayment": internal.fulfillment.confirmPayment,
+  "order.cancel": internal.fulfillment.cancel,
+  "order.confirmVoided": internal.fulfillment.confirmVoided,
+  "order.markDispatched": internal.fulfillment.markDispatched,
+  "order.retrySend": internal.shipstation.retrySend,
+  "checkout.retry": internal.fulfillment.retryHeldCheckout,
+  "checkout.dismiss": internal.fulfillment.dismissHeldCheckout,
+  "purchasing.markOrdered": internal.procurement.markOrdered,
+  "purchasing.saveNote": internal.procurement.saveNote,
+  "invoice.createDraft": internal.invoices.createDraft,
+  "invoice.issue": internal.invoices.issue,
+  "client.upsert": internal.clients.upsert,
+  "client.setWholesalePrice": internal.clients.setWholesalePrice,
+  "qbo.configurePolicy": internal.qboStock.configurePolicy,
+  "qbo.releaseBlocked": internal.qboStock.releaseBlocked,
+  "qbo.resolveJob": internal.qboStock.resolveJob,
+} as const satisfies Record<string, FunctionReference<"mutation", "internal">>;
+
+/** Storefront server writes, reached only through `/storefront/command` with the storefront bearer. */
+export const STOREFRONT_COMMANDS = {
+  "checkout.accept": internal.fulfillment.acceptCheckout,
+  "shipstation.labels": internal.shipstation.recordLabels,
+} as const satisfies Record<string, FunctionReference<"mutation", "internal">>;
+
+export type WmsCommands = typeof WMS_COMMANDS;
+export type StorefrontCommands = typeof STOREFRONT_COMMANDS;

@@ -6,7 +6,7 @@ export type CatalogRow = {
   sku: string;
   title: string;
   brand?: string;
-  distributionClass: DistributionClass;
+  distributionClass?: DistributionClass;
   qbOnHand?: number;
   qboItemId?: string;
   status?: SkuStatus;
@@ -24,8 +24,8 @@ export type CatalogParse =
 export const CATALOG_CSV_LIMIT = 200;
 
 export const CATALOG_CSV_TEMPLATE = [
-  "sku,title,brand,class,qbOnHand,qboItemId,status",
-  "GLV-NIT-300,Nitrile exam gloves,Example,otc,0,,active",
+  "sku,title,brand,class,qboItemId,status",
+  "GLV-NIT-300,Nitrile exam gloves,Example,otc,,draft",
 ].join("\n");
 
 const HEADER_ALIASES: Record<string, string> = {
@@ -93,11 +93,13 @@ export function parseCatalogCsv(text: string): CatalogParse {
     if (sku) seen.add(skuKey);
 
     const distributionClass = parseClass(value("class"));
-    if (!distributionClass) problems.push("Class must be otc, provider_only, or unclassified");
+    if (!distributionClass)
+      problems.push("Class must be otc, provider_only, or unclassified");
 
     const statusText = value("status");
     const status = parseStatus(statusText);
-    if (statusText && !status) problems.push("Status must be active, draft, or archived");
+    if (statusText && !status)
+      problems.push("Status must be active, draft, or archived");
 
     const qbText = value("qbOnHand");
     let qbOnHand: number | undefined;
@@ -122,7 +124,7 @@ export function parseCatalogCsv(text: string): CatalogParse {
       sku,
       title,
       ...(brand ? { brand } : {}),
-      distributionClass,
+      ...(value("class") ? { distributionClass } : {}),
       ...(qbOnHand !== undefined ? { qbOnHand } : {}),
       ...(qboItemId ? { qboItemId } : {}),
       ...(status ? { status } : {}),
@@ -133,19 +135,27 @@ export function parseCatalogCsv(text: string): CatalogParse {
 }
 
 function normalizeHeader(value: string) {
-  return value.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
 }
 
 function parseClass(value: string): DistributionClass | null {
-  const normalized = value.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const normalized = value
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
   if (normalized === "" || normalized === "unclassified") return "unclassified";
   if (normalized === "otc") return "otc";
-  if (normalized === "provider_only" || normalized === "provider") return "provider_only";
+  if (normalized === "provider_only" || normalized === "provider")
+    return "provider_only";
   return null;
 }
 
 function parseStatus(value: string): SkuStatus | null {
-  if (value === "active" || value === "draft" || value === "archived") return value;
+  if (value === "active" || value === "draft" || value === "archived")
+    return value;
   return null;
 }
 

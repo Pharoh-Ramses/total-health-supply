@@ -1,0 +1,77 @@
+# Run the THS warehouse workspace
+
+The WMS manages the THS website catalog, actual warehouse stock, incoming deliveries, and customer orders. QuickBooks receives explicitly configured quantity adjustments. Staff create and print labels in ShipStation.
+
+## Work each day
+
+1. Open Overview. Resolve held website checkouts and order exceptions before retrying integration jobs.
+2. Open Products to create a draft or edit a product. Save details, price, categories, and a photo. Activate and publish when ready. Removing a product from the website preserves its SKU and history. Archive also hides it from the default product list.
+3. Confirm a QuickBooks item mapping separately from product copy. Verify the item in the currently connected company's saved read. An old company's mapping cannot post into a different company.
+4. Open Receiving when a supplier delivery arrives. Enter a unique delivery reference and lines, preview the quantities, then confirm once. Reusing the same reference and contents returns the original receipt. Different contents under that reference are rejected.
+5. Receive partial deliveries as separate receipts. Received stock covers the oldest paid unmet demand first. Purchasing shows the remaining quantities. An unpaid order cannot authorize a purchase or a shipment.
+6. Open Inventory to inspect on-hand, reserved, and available stock. Record physical count corrections with a reason. A count cannot fall below reservations.
+7. Work paid, fully reserved orders in Orders. Missing weights block a ShipStation send. Fixing a product weight updates affected open orders. Inspect the send status and retry when appropriate.
+8. Print the label in ShipStation. A label records tracking but does not consume stock. Select Mark dispatched when the goods leave. Dispatch consumes reserved stock once.
+
+Receipt corrections need their own unique correction reference. Reuse that reference after an interrupted request. The same reference and contents replay the original result. A conflicting reuse is refused. The original receipt remains unchanged and the correction appears in movement history.
+
+Unpaid orders retain reservations according to the existing policy. They do not create purchasing tasks or ShipStation jobs until confirmed paid. Pending website payments require verified staff reconciliation with an evidence note; this change does not add a Square payment webhook.
+
+## Configure server connections before deployment
+
+The new write paths fail closed if their server-only bearer is absent or wrong. Deploying only one side of this boundary interrupts writes.
+
+- Set `WMS_COMMAND_BEARER` on the WMS server and Convex with the same secret value.
+- Set a different `STOREFRONT_COMMAND_BEARER` on the website server and Convex with the same secret value.
+- Set `NEXT_PUBLIC_CONVEX_URL` on both Next applications. Set `NEXT_PUBLIC_CONVEX_SITE_URL` on the WMS server. The website uses `CONVEX_SITE_URL` when supplied, or derives the HTTP site address from its `*.convex.cloud` client address.
+- Retain the existing Clerk admin-organization setup. Every WMS server action checks membership through `requireWmsAccess`.
+- Retain the QuickBooks client credentials and environment on the WMS server and Convex. Existing saved reads stay comparison evidence. They never overwrite warehouse stock.
+- Set `SHIPSTATION_API_KEY` and `SHIPSTATION_WAREHOUSE_ID` on Convex. `SHIPSTATION_STORE_ID` is optional. Retain the authenticated ShipStation webhook setup on the website.
+
+Provision secrets through the deployment's secret settings. Do not put values in this document or commit them. No deployment or production configuration was changed during implementation.
+
+## Enable QuickBooks posting deliberately
+
+1. Connect the intended QuickBooks company and read its inventory.
+2. Confirm product item mappings for that company and environment.
+3. Confirm the quantity-posting policy and adjustment account with the person responsible for accounting. Vendor bills and sales transactions may already change quantity. Do not post the same business effect twice.
+4. Verify InventoryAdjustment requests and request-ID replay in a sandbox before enabling production delivery.
+5. Save the posting policy in Settings. Choose separately whether receipts, manual corrections, and dispatches post or are accounted elsewhere.
+6. Review historical blocked jobs before releasing them individually. Configuring a policy does not silently post the backlog.
+
+A warehouse receipt commits even when posting is unconfigured. Its job stays blocked and visible. An attempted adjustment freezes the company, mapped IDs, signed deltas, request body, and request ID. Unclear responses retry the same request identity. Three attempts or one hour without confirmation stops automatic sends and requires review, including expired worker leases.
+
+Search QuickBooks for the job's document number before resolving an unclear outcome. Record the existing transaction if found. Authorize a new request identity only after confirming the adjustment is absent. QuickBooks posting has not been verified against a real sandbox or production company in this implementation.
+
+The adapter uses Intuit's [InventoryAdjustment resource](https://developer.intuit.com/app/developer/qbo/docs/api/accounting/all-entities/inventoryadjustment) and the [documented request-ID behavior](https://static.developer.intuit.com/output_html/qbo/docs/learn/learn-basic-field-definitions.html). Intuit's [published Postman request](https://www.postman.com/intuit-developer/intuit-developer-quickbooks-online-accounting-api/request/4884662-fec545c4-dc8f-47c5-886b-34eaa1f7446a) identifies the REST endpoint. Inventory adjustments do not create vendor bills or customer invoices.
+
+## Review legacy data before enabling totals
+
+No live backfill runs automatically. Overview shows totals as uninitialized instead of counting the first page. All orders remain accessible in All. Queue-filtered legacy lists require the backfill.
+
+Use the internal `migrations.backfillQueues` mutation in a safe environment first. For each phase `orders`, `tasks`, and `checkouts`, start with `dryRun: true` and `cursor: null`. Follow `continueCursor` until `isDone` and inspect every tally. The report does not change stock or send integrations.
+
+After approving the report for the target deployment, repeat each phase with `dryRun: false`. Then run `migrations.finishBackfill` with `dryRun: false`. Do not run this production data change as part of a routine code deployment.
+
+Existing warehouse levels remain the operational baseline. Existing `qbOnHand` values are legacy evidence and no longer allocate orders. Missing fulfillment links on paid checkouts can be recovered from Overview. Recovery attaches an existing matching fulfillment instead of reserving twice.
+
+## Verify locally
+
+Run from the repository root.
+
+```sh
+bun run --cwd packages/backend lint
+bun run --cwd packages/backend test
+bun run --cwd packages/backend verify:fulfillment
+bunx tsc --project packages/backend/verification/tsconfig.json --noEmit
+python3 packages/backend/verification/prove_checker.py
+bun run --cwd apps/wms lint
+bun run --cwd apps/wms test
+bun run --cwd apps/wms build
+bunx tsc --noEmit --project apps/web/tsconfig.json
+bun run --cwd apps/web test
+```
+
+The source-mutation proof temporarily changes the stock and fulfillment handlers and restores their exact bytes. Run it alone, without another source editor or backend test process. See the project verification skill for bounds and exclusions.
+
+The implementation keeps existing public read APIs and unrelated storefront account/merchandising write APIs. Hardening those existing endpoints is separate work. A successful local build does not verify deployed authentication, live accounting, ShipStation configuration, or staff browser behavior.

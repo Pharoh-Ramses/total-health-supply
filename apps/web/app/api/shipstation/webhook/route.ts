@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { api } from "@ths/backend/api";
 
-import { requireConvexHttpClient } from "@/lib/convex/client";
+import { storefrontCommand } from "@/lib/convex/command";
 import { mergeShipments, type StorefrontShipment } from "@/lib/shipstation/apply-shipment";
 import {
   getShipStationJson,
@@ -232,18 +231,17 @@ export async function POST(request: NextRequest) {
 
   const rows = persistShipments(shipments);
   if (rows.length === 0) {
-    return NextResponse.json({ ok: true, applied: 0, shipped: 0 });
+    return NextResponse.json({ ok: true, applied: 0, unmatched: 0 });
   }
 
   try {
-    const client = requireConvexHttpClient();
-    const result = await client.mutation(api.shipstationSyncMutations.recordShipments, {
-      shipments: rows.map(mutationShipment),
+    const result = await storefrontCommand("shipstation.labels", {
+      labels: rows.map(mutationShipment),
     });
     return NextResponse.json({
       ok: true,
       applied: result.applied,
-      shipped: result.shipped,
+      unmatched: result.unmatched,
     });
   } catch (error) {
     console.error("[shipstation] failed to record shipments", error);
