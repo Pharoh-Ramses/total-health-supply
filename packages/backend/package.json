@@ -11,6 +11,18 @@
     "./dataModel": {
       "types": "./convex/_generated/dataModel.d.ts",
       "default": "./convex/_generated/dataModel.d.ts"
+    },
+    "./qbo-protocol": {
+      "types": "./convex/lib/qbo/protocol.ts",
+      "default": "./convex/lib/qbo/protocol.ts"
+    },
+    "./qbo-comparison": {
+      "types": "./convex/lib/qbo/comparison.ts",
+      "default": "./convex/lib/qbo/comparison.ts"
+    },
+    "./qbo-collect": {
+      "types": "./convex/lib/qbo/collect.ts",
+      "default": "./convex/lib/qbo/collect.ts"
     }
   },
   "scripts": {

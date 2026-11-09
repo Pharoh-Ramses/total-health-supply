@@ -22,6 +22,7 @@ const links: NavLink[] = [
   { href: "/skus", label: "SKUs" },
   { href: "/upload", label: "Upload" },
   { href: "/channels", label: "Channels" },
+  { href: "/quickbooks", label: "QuickBooks" },
   { href: "/clients", label: "Clients" },
 ];
 
