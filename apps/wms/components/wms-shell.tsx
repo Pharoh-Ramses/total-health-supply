@@ -24,6 +24,7 @@ const links: NavLink[] = [
   { href: "/channels", label: "Channels" },
   { href: "/quickbooks", label: "QuickBooks" },
   { href: "/clients", label: "Clients" },
+  { href: "/intake", label: "Requests" },
 ];
 
 function isActive(pathname: string, link: NavLink) {

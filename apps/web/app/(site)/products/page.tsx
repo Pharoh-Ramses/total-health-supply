@@ -28,7 +28,7 @@ export const revalidate = 3600;
 
 const CATALOG_TITLE = "Medical product catalog";
 const CATALOG_DESCRIPTION =
-  "Browse 68,000+ medical and surgical SKUs for clinics and care facilities. Filter by department, brand, and stock status with published pricing.";
+  "Browse 68,000+ medical and surgical SKUs for clinics and care facilities. Filter by department and brand with published pricing.";
 
 type PageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -65,7 +65,8 @@ export default async function ProductsPage({ searchParams }: PageProps) {
   const { products, total, totalPages, continueCursor, isDone } = catalog;
   const activeFilterCount =
     params.categories.length + params.brands.length + (params.stock ? 1 : 0);
-  const showingFrom = total === 0 ? 0 : (params.page - 1) * CATALOG_PAGE_SIZE + 1;
+  const showingFrom =
+    total === 0 ? 0 : (params.page - 1) * CATALOG_PAGE_SIZE + 1;
   const showingTo = Math.min(params.page * CATALOG_PAGE_SIZE, total);
   const isDefaultCatalog =
     !hasActiveCatalogFilters(params) &&
@@ -90,17 +91,12 @@ export default async function ProductsPage({ searchParams }: PageProps) {
         />
       ) : null}
 
-      <Breadcrumbs
-        items={[
-          { name: "Home", href: "/" },
-          { name: "Catalog" },
-        ]}
-      />
+      <Breadcrumbs items={[{ name: "Home", href: "/" }, { name: "Catalog" }]} />
 
       <PageHeader
         eyebrow="Catalog"
         title="Product catalog"
-        description={`${total.toLocaleString()} products across medical supply departments. Search by name or SKU, then filter by stock and brand.`}
+        description={`${total.toLocaleString()} products across medical supply departments. Search by name or SKU, or browse by department and brand.`}
       >
         <ProductSearch variant="header" />
       </PageHeader>

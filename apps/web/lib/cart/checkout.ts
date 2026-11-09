@@ -20,6 +20,7 @@ export type CheckoutLineItem = {
   quantity: number;
   purchaseType: PurchaseType;
   subscriptionFrequency: SubscriptionFrequency | null;
+  packaging: string | null;
   unitListPrice: number;
   unitListPriceCents: number;
   unitPrice: number;
@@ -53,9 +54,7 @@ function resolveUnitListPrice(
     const variation = product.variations.find(
       (entry) => entry.wooCommerceId === item.variationWooCommerceId,
     );
-    if (variation?.price != null) {
-      return variation.price;
-    }
+    return variation?.price ?? null;
   }
 
   return product.price;
@@ -76,7 +75,9 @@ export async function getCheckoutSummary(cart: Cart): Promise<CheckoutSummary> {
     };
   }
 
-  const productIds = Array.from(new Set(cart.items.map((item) => item.productId)));
+  const productIds = Array.from(
+    new Set(cart.items.map((item) => item.productId)),
+  );
   const products = await getProductsByIds(productIds);
   const productsById = new Map<string, ProductDetail>();
   for (const product of products) {
@@ -94,13 +95,19 @@ export async function getCheckoutSummary(cart: Cart): Promise<CheckoutSummary> {
       item,
       productsById.get(item.productId),
     );
-    if (unitListPrice == null) {
+    if (
+      unitListPrice == null ||
+      !Number.isFinite(unitListPrice) ||
+      unitListPrice <= 0
+    ) {
       missingPriceKeys.push(item.key);
       continue;
     }
 
     const isSubscribe = item.purchaseType === "subscribe";
-    const discountPercent = isSubscribe ? SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT : 0;
+    const discountPercent = isSubscribe
+      ? SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT
+      : 0;
     const unitPrice = isSubscribe
       ? applySubscribeAndSaveDiscount(unitListPrice)
       : unitListPrice;
@@ -117,6 +124,7 @@ export async function getCheckoutSummary(cart: Cart): Promise<CheckoutSummary> {
       quantity: item.quantity,
       purchaseType: item.purchaseType,
       subscriptionFrequency: item.subscriptionFrequency,
+      packaging: productsById.get(item.productId)?.packaging ?? null,
       unitListPrice,
       unitListPriceCents,
       unitPrice,
@@ -129,7 +137,10 @@ export async function getCheckoutSummary(cart: Cart): Promise<CheckoutSummary> {
     });
   }
 
-  const subtotalCents = items.reduce((sum, item) => sum + item.lineTotalCents, 0);
+  const subtotalCents = items.reduce(
+    (sum, item) => sum + item.lineTotalCents,
+    0,
+  );
   const listSubtotalCents = items.reduce(
     (sum, item) => sum + item.unitListPriceCents * item.quantity,
     0,

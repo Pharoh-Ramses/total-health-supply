@@ -8,7 +8,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SkipToContent } from "@/components/skip-to-content";
 import { ThemeProvider } from "@/components/theme-provider";
 import { getCart, getCartItemCount } from "@/lib/cart/store";
-import { getPrimaryNav } from "@/lib/nav-data";
+import { primaryNav } from "@/lib/nav-config";
 import { organizationJsonLd } from "@/lib/seo/json-ld";
 import {
   SITE_DEFAULT_DESCRIPTION,
@@ -18,7 +18,9 @@ import {
   defaultOpenGraph,
   defaultTwitter,
 } from "@/lib/seo/metadata";
+import { shopAssetUrl } from "@/lib/seo/asset-path";
 import { getSiteUrl } from "@/lib/seo/site";
+import { readSiteIndexing } from "@ths/site-routing";
 
 import "../globals.css";
 
@@ -59,14 +61,17 @@ export const metadata: Metadata = {
   referrer: "origin-when-cross-origin",
   openGraph: defaultOpenGraph(),
   twitter: defaultTwitter(),
-  manifest: "/site.webmanifest",
+  manifest: shopAssetUrl("/site.webmanifest"),
   icons: {
     icon: [
-      { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
-      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+      { url: shopAssetUrl("/favicon-16x16.png"), sizes: "16x16", type: "image/png" },
+      { url: shopAssetUrl("/favicon-32x32.png"), sizes: "32x32", type: "image/png" },
     ],
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    apple: [{ url: shopAssetUrl("/apple-touch-icon.png"), sizes: "180x180", type: "image/png" }],
   },
+  ...(readSiteIndexing(process.env) === "private"
+    ? { robots: { index: false, follow: false, nocache: true } }
+    : {}),
   formatDetection: {
     email: false,
     address: false,
@@ -79,7 +84,7 @@ export default async function SiteLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [navItems, cart] = await Promise.all([getPrimaryNav(), getCart()]);
+  const cart = await getCart();
   const cartItemCount = getCartItemCount(cart);
 
   return (
@@ -93,7 +98,7 @@ export default async function SiteLayout({
         <ThemeProvider>
           <ClerkProvider>
             <SkipToContent />
-            <SiteHeader items={navItems} cartItemCount={cartItemCount} />
+            <SiteHeader items={primaryNav} cartItemCount={cartItemCount} />
             <main id="main-content" className="flex flex-1 flex-col">
               {children}
             </main>

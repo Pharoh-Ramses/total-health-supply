@@ -15,13 +15,16 @@ import {
   formatSubscriptionFrequency,
   SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT,
 } from "@/lib/cart/subscribe";
+import type { CheckoutLineItem } from "@/lib/cart/checkout";
+import { formatMoneyFromCents } from "@/lib/square/money";
 import type { CartItem } from "@/lib/cart/types";
 
 type CartLineItemRowProps = {
   item: CartItem;
+  pricing?: CheckoutLineItem;
 };
 
-export function CartLineItemRow({ item }: CartLineItemRowProps) {
+export function CartLineItemRow({ item, pricing }: CartLineItemRowProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const isSubscribe = item.purchaseType === "subscribe";
@@ -38,6 +41,24 @@ export function CartLineItemRow({ item }: CartLineItemRowProps) {
         {item.sku ? (
           <p className="mt-1 font-display text-xs text-muted">SKU {item.sku}</p>
         ) : null}
+        {pricing ? (
+          <div className="mt-2 text-sm text-ink">
+            <p>
+              {formatMoneyFromCents(pricing.unitPriceCents)} per ordered unit ·{" "}
+              <strong>{formatMoneyFromCents(pricing.lineTotalCents)}</strong>
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              {pricing.packaging
+                ? `Packaging: ${pricing.packaging}`
+                : "Selling unit unconfirmed"}
+            </p>
+          </div>
+        ) : (
+          <p role="alert" className="mt-2 text-sm text-danger">
+            Price unavailable — remove this item or contact customer care before
+            checkout.
+          </p>
+        )}
         {isSubscribe ? (
           <p className="mt-1 font-display text-xs text-accent">
             Subscribe &amp; Save ·{" "}
@@ -45,7 +66,9 @@ export function CartLineItemRow({ item }: CartLineItemRowProps) {
             {SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT}% off
           </p>
         ) : (
-          <p className="mt-1 font-display text-xs text-muted">One-time purchase</p>
+          <p className="mt-1 font-display text-xs text-muted">
+            One-time purchase
+          </p>
         )}
       </div>
 
@@ -95,9 +118,13 @@ export function CartLineItemRow({ item }: CartLineItemRowProps) {
 
 type CartActionsProps = {
   itemCount: number;
+  canCheckout?: boolean;
 };
 
-export function CartActions({ itemCount }: CartActionsProps) {
+export function CartActions({
+  itemCount,
+  canCheckout = true,
+}: CartActionsProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -106,7 +133,15 @@ export function CartActions({ itemCount }: CartActionsProps) {
   }
 
   return (
-    <div className="flex flex-wrap gap-3">
+    <div className="flex flex-wrap items-center gap-3">
+      {canCheckout && (
+        <Link
+          href="/checkout"
+          className="inline-flex h-11 w-full sm:w-auto sm:ml-auto items-center justify-center rounded-md bg-primary px-5 font-display text-sm font-medium text-bg transition-colors hover:bg-primary-hover"
+        >
+          Checkout
+        </Link>
+      )}
       <Link
         href="/products"
         className="inline-flex h-11 items-center justify-center rounded-md border border-border bg-surface px-5 font-display text-sm font-medium text-ink transition-colors hover:bg-surface-raised"
@@ -118,6 +153,7 @@ export function CartActions({ itemCount }: CartActionsProps) {
         variant="secondary"
         disabled={isPending}
         onClick={() => {
+          if (!window.confirm("Remove all items from your cart?")) return;
           startTransition(async () => {
             await clearCartAction();
             router.refresh();
@@ -126,12 +162,6 @@ export function CartActions({ itemCount }: CartActionsProps) {
       >
         Clear cart
       </Button>
-      <Link
-        href="/checkout"
-        className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 font-display text-sm font-medium text-bg transition-colors hover:bg-primary-hover"
-      >
-        Checkout
-      </Link>
     </div>
   );
 }

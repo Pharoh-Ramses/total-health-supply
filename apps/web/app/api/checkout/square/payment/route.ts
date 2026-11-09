@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { SquareError } from "square";
 
@@ -36,15 +37,19 @@ function readString(value: unknown): string | null {
 export async function POST(request: Request) {
   const [userId, user] = await Promise.all([getAuthUserId(), getAuthUser()]);
   if (!userId) {
-    return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+    return NextResponse.json(
+      { outcome: "not_charged", error: "Sign in required." },
+      { status: 401 },
+    );
   }
 
   const config = getSquareServerConfig();
   if (!config) {
     return NextResponse.json(
       {
+        outcome: "not_charged",
         error:
-          "Square is not configured. Add sandbox credentials to the environment.",
+          "Card payments are temporarily unavailable. Please contact customer care.",
       },
       { status: 503 },
     );
@@ -52,35 +57,60 @@ export async function POST(request: Request) {
 
   let body: PaymentBody;
   try {
-    body = (await request.json()) as PaymentBody;
+    const value: unknown = await request.json();
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      throw new Error("Invalid payment body");
+    }
+    body = {
+      sourceId: "sourceId" in value ? value.sourceId : undefined,
+      idempotencyKey:
+        "idempotencyKey" in value ? value.idempotencyKey : undefined,
+      subscribeTermsAccepted:
+        "subscribeTermsAccepted" in value
+          ? value.subscribeTermsAccepted
+          : undefined,
+      email: "email" in value ? value.email : undefined,
+      shipping: "shipping" in value ? value.shipping : undefined,
+      billing: "billing" in value ? value.billing : undefined,
+    };
   } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+    return NextResponse.json(
+      { outcome: "not_charged", error: "Invalid JSON body." },
+      { status: 400 },
+    );
   }
 
   const sourceId = readString(body.sourceId);
   const idempotencyKey = readString(body.idempotencyKey);
   const email =
-    readString(body.email) ||
-    user?.primaryEmailAddress?.emailAddress ||
-    null;
+    readString(body.email) || user?.primaryEmailAddress?.emailAddress || null;
   const shipping = parseCheckoutAddress(body.shipping);
   const billing = parseCheckoutAddress(body.billing) ?? shipping;
 
   if (!sourceId || !idempotencyKey) {
     return NextResponse.json(
-      { error: "sourceId and idempotencyKey are required." },
+      {
+        outcome: "not_charged",
+        error: "sourceId and idempotencyKey are required.",
+      },
       { status: 400 },
     );
   }
 
   const emailError = validateCheckoutEmail(email ?? "");
   if (emailError) {
-    return NextResponse.json({ error: emailError }, { status: 400 });
+    return NextResponse.json(
+      { outcome: "not_charged", error: emailError },
+      { status: 400 },
+    );
   }
 
   if (!shipping || !billing) {
     return NextResponse.json(
-      { error: "Shipping and billing addresses are required." },
+      {
+        outcome: "not_charged",
+        error: "Shipping and billing addresses are required.",
+      },
       { status: 400 },
     );
   }
@@ -93,14 +123,17 @@ export async function POST(request: Request) {
   );
   if (shippingError || billingError) {
     return NextResponse.json(
-      { error: shippingError || billingError },
+      { outcome: "not_charged", error: shippingError || billingError },
       { status: 400 },
     );
   }
 
   const cart = await getCart();
   if (cart.items.length === 0) {
-    return NextResponse.json({ error: "Your cart is empty." }, { status: 400 });
+    return NextResponse.json(
+      { outcome: "not_charged", error: "Your cart is empty." },
+      { status: 400 },
+    );
   }
 
   let summary;
@@ -108,14 +141,19 @@ export async function POST(request: Request) {
     summary = await getCheckoutSummary(cart);
   } catch {
     return NextResponse.json(
-      { error: "Unable to price the cart right now." },
+      { outcome: "not_charged", error: "Unable to price the cart right now." },
       { status: 503 },
     );
   }
 
-  if (summary.items.length === 0 || summary.subtotalCents <= 0) {
+  if (
+    summary.items.length === 0 ||
+    summary.subtotalCents <= 0 ||
+    summary.missingPriceKeys.length > 0
+  ) {
     return NextResponse.json(
       {
+        outcome: "not_charged",
         error:
           summary.missingPriceKeys.length > 0
             ? "Some cart items are missing prices and cannot be charged."
@@ -128,6 +166,7 @@ export async function POST(request: Request) {
   if (summary.hasSubscriptions && body.subscribeTermsAccepted !== true) {
     return NextResponse.json(
       {
+        outcome: "not_charged",
         error:
           "Accept the Subscribe & Save terms before completing checkout. The discount is offered because recurring orders ship on a scheduled delivery day so we can group shipments.",
       },
@@ -139,7 +178,10 @@ export async function POST(request: Request) {
     const client = getSquareClient();
     const response = await client.payments.create({
       sourceId,
-      idempotencyKey,
+      idempotencyKey: createHash("sha256")
+        .update(`${userId}:${idempotencyKey}`)
+        .digest("hex")
+        .slice(0, 45),
       locationId: config.locationId,
       autocomplete: true,
       amountMoney: {
@@ -164,6 +206,30 @@ export async function POST(request: Request) {
       );
     }
 
+    if (payment.status === "FAILED" || payment.status === "CANCELED") {
+      return NextResponse.json(
+        {
+          outcome: "not_charged",
+          error: "Your payment was not completed. Please try another card.",
+        },
+        { status: 402 },
+      );
+    }
+    if (payment.status !== "COMPLETED") {
+      console.warn("[checkout] payment confirmation pending", {
+        paymentId: payment.id,
+        attemptId: idempotencyKey,
+      });
+      return NextResponse.json(
+        {
+          outcome: "unknown",
+          error:
+            "Payment is being confirmed. Please contact customer care before paying again.",
+        },
+        { status: 202 },
+      );
+    }
+
     let recorded;
     try {
       recorded = await recordSquareOrder({
@@ -179,14 +245,14 @@ export async function POST(request: Request) {
         environment: config.environment,
       });
     } catch (recordError) {
-      const message =
-        recordError instanceof Error
-          ? recordError.message
-          : "Payment succeeded but the order could not be saved.";
-
+      console.error("[checkout] paid order recording failed", {
+        paymentId: payment.id,
+        error: recordError,
+      });
       return NextResponse.json(
         {
-          error: message,
+          error:
+            "Payment received — we’re finalizing your order. Contact customer care with your payment reference.",
           paymentId: payment.id,
           amount: formatMoneyFromCents(summary.subtotalCents),
         },
@@ -194,7 +260,14 @@ export async function POST(request: Request) {
       );
     }
 
-    await clearCart();
+    try {
+      await clearCart();
+    } catch (error) {
+      console.error("[checkout] paid cart cleanup failed", {
+        paymentId: payment.id,
+        error,
+      });
+    }
 
     return NextResponse.json({
       ok: true,
@@ -209,13 +282,34 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     if (error instanceof SquareError) {
-      const message =
-        error.errors?.[0]?.detail ||
-        error.errors?.[0]?.code ||
-        error.message ||
-        "Square payment failed.";
-
-      return NextResponse.json({ error: message }, { status: 402 });
+      const declined = error.errors?.some((entry) =>
+        [
+          "CARD_DECLINED",
+          "CVV_FAILURE",
+          "ADDRESS_VERIFICATION_FAILURE",
+          "CARD_EXPIRED",
+          "INSUFFICIENT_FUNDS",
+          "INVALID_CARD",
+        ].includes(entry.code ?? ""),
+      );
+      console.error("[checkout] processor error", {
+        attemptId: idempotencyKey,
+        errors: error.errors,
+      });
+      return NextResponse.json(
+        declined
+          ? {
+              outcome: "not_charged",
+              error:
+                "Your card was not charged. Check your card details or try another card.",
+            }
+          : {
+              outcome: "unknown",
+              error:
+                "We could not confirm the payment result. Contact customer care before paying again.",
+            },
+        { status: declined ? 402 : 502 },
+      );
     }
 
     return NextResponse.json(

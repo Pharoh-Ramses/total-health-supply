@@ -1,19 +1,18 @@
 import type { MetadataRoute } from "next";
 
+import { readPublicTopologyKind } from "@ths/site-routing";
 import {
+  getCatalogSitemapEntries,
   getIndexSitemapEntries,
   getStaticSitemapEntries,
 } from "@/lib/seo/sitemap-data";
 
-/** Revalidate core URL set hourly as categories and practice pages change. */
 export const revalidate = 3600;
 
-/**
- * Public sitemap index of crawlable marketing and catalog surfaces.
- * Product detail URLs live in `/products/sitemap/[id].xml` (see that file’s
- * `generateSitemaps`) so this route stays a single `/sitemap.xml` urlset.
- */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  if (readPublicTopologyKind(process.env) === "composite") {
+    return getCatalogSitemapEntries();
+  }
   try {
     return await getIndexSitemapEntries();
   } catch (error) {

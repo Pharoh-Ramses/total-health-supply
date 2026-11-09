@@ -1,3 +1,4 @@
+import { shopAssetUrl } from "@/lib/seo/asset-path";
 import { cn } from "@/lib/utils";
 
 type BrandLogoMarkProps = {
@@ -7,7 +8,7 @@ type BrandLogoMarkProps = {
 export function BrandLogoMark({ className = "size-10" }: BrandLogoMarkProps) {
   return (
     <img
-      src="/ths-logo.svg"
+      src={shopAssetUrl("/ths-logo.svg")}
       alt=""
       className={cn("object-contain", className)}
       aria-hidden="true"

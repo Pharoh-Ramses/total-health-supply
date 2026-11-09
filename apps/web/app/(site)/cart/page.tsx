@@ -5,6 +5,8 @@ import {
   CartActions,
   CartLineItemRow,
 } from "@/components/cart/cart-line-item-row";
+import { getCheckoutSummary } from "@/lib/cart/checkout";
+import { formatMoneyFromCents } from "@/lib/square/money";
 import { getCart, getCartItemCount } from "@/lib/cart/store";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
@@ -17,12 +19,16 @@ export const metadata: Metadata = buildPageMetadata({
 
 export default async function CartPage() {
   const cart = await getCart();
+  const summary = await getCheckoutSummary(cart);
+  const pricingByKey = new Map(summary.items.map((item) => [item.key, item]));
   const itemCount = getCartItemCount(cart);
 
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-12">
       <header className="mb-8">
-        <h1 className="font-display text-3xl font-semibold text-ink">Your cart</h1>
+        <h1 className="font-display text-3xl font-semibold text-ink">
+          Your cart
+        </h1>
         <p className="mt-2 text-sm text-ink-secondary">
           {itemCount > 0
             ? `${itemCount} ${itemCount === 1 ? "item" : "items"} ready to order.`
@@ -35,18 +41,46 @@ export default async function CartPage() {
           <div className="overflow-hidden rounded-lg border border-border bg-bg">
             <ul>
               {cart.items.map((item) => (
-                <CartLineItemRow key={item.key} item={item} />
+                <CartLineItemRow
+                  key={item.key}
+                  item={item}
+                  pricing={pricingByKey.get(item.key)}
+                />
               ))}
             </ul>
           </div>
           <div className="mt-6">
-            <CartActions itemCount={itemCount} />
+            <p className="mb-4 flex justify-between font-display text-lg font-semibold text-ink">
+              <span>
+                {summary.missingPriceKeys.length
+                  ? "Priced items subtotal"
+                  : "Subtotal"}
+              </span>
+              <span>{formatMoneyFromCents(summary.subtotalCents)}</span>
+            </p>
+            {summary.savingsCents > 0 && (
+              <p className="mb-3 text-sm text-accent">
+                Subscribe &amp; Save savings:{" "}
+                {formatMoneyFromCents(summary.savingsCents)}
+              </p>
+            )}
+            <p className="mb-4 text-sm text-muted">
+              Shipping is arranged after ordering. Review details at checkout.
+            </p>
+            <CartActions
+              itemCount={itemCount}
+              canCheckout={
+                summary.missingPriceKeys.length === 0 &&
+                summary.subtotalCents > 0
+              }
+            />
           </div>
         </>
       ) : (
         <div className="rounded-lg border border-border bg-surface px-6 py-10 text-center">
           <p className="font-display text-sm text-ink-secondary">
-            Add products from the catalog or use buy again from your order history.
+            Add products from the catalog or use buy again from your order
+            history.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link

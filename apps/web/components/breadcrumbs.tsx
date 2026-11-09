@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { ZoneLink } from "@/components/zone-link";
 
 export type BreadcrumbItem = {
   name: string;
@@ -26,12 +26,12 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
                 </span>
               ) : null}
               {item.href && !isLast ? (
-                <Link
+                <ZoneLink
                   href={item.href}
                   className="truncate transition-colors hover:text-primary"
                 >
                   {item.name}
-                </Link>
+                </ZoneLink>
               ) : (
                 <span
                   className="truncate text-ink-secondary"

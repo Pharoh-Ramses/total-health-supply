@@ -6,12 +6,15 @@ import type {
   StockStatus,
 } from "@/lib/catalog/types";
 
+import { packagingFromDescription } from "@/lib/catalog/packaging";
+
 type CatalogRow = {
   skuId: string;
   sku: string;
   title: string;
   slug: string;
   description: string | null;
+  packaging?: string | null;
   brand: string | null;
   distributionClass: "otc" | "provider_only" | "unclassified";
   imageUrl: string | null;
@@ -64,6 +67,7 @@ export function mapCatalogListItem(row: CatalogRow): ProductListItem {
     slug: row.slug,
     sku: row.sku,
     price: advertised,
+    packaging: row.packaging ?? packagingFromDescription(row.description),
     regularPrice: regular,
     onSale: advertised < regular,
     stockStatus: stockStatusFromAvailability(row.available),
@@ -89,7 +93,7 @@ export function mapCatalogDetail(row: CatalogRow): ProductDetail {
 
   return {
     ...list,
-    shortDescriptionHtml: html,
+    shortDescriptionHtml: null,
     descriptionHtml: html,
     productType: "simple",
     manageStock: row.available > 0,

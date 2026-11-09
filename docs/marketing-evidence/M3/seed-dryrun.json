@@ -1,0 +1,136 @@
+{
+  "mode": "dry-run",
+  "projectId": "ls1p5cep",
+  "dataset": "development",
+  "applied": false,
+  "documentIds": [
+    {
+      "draftId": "drafts.page-6d43dc0d50d4f5f379831118f95ff4fa5734ff5e683a4fd8c3359e05cf6e0b0e",
+      "publishedId": "page-6d43dc0d50d4f5f379831118f95ff4fa5734ff5e683a4fd8c3359e05cf6e0b0e"
+    },
+    {
+      "draftId": "drafts.page-0c218182330597051f2f6769a61f6db957f377bcc32b27a10d2980f9539aeed6",
+      "publishedId": "page-0c218182330597051f2f6769a61f6db957f377bcc32b27a10d2980f9539aeed6"
+    }
+  ],
+  "mutations": [
+    {
+      "createIfNotExists": {
+        "title": "Request pricing",
+        "slug": {
+          "_type": "slug",
+          "current": "request-a-quote"
+        },
+        "seo": {
+          "title": "Request pricing",
+          "description": "Ask Total Health Supply to price supplies for a care setting. A request is not an order or an agreed price."
+        },
+        "sections": [
+          {
+            "_key": "17757292c9cb",
+            "_type": "hero",
+            "heading": "Request pricing",
+            "summary": "Tell us the organization, the lines, and any practice or product context. We record the request. It does not reserve stock or set a price.",
+            "primaryLink": {
+              "_type": "link",
+              "_key": "5d90f181fbf4",
+              "label": "Shop supplies",
+              "destination": "shop",
+              "shopPath": "/products"
+            }
+          },
+          {
+            "_key": "90f098ffeae1",
+            "_type": "richText",
+            "heading": "What this request is",
+            "body": [
+              {
+                "_key": "1b93062dc168",
+                "_type": "block",
+                "style": "normal",
+                "markDefs": [],
+                "children": [
+                  {
+                    "_key": "92e394e3f521",
+                    "_type": "span",
+                    "text": "Use the form on this page for organization, reply details, quantities, and optional context. Payment still clears before procurement and shipping.",
+                    "marks": []
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "provenance": {
+          "source": "m3-ordering-v1",
+          "sourceHash": "486cc76e54952942d1e652550ed189ebb5e29cf7caad511bfcaee13c77505c5f",
+          "importedAt": "2026-11-05T00:00:00.000Z"
+        },
+        "_id": "drafts.page-6d43dc0d50d4f5f379831118f95ff4fa5734ff5e683a4fd8c3359e05cf6e0b0e",
+        "_type": "landingPage"
+      }
+    },
+    {
+      "createIfNotExists": {
+        "title": "How ordering works",
+        "slug": {
+          "_type": "slug",
+          "current": "how-ordering-works"
+        },
+        "seo": {
+          "title": "How ordering works",
+          "description": "Payment clears before we purchase or ship. A listed product is available to order, and that listing is not a promise of immediate dispatch."
+        },
+        "sections": [
+          {
+            "_key": "d846f837b278",
+            "_type": "hero",
+            "heading": "How ordering works",
+            "summary": "Payment clears before we purchase or ship. A listed product is available to order, and that listing is not a promise of immediate dispatch.",
+            "primaryLink": {
+              "_type": "link",
+              "_key": "d5a5338d5f84",
+              "label": "Shop supplies",
+              "destination": "shop",
+              "shopPath": "/products"
+            }
+          },
+          {
+            "_key": "944661003b5f",
+            "_type": "orderingSteps",
+            "heading": "How ordering works",
+            "steps": [
+              {
+                "_key": "fe466039b47e",
+                "title": "Choose the supplies",
+                "text": "Search the shop or tell us what a care setting needs. A pricing request can name products and quantities. It does not create an order or reserve stock."
+              },
+              {
+                "_key": "81e1504a9345",
+                "title": "Payment clears first",
+                "text": "We purchase from a vendor and ship only after payment clears. We do not ship an order before it is paid."
+              },
+              {
+                "_key": "826616881070",
+                "title": "Missing goods come to our warehouse",
+                "text": "When the goods are not already here, they come from the vendor to our warehouse. They are not sent unpaid from a supplier as a catalog promise."
+              },
+              {
+                "_key": "ebc6c80c4c12",
+                "title": "A listing is not immediate dispatch",
+                "text": "The catalog can keep a product listed so it can be ordered. That listing does not mean the item is on the shelf or that it will dispatch today."
+              }
+            ]
+          }
+        ],
+        "provenance": {
+          "source": "m3-ordering-v1",
+          "sourceHash": "2e879e0bc5c53143f35f2e6d01dd9f51dd38299a1fe4eee7008dc12920110194",
+          "importedAt": "2026-11-05T00:00:00.000Z"
+        },
+        "_id": "drafts.page-0c218182330597051f2f6769a61f6db957f377bcc32b27a10d2980f9539aeed6",
+        "_type": "landingPage"
+      }
+    }
+  ]
+}

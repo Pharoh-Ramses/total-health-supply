@@ -1,0 +1,551 @@
+{
+  "mode": "dry-run",
+  "counts": {
+    "testimonial": 6,
+    "partner": 3,
+    "siteSettings": 1,
+    "homePage": 1,
+    "practicePage": 9,
+    "policyPage": 3,
+    "landingPage": 1
+  },
+  "documents": [
+    {
+      "id": "drafts.testimonial-e1aaac54b54aef9be58d07b7cb43139bd44d78e80546af677071664bb16426a2",
+      "type": "testimonial",
+      "publish": false,
+      "sourcePath": "homepage.testimonials",
+      "sourceHash": "21f99e87fcc5c1ce3617167e00785765089bd30bf26c6a0b2e90cd645f58f65b",
+      "issues": [
+        "Questionable or unnamed quote stays a draft."
+      ],
+      "sections": []
+    },
+    {
+      "id": "drafts.testimonial-59a6658815d90d495edf3faf2fec672c9d818e1579a4edc717a1e9fc8b3d3fa6",
+      "type": "testimonial",
+      "publish": false,
+      "sourcePath": "homepage.testimonials",
+      "sourceHash": "f17969f6f2fa9fe23f8d9b07c1107a1a10f3c8cabbc1067d954f000c305f7303",
+      "issues": [
+        "Questionable or unnamed quote stays a draft."
+      ],
+      "sections": []
+    },
+    {
+      "id": "drafts.testimonial-e438874d421682293e7a8761968fd0b11aaa0969016a2596fe402ea0f8568f99",
+      "type": "testimonial",
+      "publish": false,
+      "sourcePath": "homepage.testimonials",
+      "sourceHash": "e5a8c5a19587c071348d3ccc32429b2e5896ed706007ed8837632f3c78cfca7d",
+      "issues": [
+        "Questionable or unnamed quote stays a draft."
+      ],
+      "sections": []
+    },
+    {
+      "id": "drafts.testimonial-70b326ce38180c2d63c303f2c293ebbfd55aac126efc8fe572cadde667fa2c1e",
+      "type": "testimonial",
+      "publish": false,
+      "sourcePath": "practice:peptides-iv-solutions",
+      "sourceHash": "5798216ed86966a4ca0e989446673d3943a968aa4bbbe9bc39e5b143a51bec73",
+      "issues": [
+        "Questionable or unnamed quote stays a draft."
+      ],
+      "sections": []
+    },
+    {
+      "id": "drafts.testimonial-b004a7690bfe80da7e09064f7e5f61de150bc9b25c01b46ae040d547350c5713",
+      "type": "testimonial",
+      "publish": false,
+      "sourcePath": "practice:peptides-iv-solutions",
+      "sourceHash": "3271899564e97c3de9a353a21d48f99fffb576761c31083365db1ea118df3cee",
+      "issues": [
+        "Questionable or unnamed quote stays a draft."
+      ],
+      "sections": []
+    },
+    {
+      "id": "drafts.testimonial-7ecd316735394214ddce9f991162c493fbcf2d9c4df9b9a4664bc9f73ee6a871",
+      "type": "testimonial",
+      "publish": false,
+      "sourcePath": "practice:peptides-iv-solutions",
+      "sourceHash": "016993889dc3eea14097ee39a7044be09101f3e12152fa6ccb8243f1475e573c",
+      "issues": [
+        "Questionable or unnamed quote stays a draft."
+      ],
+      "sections": []
+    },
+    {
+      "id": "drafts.partner-0d634bfc05a352d9d3d978c9caf620a136f18f2afc267f40abb3e94bd57969f1",
+      "type": "partner",
+      "publish": false,
+      "sourcePath": "partner:Elevated Health",
+      "sourceHash": "f37d49a0f3b9f98d14512188343b4f6ef0dab00c0d588d2f42bbd4aba026c0d9",
+      "issues": [
+        "Partner stays a draft until an editor confirms the relationship."
+      ],
+      "sections": []
+    },
+    {
+      "id": "drafts.partner-c636a1f19e303427e984c92b5f76a3c3348162b1b43d28da413a8fab3aed02da",
+      "type": "partner",
+      "publish": false,
+      "sourcePath": "partner:Sameday Health",
+      "sourceHash": "57a99a1bd02a4e2bd2ec88cbd6aabd6e4bbdcc8f5b58c757adfd33aad6b036c4",
+      "issues": [
+        "Partner stays a draft until an editor confirms the relationship."
+      ],
+      "sections": []
+    },
+    {
+      "id": "drafts.partner-3ae3c4dc34c9a0cbabba1ee46987549887e8267d0e3e4ce8bc3628fd5009e6f0",
+      "type": "partner",
+      "publish": false,
+      "sourcePath": "partner:Rume Health",
+      "sourceHash": "7b1d0ae161733348b47033c9b8ca6201dcd9eeb12c4a993a715ad33e5dd9779d",
+      "issues": [
+        "Partner stays a draft until an editor confirms the relationship."
+      ],
+      "sections": []
+    },
+    {
+      "id": "drafts.siteSettings",
+      "type": "siteSettings",
+      "publish": false,
+      "sourcePath": "homepage.announcement",
+      "sourceHash": "745f49e77ef51b9322a490b3a2a8d5853afcb56c783e9b6ebd48311b6ac5824e",
+      "issues": [
+        "Announcement contains a price and stays a draft."
+      ],
+      "sections": []
+    },
+    {
+      "id": "drafts.homePage",
+      "type": "homePage",
+      "publish": false,
+      "sourcePath": "/",
+      "sourceHash": "426c88b4d025e052c3b52338fd5a6803bd8afada2ad9fd0947407b992d5cab4d",
+      "issues": [
+        "Homepage promotions with prices were omitted.",
+        "Homepage best sellers were omitted because the snapshot has no stable Convex ids.",
+        "Remote homepage image was not uploaded."
+      ],
+      "sections": [
+        "hero",
+        "practiceDirectory",
+        "benefits",
+        "benefits",
+        "testimonials",
+        "partners",
+        "faq"
+      ]
+    },
+    {
+      "id": "drafts.page-f95369ee12855f06a93dbe488e8e250d91fdb87c6013f2dad45ca154c687c5c2",
+      "type": "practicePage",
+      "publish": false,
+      "sourcePath": "/peptides-iv-solutions",
+      "sourceHash": "0df4e6eab4d7dcb884fef57d266cc2044045487fb4261d358841155e130b6e10",
+      "issues": [
+        "Local image was not uploaded in dry-run: /images/practices/peptides-iv-solutions.jpg",
+        "Catalog product cards were omitted. No stable Convex ids were in the snapshot.",
+        "Quote call to action was omitted because the hero already links onward."
+      ],
+      "sections": [
+        "hero",
+        "benefits",
+        "benefits",
+        "workflowKit",
+        "productCollection",
+        "productCollection",
+        "productCollection",
+        "productCollection",
+        "productCollection",
+        "faq",
+        "testimonials"
+      ]
+    },
+    {
+      "id": "drafts.page-85739e4b65caef80fc96e087e590a742717bf7620190ceb62d0c4f96ba9f6c0c",
+      "type": "practicePage",
+      "publish": false,
+      "sourcePath": "/urgent-care-solutions",
+      "sourceHash": "b5dc437e7f76fbd0f55e2f6f543479fe9317de07d5293e8421fe81398f21acd4",
+      "issues": [
+        "Local image was not uploaded in dry-run: /images/practices/urgent-care-solutions.jpg",
+        "Catalog product cards were omitted. No stable Convex ids were in the snapshot.",
+        "Quote call to action was omitted because the hero already links onward."
+      ],
+      "sections": [
+        "hero",
+        "benefits",
+        "benefits",
+        "workflowKit",
+        "productCollection",
+        "productCollection",
+        "productCollection",
+        "productCollection",
+        "productCollection",
+        "faq",
+        "testimonials"
+      ]
+    },
+    {
+      "id": "drafts.page-6a400bef73de3e12dd7ccf4d09245b0e2a2efb5e76701e1699d80c08c3a3db7c",
+      "type": "practicePage",
+      "publish": false,
+      "sourcePath": "/medspa-solutions",
+      "sourceHash": "cbc0a9705725928fc7c1212a9747bc066cf5801e8d9349ede63aedb440dde6ad",
+      "issues": [
+        "Local image was not uploaded in dry-run: /images/practices/medspa-solutions.jpg",
+        "Catalog product cards were omitted. No stable Convex ids were in the snapshot.",
+        "Quote call to action was omitted because the hero already links onward."
+      ],
+      "sections": [
+        "hero",
+        "benefits",
+        "benefits",
+        "workflowKit",
+        "productCollection",
+        "productCollection",
+        "productCollection",
+        "productCollection",
+        "productCollection",
+        "faq",
+        "testimonials"
+      ]
+    },
+    {
+      "id": "drafts.page-bac9ae319b1ee781a4febfe2bfcad5377c33d6ef44badfeca54f0595f7164aad",
+      "type": "practicePage",
+      "publish": false,
+      "sourcePath": "/sud-solutions",
+      "sourceHash": "e599bb985468452b2e818759daa8b341f56fe5b54b39bbbeeb5b288e743d9f5b",
+      "issues": [
+        "Local image was not uploaded in dry-run: /images/practices/sud-solutions.jpg",
+        "Catalog product cards were omitted. No stable Convex ids were in the snapshot.",
+        "Quote call to action was omitted because the hero already links onward."
+      ],
+      "sections": [
+        "hero",
+        "benefits",
+        "benefits",
+        "workflowKit",
+        "productCollection",
+        "productCollection",
+        "productCollection",
+        "productCollection",
+        "faq",
+        "testimonials"
+      ]
+    },
+    {
+      "id": "drafts.page-951b6c7d0f3d7553f9e85fbddc8e98984843502acfa47b96c797944c21d9eb25",
+      "type": "practicePage",
+      "publish": false,
+      "sourcePath": "/direct-primary-care-solutions",
+      "sourceHash": "c2476206831d0e6419b5997744a99ee0d92e65bd703bd455846ee52d88b0e4b8",
+      "issues": [
+        "Local image was not uploaded in dry-run: /images/practices/direct-primary-care-solutions.jpg",
+        "Catalog product cards were omitted. No stable Convex ids were in the snapshot.",
+        "Quote call to action was omitted because the hero already links onward."
+      ],
+      "sections": [
+        "hero",
+        "benefits",
+        "benefits",
+        "workflowKit",
+        "productCollection",
+        "productCollection",
+        "productCollection",
+        "productCollection",
+        "faq",
+        "testimonials"
+      ]
+    },
+    {
+      "id": "drafts.page-ac10095bd236911e8167cc3aebfd6b88239ac1d23311b1ce35170082816da44f",
+      "type": "practicePage",
+      "publish": false,
+      "sourcePath": "/obgyn-solutions",
+      "sourceHash": "78e95c7b55a193ffd9fd9a7c91ca55a645c51cda8b8e681589728ebd728edd5f",
+      "issues": [
+        "Local image was not uploaded in dry-run: /images/practices/obgyn-solutions.jpg",
+        "Catalog product cards were omitted. No stable Convex ids were in the snapshot.",
+        "Quote call to action was omitted because the hero already links onward."
+      ],
+      "sections": [
+        "hero",
+        "benefits",
+        "benefits",
+        "workflowKit",
+        "productCollection",
+        "productCollection",
+        "productCollection",
+        "productCollection",
+        "faq",
+        "testimonials"
+      ]
+    },
+    {
+      "id": "drafts.page-a4881e4bbf69d64aecf22c36f5a1b6df3e81738371e9ea5811afc4bc3c39f29c",
+      "type": "practicePage",
+      "publish": false,
+      "sourcePath": "/laboratory-solutions",
+      "sourceHash": "8bbaecfb081656f4a86b607bdfb60724d7c01ab5fb28e8fb4d72081ef0e3222e",
+      "issues": [
+        "Local image was not uploaded in dry-run: /images/practices/laboratory-solutions.jpg",
+        "Catalog product cards were omitted. No stable Convex ids were in the snapshot.",
+        "Quote call to action was omitted because the hero already links onward."
+      ],
+      "sections": [
+        "hero",
+        "benefits",
+        "benefits",
+        "workflowKit",
+        "productCollection",
+        "productCollection",
+        "productCollection",
+        "productCollection",
+        "faq",
+        "testimonials"
+      ]
+    },
+    {
+      "id": "drafts.page-799d2422db2b873b0ad1a8c936622e5febd3167498ad7a4c81642c854cb757e6",
+      "type": "practicePage",
+      "publish": false,
+      "sourcePath": "/assisted-living-solutions",
+      "sourceHash": "ecf7c910373f72f50084d36a675ed3ba42bcb83f596fc2f82a995c43cfb1106c",
+      "issues": [
+        "Local image was not uploaded in dry-run: /images/practices/assisted-living-solutions.jpg",
+        "Catalog product cards were omitted. No stable Convex ids were in the snapshot.",
+        "Quote call to action was omitted because the hero already links onward."
+      ],
+      "sections": [
+        "hero",
+        "benefits",
+        "benefits",
+        "workflowKit",
+        "productCollection",
+        "productCollection",
+        "productCollection",
+        "faq",
+        "testimonials"
+      ]
+    },
+    {
+      "id": "drafts.page-feb4d66119b58895b68a178ee4ffd16614148dad8fe49f560939d66f99071662",
+      "type": "practicePage",
+      "publish": false,
+      "sourcePath": "/concierge-medical-solutions",
+      "sourceHash": "ed3edd1e964b731335505e71e4052f0c626a9ff7323f1405660468b7bb1baffb",
+      "issues": [
+        "Local image was not uploaded in dry-run: /images/practices/concierge-medical-solutions.jpg",
+        "Catalog product cards were omitted. No stable Convex ids were in the snapshot.",
+        "Quote call to action was omitted because the hero already links onward."
+      ],
+      "sections": [
+        "hero",
+        "benefits",
+        "benefits",
+        "workflowKit",
+        "productCollection",
+        "productCollection",
+        "productCollection",
+        "faq",
+        "testimonials"
+      ]
+    },
+    {
+      "id": "drafts.page-702d52044c2595e96ff5e33abea47d200f6871ad9d1fe50beef6316318500bb0",
+      "type": "policyPage",
+      "publish": false,
+      "sourcePath": "/credit-program-terms-and-conditions",
+      "sourceHash": "44162ea83ef23854448f2b0774c798a15339c521bdbadf7015649bde72727439",
+      "issues": [],
+      "sections": [
+        "hero",
+        "richText"
+      ]
+    },
+    {
+      "id": "drafts.page-e612136cd87543ee62650f1bef9225aca1711cc06db5e396cdf1d4fb16f21a74",
+      "type": "policyPage",
+      "publish": false,
+      "sourcePath": "/fulfillment-policy-page",
+      "sourceHash": "7674ad9cd7e725c6c2caebbda6056b7abb20217dc8508e6787a4250e4af97061",
+      "issues": [
+        "Unsupported HTML tag omitted: a-without-safe-href"
+      ],
+      "sections": [
+        "hero",
+        "richText"
+      ]
+    },
+    {
+      "id": "drafts.page-81e51d8c796fc7fea19db455dbb993de8a566efda1d2de3be227ea792f598811",
+      "type": "policyPage",
+      "publish": false,
+      "sourcePath": "/privacy-policy",
+      "sourceHash": "938d033efbdcd3ee21752e5b6606acac6f5b712fe714fec6eaa450c1ca818533",
+      "issues": [],
+      "sections": [
+        "hero",
+        "richText"
+      ]
+    },
+    {
+      "id": "page-b5a63c57ed07fdc592f7a5f77b606aef517fb6e1a3f79ea7082d8eb71a6c4d48",
+      "type": "landingPage",
+      "publish": true,
+      "sourcePath": "/m2-editor-preview",
+      "sourceHash": "2f58a27ca70597e3af835b85eebff27c043c3fdaac6cab28ed88e35379575071",
+      "issues": [],
+      "sections": [
+        "hero",
+        "benefits",
+        "faq"
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "path": "/images/practices/assisted-living-solutions.jpg",
+      "sha1": "e0b1b6a8c2c661cc280a96d8f33b03a342f69d5d",
+      "alt": "Assisted living nursing station stocked with gloves, underpads, and wound-care supplies",
+      "action": "reuse-or-upload",
+      "targets": [
+        {
+          "publishedId": "page-799d2422db2b873b0ad1a8c936622e5febd3167498ad7a4c81642c854cb757e6",
+          "sectionKey": "143712159fc7",
+          "alt": "Assisted living nursing station stocked with gloves, underpads, and wound-care supplies"
+        }
+      ]
+    },
+    {
+      "path": "/images/practices/concierge-medical-solutions.jpg",
+      "sha1": "5da3c12ba7e97a7c5b39e05575339ae9122ba4c2",
+      "alt": "Boutique concierge exam room with refined cabinetry and premium procedure supplies ready for visits",
+      "action": "reuse-or-upload",
+      "targets": [
+        {
+          "publishedId": "page-feb4d66119b58895b68a178ee4ffd16614148dad8fe49f560939d66f99071662",
+          "sectionKey": "6251bae615a3",
+          "alt": "Boutique concierge exam room with refined cabinetry and premium procedure supplies ready for visits"
+        }
+      ]
+    },
+    {
+      "path": "/images/practices/direct-primary-care-solutions.jpg",
+      "sha1": "2a1f5ef0d0182b21670ab3a6aa4c359fbaf258cc",
+      "alt": "Direct primary care exam room with phlebotomy tray, gloves, and everyday visit supplies",
+      "action": "reuse-or-upload",
+      "targets": [
+        {
+          "publishedId": "page-951b6c7d0f3d7553f9e85fbddc8e98984843502acfa47b96c797944c21d9eb25",
+          "sectionKey": "08c2c3e4f154",
+          "alt": "Direct primary care exam room with phlebotomy tray, gloves, and everyday visit supplies"
+        }
+      ]
+    },
+    {
+      "path": "/images/practices/laboratory-solutions.jpg",
+      "sha1": "b4036eb1524df8b2e76c81a07e80efc0aea652f8",
+      "alt": "Phlebotomy draw station with color-coded blood collection tubes, needles, and a sharps container",
+      "action": "reuse-or-upload",
+      "targets": [
+        {
+          "publishedId": "page-a4881e4bbf69d64aecf22c36f5a1b6df3e81738371e9ea5811afc4bc3c39f29c",
+          "sectionKey": "930883b007c4",
+          "alt": "Phlebotomy draw station with color-coded blood collection tubes, needles, and a sharps container"
+        }
+      ]
+    },
+    {
+      "path": "/images/practices/medspa-solutions.jpg",
+      "sha1": "6b8824185822c0859d4d81605ea59857894f710a",
+      "alt": "Medical spa procedure room with injectables tray, needles, syringes, and IV drip supplies",
+      "action": "reuse-or-upload",
+      "targets": [
+        {
+          "publishedId": "page-6a400bef73de3e12dd7ccf4d09245b0e2a2efb5e76701e1699d80c08c3a3db7c",
+          "sectionKey": "8c8a0342866e",
+          "alt": "Medical spa procedure room with injectables tray, needles, syringes, and IV drip supplies"
+        }
+      ]
+    },
+    {
+      "path": "/images/practices/obgyn-solutions.jpg",
+      "sha1": "1f7ebf0e9189ed95ddf4f1b6ce2509ce18313038",
+      "alt": "OBGYN exam room prepared with drapes, specimen collection supplies, and women's health consumables",
+      "action": "reuse-or-upload",
+      "targets": [
+        {
+          "publishedId": "page-ac10095bd236911e8167cc3aebfd6b88239ac1d23311b1ce35170082816da44f",
+          "sectionKey": "81a5abc0995f",
+          "alt": "OBGYN exam room prepared with drapes, specimen collection supplies, and women's health consumables"
+        }
+      ]
+    },
+    {
+      "path": "/images/practices/peptides-iv-solutions.jpg",
+      "sha1": "84dac9d26b31eecffad7fc00bb3ccf65b6be5c33",
+      "alt": "IV therapy supplies organized on a clinic counter with fluid bags, vials, and sterile start kits",
+      "action": "reuse-or-upload",
+      "targets": [
+        {
+          "publishedId": "page-f95369ee12855f06a93dbe488e8e250d91fdb87c6013f2dad45ca154c687c5c2",
+          "sectionKey": "52ea3d93eef7",
+          "alt": "IV therapy supplies organized on a clinic counter with fluid bags, vials, and sterile start kits"
+        }
+      ]
+    },
+    {
+      "path": "/images/practices/sud-solutions.jpg",
+      "sha1": "da55677261ed9be2775519ba93267f1b1b5fbc79",
+      "alt": "Substance use clinic nursing station with urine drug screen cups, specimen bags, and exam-room consumables",
+      "action": "reuse-or-upload",
+      "targets": [
+        {
+          "publishedId": "page-bac9ae319b1ee781a4febfe2bfcad5377c33d6ef44badfeca54f0595f7164aad",
+          "sectionKey": "403467ce1b6c",
+          "alt": "Substance use clinic nursing station with urine drug screen cups, specimen bags, and exam-room consumables"
+        }
+      ]
+    },
+    {
+      "path": "/images/practices/urgent-care-solutions.jpg",
+      "sha1": "f072ab4e60f15b8d8135c6cf475b8ddc0ca1f1b5",
+      "alt": "Urgent care exam room with glove boxes, wound care, and procedure supplies ready for high-volume visits",
+      "action": "reuse-or-upload",
+      "targets": [
+        {
+          "publishedId": "page-85739e4b65caef80fc96e087e590a742717bf7620190ceb62d0c4f96ba9f6c0c",
+          "sectionKey": "87c99093e0dc",
+          "alt": "Urgent care exam room with glove boxes, wound care, and procedure supplies ready for high-volume visits"
+        }
+      ]
+    },
+    {
+      "path": "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1200&q=80",
+      "sha1": null,
+      "alt": "Medical supply warehouse with organized inventory shelves",
+      "action": "skip-remote",
+      "targets": []
+    }
+  ],
+  "promotions": {
+    "reachable": true,
+    "count": 1,
+    "withDescription": 1,
+    "promotions": [
+      {
+        "id": "k179whg39bmgwvpvgftd0ee0zs8eqm4f",
+        "description": "10% off gloves this week. Retail is set by THS merchandising, not the WMS.",
+        "enabled": true
+      }
+    ]
+  }
+}

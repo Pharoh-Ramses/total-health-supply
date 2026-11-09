@@ -3,21 +3,12 @@ import Link from "next/link";
 import { CatalogFilterLink } from "@/components/catalog/catalog-filter-link";
 import { CatalogFilterSection } from "@/components/catalog/catalog-filter-section";
 import {
-  buildCatalogUrl,
   clearCatalogFilters,
   hasActiveCatalogFilters,
   toggleCatalogSlug,
   type CatalogParams,
 } from "@/lib/catalog-params";
 import type { BrandItem, CategoryItem } from "@/lib/catalog/types";
-import type { StockStatus } from "@/lib/catalog/types";
-
-const STOCK_OPTIONS: Array<{ value: StockStatus; label: string }> = [
-  { value: "instock", label: "In stock" },
-  { value: "onbackorder", label: "On backorder" },
-  { value: "outofstock", label: "Out of stock" },
-];
-
 type CatalogFiltersProps = {
   params: CatalogParams;
   categories: CategoryItem[];
@@ -36,7 +27,9 @@ export function CatalogFilters({
   return (
     <div className={className}>
       <div className="flex items-center justify-between gap-3 border-b border-border pb-4">
-        <p className="font-display text-sm font-semibold text-ink">Refine results</p>
+        <p className="font-display text-sm font-semibold text-ink">
+          Refine results
+        </p>
         {showClear && (
           <Link
             href={clearCatalogFilters(params)}
@@ -75,24 +68,6 @@ export function CatalogFilters({
             ))}
           </CatalogFilterSection>
         )}
-
-        <CatalogFilterSection title="Availability">
-          {STOCK_OPTIONS.map((option) => {
-            const active = params.stock === option.value;
-            return (
-              <CatalogFilterLink
-                key={option.value}
-                href={buildCatalogUrl(params, {
-                  stock: active ? null : option.value,
-                  page: 1,
-                  cursor: null,
-                })}
-                label={option.label}
-                active={active}
-              />
-            );
-          })}
-        </CatalogFilterSection>
       </div>
     </div>
   );

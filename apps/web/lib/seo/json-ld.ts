@@ -1,10 +1,8 @@
-import {
-  CONTACT_EMAIL,
-  CONTACT_PHONE_HREF,
-} from "@/lib/contact-config";
+import { CONTACT_EMAIL, CONTACT_PHONE_HREF } from "@/lib/contact-config";
 import { FOOTER_ADDRESS, footerSocialLinks } from "@/lib/footer-config";
 import type { StockStatus } from "@/lib/catalog/types";
 import { SITE_DEFAULT_DESCRIPTION, SITE_NAME } from "@/lib/seo/metadata";
+import { shopAssetUrl } from "@/lib/seo/asset-path";
 import { absoluteUrl, getSiteUrl } from "@/lib/seo/site";
 
 export type JsonLd = Record<string, unknown>;
@@ -59,8 +57,8 @@ export function organizationJsonLd(): JsonLd {
     "@type": ["Organization", "MedicalOrganization"],
     name: SITE_NAME,
     url: siteUrl,
-    logo: absoluteUrl("/android-chrome-512x512.png"),
-    image: absoluteUrl("/opengraph-image"),
+    logo: absoluteUrl(shopAssetUrl("/android-chrome-512x512.png")),
+    image: absoluteUrl(shopAssetUrl("/opengraph-image")),
     description: SITE_DEFAULT_DESCRIPTION,
     email: CONTACT_EMAIL,
     telephone: organizationTelephone(),
@@ -106,9 +104,13 @@ export function productJsonLd(input: {
   maxPrice?: number | null;
   offerCount?: number | null;
   stockStatus?: StockStatus | null;
+  stockConfirmed?: boolean;
 }): JsonLd {
   const url = absoluteUrl(input.path);
-  const availability = schemaAvailability(input.stockStatus);
+  const availability =
+    input.stockConfirmed === false
+      ? undefined
+      : schemaAvailability(input.stockStatus);
   const hasPriceRange =
     input.minPrice != null &&
     input.maxPrice != null &&
@@ -178,23 +180,6 @@ export function breadcrumbJsonLd(
   };
 }
 
-export function faqJsonLd(
-  faqs: Array<{ question: string; answer: string }>,
-): JsonLd {
-  return {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: faqs.map((faq) => ({
-      "@type": "Question",
-      name: faq.question,
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: faq.answer,
-      },
-    })),
-  };
-}
-
 /** WebSite + SearchAction so Google can surface sitelinks search box. */
 export function websiteJsonLd(): JsonLd {
   const siteUrl = getSiteUrl();
@@ -218,60 +203,6 @@ export function websiteJsonLd(): JsonLd {
         urlTemplate: `${siteUrl}/search?q={search_term_string}`,
       },
       "query-input": "required name=search_term_string",
-    },
-  };
-}
-
-/** WebPage entity for clearer document identity. */
-export function webPageJsonLd(input: {
-  name: string;
-  description: string;
-  path?: string;
-}): JsonLd {
-  const pageUrl = absoluteUrl(input.path ?? "/");
-
-  return {
-    "@context": "https://schema.org",
-    "@type": "WebPage",
-    name: input.name,
-    description: input.description,
-    url: pageUrl,
-    inLanguage: "en-US",
-    isPartOf: {
-      "@type": "WebSite",
-      name: SITE_NAME,
-      url: getSiteUrl(),
-    },
-    about: {
-      "@type": "Organization",
-      name: SITE_NAME,
-      url: getSiteUrl(),
-    },
-  };
-}
-
-export function contactPageJsonLd(input: {
-  name: string;
-  description: string;
-}): JsonLd {
-  return {
-    "@context": "https://schema.org",
-    "@type": "ContactPage",
-    name: input.name,
-    description: input.description,
-    url: absoluteUrl("/contact"),
-    inLanguage: "en-US",
-    isPartOf: {
-      "@type": "WebSite",
-      name: SITE_NAME,
-      url: getSiteUrl(),
-    },
-    mainEntity: {
-      "@type": "Organization",
-      name: SITE_NAME,
-      url: getSiteUrl(),
-      email: CONTACT_EMAIL,
-      telephone: organizationTelephone(),
     },
   };
 }

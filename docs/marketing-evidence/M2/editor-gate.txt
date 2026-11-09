@@ -1,0 +1,68 @@
+dataset development
+project ls1p5cep
+document types present:
+- system.group
+- system.retention
+marketing document types: none
+
+apply synthetic published landing page
+command: cd apps/marketing && /tmp/bun-1.3.14/bin/bun x tsx scripts/apply-synthetic.ts
+exit: 2
+result: {"action":"forbidden","message":"transaction failed: Insufficient permissions; permission \"create\" required"}
+Correction after root review: this command did not receive the logged-in CLI token.
+The 403 does not establish the user's write permissions.
+No token was copied into the app. SANITY_API_READ_TOKEN and SANITY_API_TOKEN were unset.
+
+draft enable
+GET /api/draft-mode/enable
+503
+body: Draft preview is not configured.
+
+browser
+/contact title "Contact our team · Total Health Supply", canonical http://localhost:3002/contact, Shop href http://localhost:3000/products, contact form present.
+/studio robots noindex, zero Shop links, NextStudio mounted, visible text "THS marketing" and "Choose login provider" (Google, GitHub, E-mail / password).
+No editor session, so add, reorder, remove, click-to-edit, draft refresh, publish discovery, and unpublish were not exercised.
+
+Root follow-up, 2026-11-05
+Authenticated Sanity API created the labeled published fixture.
+id: page.b5a63c57ed07fdc592f7a5f77b606aef517fb6e1a3f79ea7082d8eb71a6c4d48
+rev: QCUAteQjtFGCH4SAG1Fp6S
+slug: m2-editor-preview
+No business documents were imported or published.
+
+command: bun run fixture:apply
+result: skip existing fixture
+The script runs through sanity exec with --with-user-token.
+
+command: sanity exec scripts/apply-synthetic.ts --with-user-token -- --unpublish --expected-revision=stale-review-revision
+result: conflict, script exit 2, fixture retained
+No unpublish mutation ran.
+
+Server-only Viewer token and an authenticated Studio browser session are still needed for the editor slice.
+
+Private-card Viewer token follow-up
+Direct authenticated read returned HTTP 401.
+Rejected value removed from ignored local configuration.
+No token value recorded in evidence, source, or browser config.
+
+Anonymous fixture follow-up
+The original period-containing ID was invisible to anonymous queries and returned 404 in the app.
+Published IDs now use hyphens; the import manifest and references were regenerated.
+The old private fixture was retained with slug m2-editor-preview-private-legacy using a revision-guarded patch.
+Corrected fixture create receipt:
+id: page-b5a63c57ed07fdc592f7a5f77b606aef517fb6e1a3f79ea7082d8eb71a6c4d48
+rev: 1tk6J7MImmXVkYKAfZL5eO
+slug: m2-editor-preview
+
+command: bun run verify:fixture
+result: pass against http://localhost:3002
+Anonymous fixture response: 200, labeled FAQ present, robots noindex.
+Sitemap omits the fixture. Missing preview capability sets no cookie.
+No document was deleted and no business content was imported.
+
+Viewer access resolved
+The detailed supplied-token response was HTTP 401 projectUserNotFoundError for ls1p5cep.
+The logged-in CLI created a project Viewer token using sanity tokens create with explicit project and role.
+An authenticated read with perspective drafts succeeded.
+The token is in ignored apps/marketing/.env.local; its private receipt is outside the repository.
+An authenticated Studio browser session and the full editor flow remain unverified.

@@ -104,7 +104,9 @@ export async function getBrandsWithProductCounts(): Promise<BrandItem[]> {
   }
 }
 
-export async function getCategoriesWithProductCounts(): Promise<CategoryItem[]> {
+export async function getCategoriesWithProductCounts(): Promise<
+  CategoryItem[]
+> {
   try {
     const facets = await loadFacets();
     return facets.categories.map(mapFacetCategory);
@@ -165,7 +167,21 @@ export async function searchProducts(
   }
 }
 
-export async function getFeaturedProducts(limit = 8): Promise<ProductListItem[]> {
+export async function searchProductsPage(query: string, cursor: string | null) {
+  const client = getConvexHttpClient();
+  if (!client) throw new Error("Catalog unavailable");
+  const page = await client.query(api.storefronts.searchPage, {
+    storefrontSlug: THS_STOREFRONT_SLUG,
+    query,
+    cursor,
+    now: now(),
+  });
+  return { ...page, products: page.products.map(mapCatalogListItem) };
+}
+
+export async function getFeaturedProducts(
+  limit = 8,
+): Promise<ProductListItem[]> {
   const page = await getFilteredCatalogPage(
     {
       categories: [],
@@ -266,7 +282,10 @@ export async function getProductsByCategoryPage(
   return { products: result.products, total: result.total };
 }
 
-export async function getProductSitemapEntries(pageIndex: number, pageSize: number) {
+export async function getProductSitemapEntries(
+  pageIndex: number,
+  pageSize: number,
+) {
   const client = getConvexHttpClient();
   if (!client) return [];
 

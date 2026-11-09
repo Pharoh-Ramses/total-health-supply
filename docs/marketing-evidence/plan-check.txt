@@ -1,0 +1,5 @@
+Extract the marketing application (M1)  boxes=31  files=4 build=5 you-see=1 verify-unit=1 verify-live=10 verify-perf=4 review-gate=3 merge=3
+Add Sanity page building and migrate approved content (M2)  boxes=33  files=4 build=7 you-see=1 verify-unit=1 verify-live=10 verify-perf=4 review-gate=3 merge=3
+Improve navigation and deliver reliable quote requests (M3)  boxes=33  files=4 build=7 you-see=1 verify-unit=1 verify-live=10 verify-perf=4 review-gate=3 merge=3
+Prove public routing and retire duplicate marketing ownership (M4)  boxes=33  files=4 build=7 you-see=1 verify-unit=1 verify-live=10 verify-perf=4 review-gate=3 merge=3
+4 PR sections, 0 problems

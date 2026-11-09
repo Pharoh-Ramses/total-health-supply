@@ -1,3 +1,4 @@
+import { packagingFromDescription } from "../../catalog-packaging";
 import { v } from "convex/values";
 
 import type { Doc, Id } from "../_generated/dataModel";
@@ -16,6 +17,7 @@ export const catalogItemValidator = v.object({
   title: v.string(),
   slug: v.string(),
   description: v.union(v.string(), v.null()),
+  packaging: v.optional(v.union(v.string(), v.null())),
   brand: v.union(v.string(), v.null()),
   distributionClass,
   imageUrl: v.union(v.string(), v.null()),
@@ -35,6 +37,7 @@ export type CatalogItem = {
   title: string;
   slug: string;
   description: string | null;
+  packaging?: string | null;
   brand: string | null;
   distributionClass: "otc" | "provider_only" | "unclassified";
   imageUrl: string | null;
@@ -173,14 +176,16 @@ async function hydrateListings(
   const promoInputs = await loadPromoInputs(ctx, storefront._id);
   const rows: CatalogItem[] = [];
   for (const listing of listings) {
+    const sku = await ctx.db.get(listing.skuId);
     const wholesale = includeWholesale
       ? await wholesaleForListing(ctx, storefront.clientId, listing.skuId)
       : null;
-    rows.push(
-      listingToCatalogItem(listing, promoInputs, now, {
+    rows.push({
+      ...listingToCatalogItem(listing, promoInputs, now, {
         wholesalePrice: wholesale?.unitPrice ?? null,
       }),
-    );
+      packaging: packagingFromDescription(sku?.description ?? null),
+    });
   }
   return rows;
 }
@@ -194,13 +199,16 @@ function listingMatchesFilters(
   },
 ) {
   if (!listing.active) return false;
-  if (filters.brandSlug && listing.brandSlug !== filters.brandSlug) return false;
+  if (filters.brandSlug && listing.brandSlug !== filters.brandSlug)
+    return false;
   if (filters.stock === "instock" && !listing.inStock) return false;
   if (filters.stock === "outofstock" && listing.inStock) return false;
   if (filters.stock === "onbackorder") return false;
   if (
     filters.categorySlug &&
-    !listing.categories.some((category) => category.slug === filters.categorySlug)
+    !listing.categories.some(
+      (category) => category.slug === filters.categorySlug,
+    )
   ) {
     return false;
   }
@@ -289,12 +297,14 @@ export async function loadCatalogPage(
       )
       .order(args.sort === "price-desc" ? "desc" : "asc")
       .paginate({
-        numItems: extraFilters ? Math.min(pageSize * 4, MAX_PAGE_SIZE * 4) : pageSize,
+        numItems: extraFilters
+          ? Math.min(pageSize * 4, MAX_PAGE_SIZE * 4)
+          : pageSize,
         cursor: args.cursor ?? null,
       });
-    listings = result.page.filter((listing) =>
-      listingMatchesFilters(listing, filters),
-    ).slice(0, pageSize);
+    listings = result.page
+      .filter((listing) => listingMatchesFilters(listing, filters))
+      .slice(0, pageSize);
     continueCursor = result.isDone ? null : result.continueCursor;
     isDone = result.isDone;
   } else if (category && !args.brandSlug && !args.stock) {
@@ -693,6 +703,41 @@ export async function searchListings(
   return await hydrateListings(ctx, listings, storefront, now, false);
 }
 
+export async function searchListingsPage(
+  ctx: QueryCtx,
+  args: {
+    storefrontSlug: string;
+    query: string;
+    cursor: string | null;
+    now: number;
+  },
+) {
+  const storefront = await getStorefrontBySlug(ctx, args.storefrontSlug);
+  if (!storefront || args.query.trim().length < 2) {
+    return { products: [], isDone: true, continueCursor: "" };
+  }
+  const page = await ctx.db
+    .query("storefrontListings")
+    .withSearchIndex("search_listings", (q) =>
+      q
+        .search("searchText", args.query.trim())
+        .eq("storefrontId", storefront._id)
+        .eq("active", true),
+    )
+    .paginate({ numItems: 48, cursor: args.cursor });
+  return {
+    products: await hydrateListings(
+      ctx,
+      page.page,
+      storefront,
+      args.now,
+      false,
+    ),
+    isDone: page.isDone,
+    continueCursor: page.continueCursor,
+  };
+}
+
 export async function loadFacets(ctx: QueryCtx) {
   const [roots, brands] = await Promise.all([
     ctx.db
@@ -777,10 +822,7 @@ export async function loadSitemapListings(
   return listings.map((listing) => ({ slug: listing.slug }));
 }
 
-export async function loadCatalogStats(
-  ctx: QueryCtx,
-  storefrontSlug: string,
-) {
+export async function loadCatalogStats(ctx: QueryCtx, storefrontSlug: string) {
   const storefront = await getStorefrontBySlug(ctx, storefrontSlug);
   const brands = await ctx.db.query("brands").take(128);
   return {

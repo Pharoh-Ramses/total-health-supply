@@ -1,0 +1,67 @@
+{
+  "command": "sanity documents validate --project ls1p5cep --dataset development --yes --format json",
+  "exitCode": 1,
+  "datasetClean": false,
+  "markerCode": "reference.not-published",
+  "message": "Referenced document must be published",
+  "markerCount": 37,
+  "documents": [
+    {
+      "id": "drafts.homePage",
+      "type": "homePage",
+      "markers": 10
+    },
+    {
+      "id": "drafts.page-a4881e4bbf69d64aecf22c36f5a1b6df3e81738371e9ea5811afc4bc3c39f29c",
+      "type": "practicePage",
+      "markers": 3
+    },
+    {
+      "id": "drafts.page-85739e4b65caef80fc96e087e590a742717bf7620190ceb62d0c4f96ba9f6c0c",
+      "type": "practicePage",
+      "markers": 3
+    },
+    {
+      "id": "drafts.page-f95369ee12855f06a93dbe488e8e250d91fdb87c6013f2dad45ca154c687c5c2",
+      "type": "practicePage",
+      "markers": 3
+    },
+    {
+      "id": "drafts.page-6a400bef73de3e12dd7ccf4d09245b0e2a2efb5e76701e1699d80c08c3a3db7c",
+      "type": "practicePage",
+      "markers": 3
+    },
+    {
+      "id": "drafts.page-951b6c7d0f3d7553f9e85fbddc8e98984843502acfa47b96c797944c21d9eb25",
+      "type": "practicePage",
+      "markers": 3
+    },
+    {
+      "id": "drafts.page-feb4d66119b58895b68a178ee4ffd16614148dad8fe49f560939d66f99071662",
+      "type": "practicePage",
+      "markers": 3
+    },
+    {
+      "id": "drafts.page-bac9ae319b1ee781a4febfe2bfcad5377c33d6ef44badfeca54f0595f7164aad",
+      "type": "practicePage",
+      "markers": 3
+    },
+    {
+      "id": "drafts.page-799d2422db2b873b0ad1a8c936622e5febd3167498ad7a4c81642c854cb757e6",
+      "type": "practicePage",
+      "markers": 3
+    },
+    {
+      "id": "drafts.page-ac10095bd236911e8167cc3aebfd6b88239ac1d23311b1ce35170082816da44f",
+      "type": "practicePage",
+      "markers": 3
+    }
+  ],
+  "targetPrefixes": {
+    "testimonial": 30,
+    "partner": 3,
+    "page": 4
+  },
+  "otherMarkerCodes": [],
+  "note": "The schema references stay strong. Imported drafts point at other unpublished drafts with _weak and _strengthenOnPublish, using published ids. Publishing those business documents was not used to clear the markers. The validator printed no other marker codes. Preview capability records, system documents, and the labeled fixtures were absent from this marker list."
+}

@@ -1,6 +1,12 @@
 "use client";
 
 import Script from "next/script";
+import { ZoneLink } from "@/components/zone-link";
+import {
+  paymentOutcome,
+  readPaymentAttempt,
+  type PaymentAttempt,
+} from "@/lib/checkout/payment-attempt";
 import { useRouter } from "next/navigation";
 import {
   useEffect,
@@ -32,6 +38,7 @@ import type { SquareRuntimeEnvironment } from "@/lib/square/config";
 import { cn } from "@/lib/utils";
 
 type SquareCardFormProps = {
+  checkoutKey: string;
   applicationId: string;
   locationId: string;
   environment: SquareRuntimeEnvironment;
@@ -46,6 +53,7 @@ type SquareCardFormProps = {
 };
 
 export function SquareCardForm({
+  checkoutKey,
   applicationId,
   locationId,
   environment,
@@ -59,6 +67,10 @@ export function SquareCardForm({
   billingSameAsShipping: initialBillingSameAsShipping,
 }: SquareCardFormProps) {
   const router = useRouter();
+  const storageKey = `ths-payment:v1:${checkoutKey}`;
+  const [attempt, setAttempt] = useState<PaymentAttempt | null>(null);
+  const submitting = useRef(false);
+
   const formErrorId = useId();
   const cardRef = useRef<SquareCard | null>(null);
   const [scriptReady, setScriptReady] = useState(false);
@@ -71,10 +83,36 @@ export function SquareCardForm({
   const [billingSameAsShipping, setBillingSameAsShipping] = useState(
     initialBillingSameAsShipping,
   );
-  const [shippingErrors, setShippingErrors] = useState<CheckoutAddressErrors>({});
+  const [shippingErrors, setShippingErrors] = useState<CheckoutAddressErrors>(
+    {},
+  );
   const [billingErrors, setBillingErrors] = useState<CheckoutAddressErrors>({});
   const [subscribeTermsAccepted, setSubscribeTermsAccepted] = useState(false);
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    function restore() {
+      try {
+        const raw = localStorage.getItem(storageKey);
+        const saved = readPaymentAttempt(raw);
+        if (raw && !saved) {
+          setError(
+            "We could not verify your previous payment attempt. Contact customer care before paying again.",
+          );
+          setAttempt(null);
+          return;
+        }
+        setAttempt(saved ?? { kind: "ready", key: crypto.randomUUID() });
+      } catch {
+        setError(
+          "Payment requires browser storage to prevent duplicate payments. Enable storage and reload, or contact customer care.",
+        );
+      }
+    }
+    restore();
+    window.addEventListener("storage", restore);
+    return () => window.removeEventListener("storage", restore);
+  }, [storageKey]);
 
   useEffect(() => {
     if (!scriptReady || cardRef.current) {
@@ -89,7 +127,10 @@ export function SquareCardForm({
           throw new Error("Square Web Payments SDK failed to load.");
         }
 
-        const payments = await window.Square.payments(applicationId, locationId);
+        const payments = await window.Square.payments(
+          applicationId,
+          locationId,
+        );
         const card = await payments.card();
         await card.attach("#square-card-container");
 
@@ -100,13 +141,11 @@ export function SquareCardForm({
 
         cardRef.current = card;
         setCardReady(true);
-        setError(null);
       } catch (attachError) {
-        const message =
-          attachError instanceof Error
-            ? attachError.message
-            : "Unable to initialize Square card form.";
-        setError(message);
+        console.error("[checkout] card initialization failed", attachError);
+        setError(
+          "Secure card entry is temporarily unavailable. Reload this page or contact customer care for help.",
+        );
       }
     }
 
@@ -139,6 +178,7 @@ export function SquareCardForm({
 
   function handlePay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting.current || !attempt || attempt.kind !== "ready") return;
     setError(null);
 
     const nextEmailError = validateCheckoutEmail(email);
@@ -167,23 +207,25 @@ export function SquareCardForm({
 
         const shippingKey = firstCheckoutAddressErrorKey(nextShippingErrors);
         if (shippingKey) {
-          document.getElementById(
-            checkoutAddressFieldId("shipping", shippingKey),
-          )?.focus();
+          document
+            .getElementById(checkoutAddressFieldId("shipping", shippingKey))
+            ?.focus();
           return;
         }
 
         const billingKey = firstCheckoutAddressErrorKey(nextBillingErrors);
         if (billingKey) {
-          document.getElementById(
-            checkoutAddressFieldId("billing", billingKey),
-          )?.focus();
+          document
+            .getElementById(checkoutAddressFieldId("billing", billingKey))
+            ?.focus();
         }
       });
       return;
     }
 
+    submitting.current = true;
     startTransition(async () => {
+      let sent = false;
       try {
         const card = cardRef.current;
         if (!card) {
@@ -210,49 +252,99 @@ export function SquareCardForm({
           throw new Error(detail || "Card tokenization failed.");
         }
 
-        const response = await fetch("/api/checkout/square/payment", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            sourceId: tokenResult.token,
-            idempotencyKey: crypto.randomUUID(),
-            subscribeTermsAccepted: requireSubscribeTerms
-              ? subscribeTermsAccepted
-              : undefined,
-            email: email.trim(),
-            shipping,
-            billing: resolvedBilling,
-          }),
+        // Web Locks serializes payment submission across tabs for this checkout.
+        // The pending record survives refresh, timeout, and loss of the response.
+        if (!navigator.locks) {
+          throw new Error(
+            "This browser cannot safely submit payment. Please use an up-to-date browser or contact customer care.",
+          );
+        }
+        await navigator.locks.request(storageKey, async () => {
+          const raw = localStorage.getItem(storageKey);
+          const saved = readPaymentAttempt(raw);
+          if (raw && (!saved || saved.kind !== "ready")) {
+            setAttempt(saved);
+            return;
+          }
+          const pending: PaymentAttempt = {
+            kind: "pending",
+            key: saved?.key ?? attempt.key,
+          };
+          localStorage.setItem(storageKey, JSON.stringify(pending));
+          setAttempt(pending);
+          sent = true;
+          const response = await fetch("/api/checkout/square/payment", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              sourceId: tokenResult.token,
+              idempotencyKey: pending.key,
+              subscribeTermsAccepted: requireSubscribeTerms
+                ? subscribeTermsAccepted
+                : undefined,
+              email: email.trim(),
+              shipping,
+              billing: resolvedBilling,
+            }),
+          });
+
+          const payload = (await response.json()) as {
+            ok?: boolean;
+            paymentId?: string;
+            orderId?: string;
+            orderNumber?: string;
+            error?: string;
+          };
+
+          const outcome = paymentOutcome(payload);
+          if (outcome.kind === "not_charged") {
+            const ready: PaymentAttempt = {
+              kind: "ready",
+              key: crypto.randomUUID(),
+            };
+            localStorage.setItem(storageKey, JSON.stringify(ready));
+            setAttempt(ready);
+            setError(outcome.message);
+            return;
+          }
+          if (outcome.kind === "unknown") {
+            setError(
+              "We could not confirm the payment result. Please contact customer care before making another payment.",
+            );
+            return;
+          }
+          const received: PaymentAttempt = {
+            kind: "received",
+            key: pending.key,
+            paymentId: outcome.paymentId,
+          };
+          localStorage.setItem(storageKey, JSON.stringify(received));
+          setAttempt(received);
+          if (!response.ok || !payload.ok) return;
+
+          const successParams = new URLSearchParams({
+            paymentId: outcome.paymentId,
+          });
+          if (payload.orderId) {
+            successParams.set("orderId", payload.orderId);
+          }
+          if (payload.orderNumber) {
+            successParams.set("orderNumber", payload.orderNumber);
+          }
+
+          router.push(`/checkout/success?${successParams.toString()}`);
+          router.refresh();
         });
-
-        const payload = (await response.json()) as {
-          ok?: boolean;
-          paymentId?: string;
-          orderId?: string;
-          orderNumber?: string;
-          error?: string;
-        };
-
-        if (!response.ok || !payload.paymentId) {
-          throw new Error(payload.error || "Payment failed.");
-        }
-
-        const successParams = new URLSearchParams({
-          paymentId: payload.paymentId,
-        });
-        if (payload.orderId) {
-          successParams.set("orderId", payload.orderId);
-        }
-        if (payload.orderNumber) {
-          successParams.set("orderNumber", payload.orderNumber);
-        }
-
-        router.push(`/checkout/success?${successParams.toString()}`);
-        router.refresh();
       } catch (payError) {
         const message =
           payError instanceof Error ? payError.message : "Payment failed.";
-        setError(message);
+        setError(
+          sent
+            ? "We could not confirm the payment result. Please contact customer care before making another payment."
+            : message,
+        );
+      } finally {
+        submitting.current = false;
       }
     });
   }
@@ -292,7 +384,8 @@ export function SquareCardForm({
             aria-invalid={Boolean(emailError)}
             aria-describedby={emailError ? "checkout-email-error" : undefined}
             className={cn(
-              emailError && "border-danger focus:border-danger focus:ring-danger/20",
+              emailError &&
+                "border-danger focus:border-danger focus:ring-danger/20",
             )}
           />
           {emailError ? (
@@ -374,7 +467,7 @@ export function SquareCardForm({
         <div className="mt-4 rounded-md border border-border bg-surface px-4 py-3 text-sm text-ink-secondary">
           {environment === "sandbox"
             ? "Sandbox mode — use Square test cards. No real charges."
-            : "Live Square credentials are active."}
+            : "Secure card payment"}
         </div>
         <div className="mt-4">
           <p className="mb-2 font-display text-sm font-medium text-ink">Card</p>
@@ -383,7 +476,9 @@ export function SquareCardForm({
             className="min-h-[90px] rounded-md border border-border bg-bg px-3 py-3"
           />
           {!cardReady && !error ? (
-            <p className="mt-2 text-sm text-muted">Loading secure card fields…</p>
+            <p className="mt-2 text-sm text-muted">
+              Loading secure card fields…
+            </p>
           ) : null}
         </div>
       </fieldset>
@@ -426,11 +521,40 @@ export function SquareCardForm({
         </p>
       ) : null}
 
+      {attempt && attempt.kind !== "ready" ? (
+        <div
+          role="status"
+          className="space-y-2 rounded-md border border-border bg-surface p-4 text-sm text-ink"
+        >
+          <p>
+            {attempt.kind === "received"
+              ? "Payment received — we’re finalizing your order."
+              : "Your payment result needs confirmation. Please do not pay again."}
+          </p>
+          <p>
+            Reference:{" "}
+            {attempt.kind === "received" ? attempt.paymentId : attempt.key}
+          </p>
+          <p>
+            <ZoneLink href="/account/orders" className="text-primary underline">
+              Check your orders
+            </ZoneLink>{" "}
+            or{" "}
+            <ZoneLink href="/contact" className="text-primary underline">
+              contact customer care
+            </ZoneLink>{" "}
+            with this reference.
+          </p>
+        </div>
+      ) : null}
+
       <Button
         type="submit"
         size="lg"
         className="w-full sm:w-auto"
         disabled={
+          !attempt ||
+          attempt.kind !== "ready" ||
           !cardReady ||
           isPending ||
           (requireSubscribeTerms && !subscribeTermsAccepted)

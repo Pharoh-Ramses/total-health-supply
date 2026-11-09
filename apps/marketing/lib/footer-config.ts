@@ -1,0 +1,47 @@
+export type FooterLink = {
+  label: string;
+  href?: string;
+  external?: boolean;
+};
+
+export const FOOTER_TAGLINE =
+  "Your trusted partner for comprehensive medical and surgical supplies.";
+
+export const FOOTER_OFFICE_HOURS = "Monday – Friday, 8:30am – 5:30pm PT";
+
+const footerCity = "Irvine";
+const footerRegion = "CA";
+const footerPostalCode = "92612";
+
+export const FOOTER_ADDRESS = {
+  line1: "19722 MacArthur Blvd Suite 110",
+  city: footerCity,
+  region: footerRegion,
+  postalCode: footerPostalCode,
+  country: "US",
+  /** Display line for UI (derived from structured fields). */
+  cityStateZip: `${footerCity}, ${footerRegion} ${footerPostalCode}`,
+};
+
+export const footerAccountLinks: FooterLink[] = [
+  { label: "Request pricing", href: "/request-a-quote" },
+  { label: "How ordering works", href: "/how-ordering-works" },
+  { label: "Contact Us", href: "/contact" },
+  { label: "Member Login", href: "/sign-in" },
+  { label: "My Order Guide", href: "/account" },
+];
+
+export const footerSocialLinks = [
+  {
+    label: "Facebook",
+    href: "https://www.facebook.com/totalhealthsupply",
+  },
+  {
+    label: "LinkedIn",
+    href: "https://www.linkedin.com/company/total-health-supply/",
+  },
+  {
+    label: "Instagram",
+    href: "https://www.instagram.com/totalhealthsupply/",
+  },
+] as const;

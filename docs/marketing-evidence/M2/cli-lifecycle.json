@@ -1,0 +1,403 @@
+{
+  "observedAt": "2026-11-05T19:47:56.862Z",
+  "origin": "http://localhost:3002",
+  "projectId": "ls1p5cep",
+  "dataset": "development",
+  "command": "/tmp/bun-1.3.14/bin/bun run verify:cli-lifecycle",
+  "editorialTtlSeconds": 30,
+  "visibilityGateMs": 60000,
+  "slugChecks": {
+    "reservedContact": "Use one lowercase kebab-case segment that is not reserved.",
+    "reservedStudio": "Use one lowercase kebab-case segment that is not reserved.",
+    "duplicatePractice": "Another page already uses that address.",
+    "duplicatePublishedFixture": "Another page already uses that address.",
+    "unique": true
+  },
+  "steps": [
+    {
+      "name": "baseline-main",
+      "id": "drafts.page-499a7f0539f21395097525a744e392e28683bd4ac9052ac9d06343241d3035ff",
+      "rev": "1tk6J7MImmXVkYKAfZhoel",
+      "keys": [
+        "46ec2847a974",
+        "667b57586f97",
+        "e44b2977e7b0"
+      ],
+      "headings": [
+        "Synthetic CLI lifecycle base heading",
+        "Synthetic CLI lifecycle stable section",
+        "Synthetic CLI lifecycle reference"
+      ],
+      "heroKey": "46ec2847a974",
+      "reference": "weak"
+    },
+    {
+      "name": "baseline-target",
+      "id": "drafts.page-33611314406866203a9e3d3dcd966f2e73b14a9b557efd3f15c6a289349798ae",
+      "rev": "1tk6J7MImmXVkYKAfZhp5Y",
+      "keys": [
+        "f37f52aa84b7"
+      ],
+      "headings": [
+        "Synthetic CLI lifecycle target heading"
+      ],
+      "heroKey": "f37f52aa84b7",
+      "reference": "absent"
+    },
+    {
+      "name": "edit-hero",
+      "id": "drafts.page-499a7f0539f21395097525a744e392e28683bd4ac9052ac9d06343241d3035ff",
+      "rev": "1tk6J7MImmXVkYKAfZhpP2",
+      "keys": [
+        "46ec2847a974",
+        "667b57586f97",
+        "e44b2977e7b0"
+      ],
+      "headings": [
+        "Synthetic CLI lifecycle edited heading",
+        "Synthetic CLI lifecycle stable section",
+        "Synthetic CLI lifecycle reference"
+      ],
+      "heroKey": "46ec2847a974",
+      "reference": "weak"
+    },
+    {
+      "name": "add-section",
+      "id": "drafts.page-499a7f0539f21395097525a744e392e28683bd4ac9052ac9d06343241d3035ff",
+      "rev": "Weiss0T6IziVTCaiuP7KHc",
+      "keys": [
+        "46ec2847a974",
+        "667b57586f97",
+        "e44b2977e7b0",
+        "f611372bc980"
+      ],
+      "headings": [
+        "Synthetic CLI lifecycle edited heading",
+        "Synthetic CLI lifecycle stable section",
+        "Synthetic CLI lifecycle reference",
+        "Synthetic CLI lifecycle added section"
+      ],
+      "heroKey": "46ec2847a974",
+      "reference": "weak"
+    },
+    {
+      "name": "reorder",
+      "id": "drafts.page-499a7f0539f21395097525a744e392e28683bd4ac9052ac9d06343241d3035ff",
+      "rev": "QCUAteQjtFGCH4SAG1U9ry",
+      "keys": [
+        "46ec2847a974",
+        "e44b2977e7b0",
+        "f611372bc980",
+        "667b57586f97"
+      ],
+      "headings": [
+        "Synthetic CLI lifecycle edited heading",
+        "Synthetic CLI lifecycle reference",
+        "Synthetic CLI lifecycle added section",
+        "Synthetic CLI lifecycle stable section"
+      ],
+      "heroKey": "46ec2847a974",
+      "reference": "weak"
+    },
+    {
+      "name": "remove-section",
+      "id": "drafts.page-499a7f0539f21395097525a744e392e28683bd4ac9052ac9d06343241d3035ff",
+      "rev": "1tk6J7MImmXVkYKAfZhpiW",
+      "keys": [
+        "46ec2847a974",
+        "e44b2977e7b0",
+        "667b57586f97"
+      ],
+      "headings": [
+        "Synthetic CLI lifecycle edited heading",
+        "Synthetic CLI lifecycle reference",
+        "Synthetic CLI lifecycle stable section"
+      ],
+      "heroKey": "46ec2847a974",
+      "reference": "weak"
+    },
+    {
+      "name": "published-main",
+      "id": "page-499a7f0539f21395097525a744e392e28683bd4ac9052ac9d06343241d3035ff",
+      "rev": "QCUAteQjtFGCH4SAG1UAGn",
+      "keys": [
+        "46ec2847a974",
+        "e44b2977e7b0",
+        "667b57586f97"
+      ],
+      "headings": [
+        "Synthetic CLI lifecycle edited heading",
+        "Synthetic CLI lifecycle reference",
+        "Synthetic CLI lifecycle stable section"
+      ],
+      "heroKey": "46ec2847a974",
+      "reference": "strong"
+    },
+    {
+      "name": "recovered-draft",
+      "id": "drafts.page-499a7f0539f21395097525a744e392e28683bd4ac9052ac9d06343241d3035ff",
+      "rev": "1tk6J7MImmXVkYKAfZi1eu",
+      "keys": [
+        "46ec2847a974",
+        "e44b2977e7b0",
+        "667b57586f97"
+      ],
+      "headings": [
+        "Synthetic CLI lifecycle edited heading",
+        "Synthetic CLI lifecycle reference",
+        "Synthetic CLI lifecycle stable section"
+      ],
+      "heroKey": "46ec2847a974",
+      "reference": "strong"
+    }
+  ],
+  "publishBlocked": {
+    "statusCode": 409,
+    "types": [
+      "mutationError",
+      "documentReferenceDoesNotExistError"
+    ],
+    "descriptions": [
+      "Mutation failed: Document \"page-499a7f0539f21395097525a744e392e28683bd4ac9052ac9d06343241d3035ff\" references non-existent document \"page-33611314406866203a9e3d3dcd966f2e73b14a9b557efd3f15c6a289349798ae\"",
+      "Document \"page-499a7f0539f21395097525a744e392e28683bd4ac9052ac9d06343241d3035ff\" references non-existent document \"page-33611314406866203a9e3d3dcd966f2e73b14a9b557efd3f15c6a289349798ae\""
+    ]
+  },
+  "strengthened": {
+    "_ref": "page-33611314406866203a9e3d3dcd966f2e73b14a9b557efd3f15c6a289349798ae",
+    "_type": "reference"
+  },
+  "observations": [
+    {
+      "name": "draft-hidden-before-edit",
+      "startedAt": "2026-11-05T19:45:48.189Z",
+      "elapsedMs": 19,
+      "attempts": 1,
+      "errors": 0,
+      "first": {
+        "pageStatus": 404,
+        "targetStatus": 200,
+        "sitemapStatus": 200,
+        "llmsStatus": 200,
+        "pageCacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+        "pageNextCache": null,
+        "pageAge": null,
+        "sitemapCacheControl": "public, max-age=0, must-revalidate",
+        "sitemapNextCache": "STALE",
+        "setCookie": 0,
+        "mainListed": false,
+        "targetListed": false,
+        "pageNoindex": true,
+        "targetNoindex": true
+      },
+      "hit": {
+        "pageStatus": 404,
+        "targetStatus": 200,
+        "sitemapStatus": 200,
+        "llmsStatus": 200,
+        "pageCacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+        "pageNextCache": null,
+        "pageAge": null,
+        "sitemapCacheControl": "public, max-age=0, must-revalidate",
+        "sitemapNextCache": "STALE",
+        "setCookie": 0,
+        "mainListed": false,
+        "targetListed": false,
+        "pageNoindex": true,
+        "targetNoindex": true
+      }
+    },
+    {
+      "name": "published-noindex",
+      "startedAt": "2026-11-05T19:45:56.354Z",
+      "elapsedMs": 24392,
+      "attempts": 13,
+      "errors": 0,
+      "first": {
+        "pageStatus": 404,
+        "targetStatus": 404,
+        "sitemapStatus": 200,
+        "llmsStatus": 200,
+        "pageCacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+        "pageNextCache": null,
+        "pageAge": null,
+        "sitemapCacheControl": "public, max-age=0, must-revalidate",
+        "sitemapNextCache": "HIT",
+        "setCookie": 0,
+        "mainListed": false,
+        "targetListed": false,
+        "pageNoindex": true,
+        "targetNoindex": true
+      },
+      "hit": {
+        "pageStatus": 200,
+        "targetStatus": 200,
+        "sitemapStatus": 200,
+        "llmsStatus": 200,
+        "pageCacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+        "pageNextCache": null,
+        "pageAge": null,
+        "sitemapCacheControl": "public, max-age=0, must-revalidate",
+        "sitemapNextCache": "HIT",
+        "setCookie": 0,
+        "mainListed": false,
+        "targetListed": false,
+        "pageNoindex": true,
+        "targetNoindex": true
+      }
+    },
+    {
+      "name": "published-indexed",
+      "startedAt": "2026-11-05T19:46:22.127Z",
+      "elapsedMs": 30427,
+      "attempts": 16,
+      "errors": 0,
+      "first": {
+        "pageStatus": 200,
+        "targetStatus": 200,
+        "sitemapStatus": 200,
+        "llmsStatus": 200,
+        "pageCacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+        "pageNextCache": null,
+        "pageAge": null,
+        "sitemapCacheControl": "public, max-age=0, must-revalidate",
+        "sitemapNextCache": "HIT",
+        "setCookie": 0,
+        "mainListed": false,
+        "targetListed": false,
+        "pageNoindex": true,
+        "targetNoindex": true
+      },
+      "hit": {
+        "pageStatus": 200,
+        "targetStatus": 200,
+        "sitemapStatus": 200,
+        "llmsStatus": 200,
+        "pageCacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+        "pageNextCache": null,
+        "pageAge": null,
+        "sitemapCacheControl": "public, max-age=0, must-revalidate",
+        "sitemapNextCache": "HIT",
+        "setCookie": 0,
+        "mainListed": true,
+        "targetListed": false,
+        "pageNoindex": false,
+        "targetNoindex": true
+      }
+    },
+    {
+      "name": "index-retracted",
+      "startedAt": "2026-11-05T19:46:53.671Z",
+      "elapsedMs": 30415,
+      "attempts": 16,
+      "errors": 0,
+      "first": {
+        "pageStatus": 200,
+        "targetStatus": 200,
+        "sitemapStatus": 200,
+        "llmsStatus": 200,
+        "pageCacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+        "pageNextCache": null,
+        "pageAge": null,
+        "sitemapCacheControl": "public, max-age=0, must-revalidate",
+        "sitemapNextCache": "HIT",
+        "setCookie": 0,
+        "mainListed": true,
+        "targetListed": false,
+        "pageNoindex": false,
+        "targetNoindex": true
+      },
+      "hit": {
+        "pageStatus": 200,
+        "targetStatus": 200,
+        "sitemapStatus": 200,
+        "llmsStatus": 200,
+        "pageCacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+        "pageNextCache": null,
+        "pageAge": null,
+        "sitemapCacheControl": "public, max-age=0, must-revalidate",
+        "sitemapNextCache": "HIT",
+        "setCookie": 0,
+        "mainListed": false,
+        "targetListed": false,
+        "pageNoindex": true,
+        "targetNoindex": true
+      }
+    },
+    {
+      "name": "unpublished",
+      "startedAt": "2026-11-05T19:47:25.391Z",
+      "elapsedMs": 30420,
+      "attempts": 16,
+      "errors": 0,
+      "first": {
+        "pageStatus": 200,
+        "targetStatus": 200,
+        "sitemapStatus": 200,
+        "llmsStatus": 200,
+        "pageCacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+        "pageNextCache": null,
+        "pageAge": null,
+        "sitemapCacheControl": "public, max-age=0, must-revalidate",
+        "sitemapNextCache": "HIT",
+        "setCookie": 0,
+        "mainListed": false,
+        "targetListed": false,
+        "pageNoindex": true,
+        "targetNoindex": true
+      },
+      "hit": {
+        "pageStatus": 404,
+        "targetStatus": 200,
+        "sitemapStatus": 200,
+        "llmsStatus": 200,
+        "pageCacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+        "pageNextCache": null,
+        "pageAge": null,
+        "sitemapCacheControl": "public, max-age=0, must-revalidate",
+        "sitemapNextCache": "HIT",
+        "setCookie": 0,
+        "mainListed": false,
+        "targetListed": false,
+        "pageNoindex": true,
+        "targetNoindex": true
+      }
+    }
+  ],
+  "retained": {
+    "mainDraftId": "drafts.page-499a7f0539f21395097525a744e392e28683bd4ac9052ac9d06343241d3035ff",
+    "mainPublishedId": "page-499a7f0539f21395097525a744e392e28683bd4ac9052ac9d06343241d3035ff",
+    "mainPublishedPresent": false,
+    "targetDraftId": "drafts.page-33611314406866203a9e3d3dcd966f2e73b14a9b557efd3f15c6a289349798ae",
+    "targetPublishedId": "page-33611314406866203a9e3d3dcd966f2e73b14a9b557efd3f15c6a289349798ae",
+    "targetPublishedPresent": true,
+    "targetDraftPresent": false,
+    "mainNoIndex": true,
+    "targetNoIndex": true,
+    "mainKeys": [
+      "46ec2847a974",
+      "e44b2977e7b0",
+      "667b57586f97"
+    ],
+    "reason": "The recovered main draft keeps the strengthened reference copied from the published document. Unpublishing the target would require editing that reference, so the labeled noindex target stays published."
+  },
+  "business": {
+    "count": 23,
+    "unchanged": true,
+    "publishedIds": []
+  },
+  "assets": {
+    "count": 9,
+    "unchanged": true
+  },
+  "protectedUnchanged": true,
+  "publishedIdDelta": {
+    "added": [],
+    "removed": []
+  },
+  "browserGates": [
+    "Studio click-to-edit was not exercised.",
+    "Presentation mutation messages were not exercised.",
+    "Drag-and-drop reorder was not exercised.",
+    "Visual Editing overlays were not exercised."
+  ]
+}

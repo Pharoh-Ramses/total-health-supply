@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { ZoneLink } from "@/components/zone-link";
 import { JsonLdScript } from "@/components/json-ld";
 import { PageHeader } from "@/components/page-header";
 import { getCategoriesWithProductCounts } from "@/lib/catalog/queries";
@@ -67,12 +68,12 @@ export default async function CategoriesPage() {
             >
               Browse catalog
             </Link>
-            <Link
+            <ZoneLink
               href="/contact"
               className="inline-flex h-11 items-center justify-center rounded-md border border-border bg-bg px-5 font-display text-sm font-medium text-ink transition-colors hover:bg-surface"
             >
               Contact us
-            </Link>
+            </ZoneLink>
           </div>
         </div>
       ) : (

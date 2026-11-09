@@ -1,6 +1,12 @@
 "use client";
 
-import { Show, SignInButton, SignUpButton, UserButton, useUser } from "@clerk/nextjs";
+import {
+  Show,
+  SignInButton,
+  SignUpButton,
+  UserButton,
+  useUser,
+} from "@clerk/nextjs";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -13,6 +19,7 @@ export function MobileNav({ items }: { items: NavItem[] }) {
   const [open, setOpen] = useState(false);
   const { user } = useUser();
   const panelRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -26,6 +33,14 @@ export function MobileNav({ items }: { items: NavItem[] }) {
       }
     }
 
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setOpen(false);
+      buttonRef.current?.focus();
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [open]);
@@ -33,8 +48,9 @@ export function MobileNav({ items }: { items: NavItem[] }) {
   return (
     <div ref={panelRef} className="relative lg:hidden">
       <button
+        ref={buttonRef}
         type="button"
-        className="inline-flex size-10 items-center justify-center rounded-md border border-border text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
+        className="inline-flex size-11 items-center justify-center rounded-md border border-border text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
         aria-expanded={open}
         aria-controls="mobile-nav-panel"
         aria-label={open ? "Close menu" : "Open menu"}
@@ -46,7 +62,7 @@ export function MobileNav({ items }: { items: NavItem[] }) {
       {open && (
         <div
           id="mobile-nav-panel"
-          className="absolute right-0 top-[calc(100%+8px)] z-[var(--z-dropdown)] w-[min(100vw-3rem,22rem)] overflow-hidden rounded-lg border border-border bg-bg shadow-[var(--shadow-dropdown)]"
+          className="absolute right-0 top-[calc(100%+8px)] z-[var(--z-dropdown)] w-[min(100vw-2rem,22rem)] overflow-hidden rounded-lg border border-border bg-bg shadow-[var(--shadow-dropdown)]"
         >
           <div className="border-b border-border p-4">
             <ProductSearch variant="header" />
@@ -101,7 +117,14 @@ export function MobileNav({ items }: { items: NavItem[] }) {
 
 function MenuIcon() {
   return (
-    <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+    <svg
+      className="size-5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden
+    >
       <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
     </svg>
   );
@@ -109,7 +132,14 @@ function MenuIcon() {
 
 function CloseIcon() {
   return (
-    <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+    <svg
+      className="size-5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden
+    >
       <path d="m18 6-12 12M6 6l12 12" strokeLinecap="round" />
     </svg>
   );

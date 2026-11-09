@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import { ZoneLink } from "@/components/zone-link";
 import { useMemo, useState } from "react";
 
 import { AddToCartButton } from "@/components/cart/add-to-cart-button";
@@ -44,7 +44,9 @@ function pickDefaultVariation(
   return inStock ?? variations[0] ?? null;
 }
 
-export function ProductDetailExperience({ product }: ProductDetailExperienceProps) {
+export function ProductDetailExperience({
+  product,
+}: ProductDetailExperienceProps) {
   const hasVariations = isVariableProduct(product);
   const [selectedVariationId, setSelectedVariationId] = useState<number | null>(
     () => pickDefaultVariation(product.variations)?.wooCommerceId ?? null,
@@ -75,10 +77,6 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
   const activeStockStatus =
     selectedVariation?.stockStatus ?? product.stockStatus;
   const activeSku = selectedVariation?.sku ?? product.sku;
-  const activeManageStock =
-    selectedVariation?.manageStock ?? product.manageStock;
-  const activeStockQuantity =
-    selectedVariation?.stockQuantity ?? product.stockQuantity;
   const activeImageUrl = selectedVariation?.imageUrl ?? product.imageUrl;
   const activeImageAlt =
     selectedVariation?.imageAlt ?? product.imageAlt ?? product.title;
@@ -116,7 +114,7 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
 
   return (
     <div className="grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:gap-16">
-      <div className="relative aspect-square overflow-hidden rounded-xl border border-border bg-surface">
+      <div className="relative mx-auto aspect-square max-h-72 w-full max-w-72 lg:max-h-none lg:max-w-none overflow-hidden rounded-xl border border-border bg-surface">
         {activeImageUrl ? (
           <Image
             src={activeImageUrl}
@@ -143,7 +141,9 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
           )}
           {hasVariations && (
             <span className="rounded-sm bg-surface px-2.5 py-0.5 font-display text-xs font-medium text-ink-secondary">
-              {(product.variationCount ?? product.variations.length).toLocaleString()}{" "}
+              {(
+                product.variationCount ?? product.variations.length
+              ).toLocaleString()}{" "}
               options
             </span>
           )}
@@ -243,7 +243,8 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
               >
                 {product.variations.map((variation) => {
                   const selected =
-                    variation.wooCommerceId === selectedVariation?.wooCommerceId;
+                    variation.wooCommerceId ===
+                    selectedVariation?.wooCommerceId;
                   const label = getVariationOptionLabel(variation);
 
                   return (
@@ -279,12 +280,15 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
           </div>
         )}
 
-        {product.shortDescriptionHtml && (
-          <div
-            className="prose-product mt-6 max-w-prose text-pretty text-ink-secondary"
-            dangerouslySetInnerHTML={{ __html: product.shortDescriptionHtml }}
-          />
-        )}
+        <p className="mt-3 text-sm text-ink-secondary">
+          {product.packaging
+            ? `Packaging: ${product.packaging}. `
+            : "Selling unit is not specified. "}
+          <ZoneLink href="/contact" className="text-primary underline">
+            Confirm the selling unit with customer care
+          </ZoneLink>{" "}
+          before ordering if unclear.
+        </p>
 
         <fieldset className="mt-8 space-y-3">
           <legend className="font-display text-sm font-medium text-ink">
@@ -333,7 +337,8 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
                 Subscribe &amp; Save
               </span>
               <span className="mt-1 block font-display text-xs text-muted">
-                {formatPrice(subscribePrice)} · {SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT}% off
+                {formatPrice(subscribePrice)} ·{" "}
+                {SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT}% off
               </span>
             </button>
           </div>
@@ -436,12 +441,12 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
               Accept the Subscribe &amp; Save terms to continue.
             </p>
           ) : null}
-          <Link
-            href="/contact"
+          <ZoneLink
+            href="/request-a-quote"
             className="inline-flex h-12 items-center justify-center rounded-md border border-border bg-surface px-6 font-display text-base font-medium text-ink transition-colors hover:bg-surface-raised"
           >
             Request quote
-          </Link>
+          </ZoneLink>
         </div>
 
         <dl className="mt-10 grid gap-4 border-t border-border pt-8 sm:grid-cols-2">
@@ -462,16 +467,6 @@ export function ProductDetailExperience({ product }: ProductDetailExperienceProp
               </dt>
               <dd className="mt-1 font-display text-sm text-ink">
                 {product.weight}
-              </dd>
-            </div>
-          )}
-          {activeManageStock && activeStockQuantity != null && (
-            <div>
-              <dt className="font-display text-xs font-medium text-muted">
-                Available quantity
-              </dt>
-              <dd className="mt-1 font-display text-sm text-ink">
-                {activeStockQuantity.toLocaleString()}
               </dd>
             </div>
           )}
