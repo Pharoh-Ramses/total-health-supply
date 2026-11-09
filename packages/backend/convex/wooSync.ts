@@ -1,6 +1,6 @@
 import { v, type Infer } from "convex/values";
 
-import { flattenProduct, isCatalogVisible, normalizeTitle, slugify } from "../scripts/woo-transform";
+import { flattenProduct, isCatalogVisible, normalizeTitle, slugify, type WooExportProduct } from "../scripts/woo-transform";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalMutation, type MutationCtx } from "./_generated/server";
@@ -74,7 +74,7 @@ export const step = internalAction({
   },
 });
 
-function sortProducts(products: Parameters<typeof flattenProduct>[0][], status: "any" | "trash") {
+function sortProducts(products: WooExportProduct[], status: "any" | "trash") {
   const units: WooUnit[] = [];
   const unlisted: number[] = [];
   for (const product of products) {
