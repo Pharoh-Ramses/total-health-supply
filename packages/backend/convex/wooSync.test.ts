@@ -81,6 +81,7 @@ async function seeded(): Promise<Tester> {
     await ctx.db.insert("skus", { ...base, sku: "B-1", title: "Staff title", slug: "b-1", wooCommerceId: 20, wooRetailPrice: 5, mergedWooCommerceIds: [20], updatedAt: 1 });
     await ctx.db.insert("skus", { ...base, sku: "C-1", title: "Gone soon", slug: "c-1", wooCommerceId: 30, wooRetailPrice: 5, mergedWooCommerceIds: [30] });
     await ctx.db.insert("skus", { ...base, sku: "E-1", title: "Back on Woo", slug: "e-1", wooCommerceId: 90, wooRetailPrice: 5, mergedWooCommerceIds: [90], wooListed: false });
+    await ctx.db.insert("skus", { ...base, sku: "RX-1", title: "Lidocaine", slug: "rx-1", wooCommerceId: 100, wooRetailPrice: 5, mergedWooCommerceIds: [100] });
     await ctx.db.insert("skus", { ...base, sku: "D-1", title: "Merged", slug: "d-1", wooCommerceId: 40, wooRetailPrice: 5, mergedWooCommerceIds: [40, 41] });
   });
   return t;
@@ -101,6 +102,7 @@ function catalog() {
     product(10, "A-1", "New title", "12.50", { images: [{ src: "https://shop.example/wp/a-1.jpg" }] }),
     product(20, "B-1", "Woo title", "9"),
     product(41, "D-1", "Merged", "5"),
+    product(100, "RX-1", "Lidocaine", "5", { categories: [{ id: 7, name: "Prescription", slug: "prescription" }] }),
     product(50, "NEW 1", "New product", "3", { images: [{ src: "https://shop.example/wp/new-1.jpg" }] }),
     product(60, "A-1", "Different product", "4"),
     product(70, "VAR", "Var", "1", { type: "variable", variations: [71, 72] }),
@@ -123,7 +125,8 @@ test("a full run creates new products, follows Woo on untouched ones, keeps staf
   const { started, status: synced } = await run(t, "full");
   expect(started).toEqual({ kind: "started", mode: "full" });
   expect(synced.run).toBeNull();
-  expect(synced.last).toMatchObject({ outcome: "ok", mode: "full", created: 4, updated: 4 });
+  expect(synced.last).toMatchObject({ outcome: "ok", mode: "full", created: 4, updated: 5 });
+  expect(await sku(t, "RX-1")).toMatchObject({ distributionClass: "provider_only" });
   expect(await sku(t, "E-1")).toMatchObject({ wooListed: true });
   expect((await sku(t, "D-1"))?.wooListed).toBeUndefined();
 
@@ -159,7 +162,7 @@ test("a changes run asks Woo only for products modified since the last success",
   expect(started).toEqual({ kind: "started", mode: "changes" });
   expect(synced.last).toMatchObject({ outcome: "ok", mode: "changes", updated: 1 });
   const productPages = requested.filter((url) => url.pathname.endsWith("/products"));
-  expect(productPages.map((url) => url.searchParams.get("modified_after"))).toEqual(["2026-11-09T12:00:00", "2026-11-09T12:00:00"]);
+  expect(productPages.map((url) => url.searchParams.get("modified_after"))).toEqual(["2026-11-09T11:50:00", "2026-11-09T11:50:00"]);
   expect(await sku(t, "NEW 1")).toMatchObject({ title: "Renamed product" });
 });
 
@@ -185,8 +188,48 @@ test("scheduled runs start only where SCHEDULED_SYNC is on", async () => {
   const t = await seeded();
   catalog();
   await t.mutation(internal.syncs.scheduled, { source: "woo", mode: "full" });
-  expect((await t.query(api.syncs.status, {})).woo).toEqual({ run: null, last: null });
+  expect((await t.query(api.syncs.status, {})).woo).toEqual({ run: null, stale: false, last: null });
   vi.stubEnv("SCHEDULED_SYNC", "on");
   await t.mutation(internal.syncs.scheduled, { source: "woo", mode: "full" });
   expect((await t.query(api.syncs.status, {})).woo.run).toMatchObject({ mode: "full" });
+});
+
+test("a live duplicate relists a merged SKU whose first Woo product was trashed", async () => {
+  const t = await seeded();
+  live = [product(41, "D-1", "Merged", "5")];
+  trash = [product(40, "D-1", "Merged", "5", { status: "trash" })];
+  await run(t, "full");
+  expect(await sku(t, "D-1")).toMatchObject({ wooListed: false });
+  live = [product(41, "D-1", "Merged", "5")];
+  trash = [];
+  await run(t, "full");
+  expect(await sku(t, "D-1")).toMatchObject({ wooListed: true });
+});
+
+test("a run that stops responding is recorded as failed when the next run replaces it", async () => {
+  const t = await seeded();
+  catalog();
+  await t.mutation(internal.syncs.requestWoo, { actor, mode: "full" });
+  vi.setSystemTime(new Date("2026-11-09T12:20:00Z"));
+  expect((await t.query(api.syncs.status, {})).woo.stale).toBe(true);
+
+  expect(await t.mutation(internal.syncs.requestWoo, { actor, mode: "full" })).toMatchObject({ kind: "started" });
+  const status = (await t.query(api.syncs.status, {})).woo;
+  expect(status.stale).toBe(false);
+  expect(status.last).toMatchObject({ outcome: "failed", message: "Stopped without finishing. A new run replaced it." });
+});
+
+test("a page that cannot be saved fails the run instead of leaving it running", async () => {
+  const t = await seeded();
+  await t.run(async (ctx) => {
+    await ctx.db.insert("categories", { slug: "dup", title: "Dup", isRoot: true, wooCommerceId: 2000, productCount: 0 });
+    await ctx.db.insert("categories", { slug: "dup", title: "Dup again", isRoot: true, productCount: 0 });
+  });
+  live = [product(110, "BAD 1", "Bad", "5", { categories: [{ id: 2000, name: "Dup", slug: "dup" }] })];
+
+  const { status: synced } = await run(t, "full");
+  expect(synced.run).toBeNull();
+  expect(synced.last?.outcome).toBe("failed");
+  expect(synced.last?.message).toContain("Saving page 1 failed");
+  expect(await sku(t, "BAD 1")).toBeNull();
 });

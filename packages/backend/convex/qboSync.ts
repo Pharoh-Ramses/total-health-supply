@@ -52,33 +52,37 @@ export const step = internalAction({
       cursor = { ...args.cursor, saveId: save.saveId };
     }
 
-    const handOffAt = Date.now() + STEP_BUDGET_MS;
-    while (Date.now() < handOffAt) {
-      const read = await readItemRange(ctx, cursor);
-      if (read.kind === "failed") return void (await fail(read.message));
-      const committed = await ctx.runMutation(internal.qboSaved.commit, {
-        saveId: cursor.saveId,
-        orgId: cursor.orgId,
-        page: cursor.page,
-        start: cursor.start,
-        items: read.items,
-        countAtEnd: read.countAtEnd,
-      });
-      if (committed.kind === "refused") {
-        return void (await fail(`QuickBooks read stopped: ${committed.reason.replaceAll("_", " ")}.`));
+    try {
+      const handOffAt = Date.now() + STEP_BUDGET_MS;
+      while (Date.now() < handOffAt) {
+        const read = await readItemRange(ctx, cursor);
+        if (read.kind === "failed") return void (await fail(read.message));
+        const committed = await ctx.runMutation(internal.qboSaved.commit, {
+          saveId: cursor.saveId,
+          orgId: cursor.orgId,
+          page: cursor.page,
+          start: cursor.start,
+          items: read.items,
+          countAtEnd: read.countAtEnd,
+        });
+        if (committed.kind === "refused") {
+          return void (await fail(`QuickBooks read stopped: ${committed.reason.replaceAll("_", " ")}.`));
+        }
+        const current = await ctx.runMutation(internal.syncs.progress, {
+          source: "qbo",
+          runId: args.runId,
+          tally: { processed: read.items.length, created: 0, updated: 0 },
+        });
+        if (!current) return;
+        if (read.countAtEnd !== null) {
+          await ctx.runMutation(internal.syncs.finish, { source: "qbo", runId: args.runId, outcome: "ok" });
+          return;
+        }
+        cursor = { ...cursor, page: cursor.page + 1, start: cursor.start + read.items.length };
       }
-      const current = await ctx.runMutation(internal.syncs.progress, {
-        source: "qbo",
-        runId: args.runId,
-        tally: { processed: read.items.length, created: 0, updated: 0 },
-      });
-      if (!current) return;
-      if (read.countAtEnd !== null) {
-        await ctx.runMutation(internal.syncs.finish, { source: "qbo", runId: args.runId, outcome: "ok" });
-        return;
-      }
-      cursor = { ...cursor, page: cursor.page + 1, start: cursor.start + read.items.length };
+      await ctx.scheduler.runAfter(0, internal.qboSync.step, { runId: args.runId, cursor });
+    } catch (error) {
+      await fail(`The QuickBooks read stopped: ${error instanceof Error ? error.message : "unknown error"}`);
     }
-    await ctx.scheduler.runAfter(0, internal.qboSync.step, { runId: args.runId, cursor });
   },
 });

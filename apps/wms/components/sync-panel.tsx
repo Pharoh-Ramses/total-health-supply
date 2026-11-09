@@ -20,7 +20,7 @@ export function SyncPanel({ source }: { source: Source }) {
   const status = useQuery(api.syncs.status, {});
   const command = useCommand();
   const state = status?.[source];
-  const running = Boolean(state?.run);
+  const running = Boolean(state?.run) && !state?.stale;
   const copy = COPY[source];
 
   function started(result: { kind: "started" | "running"; mode: "full" | "changes" }) {
@@ -30,7 +30,9 @@ export function SyncPanel({ source }: { source: Source }) {
   }
 
   let line: ReactNode = "Loading…";
-  if (state?.run) {
+  if (state?.run && state.stale) {
+    line = `The sync that started ${when(state.run.startedAt)} stopped responding. Start a new one.`;
+  } else if (state?.run) {
     line = `Syncing since ${when(state.run.startedAt)}. ${state.run.processed.toLocaleString()} ${copy.unit} read in ${state.run.pages} pages.`;
   } else if (state?.last?.outcome === "ok") {
     const { finishedAt, mode, processed, created, updated } = state.last;

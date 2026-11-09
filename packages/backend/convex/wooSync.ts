@@ -62,14 +62,18 @@ export const step = internalAction({
       await fail(error instanceof Error ? error.message : "WooCommerce read failed.");
       return;
     }
-    const applied = await ctx.runMutation(internal.wooSync.applyPage, { runId: args.runId, units, unlisted });
-    if (!applied) return;
-    if (args.page < totalPages) {
-      await ctx.scheduler.runAfter(0, internal.wooSync.step, { ...args, page: args.page + 1 });
-    } else if (args.status === "any") {
-      await ctx.scheduler.runAfter(0, internal.wooSync.step, { ...args, status: "trash", page: 1 });
-    } else {
-      await ctx.runMutation(internal.syncs.finish, { source: "woo", runId: args.runId, outcome: "ok" });
+    try {
+      const applied = await ctx.runMutation(internal.wooSync.applyPage, { runId: args.runId, units, unlisted });
+      if (!applied) return;
+      if (args.page < totalPages) {
+        await ctx.scheduler.runAfter(0, internal.wooSync.step, { ...args, page: args.page + 1 });
+      } else if (args.status === "any") {
+        await ctx.scheduler.runAfter(0, internal.wooSync.step, { ...args, status: "trash", page: 1 });
+      } else {
+        await ctx.runMutation(internal.syncs.finish, { source: "woo", runId: args.runId, outcome: "ok" });
+      }
+    } catch (error) {
+      await fail(`Saving page ${args.page} failed: ${error instanceof Error ? error.message : "unknown error"}`);
     }
   },
 });
@@ -110,9 +114,9 @@ export function planUnit(unit: WooUnit, byId: Doc<"skus"> | null, bySku: Doc<"sk
 }
 
 /**
- * Woo fields always follow Woo. Copy (title, description, brand, categories)
- * follows Woo only until staff edit the product in the WMS, which sets
- * `updatedAt`. Price and publication on the THS site stay with staff. An
+ * Woo fields always follow Woo. Copy (title, description, brand, class,
+ * categories) follows Woo only until staff change the product in the WMS,
+ * which sets `updatedAt`. Price and publication on the THS site stay with staff. An
  * existing image stays: the import points it at a mirrored copy, not WordPress.
  */
 export function updateFor(sku: Doc<"skus">, unit: WooUnit): Partial<Doc<"skus">> {
@@ -125,6 +129,7 @@ export function updateFor(sku: Doc<"skus">, unit: WooUnit): Partial<Doc<"skus">>
       title: unit.title,
       description: unit.description,
       brand: unit.brand,
+      distributionClass: unit.distributionClass,
     });
   }
   const patch: Record<string, unknown> = {};
@@ -165,7 +170,9 @@ async function apply(ctx: MutationCtx, unit: WooUnit): Promise<"created" | "upda
   const plan = planUnit(unit, byId, bySku);
   switch (plan.kind) {
     case "secondary":
-      return "unchanged";
+      if (bySku?.wooListed !== false) return "unchanged";
+      await ctx.db.patch(bySku._id, { wooListed: true });
+      return "updated";
     case "merge":
       await ctx.db.patch(plan.sku._id, {
         mergedWooCommerceIds: [...(plan.sku.mergedWooCommerceIds ?? []), unit.wooCommerceId].sort((a, b) => a - b),
@@ -180,7 +187,7 @@ async function apply(ctx: MutationCtx, unit: WooUnit): Promise<"created" | "upda
       if ("wooCategoryIds" in patch) {
         await setCategories(ctx, plan.sku._id, await categorySlugs(ctx, unit.wooCategoryIds));
       }
-      if (["title", "brand", "wooCategoryIds"].some((key) => key in patch)) {
+      if (["title", "brand", "distributionClass", "wooCategoryIds"].some((key) => key in patch)) {
         await syncListingsForSku(ctx, plan.sku._id);
       }
       return "updated";
@@ -215,6 +222,9 @@ async function apply(ctx: MutationCtx, unit: WooUnit): Promise<"created" | "upda
 export const applyPage = internalMutation({
   args: { runId: v.string(), units: v.array(wooUnitV), unlisted: v.array(v.number()) },
   handler: async (ctx, args) => {
+    if ((await ctx.db.query("integrationSyncs").withIndex("by_source", (q) => q.eq("source", "woo")).unique())?.run?.id !== args.runId) {
+      return false;
+    }
     const tally = { processed: args.units.length + args.unlisted.length, created: 0, updated: 0 };
     for (const unit of args.units) {
       const outcome = await apply(ctx, unit);

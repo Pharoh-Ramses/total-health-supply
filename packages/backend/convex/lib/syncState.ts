@@ -50,18 +50,26 @@ type SyncRow = { run: SyncRun | null; okSince?: number };
 
 export type StartDecision =
   | { kind: "running"; run: SyncRun }
-  | { kind: "start"; run: SyncRun };
+  | { kind: "start"; run: SyncRun; abandoned: SyncRun | null };
+
+/** Woo stamps a product's modified time when a save starts, so a run re-reads this much before the last success. */
+export const CHANGES_OVERLAP_MS = 10 * 60_000;
+
+export function isStale(run: SyncRun, now: number): boolean {
+  return now - run.heartbeatAt >= SYNC_STALE_MS;
+}
 
 /**
  * A changes-only run needs a previous success to measure from. Without one it
  * becomes a full run. A live run blocks a new one; a stale one is replaced.
  */
 export function decideStart(row: SyncRow | null, mode: SyncMode, now: number, id: string): StartDecision {
-  if (row?.run && now - row.run.heartbeatAt < SYNC_STALE_MS) return { kind: "running", run: row.run };
+  if (row?.run && !isStale(row.run, now)) return { kind: "running", run: row.run };
   const effective: SyncMode = mode === "changes" && row?.okSince === undefined ? "full" : mode;
   return {
     kind: "start",
     run: { id, mode: effective, startedAt: now, heartbeatAt: now, pages: 0, processed: 0, created: 0, updated: 0 },
+    abandoned: row?.run ?? null,
   };
 }
 

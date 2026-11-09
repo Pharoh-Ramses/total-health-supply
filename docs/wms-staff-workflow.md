@@ -34,11 +34,11 @@ Provision secrets through the deployment's secret settings. Do not put values in
 
 ## Keep the catalog and QuickBooks read current
 
-Products shows the WooCommerce catalog sync. Changes sync every 15 minutes, and the whole catalog syncs daily at 10:00 UTC. **Sync changes** and **Full sync** start a run now. A changes run misses an edit made only to a variation. The daily full run catches it.
+Products shows the WooCommerce catalog sync. Changes sync every 15 minutes, and the whole catalog syncs daily at 10:00 UTC. **Sync changes** and **Full sync** start a run now. A changes run re-reads the 10 minutes before the last success and misses an edit made only to a variation. The daily full run catches it. If a run stops responding for 15 minutes, the panel says so and the next run replaces it.
 
 - A new WooCommerce product becomes an active SKU with an unpublished THS listing at the WooCommerce price. Staff publish it.
-- An existing product takes the WooCommerce price, categories, and listed state on every sync. Its title, description, brand, and categories follow WooCommerce only until staff edit it in the WMS. Its image and THS price never change.
-- A product that WooCommerce hides, unpublishes, trashes, or leaves without a price shows "not on WooCommerce" in Products. It is not archived or unpublished automatically.
+- An existing product takes the WooCommerce price, categories, and listed state on every sync. Its title, description, brand, class, and categories follow WooCommerce only until staff change it in the WMS. An edit, a photo, an archive, or a restore counts as a change. Its image and THS price never change.
+- A product that WooCommerce hides, unpublishes, trashes, or leaves without a price shows "not on WooCommerce" in Products. It is not archived or unpublished automatically. A product deleted permanently in WooCommerce is never seen again, so it keeps its last state.
 - A product under an existing SKU string merges into it when the titles match. Otherwise it gets its own `SKU__id`, as the catalog import did.
 
 Inventory shows the QuickBooks read. It runs every hour, and **Read QuickBooks now** starts one. A complete read becomes the saved read that **Compare with warehouse stock** uses. A read that stops part way leaves the previous saved read in place.

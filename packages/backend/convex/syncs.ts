@@ -6,8 +6,10 @@ import { internalMutation, internalQuery, query, type MutationCtx } from "./_gen
 import { actorV } from "./lib/command";
 import {
   advance,
+  CHANGES_OVERLAP_MS,
   decideStart,
   finish as finishRun,
+  isStale,
   syncModeV,
   syncSourceV,
   syncTallyV,
@@ -25,9 +27,13 @@ async function rowFor(ctx: MutationCtx, source: SyncSource): Promise<Doc<"integr
 /** Starts a run unless one is live. The first step is scheduled in the same transaction. */
 async function start(ctx: MutationCtx, source: SyncSource, mode: SyncMode) {
   const row = await rowFor(ctx, source);
-  const decision = decideStart(row, mode, Date.now(), crypto.randomUUID());
+  const now = Date.now();
+  const decision = decideStart(row, mode, now, crypto.randomUUID());
   if (decision.kind === "running") return { kind: "running" as const, mode: decision.run.mode };
-  if (row) await ctx.db.patch(row._id, { run: decision.run });
+  if (row && decision.abandoned) {
+    const { last } = finishRun(decision.abandoned, "failed", now, "Stopped without finishing. A new run replaced it.");
+    await ctx.db.patch(row._id, { run: decision.run, last });
+  } else if (row) await ctx.db.patch(row._id, { run: decision.run });
   else await ctx.db.insert("integrationSyncs", { source, run: decision.run });
   const run = decision.run;
   if (source === "woo") {
@@ -35,7 +41,7 @@ async function start(ctx: MutationCtx, source: SyncSource, mode: SyncMode) {
       runId: run.id,
       status: "any",
       page: 1,
-      modifiedAfter: run.mode === "changes" ? (row?.okSince ?? null) : null,
+      modifiedAfter: run.mode === "changes" && row?.okSince !== undefined ? row.okSince - CHANGES_OVERLAP_MS : null,
     });
   } else {
     await ctx.scheduler.runAfter(0, internal.qboSync.step, { runId: run.id, cursor: null });
@@ -47,9 +53,11 @@ export const status = query({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("integrationSyncs").take(4);
+    const now = Date.now();
     const pick = (source: SyncSource) => {
       const row = rows.find((candidate) => candidate.source === source);
-      return { run: row?.run ?? null, last: row?.last ?? null };
+      const run = row?.run ?? null;
+      return { run, stale: run !== null && isStale(run, now), last: row?.last ?? null };
     };
     return { woo: pick("woo"), qbo: pick("qbo") };
   },
