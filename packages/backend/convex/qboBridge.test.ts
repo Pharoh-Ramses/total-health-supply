@@ -12,6 +12,7 @@ import {
   READ_PAGE_BYTE_BUDGET,
   READ_PAGE_LIMIT,
   READ_REPLY_BYTE_LIMIT,
+  READ_TTL_MS,
   deriveBridgeKey,
   isRealmId,
   parseReply,
@@ -20,10 +21,12 @@ import {
   type BridgeActor,
   type BridgeRequest,
   type QboItem,
+  type ReadCursor,
   type ReadPage,
   type ReadStart,
   type RealmId,
 } from "./lib/qbo/protocol";
+import { SAVE_GRACE_MS } from "./lib/qbo/saved";
 import { vaultFor } from "./lib/qbo/vault";
 import schema from "./schema";
 
@@ -777,7 +780,7 @@ test("a missing Item list counts as empty, so a nonzero count makes the read sto
   itemQueue.push(() => countResponse(2));
   itemQueue.push((url) => itemsPage([], url));
   itemQueue.push(() => countResponse(2));
-  expect((await readAll(t)).outcome).toEqual({ kind: "stopped", stop: { kind: "count_mismatch", expected: 2, seen: 0 } });
+  expect((await readAll(t)).outcome).toEqual({ kind: "stopped", stop: { kind: "save_refused", reason: "count_mismatch" } });
 });
 
 test("a page that cannot be read, a repeated item, or a count that moved stops the whole read with no rows", async () => {
@@ -791,7 +794,7 @@ test("a page that cannot be read, a repeated item, or a count that moved stops t
   itemQueue.push(() => countResponse(3000));
   itemQueue.push((url) => itemsPage(items.slice(0, 1000), url));
   itemQueue.push((url) => itemsPage(items.slice(999, 1999), url));
-  expect((await readAll(t)).outcome).toEqual({ kind: "stopped", stop: { kind: "duplicate_id", source: "qbo", id: "1000" } });
+  expect((await readAll(t)).outcome).toEqual({ kind: "stopped", stop: { kind: "save_refused", reason: "duplicate_id" } });
 
   itemServer = serveItems([...items, inventoryItem("3001")]);
   itemQueue.push(() => countResponse(3000));
@@ -799,7 +802,7 @@ test("a page that cannot be read, a repeated item, or a count that moved stops t
   itemQueue.push((url) => itemsPage(items.slice(1000, 2000), url));
   itemQueue.push((url) => itemsPage(items.slice(2000, 3000), url));
   itemQueue.push((url) => itemsPage([], url));
-  expect((await readAll(t)).outcome).toEqual({ kind: "stopped", stop: { kind: "count_mismatch", expected: 3001, seen: 3000 } });
+  expect((await readAll(t)).outcome).toEqual({ kind: "stopped", stop: { kind: "save_refused", reason: "count_mismatch" } });
 
   itemServer = serveItems(items);
   itemQueue.push(() => countResponse(3000));
@@ -965,7 +968,7 @@ test("a forged, foreign, expired, or exhausted cursor reads nothing", async () =
   const read = { userId: ACTOR.userId, orgId: ACTOR.orgId, environment: "sandbox" as const, realmId: REALM, startedAt: Date.now(), expiresAt: Date.now() + 60_000 };
   const exhausted = await sealCursor(key, { read, source: "skus", page: READ_PAGE_LIMIT, after: null });
   expect(await pageVia(t, exhausted)).toEqual({ kind: "stopped", stop: { kind: "page_limit", source: "skus", limit: READ_PAGE_LIMIT } });
-  const lapsed = await sealCursor(key, { read: { ...read, expiresAt: Date.now() - 1 }, source: "qbo", page: 0, start: 1 });
+  const lapsed = await sealCursor(key, { read: { ...read, expiresAt: Date.now() - 1 }, source: "qbo", page: 0, start: 1, saveId: "save-1" });
   expect(await pageVia(t, lapsed)).toEqual({ kind: "stopped", stop: { kind: "expired" } });
 
   vi.spyOn(Date, "now").mockReturnValue(start.expiresAt);
@@ -1026,11 +1029,146 @@ test("a read without a usable connection or a valid signature starts nothing", a
   expect(calls).toHaveLength(before);
 });
 
+test("an update saves the QuickBooks read, and a visit compares it with the current WMS without calling Intuit", async () => {
+  const t = convexTest(schema, modules);
+  await seedWarehouse(t);
+  await seedCatalog(t);
+  tokenQueue.push(() => grantResponse());
+  companyQueue.push(() => companyResponse());
+  await connect(t);
+  const items = Array.from({ length: 2000 }, (_, index) => ({ ...inventoryItem(String(index + 1)), Sku: `FILL-${index}` }));
+  items[0] = { ...inventoryItem("1"), Sku: "MASK-3", QtyOnHand: 10 };
+  itemServer = serveItems(items);
+
+  const update = await readAll(t);
+  if (update.outcome.kind !== "complete") throw new Error(`update did not complete: ${JSON.stringify(update.outcome)}`);
+  expect(update.outcome.report.qboSource).toEqual({ kind: "refresh" });
+  expect(rowFor(update.outcome.report.rows, "mask-3")).toMatchObject({ kind: "equal" });
+
+  await t.run(async (ctx) => {
+    const mask = await ctx.db.query("skus").withIndex("by_sku", (q) => q.eq("sku", "MASK-3")).unique();
+    const level = mask ? await ctx.db.query("inventoryLevels").withIndex("by_sku", (q) => q.eq("skuId", mask._id)).first() : null;
+    if (!level) throw new Error("seeded stock missing");
+    await ctx.db.patch(level._id, { onHand: 7 });
+  });
+  const before = await warehouseDump(t);
+  const intuitCalls = calls.length;
+  const visit = await readAll(t, "inventory_saved");
+  if (visit.outcome.kind !== "complete") throw new Error(`visit did not complete: ${JSON.stringify(visit.outcome)}`);
+  expect(calls).toHaveLength(intuitCalls);
+  expect(visit.outcome.report.qboSource).toEqual({ kind: "saved", finishedAt: expect.any(Number) });
+  expect(visit.outcome.report.qbo).toMatchObject({ items: 2000, countAtEnd: 2000 });
+  expect(rowFor(visit.outcome.report.rows, "mask-3")).toMatchObject({ kind: "differs", difference: "3" });
+  expect(await warehouseDump(t)).toEqual(before);
+  expect(await saveCounts(t)).toEqual({ open: 0, current: 1, retained: 0, failed: 0, items: 2000 });
+});
+
+test("a failed or inconsistent update leaves the saved read in place", async () => {
+  const t = convexTest(schema, modules);
+  tokenQueue.push(() => grantResponse());
+  companyQueue.push(() => companyResponse());
+  await connect(t);
+  const first = Array.from({ length: 2000 }, (_, index) => inventoryItem(String(index + 1)));
+  itemServer = serveItems(first);
+  expect((await readAll(t)).outcome.kind).toBe("complete");
+
+  const down = () => new Response("{}", { status: 503 });
+  itemServer = serveItems([...first, inventoryItem("2001")]);
+  itemQueue.push(() => countResponse(2001), (url) => itemsPage(first.slice(0, 1000), url), down, down, down);
+  expect((await readAll(t)).outcome).toMatchObject({ kind: "stopped", stop: { kind: "provider_failed" } });
+
+  itemQueue.push(() => countResponse(2001));
+  itemQueue.push((url) => itemsPage(first.slice(0, 1000), url), (url) => itemsPage(first.slice(1000), url));
+  itemQueue.push((url) => itemsPage([], url), () => countResponse(2001));
+  expect((await readAll(t)).outcome).toEqual({ kind: "stopped", stop: { kind: "save_refused", reason: "count_mismatch" } });
+
+  const visit = await readAll(t, "inventory_saved");
+  expect(visit.outcome).toMatchObject({ kind: "complete", report: { qbo: { items: 2000 } } });
+  expect(await saveCounts(t)).toMatchObject({ open: 1, current: 1, failed: 1 });
+});
+
+test("a retried page replays the saved page without calling Intuit, and a skipped page reads and writes nothing", async () => {
+  const t = convexTest(schema, modules);
+  tokenQueue.push(() => grantResponse());
+  companyQueue.push(() => companyResponse());
+  await connect(t);
+  const items = Array.from({ length: 2500 }, (_, index) => inventoryItem(String(index + 1)));
+  itemServer = serveItems(items);
+  const start = await startRead(t);
+  if (start.kind !== "started") throw new Error("update did not start");
+  const first = await pageVia(t, start.cursors.qbo);
+  if (first.kind !== "qbo") throw new Error("first page did not arrive");
+  const afterFirst = calls.length;
+  itemServer = serveItems(items.map((item) => ({ ...item, Name: "changed" })));
+  expect(await pageVia(t, start.cursors.qbo)).toEqual(first);
+  expect(calls).toHaveLength(afterFirst);
+
+  const key = await deriveBridgeKey(CLIENT_ID, CLIENT_SECRET);
+  const skipped = await sealCursor(key, { ...cursorPayload(start.cursors.qbo), page: 2, start: 2001 });
+  expect(await pageVia(t, skipped)).toEqual({ kind: "stopped", stop: { kind: "save_refused", reason: "out_of_order" } });
+  expect(calls).toHaveLength(afterFirst);
+  expect(await saveCounts(t)).toEqual({ open: 1, current: 0, retained: 0, failed: 0, items: 1000 });
+});
+
+test("a saved read is served only for the company and environment it came from", async () => {
+  const t = convexTest(schema, modules);
+  tokenQueue.push(() => grantResponse());
+  companyQueue.push(() => companyResponse());
+  await connect(t);
+  expect(await startRead(t, ACTOR, "inventory_saved")).toEqual({ kind: "stopped", stop: { kind: "no_saved_read" } });
+  itemServer = serveItems([inventoryItem("1")]);
+  expect((await readAll(t)).outcome.kind).toBe("complete");
+
+  const grant = (realmId: string, environment: "sandbox" | "production") =>
+    t.mutation(internal.qboConnection.storeGrant, {
+      orgId: ACTOR.orgId,
+      userId: ACTOR.userId,
+      environment,
+      realmId,
+      tokens: { sealed: "unused", accessExpiresAt: Date.now() + 3_600_000, refreshExpiresAt: Date.now() + 86_400_000 },
+    });
+  await grant("2222222222", "sandbox");
+  expect(await startRead(t, ACTOR, "inventory_saved")).toEqual({ kind: "stopped", stop: { kind: "no_saved_read" } });
+  await grant(REALM, "production");
+  expect(await startRead(t, ACTOR, "inventory_saved")).toEqual({ kind: "stopped", stop: { kind: "environment_changed" } });
+  await grant(REALM, "sandbox");
+  const back = await readAll(t, "inventory_saved");
+  expect(back.outcome).toMatchObject({ kind: "complete", report: { realmId: REALM, qbo: { items: 1 } } });
+  expect(calls.filter((call) => call.url.includes("/query?"))).toHaveLength(3);
+});
+
+test("a replaced or abandoned save is swept after its grace period, and the current save stays", async () => {
+  const t = convexTest(schema, modules);
+  tokenQueue.push(() => grantResponse());
+  companyQueue.push(() => companyResponse());
+  await connect(t);
+  itemServer = serveItems(Array.from({ length: 1200 }, (_, index) => inventoryItem(String(index + 1))));
+  expect((await readAll(t)).outcome.kind).toBe("complete");
+  expect((await readAll(t)).outcome.kind).toBe("complete");
+  expect((await startRead(t)).kind).toBe("started");
+  expect(await saveCounts(t)).toEqual({ open: 1, current: 1, retained: 1, failed: 0, items: 2400 });
+
+  await t.mutation(internal.qboSaved.sweep, {});
+  expect(await saveCounts(t)).toEqual({ open: 1, current: 1, retained: 1, failed: 0, items: 2400 });
+  const now = Date.now();
+  vi.spyOn(Date, "now").mockReturnValue(now + READ_TTL_MS + SAVE_GRACE_MS + 5_000);
+  for (let pass = 0; pass < 4; pass += 1) await t.mutation(internal.qboSaved.sweep, {});
+  expect(await saveCounts(t)).toEqual({ open: 0, current: 1, retained: 0, failed: 0, items: 1200 });
+  const chunks = await t.run(async (ctx) => (await ctx.db.query("qboSaveIdChunks").collect()).length);
+  expect(chunks).toBe(1);
+  const visit = await readAll(t, "inventory_saved");
+  expect(visit.outcome).toMatchObject({ kind: "complete", report: { qbo: { items: 1200 } } });
+});
+
 type Reply = { kind: ReadPage["kind"]; bytes: number; rows: number };
 
-async function startRead(t: Tester, actor: BridgeActor = ACTOR): Promise<ReadStart> {
-  const response = await post(t, { op: "inventory_start", environment: "sandbox" }, { actor });
-  const reply = parseReply("inventory_start", await response.json());
+async function startRead(
+  t: Tester,
+  actor: BridgeActor = ACTOR,
+  op: "inventory_start" | "inventory_saved" = "inventory_start",
+): Promise<ReadStart> {
+  const response = await post(t, { op, environment: "sandbox" }, { actor });
+  const reply = parseReply(op, await response.json());
   if (reply === null) throw new Error("start reply did not match the schema");
   return reply.start;
 }
@@ -1051,10 +1189,13 @@ async function pageVia(
   return page;
 }
 
-async function readAll(t: Tester): Promise<{ outcome: Collected<never>; replies: Reply[]; waits: number[] }> {
+async function readAll(
+  t: Tester,
+  op: "inventory_start" | "inventory_saved" = "inventory_start",
+): Promise<{ outcome: Collected<never>; replies: Reply[]; waits: number[] }> {
   const replies: Reply[] = [];
   const waits: number[] = [];
-  const start = await startRead(t);
+  const start = await startRead(t, ACTOR, op);
   if (start.kind !== "started") return { outcome: { kind: "stopped", stop: start.stop }, replies, waits };
   const outcome = await collectInventory<never>(
     start,
@@ -1063,6 +1204,33 @@ async function readAll(t: Tester): Promise<{ outcome: Collected<never>; replies:
   );
   replies.sort((left, right) => (left.kind < right.kind ? -1 : left.kind > right.kind ? 1 : 0));
   return { outcome, replies, waits };
+}
+
+function rowFor(rows: ReadonlyArray<{ kind: string; key?: string }>, key: string) {
+  return rows.find((row) => row.key === key);
+}
+
+function cursorPayload(token: string) {
+  const [payload = ""] = token.split(".");
+  const parsed: unknown = JSON.parse(atob(payload.replaceAll("-", "+").replaceAll("_", "/")));
+  if (typeof parsed !== "object" || parsed === null || !("source" in parsed) || parsed.source !== "qbo") {
+    throw new Error("not a refresh cursor");
+  }
+  return parsed as Extract<ReadCursor, { source: "qbo" }>;
+}
+
+async function saveCounts(t: Tester) {
+  return t.run(async (ctx) => {
+    const saves = await ctx.db.query("qboSaves").collect();
+    const count = (status: string) => saves.filter((save) => save.status === status).length;
+    return {
+      open: count("open"),
+      current: count("current"),
+      retained: count("retained"),
+      failed: count("failed"),
+      items: (await ctx.db.query("qboSavedItems").collect()).length,
+    };
+  });
 }
 
 function serveItems(all: QboItemJson[]): (url: URL) => Response {

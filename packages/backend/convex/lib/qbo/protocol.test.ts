@@ -177,7 +177,7 @@ test("parseReply checks every reply against its schema and rejects extra or miss
 test("a read cursor opens only with its key, unchanged, and never as an envelope", async () => {
   const key = await deriveBridgeKey("test-client", "test-secret");
   const read = { userId: "user", orgId: "org", environment: "production" as const, realmId: "123", startedAt: 1, expiresAt: 2 };
-  const cursor: ReadCursor = { read, source: "qbo", page: 4, start: 4001 };
+  const cursor: ReadCursor = { read, source: "qbo", page: 4, start: 4001, saveId: "save-1" };
   const token = await sealCursor(key, cursor);
   expect(await openCursor(key, token)).toEqual(cursor);
   expect(await openCursor(await deriveBridgeKey("test-client", "other-secret"), token)).toBeNull();

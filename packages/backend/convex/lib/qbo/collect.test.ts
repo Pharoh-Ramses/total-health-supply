@@ -11,6 +11,7 @@ const start: ReadStarted = {
   startedAt: 1,
   expiresAt: 2,
   qboCount: 1,
+  qboSource: { kind: "saved", finishedAt: 1_762_700_000_000 },
   cursors: { levels: "levels-0", skus: "skus-0", qbo: "qbo-0" },
 };
 
@@ -41,7 +42,12 @@ test("pages from every source combine into one comparison once all of them end",
   const outcome = await collectInventory(start, fetchPage, { now: () => 9 });
   expect(outcome).toMatchObject({
     kind: "complete",
-    report: { finishedAt: 9, wms: { skus: 2, levels: 1, pages: 3 }, qbo: { items: 1, pages: 1 } },
+    report: {
+      finishedAt: 9,
+      qboSource: { kind: "saved", finishedAt: 1_762_700_000_000 },
+      wms: { skus: 2, levels: 1, pages: 3 },
+      qbo: { items: 1, pages: 1 },
+    },
   });
   if (outcome.kind !== "complete") return;
   expect(outcome.report.rows.map((row) => row.kind)).toEqual(["equal", "only_wms"]);

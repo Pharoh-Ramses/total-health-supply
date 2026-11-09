@@ -1,15 +1,16 @@
 # QuickBooks inventory comparison rules
 
-The inventory comparison on `/quickbooks/inventory` reads QuickBooks and the WMS and writes to neither. The browser pulls both systems in bounded pages, holds every page, and compares only after every page has arrived. These rules live in `packages/backend/convex/lib/qbo/comparison.ts`, `lib/qbo/collect.ts`, `lib/qbo/intuit.ts`, `qboCatalog.ts`, and `qboBridge.ts`.
+The inventory comparison on `/quickbooks/inventory` compares QuickBooks items with the WMS catalog and writes to neither system. Convex keeps one saved copy of the QuickBooks items for each company. The browser pulls both sides in bounded pages, holds every page, and compares only after every page has arrived. These rules live in `packages/backend/convex/lib/qbo/comparison.ts`, `lib/qbo/collect.ts`, `lib/qbo/intuit.ts`, `qboCatalog.ts`, `qboSaved.ts`, and `qboBridge.ts`.
 
 ## How a read moves
 
 | Step | Request | Reply |
 | --- | --- | --- |
-| Start | `POST /api/quickbooks/inventory` with `{"op":"start"}` | The company, the QuickBooks item count, and one signed cursor for each source |
+| Open the saved read | `POST /api/quickbooks/inventory` with `{"op":"saved"}` | The company, the saved item count, when the saved read finished, and one signed cursor for each source |
+| Update | The same route with `{"op":"start"}` | The company, the QuickBooks item count, and one signed cursor for each source |
 | Page | The same route with `{"op":"page","cursor":"..."}` | One page of one source and the cursor for the next page |
 
-The route relays each request to the Convex bridge as a signed `inventory_start` or `inventory_page` envelope. The browser reads `inventoryLevels` and then `skus`, one page at a time. In parallel, it reads QuickBooks items one page at a time.
+The route relays each request to the Convex bridge as a signed `inventory_saved`, `inventory_start`, or `inventory_page` envelope. Opening the saved read never calls Intuit. The browser reads `inventoryLevels` and then `skus`, one page at a time. In parallel, it reads QuickBooks items one page at a time.
 
 | Limit | Value |
 | --- | --- |
@@ -62,6 +63,9 @@ Otherwise, the page shows no rows and names the reason. A brief Intuit outage or
 | `page_too_large` | One row cannot fit in a page |
 | `catalog_unavailable` | Convex failed to read a page of the WMS |
 | `unexpected_page` | A page arrived out of order |
+| `save_refused` | An update's page was out of order, repeated an item, ended on a different count, or arrived after the update closed. The saved read is unchanged. |
+| `no_saved_read` | No save exists for the connected company and environment |
+| `saved_unavailable` | The save was replaced and removed while the page was reading it |
 
 ## What is read from the WMS
 
@@ -86,6 +90,23 @@ A read takes as long as its pages take, often a few minutes. Each page is read a
 - Stock rows are read before SKUs, so a counted stock row always finds its SKU.
 - An item created in QuickBooks during the read either joins the last page or changes the final count, which stops the read.
 - A quantity edited during the read shows the value from the moment its page was read. A SKU or stock row created after its source finished is not in the report.
+
+## How a read is saved
+
+An update writes each QuickBooks page into a new save as the bridge receives it from Intuit. The browser sends only cursors. It never sends items, counts, or a signal that the read is done.
+
+| Rule | Behavior |
+| --- | --- |
+| What is saved | Each QuickBooks item's `Id`, `Name`, full name, `Sku`, `Type`, `Active`, `TrackQtyOnHand`, and `QtyOnHand`. WMS rows and the comparison are not saved. |
+| Key | Org, Intuit environment, and realm. A save is shown only while the connection has the same environment and realm. |
+| Order | A page is saved only when it is the next page and starts at the next position. A skipped page is refused before Intuit is called. |
+| Retry | A page that was already saved is sent again from the save, without calling Intuit. |
+| Duplicates | An item `Id` that is already in the save refuses the save. |
+| Publish | After the last page, the save replaces the previous saved read only when the saved item count equals the count QuickBooks reports at the end. The replacement happens in one transaction. |
+| Failure | A refused or abandoned update never replaces the saved read. The page says the saved read was not replaced. |
+| Cleanup | A replaced save stays for 21 minutes, so a page that is already reading it can finish. An unfinished update is removed one minute after its 20-minute read lifetime ends. |
+
+The tables are `qboSaves`, `qboSavedItems`, and `qboSaveIdChunks`. Only `qboSaved.ts` reads or writes them.
 
 ## How rows match
 

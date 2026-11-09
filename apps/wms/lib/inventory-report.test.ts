@@ -1,7 +1,19 @@
 import type { ComparisonRow, QboItemRef, WmsSkuRef } from "@ths/backend/qbo-comparison";
 import { expect, test } from "vitest";
 
-import { countGroups, filterRows, notComparedText, rowCells, stoppedText, toCsv } from "./inventory-report";
+import type { CompleteReport } from "@ths/backend/qbo-collect";
+
+import {
+  countGroups,
+  filterRows,
+  notComparedText,
+  qboSourceText,
+  rowCells,
+  stoppedText,
+  summaryText,
+  toCsv,
+  windowText,
+} from "./inventory-report";
 
 function wms(sku: string, extra: Partial<WmsSkuRef> = {}): WmsSkuRef {
   return { sku, title: `Title ${sku}`, status: "active", stock: { kind: "recorded", onHand: 1 }, legacyId: { kind: "unset" }, ...extra };
@@ -99,6 +111,34 @@ test("every stopped read says that no rows are shown", () => {
   ] as const;
   for (const stop of stops.slice(1)) expect(stoppedText(stop)).toContain("No rows are shown");
   expect(stoppedText(stops[0])).toMatch(/Connect one on the QuickBooks page/);
+});
+
+test("a refused save says the previous saved read is unchanged, and a saved report says QuickBooks was not contacted", () => {
+  for (const reason of ["duplicate_id", "count_mismatch", "out_of_order", "closed"] as const) {
+    expect(stoppedText({ kind: "save_refused", reason })).toMatch(/Nothing was saved, and the previous saved read is unchanged\./);
+  }
+  expect(stoppedText({ kind: "no_saved_read" })).toMatch(/Press Update from QuickBooks/);
+  expect(stoppedText({ kind: "saved_unavailable" })).toContain("No rows are shown");
+
+  const base: CompleteReport = {
+    environment: "production",
+    realmId: "123",
+    companyName: "Clinic",
+    startedAt: Date.UTC(2026, 10, 9, 15, 0, 0),
+    finishedAt: Date.UTC(2026, 10, 9, 15, 0, 20),
+    qboSource: { kind: "saved", finishedAt: Date.UTC(2026, 10, 7, 9, 0, 0) },
+    qbo: { items: 1, pages: 1, countAtStart: 1, countAtEnd: 1 },
+    wms: { skus: 0, levels: 0, pages: 2, levelsAtQboLocation: 0, levelsAtMissingLocation: 0, orphanLevels: 0 },
+    notCompared: [],
+    rows: [],
+  };
+  const savedAt = new Date(Date.UTC(2026, 10, 7, 9, 0, 0)).toLocaleString();
+  expect(summaryText(base)).toMatch(/QuickBooks was not contacted/);
+  expect(windowText(base)).toContain(`saved read that finished ${savedAt}`);
+  expect(qboSourceText(base)).toBe(`Saved ${savedAt}`);
+  const fresh: CompleteReport = { ...base, qboSource: { kind: "refresh" } };
+  expect(summaryText(fresh)).toMatch(/This read is now the saved QuickBooks read/);
+  expect(qboSourceText(fresh)).toBe(`Read and saved ${new Date(fresh.finishedAt).toLocaleString()}`);
 });
 
 test("a QuickBooks-location placeholder is never shown as warehouse stock, and the item type is the one QuickBooks sent", () => {

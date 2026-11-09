@@ -14,11 +14,14 @@ export type ReadOutcome = Collected<ReadFailure>;
 
 type Posted = { kind: "reply"; reply: InventoryReply } | { kind: "failed"; failure: ReadFailure };
 
+export type ReadMode = "saved" | "update";
+
 export async function readInventory(
+  mode: ReadMode,
   signal: AbortSignal,
   onProgress: (progress: ReadProgress) => void,
 ): Promise<ReadOutcome> {
-  const posted = await post({ op: "start" }, signal);
+  const posted = await post({ op: mode === "saved" ? "saved" : "start" }, signal);
   if (posted.kind === "failed") return posted;
   const reply = posted.reply;
   if (reply.kind === "blocked") return { kind: "failed", failure: reply };
@@ -37,7 +40,7 @@ export async function readInventory(
   );
 }
 
-async function post(body: { op: "start" } | { op: "page"; cursor: string }, signal: AbortSignal): Promise<Posted> {
+async function post(body: { op: "start" | "saved" } | { op: "page"; cursor: string }, signal: AbortSignal): Promise<Posted> {
   let response: Response;
   let text: string;
   try {

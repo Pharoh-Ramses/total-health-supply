@@ -58,6 +58,7 @@ const STOCK_TEXT: Record<Exclude<WmsStock["kind"], "recorded">, { cell: string; 
 
 const SOURCE_TEXT: Record<ReadSource, string> = { levels: "WMS stock rows", skus: "WMS SKUs", qbo: "QuickBooks items" };
 const NO_ROWS = "No rows are shown, so unread items are not mistaken for missing ones.";
+const NOT_SAVED = "Nothing was saved, and the previous saved read is unchanged. Press Update from QuickBooks to try again.";
 
 export function countGroups(rows: readonly ComparisonRow[]): ReadonlyMap<RowGroup, number> {
   const counts = new Map<RowGroup, number>(ROW_GROUPS.map((group) => [group.id, 0]));
@@ -176,7 +177,27 @@ export function stoppedText(stop: CollectStop): string {
         : `The WMS returned SKU record ${stop.id} twice. ${NO_ROWS} Read again.`;
     case "count_mismatch":
       return `QuickBooks counted ${stop.expected} items at the end of the read, but ${stop.seen} were read. Items probably changed during the read. ${NO_ROWS} Read again.`;
+    case "no_saved_read":
+      return "No saved QuickBooks read for this company yet. Press Update from QuickBooks to read it once and save it.";
+    case "saved_unavailable":
+      return `The saved QuickBooks read could not be loaded. A newer update may have replaced it while this page was reading. ${NO_ROWS} Reload the page.`;
+    case "save_refused":
+      return `${SAVE_REFUSAL_TEXT[stop.reason]} ${NOT_SAVED}`;
   }
+}
+
+const SAVE_REFUSAL_TEXT: Record<Extract<CollectStop, { kind: "save_refused" }>["reason"], string> = {
+  duplicate_id: "QuickBooks returned the same item twice. Items probably changed during the update.",
+  count_mismatch:
+    "QuickBooks counted a different number of items at the end of the update than it returned. Items probably changed during the update.",
+  out_of_order: "A page of the update arrived out of order.",
+  closed: "This update was replaced, failed, or ran past 20 minutes before it finished.",
+};
+
+export function summaryText(report: CompleteReport): string {
+  return report.qboSource.kind === "saved"
+    ? "Every saved QuickBooks item and every WMS SKU was read. QuickBooks was not contacted. Nothing was imported or changed in either system."
+    : "Every QuickBooks item and every WMS SKU was read, and QuickBooks counted the same number of items when the read finished. This read is now the saved QuickBooks read. Nothing was imported or changed in either system.";
 }
 
 function providerText(stop: Extract<CollectStop, { kind: "provider_failed" }>): string {
@@ -195,7 +216,17 @@ function providerText(stop: Extract<CollectStop, { kind: "provider_failed" }>): 
 export function windowText(report: CompleteReport): string {
   const from = new Date(report.startedAt).toLocaleString();
   const to = new Date(report.finishedAt).toLocaleTimeString();
+  if (report.qboSource.kind === "saved") {
+    const saved = new Date(report.qboSource.finishedAt).toLocaleString();
+    return `QuickBooks quantities are from the saved read that finished ${saved}. WMS SKUs and stock were read from ${from} to ${to}, page by page. A WMS change saved during that time may show its old or new value.`;
+  }
   return `Read from ${from} to ${to}, page by page in both systems, not at one instant. A change saved in either system during that time may show its old or new value.`;
+}
+
+export function qboSourceText(report: CompleteReport): string {
+  return report.qboSource.kind === "saved"
+    ? `Saved ${new Date(report.qboSource.finishedAt).toLocaleString()}`
+    : `Read and saved ${new Date(report.finishedAt).toLocaleString()}`;
 }
 
 const CSV_COLUMNS = [
