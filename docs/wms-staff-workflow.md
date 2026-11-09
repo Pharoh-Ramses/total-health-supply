@@ -27,8 +27,21 @@ The new write paths fail closed if their server-only bearer is absent or wrong. 
 - Retain the existing Clerk admin-organization setup. Every WMS server action checks membership through `requireWmsAccess`.
 - Retain the QuickBooks client credentials and environment on the WMS server and Convex. Existing saved reads stay comparison evidence. They never overwrite warehouse stock.
 - Set `SHIPSTATION_API_KEY` and `SHIPSTATION_WAREHOUSE_ID` on Convex. `SHIPSTATION_STORE_ID` is optional. Retain the authenticated ShipStation webhook setup on the website.
+- Set `WOO_STORE_URL`, `WOO_CONSUMER_KEY`, and `WOO_CONSUMER_SECRET` on Convex. A read-only WooCommerce REST key is enough.
+- Set `SCHEDULED_SYNC=on` on exactly one Convex deployment, the one staff use. Only that deployment syncs WooCommerce and reads QuickBooks on a schedule. A second deployment that shares the QuickBooks connection would rotate its tokens.
 
 Provision secrets through the deployment's secret settings. Do not put values in this document or commit them. No deployment or production configuration was changed during implementation.
+
+## Keep the catalog and QuickBooks read current
+
+Products shows the WooCommerce catalog sync. Changes sync every 15 minutes, and the whole catalog syncs daily at 10:00 UTC. **Sync changes** and **Full sync** start a run now. A changes run misses an edit made only to a variation. The daily full run catches it.
+
+- A new WooCommerce product becomes an active SKU with an unpublished THS listing at the WooCommerce price. Staff publish it.
+- An existing product takes the WooCommerce price, categories, and listed state on every sync. Its title, description, brand, and categories follow WooCommerce only until staff edit it in the WMS. Its image and THS price never change.
+- A product that WooCommerce hides, unpublishes, trashes, or leaves without a price shows "not on WooCommerce" in Products. It is not archived or unpublished automatically.
+- A product under an existing SKU string merges into it when the titles match. Otherwise it gets its own `SKU__id`, as the catalog import did.
+
+Inventory shows the QuickBooks read. It runs every hour, and **Read QuickBooks now** starts one. A complete read becomes the saved read that **Compare with warehouse stock** uses. A read that stops part way leaves the previous saved read in place.
 
 ## Enable QuickBooks posting deliberately
 

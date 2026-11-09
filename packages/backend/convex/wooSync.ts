@@ -119,7 +119,6 @@ export function updateFor(sku: Doc<"skus">, unit: WooUnit): Partial<Doc<"skus">>
   const wanted: Partial<Doc<"skus">> = {
     wooRetailPrice: unit.wooRetailPrice,
     wooCategoryIds: unit.wooCategoryIds,
-    wooListed: true,
   };
   if (followsWoo(sku)) {
     Object.assign(wanted, {
@@ -132,6 +131,7 @@ export function updateFor(sku: Doc<"skus">, unit: WooUnit): Partial<Doc<"skus">>
   for (const [key, value] of Object.entries(wanted)) {
     if (JSON.stringify(sku[key as keyof Doc<"skus">]) !== JSON.stringify(value)) patch[key] = value;
   }
+  if (sku.wooListed === false) patch.wooListed = true;
   return patch as Partial<Doc<"skus">>;
 }
 

@@ -80,6 +80,7 @@ async function seeded(): Promise<Tester> {
     await ctx.db.insert("skus", { ...base, sku: "A-1", title: "Old title", slug: "a-1", imageUrl: "https://mirror.example/a-1.jpg", wooCommerceId: 10, wooRetailPrice: 5, mergedWooCommerceIds: [10] });
     await ctx.db.insert("skus", { ...base, sku: "B-1", title: "Staff title", slug: "b-1", wooCommerceId: 20, wooRetailPrice: 5, mergedWooCommerceIds: [20], updatedAt: 1 });
     await ctx.db.insert("skus", { ...base, sku: "C-1", title: "Gone soon", slug: "c-1", wooCommerceId: 30, wooRetailPrice: 5, mergedWooCommerceIds: [30] });
+    await ctx.db.insert("skus", { ...base, sku: "E-1", title: "Back on Woo", slug: "e-1", wooCommerceId: 90, wooRetailPrice: 5, mergedWooCommerceIds: [90], wooListed: false });
     await ctx.db.insert("skus", { ...base, sku: "D-1", title: "Merged", slug: "d-1", wooCommerceId: 40, wooRetailPrice: 5, mergedWooCommerceIds: [40, 41] });
   });
   return t;
@@ -104,6 +105,7 @@ function catalog() {
     product(60, "A-1", "Different product", "4"),
     product(70, "VAR", "Var", "1", { type: "variable", variations: [71, 72] }),
     product(80, "H-1", "Hidden", "2", { catalog_visibility: "hidden" }),
+    product(90, "E-1", "Back on Woo", "5"),
   ];
   variations = {
     70: [
@@ -121,9 +123,11 @@ test("a full run creates new products, follows Woo on untouched ones, keeps staf
   const { started, status: synced } = await run(t, "full");
   expect(started).toEqual({ kind: "started", mode: "full" });
   expect(synced.run).toBeNull();
-  expect(synced.last).toMatchObject({ outcome: "ok", mode: "full", created: 4, updated: 3 });
+  expect(synced.last).toMatchObject({ outcome: "ok", mode: "full", created: 4, updated: 4 });
+  expect(await sku(t, "E-1")).toMatchObject({ wooListed: true });
+  expect((await sku(t, "D-1"))?.wooListed).toBeUndefined();
 
-  expect(await sku(t, "A-1")).toMatchObject({ title: "New title", wooRetailPrice: 12.5, wooListed: true, imageUrl: "https://mirror.example/a-1.jpg" });
+  expect(await sku(t, "A-1")).toMatchObject({ title: "New title", wooRetailPrice: 12.5, imageUrl: "https://mirror.example/a-1.jpg" });
   expect(await sku(t, "B-1")).toMatchObject({ title: "Staff title", wooRetailPrice: 9 });
   expect(await sku(t, "C-1")).toMatchObject({ wooListed: false, status: "active" });
   expect(await sku(t, "D-1")).toMatchObject({ mergedWooCommerceIds: [40, 41] });
