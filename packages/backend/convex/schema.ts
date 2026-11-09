@@ -1,6 +1,8 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+import { qboAuthorizationFields, qboConnectionFields } from "./lib/qbo/model";
+
 export const distributionClass = v.union(
   v.literal("otc"),
   v.literal("provider_only"),
@@ -444,6 +446,16 @@ export default defineSchema({
     .index("by_customer", ["customerId"])
     .index("by_clerk", ["clerkUserId"])
     .index("by_square_payment", ["squarePaymentId"]),
+
+  qboBridgeRequests: defineTable({ requestHash: v.string(), expiresAt: v.number() })
+    .index("by_hash", ["requestHash"])
+    .index("by_expiry", ["expiresAt"]),
+
+  qboAuthorizations: defineTable(qboAuthorizationFields)
+    .index("by_state_hash", ["stateHash"])
+    .index("by_org", ["orgId"]),
+
+  qboConnections: defineTable(qboConnectionFields).index("by_org", ["orgId"]),
 
   intakeRequests: defineTable({
     attemptId: v.string(),

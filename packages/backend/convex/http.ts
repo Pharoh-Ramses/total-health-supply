@@ -10,8 +10,16 @@ import {
   parseAttemptId,
   parseRateKey,
 } from "./intakePayload";
+import { QBO_BRIDGE_PATH } from "./lib/qbo/protocol";
+import { handle } from "./qboBridge";
 
 const http = httpRouter();
+
+http.route({
+  path: QBO_BRIDGE_PATH,
+  method: "POST",
+  handler: handle,
+});
 
 http.route({
   path: "/intake",
