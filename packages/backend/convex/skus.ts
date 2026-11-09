@@ -1,11 +1,24 @@
 import { paginationOptsValidator } from "convex/server";
 import { v, type Infer } from "convex/values";
 
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  internalMutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
+import { refreshOrder } from "./lib/orderFlow";
 import { actorV, refuse } from "./lib/command";
 import { canListDistributionClass } from "./lib/domain";
-import { MAX_LISTING_CATEGORIES, categoriesForSku, slugify, syncListingsForSku, writeListing } from "./lib/listings";
+import {
+  MAX_LISTING_CATEGORIES,
+  categoriesForSku,
+  slugify,
+  syncListingsForSku,
+  writeListing,
+} from "./lib/listings";
 import { productViewV, searchByV, skuPage } from "./lib/skuSearch";
 import { available, mainLevel, refreshLowStock } from "./lib/stock";
 import { distributionClass } from "./schema";
@@ -47,10 +60,16 @@ async function ths(ctx: QueryCtx | MutationCtx) {
   return client ? { storefront, client } : null;
 }
 
-async function thsListing(ctx: QueryCtx | MutationCtx, storefrontId: Id<"storefronts">, skuId: Id<"skus">) {
+async function thsListing(
+  ctx: QueryCtx | MutationCtx,
+  storefrontId: Id<"storefronts">,
+  skuId: Id<"skus">,
+) {
   return await ctx.db
     .query("storefrontListings")
-    .withIndex("by_storefront_sku", (q) => q.eq("storefrontId", storefrontId).eq("skuId", skuId))
+    .withIndex("by_storefront_sku", (q) =>
+      q.eq("storefrontId", storefrontId).eq("skuId", skuId),
+    )
     .unique();
 }
 
@@ -63,12 +82,28 @@ export function publishBlocks(input: {
   client: { listsOtc: boolean; listsProviderOnly: boolean } | null;
 }): Array<{ block: PublishBlock; message: string }> {
   const blocks: Array<{ block: PublishBlock; message: string }> = [];
-  if (!input.client) return [{ block: "no_storefront", message: "The THS storefront is not set up." }];
-  if (input.status !== "active") blocks.push({ block: "archived_or_draft", message: "Only an active product can be published." });
-  if (input.title.trim() === "") blocks.push({ block: "missing_title", message: "Add a title." });
-  if (!(input.retailPrice > 0)) blocks.push({ block: "missing_price", message: "Set a retail price above zero." });
-  const allowed = canListDistributionClass(input.distributionClass, { ...input.client, kind: "client_storefront" });
-  if (!allowed.ok) blocks.push({ block: "distribution_class", message: allowed.reason });
+  if (!input.client)
+    return [
+      { block: "no_storefront", message: "The THS storefront is not set up." },
+    ];
+  if (input.status !== "active")
+    blocks.push({
+      block: "archived_or_draft",
+      message: "Only an active product can be published.",
+    });
+  if (input.title.trim() === "")
+    blocks.push({ block: "missing_title", message: "Add a title." });
+  if (!(input.retailPrice > 0))
+    blocks.push({
+      block: "missing_price",
+      message: "Set a retail price above zero.",
+    });
+  const allowed = canListDistributionClass(input.distributionClass, {
+    ...input.client,
+    kind: "client_storefront",
+  });
+  if (!allowed.ok)
+    blocks.push({ block: "distribution_class", message: allowed.reason });
   return blocks;
 }
 
@@ -85,9 +120,20 @@ async function uniqueSlug(ctx: MutationCtx, base: string): Promise<string> {
   refuse("slug_exhausted", "Could not find a free product address.");
 }
 
-function cleanNumber(value: number, what: string, options: { integer?: boolean } = {}): number {
-  if (!Number.isFinite(value) || value < 0 || (options.integer && !Number.isSafeInteger(value))) {
-    refuse("invalid_number", `${what} must be ${options.integer ? "a whole number" : "a number"}, zero or more.`);
+function cleanNumber(
+  value: number,
+  what: string,
+  options: { integer?: boolean } = {},
+): number {
+  if (
+    !Number.isFinite(value) ||
+    value < 0 ||
+    (options.integer && !Number.isSafeInteger(value))
+  ) {
+    refuse(
+      "invalid_number",
+      `${what} must be ${options.integer ? "a whole number" : "a number"}, zero or more.`,
+    );
   }
   return value;
 }
@@ -104,24 +150,46 @@ function patchFrom(changes: Changes): Partial<Doc<"skus">> {
     const value = changes[key];
     if (value === undefined) continue;
     const text = value?.trim() ?? "";
-    patch[key] = text === "" ? undefined : text.slice(0, key === "description" ? 5000 : 120);
+    patch[key] =
+      text === ""
+        ? undefined
+        : text.slice(0, key === "description" ? 5000 : 120);
   }
-  if (changes.weightOz !== undefined) patch.weightOz = changes.weightOz === null ? undefined : cleanNumber(changes.weightOz, "Weight");
+  if (changes.weightOz !== undefined)
+    patch.weightOz =
+      changes.weightOz === null
+        ? undefined
+        : cleanNumber(changes.weightOz, "Weight");
   if (changes.lowStockThreshold !== undefined) {
     patch.lowStockThreshold =
-      changes.lowStockThreshold === null ? undefined : cleanNumber(changes.lowStockThreshold, "Low-stock level", { integer: true });
+      changes.lowStockThreshold === null
+        ? undefined
+        : cleanNumber(changes.lowStockThreshold, "Low-stock level", {
+            integer: true,
+          });
   }
-  if (changes.distributionClass !== undefined) patch.distributionClass = changes.distributionClass;
+  if (changes.distributionClass !== undefined)
+    patch.distributionClass = changes.distributionClass;
   if (changes.status !== undefined) patch.status = changes.status;
   return patch as Partial<Doc<"skus">>;
 }
 
 async function createProductRow(
   ctx: MutationCtx,
-  input: { sku: string; title: string; distributionClass: Doc<"skus">["distributionClass"]; retailPrice?: number; changes?: Changes },
+  input: {
+    sku: string;
+    title: string;
+    distributionClass: Doc<"skus">["distributionClass"];
+    retailPrice?: number;
+    changes?: Changes;
+  },
 ): Promise<Id<"skus">> {
   const sku = input.sku.trim();
-  if (!/^[A-Za-z0-9][A-Za-z0-9._\-/]{0,63}$/.test(sku)) refuse("invalid_sku", "A SKU is 1 to 64 letters, digits, dots, dashes, slashes, or underscores.");
+  if (!/^[A-Za-z0-9][A-Za-z0-9._\-/]{0,63}$/.test(sku))
+    refuse(
+      "invalid_sku",
+      "A SKU is 1 to 64 letters, digits, dots, dashes, slashes, or underscores.",
+    );
   const existing = await ctx.db
     .query("skus")
     .withIndex("by_sku", (q) => q.eq("sku", sku))
@@ -152,7 +220,6 @@ async function createProductRow(
   return skuId;
 }
 
-/** Creates the SKU and its unpublished THS listing in one transaction. */
 export const createProduct = internalMutation({
   args: {
     actor: actorV,
@@ -164,28 +231,105 @@ export const createProduct = internalMutation({
   },
   handler: async (ctx, args) => {
     const skuId = await createProductRow(ctx, args);
+    await bindItemCompany(ctx, skuId, args.actor, args.changes?.qboItemId);
     return { kind: "created" as const, skuId };
   },
 });
 
-async function applyChanges(ctx: MutationCtx, sku: Doc<"skus">, changes: Changes) {
+async function bindItemCompany(
+  ctx: MutationCtx,
+  skuId: Id<"skus">,
+  actor: { orgId: string },
+  itemId: string | null | undefined,
+) {
+  if (itemId === undefined) return;
+  const connection = itemId?.trim()
+    ? await ctx.runQuery(internal.qboConnection.snapshot, {
+        orgId: actor.orgId,
+      })
+    : null;
+  await ctx.db.patch(skuId, {
+    qboItemCompany: connection
+      ? {
+          orgId: actor.orgId,
+          realmId: connection.realmId,
+          environment: connection.environment,
+        }
+      : undefined,
+  });
+}
+
+async function refreshProductOrders(
+  ctx: MutationCtx,
+  skuId: Id<"skus">,
+  cursor: string | null,
+) {
+  const page = await ctx.db
+    .query("fulfillmentLines")
+    .withIndex("by_sku", (q) => q.eq("skuId", skuId))
+    .paginate({ numItems: 50, cursor });
+  const seen = new Set<Id<"fulfillmentOrders">>();
+  for (const line of page.page) {
+    if (seen.has(line.orderId)) continue;
+    seen.add(line.orderId);
+    const order = await ctx.db.get(line.orderId);
+    if (order && order.status !== "shipped" && order.status !== "cancelled")
+      await refreshOrder(ctx, order._id);
+  }
+  if (!page.isDone)
+    await ctx.scheduler.runAfter(0, internal.skus.refreshProductOrdersPage, {
+      skuId,
+      cursor: page.continueCursor,
+    });
+}
+
+export const refreshProductOrdersPage = internalMutation({
+  args: { skuId: v.id("skus"), cursor: v.union(v.string(), v.null()) },
+  handler: async (ctx, args) => {
+    await refreshProductOrders(ctx, args.skuId, args.cursor);
+  },
+});
+
+async function applyChanges(
+  ctx: MutationCtx,
+  sku: Doc<"skus">,
+  changes: Changes,
+  actor: { orgId: string },
+) {
   const patch = patchFrom(changes);
-  if (patch.distributionClass && patch.distributionClass !== sku.distributionClass) {
+  await bindItemCompany(ctx, sku._id, actor, changes.qboItemId);
+  if (
+    patch.distributionClass &&
+    patch.distributionClass !== sku.distributionClass
+  ) {
     const site = await ths(ctx);
-    const listing = site ? await thsListing(ctx, site.storefront._id, sku._id) : null;
+    const listing = site
+      ? await thsListing(ctx, site.storefront._id, sku._id)
+      : null;
     if (site && listing?.active) {
-      const allowed = canListDistributionClass(patch.distributionClass, { ...site.client, kind: "client_storefront" });
-      if (!allowed.ok) refuse("distribution_class", `${allowed.reason} Unpublish the product first.`);
+      const allowed = canListDistributionClass(patch.distributionClass, {
+        ...site.client,
+        kind: "client_storefront",
+      });
+      if (!allowed.ok)
+        refuse(
+          "distribution_class",
+          `${allowed.reason} Unpublish the product first.`,
+        );
     }
   }
   if (patch.status && patch.status !== "active") {
     const site = await ths(ctx);
-    const listing = site ? await thsListing(ctx, site.storefront._id, sku._id) : null;
-    if (listing?.active) refuse("published", "Unpublish the product before making it a draft.");
+    const listing = site
+      ? await thsListing(ctx, site.storefront._id, sku._id)
+      : null;
+    if (listing?.active)
+      refuse("published", "Unpublish the product before making it a draft.");
   }
   await ctx.db.patch(sku._id, { ...patch, updatedAt: Date.now() });
   await syncListingsForSku(ctx, sku._id);
   if ("lowStockThreshold" in patch) await refreshLowStock(ctx, sku._id);
+  if ("weightOz" in patch) await refreshProductOrders(ctx, sku._id, null);
 }
 
 /** Saves only the fields supplied. The slug, photos, and QuickBooks link stay unless named. */
@@ -194,14 +338,23 @@ export const editProduct = internalMutation({
   handler: async (ctx, args) => {
     const sku = await ctx.db.get(args.skuId);
     if (!sku) refuse("not_found", "Product not found.");
-    if (sku.status === "archived") refuse("archived", "Restore the product before editing it.");
-    await applyChanges(ctx, sku, args.changes);
+    if (sku.status === "archived")
+      refuse("archived", "Restore the product before editing it.");
+    await applyChanges(ctx, sku, args.changes, args.actor);
     return { kind: "saved" as const };
   },
 });
 
-async function setCategories(ctx: MutationCtx, skuId: Id<"skus">, slugs: string[]) {
-  if (slugs.length > MAX_LISTING_CATEGORIES) refuse("too_many_categories", `A product can have at most ${MAX_LISTING_CATEGORIES} categories.`);
+async function setCategories(
+  ctx: MutationCtx,
+  skuId: Id<"skus">,
+  slugs: string[],
+) {
+  if (slugs.length > MAX_LISTING_CATEGORIES)
+    refuse(
+      "too_many_categories",
+      `A product can have at most ${MAX_LISTING_CATEGORIES} categories.`,
+    );
   const wanted = new Map<Id<"categories">, Doc<"categories">>();
   for (const slug of slugs) {
     const category = await ctx.db
@@ -222,11 +375,20 @@ async function setCategories(ctx: MutationCtx, skuId: Id<"skus">, slugs: string[
     }
     await ctx.db.delete(membership._id);
     const category = await ctx.db.get(membership.categoryId);
-    if (category) await ctx.db.patch(category._id, { productCount: Math.max(0, category.productCount - 1) });
+    if (category)
+      await ctx.db.patch(category._id, {
+        productCount: Math.max(0, category.productCount - 1),
+      });
   }
   for (const category of wanted.values()) {
-    await ctx.db.insert("skuCategories", { skuId, categoryId: category._id, listIndex: category.productCount });
-    await ctx.db.patch(category._id, { productCount: category.productCount + 1 });
+    await ctx.db.insert("skuCategories", {
+      skuId,
+      categoryId: category._id,
+      listIndex: category.productCount,
+    });
+    await ctx.db.patch(category._id, {
+      productCount: category.productCount + 1,
+    });
   }
 }
 
@@ -243,16 +405,30 @@ export const setListing = internalMutation({
     if (!sku) refuse("not_found", "Product not found.");
     const site = await ths(ctx);
     if (!site) refuse("no_storefront", "The THS storefront is not set up.");
-    if (args.categorySlugs) await setCategories(ctx, sku._id, args.categorySlugs);
+    if (args.categorySlugs)
+      await setCategories(ctx, sku._id, args.categorySlugs);
     const listing = await thsListing(ctx, site.storefront._id, sku._id);
-    const retailPrice = args.retailPrice === undefined ? (listing?.retailPrice ?? 0) : cleanNumber(args.retailPrice, "Retail price");
-    if (listing?.active && !(retailPrice > 0)) refuse("missing_price", "A published product needs a price above zero.");
-    await writeListing(ctx, { storefront: site.storefront, sku, retailPrice, active: listing?.active ?? false });
+    const retailPrice =
+      args.retailPrice === undefined
+        ? (listing?.retailPrice ?? 0)
+        : cleanNumber(args.retailPrice, "Retail price");
+    if (listing?.active && !(retailPrice > 0))
+      refuse("missing_price", "A published product needs a price above zero.");
+    await writeListing(ctx, {
+      storefront: site.storefront,
+      sku,
+      retailPrice,
+      active: listing?.active ?? false,
+    });
     return { kind: "saved" as const };
   },
 });
 
-async function setPublished(ctx: MutationCtx, skuId: Id<"skus">, active: boolean) {
+async function setPublished(
+  ctx: MutationCtx,
+  skuId: Id<"skus">,
+  active: boolean,
+) {
   const sku = await ctx.db.get(skuId);
   if (!sku) refuse("not_found", "Product not found.");
   const site = await ths(ctx);
@@ -263,7 +439,12 @@ async function setPublished(ctx: MutationCtx, skuId: Id<"skus">, active: boolean
     const blocks = publishBlocks({ ...sku, retailPrice, client: site.client });
     if (blocks.length > 0) return { kind: "blocked" as const, blocks };
   }
-  await writeListing(ctx, { storefront: site.storefront, sku, retailPrice, active });
+  await writeListing(ctx, {
+    storefront: site.storefront,
+    sku,
+    retailPrice,
+    active,
+  });
   return { kind: active ? ("published" as const) : ("unpublished" as const) };
 }
 
@@ -283,7 +464,10 @@ export const archive = internalMutation({
   args: { actor: actorV, skuId: v.id("skus") },
   handler: async (ctx, args) => {
     await setPublished(ctx, args.skuId, false);
-    await ctx.db.patch(args.skuId, { status: "archived", updatedAt: Date.now() });
+    await ctx.db.patch(args.skuId, {
+      status: "archived",
+      updatedAt: Date.now(),
+    });
     await syncListingsForSku(ctx, args.skuId);
     return { kind: "archived" as const };
   },
@@ -305,7 +489,10 @@ export const generatePhotoUploadUrl = internalMutation({
   handler: async (ctx, args) => {
     const sku = await ctx.db.get(args.skuId);
     if (!sku) refuse("not_found", "Product not found.");
-    return { kind: "upload_url" as const, url: await ctx.storage.generateUploadUrl() };
+    return {
+      kind: "upload_url" as const,
+      url: await ctx.storage.generateUploadUrl(),
+    };
   },
 });
 
@@ -326,32 +513,45 @@ export const attachPhoto = internalMutation({
       await ctx.storage.delete(args.storageId);
       return {
         kind: "rejected" as const,
-        message: sku ? `Use a JPEG, PNG, or WebP image up to ${PHOTO_MAX_BYTES / 1024 / 1024} MB.` : "Product not found.",
+        message: sku
+          ? `Use a JPEG, PNG, or WebP image up to ${PHOTO_MAX_BYTES / 1024 / 1024} MB.`
+          : "Product not found.",
       };
     }
     const url = await ctx.storage.getUrl(args.storageId);
     if (!url) refuse("upload_missing", "The upload was not found. Try again.");
     const previous = sku.photo;
     await ctx.db.patch(sku._id, {
-      photo: { storageId: args.storageId, url, contentType, size: meta.size, uploadedAt: Date.now() },
+      photo: {
+        storageId: args.storageId,
+        url,
+        contentType,
+        size: meta.size,
+        uploadedAt: Date.now(),
+      },
       updatedAt: Date.now(),
     });
     await syncListingsForSku(ctx, sku._id);
-    if (previous && previous.storageId !== args.storageId) await ctx.storage.delete(previous.storageId);
+    if (previous && previous.storageId !== args.storageId)
+      await ctx.storage.delete(previous.storageId);
     return { kind: "attached" as const, url };
   },
 });
 
-/** Removes the uploaded photo. A legacy image address, if any, shows again. */
+/** Removes the primary photo and any legacy fallback from the product. */
 export const removePhoto = internalMutation({
   args: { actor: actorV, skuId: v.id("skus") },
   handler: async (ctx, args) => {
     const sku = await ctx.db.get(args.skuId);
     if (!sku) refuse("not_found", "Product not found.");
-    if (!sku.photo) return { kind: "none" as const };
-    await ctx.db.patch(sku._id, { photo: undefined, updatedAt: Date.now() });
+    if (!sku.photo && !sku.imageUrl) return { kind: "none" as const };
+    await ctx.db.patch(sku._id, {
+      photo: undefined,
+      imageUrl: undefined,
+      updatedAt: Date.now(),
+    });
     await syncListingsForSku(ctx, sku._id);
-    await ctx.storage.delete(sku.photo.storageId);
+    if (sku.photo) await ctx.storage.delete(sku.photo.storageId);
     return { kind: "removed" as const };
   },
 });
@@ -375,18 +575,25 @@ export const importRows = internalMutation({
   args: { actor: actorV, rows: v.array(importRowV) },
   handler: async (ctx, args) => {
     if (args.rows.length === 0) refuse("no_rows", "The file has no rows.");
-    if (args.rows.length > IMPORT_ROW_LIMIT) refuse("too_many_rows", `Import at most ${IMPORT_ROW_LIMIT} rows at a time.`);
+    if (args.rows.length > IMPORT_ROW_LIMIT)
+      refuse(
+        "too_many_rows",
+        `Import at most ${IMPORT_ROW_LIMIT} rows at a time.`,
+      );
     const seen = new Set<string>();
     let created = 0;
     let updated = 0;
     for (const row of args.rows) {
       const skuText = row.sku.trim();
-      if (seen.has(skuText)) refuse("duplicate_sku", `Line ${row.line}: ${skuText} appears twice.`);
+      if (seen.has(skuText))
+        refuse("duplicate_sku", `Line ${row.line}: ${skuText} appears twice.`);
       seen.add(skuText);
       const changes: Changes = {
         ...(row.title?.trim() ? { title: row.title } : {}),
         ...(row.brand?.trim() ? { brand: row.brand } : {}),
-        ...(row.distributionClass ? { distributionClass: row.distributionClass } : {}),
+        ...(row.distributionClass
+          ? { distributionClass: row.distributionClass }
+          : {}),
         ...(row.qboItemId?.trim() ? { qboItemId: row.qboItemId } : {}),
         ...(row.status ? { status: row.status } : {}),
       };
@@ -396,17 +603,20 @@ export const importRows = internalMutation({
         .unique();
       try {
         if (existing) {
-          if (existing.status === "archived") refuse("archived", `${skuText} is archived.`);
-          await applyChanges(ctx, existing, changes);
+          if (existing.status === "archived")
+            refuse("archived", `${skuText} is archived.`);
+          await applyChanges(ctx, existing, changes, args.actor);
           updated += 1;
         } else {
-          if (!row.title?.trim()) refuse("missing_title", `${skuText} is new and needs a title.`);
-          await createProductRow(ctx, {
+          if (!row.title?.trim())
+            refuse("missing_title", `${skuText} is new and needs a title.`);
+          const createdId = await createProductRow(ctx, {
             sku: skuText,
             title: row.title,
             distributionClass: row.distributionClass ?? "unclassified",
             changes: { ...changes, title: undefined },
           });
+          await bindItemCompany(ctx, createdId, args.actor, changes.qboItemId);
           created += 1;
         }
       } catch (error) {
@@ -419,8 +629,14 @@ export const importRows = internalMutation({
   },
 });
 
-async function productRow(ctx: QueryCtx, sku: Doc<"skus">, storefrontId: Id<"storefronts"> | null) {
-  const listing = storefrontId ? await thsListing(ctx, storefrontId, sku._id) : null;
+async function productRow(
+  ctx: QueryCtx,
+  sku: Doc<"skus">,
+  storefrontId: Id<"storefronts"> | null,
+) {
+  const listing = storefrontId
+    ? await thsListing(ctx, storefrontId, sku._id)
+    : null;
   const level = await mainLevel(ctx, sku._id);
   return {
     _id: sku._id,
@@ -452,7 +668,14 @@ export const productsPage = query({
       searchBy: args.searchBy,
       paginationOpts: args.paginationOpts,
     });
-    return { ...page, page: await Promise.all(page.page.map((sku) => productRow(ctx, sku, site?.storefront._id ?? null))) };
+    return {
+      ...page,
+      page: await Promise.all(
+        page.page.map((sku) =>
+          productRow(ctx, sku, site?.storefront._id ?? null),
+        ),
+      ),
+    };
   },
 });
 
@@ -462,7 +685,9 @@ export const productDetail = query({
     const sku = await ctx.db.get(args.skuId);
     if (!sku) return null;
     const site = await ths(ctx);
-    const listing = site ? await thsListing(ctx, site.storefront._id, sku._id) : null;
+    const listing = site
+      ? await thsListing(ctx, site.storefront._id, sku._id)
+      : null;
     const level = await mainLevel(ctx, sku._id);
     return {
       product: {
@@ -481,10 +706,16 @@ export const productDetail = query({
         legacyImageUrl: sku.imageUrl ?? null,
         legacyQbOnHand: sku.qbOnHand ?? null,
       },
-      listing: listing ? { published: listing.active, retailPrice: listing.retailPrice } : null,
+      listing: listing
+        ? { published: listing.active, retailPrice: listing.retailPrice }
+        : null,
       categories: await categoriesForSku(ctx, sku._id),
       stock: { ...level, available: available(level) },
-      publishBlocks: publishBlocks({ ...sku, retailPrice: listing?.retailPrice ?? 0, client: site?.client ?? null }),
+      publishBlocks: publishBlocks({
+        ...sku,
+        retailPrice: listing?.retailPrice ?? 0,
+        client: site?.client ?? null,
+      }),
     };
   },
 });
@@ -493,6 +724,8 @@ export const categoryOptions = query({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("categories").take(1000);
-    return rows.map((row) => ({ slug: row.slug, title: row.title, isRoot: row.isRoot })).sort((a, b) => a.title.localeCompare(b.title));
+    return rows
+      .map((row) => ({ slug: row.slug, title: row.title, isRoot: row.isRoot }))
+      .sort((a, b) => a.title.localeCompare(b.title));
   },
 });

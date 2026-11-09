@@ -13,22 +13,52 @@ import { available, mainLevel, moveStock } from "./lib/stock";
 export const RECEIPT_LINE_LIMIT = 200;
 const REFERENCE_MAX = 80;
 
-const receiptLineV = v.object({ sku: v.string(), quantity: v.number(), unitCost: v.optional(v.number()) });
+const receiptLineV = v.object({
+  sku: v.string(),
+  quantity: v.number(),
+  unitCost: v.optional(v.number()),
+});
 
 type ReceiptLineInput = { sku: string; quantity: number; unitCost?: number };
 
-function canonicalReceipt(input: { reference: string; supplier: string; note: string; lines: ReceiptLineInput[] }): string {
+function canonicalReceipt(input: {
+  reference: string;
+  supplier: string;
+  note: string;
+  lines: ReceiptLineInput[];
+}): string {
   const lines = input.lines
-    .map((line) => ({ sku: line.sku.trim(), quantity: line.quantity, unitCost: line.unitCost ?? null }))
-    .sort((a, b) => a.sku.localeCompare(b.sku) || a.quantity - b.quantity || (a.unitCost ?? -1) - (b.unitCost ?? -1));
-  return JSON.stringify({ reference: input.reference, supplier: input.supplier, note: input.note, lines });
+    .map((line) => ({
+      sku: line.sku.trim(),
+      quantity: line.quantity,
+      unitCost: line.unitCost ?? null,
+    }))
+    .sort(
+      (a, b) =>
+        a.sku.localeCompare(b.sku) ||
+        a.quantity - b.quantity ||
+        (a.unitCost ?? -1) - (b.unitCost ?? -1),
+    );
+  return JSON.stringify({
+    reference: input.reference,
+    supplier: input.supplier,
+    note: input.note,
+    lines,
+  });
 }
 
 async function describeAllocations(ctx: QueryCtx, allocations: Allocation[]) {
   return await Promise.all(
     allocations.map(async (allocation) => {
-      const [order, sku] = await Promise.all([ctx.db.get(allocation.orderId), ctx.db.get(allocation.skuId)]);
-      return { ...allocation, externalOrderId: order?.externalOrderId ?? "unknown", sku: sku?.sku ?? "unknown" };
+      const [order, sku] = await Promise.all([
+        ctx.db.get(allocation.orderId),
+        ctx.db.get(allocation.skuId),
+      ]);
+      return {
+        ...allocation,
+        externalOrderId: order?.externalOrderId ?? "unknown",
+        sku: sku?.sku ?? "unknown",
+      };
     }),
   );
 }
@@ -48,18 +78,29 @@ export const postReceipt = internalMutation({
   },
   handler: async (ctx, args) => {
     const reference = args.reference.trim();
-    if (reference === "" || reference.length > REFERENCE_MAX) refuse("invalid_reference", `A delivery reference of 1 to ${REFERENCE_MAX} characters is required.`);
+    if (reference === "" || reference.length > REFERENCE_MAX)
+      refuse(
+        "invalid_reference",
+        `A delivery reference of 1 to ${REFERENCE_MAX} characters is required.`,
+      );
     if (args.lines.length === 0) refuse("no_lines", "Add at least one line.");
-    if (args.lines.length > RECEIPT_LINE_LIMIT) refuse("too_many_lines", `A delivery can have at most ${RECEIPT_LINE_LIMIT} lines.`);
+    if (args.lines.length > RECEIPT_LINE_LIMIT)
+      refuse(
+        "too_many_lines",
+        `A delivery can have at most ${RECEIPT_LINE_LIMIT} lines.`,
+      );
     const supplier = args.supplier?.trim() ?? "";
     const note = args.note?.trim() ?? "";
-    const digest = await digestCanonical(canonicalReceipt({ reference, supplier, note, lines: args.lines }));
+    const digest = await digestCanonical(
+      canonicalReceipt({ reference, supplier, note, lines: args.lines }),
+    );
     const existing = await ctx.db
       .query("receipts")
       .withIndex("by_reference", (q) => q.eq("reference", reference))
       .unique();
     if (existing) {
-      if (existing.digest !== digest) return { kind: "conflict" as const, receiptId: existing._id };
+      if (existing.digest !== digest)
+        return { kind: "conflict" as const, receiptId: existing._id };
       return {
         kind: "replayed" as const,
         receiptId: existing._id,
@@ -69,19 +110,34 @@ export const postReceipt = internalMutation({
     }
 
     const problems: string[] = [];
-    const resolved: Array<{ sku: Doc<"skus">; quantity: number; unitCost?: number }> = [];
+    const resolved: Array<{
+      sku: Doc<"skus">;
+      quantity: number;
+      unitCost?: number;
+    }> = [];
     for (const [index, line] of args.lines.entries()) {
       const row = `Line ${index + 1}`;
-      if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0) problems.push(`${row}: quantity must be a whole number above zero.`);
-      if (line.unitCost !== undefined && !(Number.isFinite(line.unitCost) && line.unitCost >= 0)) problems.push(`${row}: cost must be zero or more.`);
+      if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0)
+        problems.push(`${row}: quantity must be a whole number above zero.`);
+      if (
+        line.unitCost !== undefined &&
+        !(Number.isFinite(line.unitCost) && line.unitCost >= 0)
+      )
+        problems.push(`${row}: cost must be zero or more.`);
       const sku = await ctx.db
         .query("skus")
         .withIndex("by_sku", (q) => q.eq("sku", line.sku.trim()))
         .unique();
       if (!sku) problems.push(`${row}: no product has SKU ${line.sku}.`);
-      else resolved.push({ sku, quantity: line.quantity, unitCost: line.unitCost });
+      else
+        resolved.push({
+          sku,
+          quantity: line.quantity,
+          unitCost: line.unitCost,
+        });
     }
-    if (problems.length > 0) refuse("invalid_lines", problems.slice(0, 20).join(" "));
+    if (problems.length > 0)
+      refuse("invalid_lines", problems.slice(0, 20).join(" "));
 
     const units = resolved.reduce((sum, line) => sum + line.quantity, 0);
     const receiptId = await ctx.db.insert("receipts", {
@@ -106,13 +162,24 @@ export const postReceipt = internalMutation({
       await moveStock(ctx, {
         skuId: line.sku._id,
         effect: { kind: "receive", quantity: line.quantity },
-        cause: { receiptId, actorId: args.actor.userId, note: `Delivery ${reference}` },
+        cause: {
+          receiptId,
+          actorId: args.actor.userId,
+          note: `Delivery ${reference}`,
+        },
       });
       perSku.set(line.sku._id, (perSku.get(line.sku._id) ?? 0) + line.quantity);
     }
     const allocations: Allocation[] = [];
     for (const [skuId, received] of perSku) {
-      allocations.push(...(await allocateReceived(ctx, { skuId, units: received, receiptId, actorId: args.actor.userId })));
+      allocations.push(
+        ...(await allocateReceived(ctx, {
+          skuId,
+          units: received,
+          receiptId,
+          actorId: args.actor.userId,
+        })),
+      );
     }
     await ctx.db.patch(receiptId, { allocations });
     await enqueueStockJob(ctx, {
@@ -120,43 +187,116 @@ export const postReceipt = internalMutation({
       note: `THS WMS delivery ${reference}${supplier ? ` from ${supplier}` : ""}`,
       lines: [...perSku].map(([skuId, qtyDiff]) => ({ skuId, qtyDiff })),
     });
-    return { kind: "posted" as const, receiptId, units, allocations: await describeAllocations(ctx, allocations) };
+    return {
+      kind: "posted" as const,
+      receiptId,
+      units,
+      allocations: await describeAllocations(ctx, allocations),
+    };
   },
 });
 
 /** A miscounted delivery line. Separate from posting so the receipt stays as recorded. */
 export const correctReceipt = internalMutation({
-  args: { actor: actorV, receiptId: v.id("receipts"), skuId: v.id("skus"), delta: v.number(), reason: v.string() },
+  args: {
+    actor: actorV,
+    correctionId: v.string(),
+    receiptId: v.id("receipts"),
+    skuId: v.id("skus"),
+    delta: v.number(),
+    reason: v.string(),
+  },
   handler: async (ctx, args) => {
     const receipt = await ctx.db.get(args.receiptId);
     if (!receipt) refuse("not_found", "Delivery not found.");
     const reason = requireNote(args.reason, "Correcting a delivery");
+    const operationId = args.correctionId.trim();
+    if (!operationId || operationId.length > 100)
+      refuse(
+        "invalid_reference",
+        "Enter a unique correction reference of up to 100 characters.",
+      );
+    const digest = await digestCanonical(
+      JSON.stringify({
+        receiptId: args.receiptId,
+        skuId: args.skuId,
+        delta: args.delta,
+        reason,
+      }),
+    );
+    const existing = await ctx.db
+      .query("receiptCorrections")
+      .withIndex("by_operation", (q) => q.eq("operationId", operationId))
+      .unique();
+    if (existing) {
+      if (existing.digest !== digest)
+        refuse(
+          "correction_conflict",
+          "This correction reference already has different contents. Check movement history before creating a new correction.",
+        );
+      return {
+        kind: "corrected" as const,
+        before: existing.before,
+        after: existing.after,
+        allocations: await describeAllocations(ctx, existing.allocations),
+      };
+    }
     const lines = await ctx.db
       .query("receiptLines")
       .withIndex("by_receipt", (q) => q.eq("receiptId", receipt._id))
       .collect();
-    if (!lines.some((line) => line.skuId === args.skuId)) refuse("not_on_receipt", "That product is not on this delivery.");
+    if (!lines.some((line) => line.skuId === args.skuId))
+      refuse("not_on_receipt", "That product is not on this delivery.");
     const moved = await moveStock(ctx, {
       skuId: args.skuId,
       effect: { kind: "correct", delta: args.delta },
-      cause: { receiptId: receipt._id, actorId: args.actor.userId, note: `Correction to ${receipt.reference}: ${reason}` },
+      cause: {
+        receiptId: receipt._id,
+        actorId: args.actor.userId,
+        note: `Correction to ${receipt.reference}: ${reason}`,
+      },
     });
     const allocations =
       args.delta > 0
-        ? await allocateReceived(ctx, { skuId: args.skuId, units: args.delta, receiptId: receipt._id, actorId: args.actor.userId })
+        ? await allocateReceived(ctx, {
+            skuId: args.skuId,
+            units: args.delta,
+            receiptId: receipt._id,
+            actorId: args.actor.userId,
+          })
         : [];
     await enqueueStockJob(ctx, {
       source: { kind: "manual", movementId: moved.movementId },
       note: `THS WMS correction to delivery ${receipt.reference}: ${reason}`,
       lines: [{ skuId: args.skuId, qtyDiff: args.delta }],
     });
-    return { kind: "corrected" as const, before: moved.before, after: moved.after, allocations: await describeAllocations(ctx, allocations) };
+    await ctx.db.insert("receiptCorrections", {
+      operationId,
+      digest,
+      receiptId: receipt._id,
+      actorId: args.actor.userId,
+      at: Date.now(),
+      before: moved.before,
+      after: moved.after,
+      allocations,
+    });
+    return {
+      kind: "corrected" as const,
+      before: moved.before,
+      after: moved.after,
+      allocations: await describeAllocations(ctx, allocations),
+    };
   },
 });
 
 /** A physical count. It can reach zero, never below what orders have reserved. */
 export const setCount = internalMutation({
-  args: { actor: actorV, skuId: v.id("skus"), onHand: v.number(), reason: v.string() },
+  args: {
+    actor: actorV,
+    skuId: v.id("skus"),
+    onHand: v.number(),
+    reason: v.string(),
+  },
   handler: async (ctx, args) => {
     const reason = requireNote(args.reason, "A count correction");
     const moved = await moveStock(ctx, {
@@ -187,7 +327,9 @@ async function stockRow(ctx: QueryCtx, sku: Doc<"skus">) {
     reserved: level.reserved,
     available: available(level),
     lowStockThreshold: sku.lowStockThreshold ?? null,
-    low: sku.lowStockThreshold !== undefined && available(level) <= sku.lowStockThreshold,
+    low:
+      sku.lowStockThreshold !== undefined &&
+      available(level) <= sku.lowStockThreshold,
     legacyQbOnHand: sku.qbOnHand ?? null,
   };
 }
@@ -206,7 +348,10 @@ export const inventoryPage = query({
       searchBy: args.searchBy,
       paginationOpts: args.paginationOpts,
     });
-    return { ...page, page: await Promise.all(page.page.map((sku) => stockRow(ctx, sku))) };
+    return {
+      ...page,
+      page: await Promise.all(page.page.map((sku) => stockRow(ctx, sku))),
+    };
   },
 });
 
@@ -245,8 +390,12 @@ export const movementsPage = query({
       .paginate(args.paginationOpts);
     const rows = await Promise.all(
       page.page.map(async (movement) => {
-        const order = movement.fulfillmentOrderId ? await ctx.db.get(movement.fulfillmentOrderId) : null;
-        const receipt = movement.receiptId ? await ctx.db.get(movement.receiptId) : null;
+        const order = movement.fulfillmentOrderId
+          ? await ctx.db.get(movement.fulfillmentOrderId)
+          : null;
+        const receipt = movement.receiptId
+          ? await ctx.db.get(movement.receiptId)
+          : null;
         return {
           _id: movement._id,
           at: movement._creationTime,
@@ -255,8 +404,12 @@ export const movementsPage = query({
           delta: movement.delta ?? null,
           note: movement.note ?? null,
           actorId: movement.actorId ?? null,
-          order: order ? { _id: order._id, externalOrderId: order.externalOrderId } : null,
-          receipt: receipt ? { _id: receipt._id, reference: receipt.reference } : null,
+          order: order
+            ? { _id: order._id, externalOrderId: order.externalOrderId }
+            : null,
+          receipt: receipt
+            ? { _id: receipt._id, reference: receipt.reference }
+            : null,
         };
       }),
     );
@@ -267,7 +420,10 @@ export const movementsPage = query({
 export const receiptsPage = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
-    return await ctx.db.query("receipts").order("desc").paginate(args.paginationOpts);
+    return await ctx.db
+      .query("receipts")
+      .order("desc")
+      .paginate(args.paginationOpts);
   },
 });
 
@@ -285,7 +441,11 @@ export const receiptDetail = query({
       lines: await Promise.all(
         lines.map(async (line) => {
           const sku = await ctx.db.get(line.skuId);
-          return { ...line, sku: sku?.sku ?? "unknown", title: sku?.title ?? "Unknown SKU" };
+          return {
+            ...line,
+            sku: sku?.sku ?? "unknown",
+            title: sku?.title ?? "Unknown SKU",
+          };
         }),
       ),
       allocations: await describeAllocations(ctx, receipt.allocations),

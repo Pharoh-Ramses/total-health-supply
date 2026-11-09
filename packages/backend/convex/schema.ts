@@ -5,7 +5,13 @@ import { orderQueueV, storedExceptionV } from "./lib/orders";
 import { qboAuthorizationFields, qboConnectionFields } from "./lib/qbo/model";
 import { qboEnvironmentV } from "./lib/qbo/protocol";
 import { qboSavedItemFields, qboSaveFields } from "./lib/qbo/saved";
-import { qboFrozenV, qboPolicyChoiceV, qboSourceV, qboStockStateV, qboTargetV } from "./lib/qboStock";
+import {
+  qboFrozenV,
+  qboPolicyChoiceV,
+  qboSourceV,
+  qboStockStateV,
+  qboTargetV,
+} from "./lib/qboStock";
 import { shipstationJobStateV } from "./lib/shipstation";
 
 export const distributionClass = v.union(
@@ -35,8 +41,18 @@ export const movementType = v.union(
 );
 
 export const paymentEvidence = v.union(
-  v.object({ kind: v.literal("square"), paymentId: v.string(), status: v.literal("COMPLETED"), at: v.number() }),
-  v.object({ kind: v.literal("staff"), actorId: v.string(), note: v.string(), at: v.number() }),
+  v.object({
+    kind: v.literal("square"),
+    paymentId: v.string(),
+    status: v.literal("COMPLETED"),
+    at: v.number(),
+  }),
+  v.object({
+    kind: v.literal("staff"),
+    actorId: v.string(),
+    note: v.string(),
+    at: v.number(),
+  }),
 );
 
 export const clientStatus = v.union(v.literal("active"), v.literal("paused"));
@@ -138,6 +154,13 @@ export default defineSchema({
     /** QuickBooks available quantity for this SKU. The order fork reads this until a live QBO lookup exists. */
     qbOnHand: v.optional(v.number()),
     qboItemId: v.optional(v.string()),
+    qboItemCompany: v.optional(
+      v.object({
+        orgId: v.string(),
+        realmId: v.string(),
+        environment: v.union(v.literal("sandbox"), v.literal("production")),
+      }),
+    ),
     weightOz: v.optional(v.number()),
     imageUrl: v.optional(v.string()),
     wooCommerceId: v.optional(v.number()),
@@ -164,7 +187,10 @@ export default defineSchema({
     .index("by_brand", ["brand"])
     .index("by_woo_commerce_id", ["wooCommerceId"])
     .index("by_import_list_index", ["importListIndex"])
-    .searchIndex("search_title", { searchField: "title", filterFields: ["status"] }),
+    .searchIndex("search_title", {
+      searchField: "title",
+      filterFields: ["status"],
+    }),
 
   inventoryLevels: defineTable({
     skuId: v.id("skus"),
@@ -202,9 +228,32 @@ export default defineSchema({
     lineCount: v.number(),
     units: v.number(),
     allocations: v.array(
-      v.object({ orderId: v.id("fulfillmentOrders"), skuId: v.id("skus"), quantity: v.number() }),
+      v.object({
+        orderId: v.id("fulfillmentOrders"),
+        skuId: v.id("skus"),
+        quantity: v.number(),
+      }),
     ),
   }).index("by_reference", ["reference"]),
+
+  receiptCorrections: defineTable({
+    operationId: v.string(),
+    digest: v.string(),
+    receiptId: v.id("receipts"),
+    actorId: v.string(),
+    at: v.number(),
+    before: v.object({ onHand: v.number(), reserved: v.number() }),
+    after: v.object({ onHand: v.number(), reserved: v.number() }),
+    allocations: v.array(
+      v.object({
+        orderId: v.id("fulfillmentOrders"),
+        skuId: v.id("skus"),
+        quantity: v.number(),
+      }),
+    ),
+  })
+    .index("by_operation", ["operationId"])
+    .index("by_receipt", ["receiptId"]),
 
   receiptLines: defineTable({
     receiptId: v.id("receipts"),
@@ -394,7 +443,9 @@ export default defineSchema({
     shipQty: v.optional(v.number()),
     procureQty: v.optional(v.number()),
     sellUnitPrice: v.optional(v.number()),
-  }).index("by_order", ["orderId"]),
+  })
+    .index("by_order", ["orderId"])
+    .index("by_sku", ["skuId"]),
 
   procurementTasks: defineTable({
     orderId: v.id("fulfillmentOrders"),
@@ -410,7 +461,8 @@ export default defineSchema({
     .index("by_order", ["orderId"])
     .index("by_line", ["lineId"])
     .index("by_status", ["status"])
-    .index("by_sku_status", ["skuId", "status"]),
+    .index("by_sku_status", ["skuId", "status"])
+    .index("by_queue", ["queue"]),
 
   customerInvoices: defineTable({
     orderId: v.id("fulfillmentOrders"),
@@ -506,7 +558,9 @@ export default defineSchema({
     paymentMethodTitle: v.optional(v.string()),
     source: v.optional(v.string()),
     wooCommerceId: v.optional(v.number()),
-    fulfillmentHold: v.optional(v.object({ reason: v.string(), detail: v.string(), at: v.number() })),
+    fulfillmentHold: v.optional(
+      v.object({ reason: v.string(), detail: v.string(), at: v.number() }),
+    ),
     queue: v.optional(v.union(v.literal("held"), v.literal("accepted"))),
   })
     .index("by_queue", ["queue"])
@@ -556,9 +610,15 @@ export default defineSchema({
     configuredAt: v.number(),
   }).index("by_key", ["key"]),
 
-  queueCounts: defineTable({ key: v.string(), count: v.number() }).index("by_key", ["key"]),
+  queueCounts: defineTable({ key: v.string(), count: v.number() }).index(
+    "by_key",
+    ["key"],
+  ),
 
-  qboBridgeRequests: defineTable({ requestHash: v.string(), expiresAt: v.number() })
+  qboBridgeRequests: defineTable({
+    requestHash: v.string(),
+    expiresAt: v.number(),
+  })
     .index("by_hash", ["requestHash"])
     .index("by_expiry", ["expiresAt"]),
 
@@ -572,16 +632,16 @@ export default defineSchema({
     .index("by_key_status", ["orgId", "environment", "realmId", "status"])
     .index("by_retain", ["retainUntil"]),
 
-  qboSavedItems: defineTable({ saveId: v.id("qboSaves"), ...qboSavedItemFields }).index("by_save_page_position", [
-    "saveId",
-    "page",
-    "position",
-  ]),
+  qboSavedItems: defineTable({
+    saveId: v.id("qboSaves"),
+    ...qboSavedItemFields,
+  }).index("by_save_page_position", ["saveId", "page", "position"]),
 
-  qboSaveIdChunks: defineTable({ saveId: v.id("qboSaves"), ordinal: v.number(), ids: v.array(v.string()) }).index(
-    "by_save_ordinal",
-    ["saveId", "ordinal"],
-  ),
+  qboSaveIdChunks: defineTable({
+    saveId: v.id("qboSaves"),
+    ordinal: v.number(),
+    ids: v.array(v.string()),
+  }).index("by_save_ordinal", ["saveId", "ordinal"]),
 
   intakeRequests: defineTable({
     attemptId: v.string(),

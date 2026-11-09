@@ -5,7 +5,12 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, query, type MutationCtx } from "./_generated/server";
 import { actorV, refuse, requireNote } from "./lib/command";
 import { packingSlipName } from "./lib/domain";
-import { applyPayment, loadOrderFacts, refreshOrder, setTaskStatus } from "./lib/orderFlow";
+import {
+  applyPayment,
+  loadOrderFacts,
+  refreshOrder,
+  setTaskStatus,
+} from "./lib/orderFlow";
 import { lineQuantities, orderQueueV } from "./lib/orders";
 import { enqueueStockJob } from "./lib/qboJobs";
 import { moveCounted } from "./lib/queues";
@@ -36,8 +41,15 @@ type ShipTo = {
 };
 
 type Item = { sku: string; quantity: number; sellUnitPrice?: number };
-type Resolved = { sku: Doc<"skus">; quantity: number; wholesaleUnitPrice: number; sellUnitPrice: number };
-type Resolution = { ok: true; rows: Resolved[] } | { ok: false; reason: string; detail: string };
+type Resolved = {
+  sku: Doc<"skus">;
+  quantity: number;
+  wholesaleUnitPrice: number;
+  sellUnitPrice: number;
+};
+type Resolution =
+  | { ok: true; rows: Resolved[] }
+  | { ok: false; reason: string; detail: string };
 
 function roundCents(amount: number): number {
   return Math.round(amount * 100) / 100;
@@ -60,32 +72,62 @@ async function resolveItems(
   client: Doc<"clients">,
   items: Item[],
 ): Promise<Resolution> {
-  if (items.length === 0) return { ok: false, reason: "no_lines", detail: "The order has no lines with a SKU." };
+  if (items.length === 0)
+    return {
+      ok: false,
+      reason: "no_lines",
+      detail: "The order has no lines with a SKU.",
+    };
   const rows: Resolved[] = [];
   for (const item of items) {
     if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) {
-      return { ok: false, reason: "invalid_quantity", detail: `${item.sku} has quantity ${item.quantity}.` };
+      return {
+        ok: false,
+        reason: "invalid_quantity",
+        detail: `${item.sku} has quantity ${item.quantity}.`,
+      };
     }
     const sku = await ctx.db
       .query("skus")
       .withIndex("by_sku", (q) => q.eq("sku", item.sku.trim()))
       .unique();
-    if (!sku) return { ok: false, reason: "unknown_sku", detail: `No product has SKU ${item.sku}.` };
+    if (!sku)
+      return {
+        ok: false,
+        reason: "unknown_sku",
+        detail: `No product has SKU ${item.sku}.`,
+      };
     const listing = await ctx.db
       .query("storefrontListings")
-      .withIndex("by_storefront_sku", (q) => q.eq("storefrontId", storefront._id).eq("skuId", sku._id))
+      .withIndex("by_storefront_sku", (q) =>
+        q.eq("storefrontId", storefront._id).eq("skuId", sku._id),
+      )
       .unique();
-    if (!listing?.active) return { ok: false, reason: "not_listed", detail: `${sku.sku} is not published on ${storefront.name}.` };
+    if (!listing?.active)
+      return {
+        ok: false,
+        reason: "not_listed",
+        detail: `${sku.sku} is not published on ${storefront.name}.`,
+      };
     const wholesale = await ctx.db
       .query("wholesalePrices")
-      .withIndex("by_client_sku", (q) => q.eq("clientId", client._id).eq("skuId", sku._id))
+      .withIndex("by_client_sku", (q) =>
+        q.eq("clientId", client._id).eq("skuId", sku._id),
+      )
       .unique();
-    if (!wholesale) return { ok: false, reason: "no_wholesale_price", detail: `${sku.sku} has no wholesale price for ${client.name}.` };
+    if (!wholesale && storefront.slug !== THS_STOREFRONT_SLUG)
+      return {
+        ok: false,
+        reason: "no_wholesale_price",
+        detail: `${sku.sku} has no wholesale price for ${client.name}.`,
+      };
+    const unitPrice =
+      wholesale?.unitPrice ?? item.sellUnitPrice ?? listing.retailPrice;
     rows.push({
       sku,
       quantity: item.quantity,
-      wholesaleUnitPrice: wholesale.unitPrice,
-      sellUnitPrice: item.sellUnitPrice ?? wholesale.unitPrice,
+      wholesaleUnitPrice: unitPrice,
+      sellUnitPrice: item.sellUnitPrice ?? unitPrice,
     });
   }
   return { ok: true, rows };
@@ -120,15 +162,28 @@ async function insertOrder(
     shipToState: input.shipTo.shipToState.trim(),
     shipToPostcode: input.shipTo.shipToPostcode.trim(),
     shipToCountry: input.shipTo.shipToCountry?.trim() || "US",
-    wholesaleTotal: roundCents(input.rows.reduce((sum, row) => sum + row.wholesaleUnitPrice * row.quantity, 0)),
-    sellTotal: roundCents(input.rows.reduce((sum, row) => sum + row.sellUnitPrice * row.quantity, 0)),
+    wholesaleTotal: roundCents(
+      input.rows.reduce(
+        (sum, row) => sum + row.wholesaleUnitPrice * row.quantity,
+        0,
+      ),
+    ),
+    sellTotal: roundCents(
+      input.rows.reduce(
+        (sum, row) => sum + row.sellUnitPrice * row.quantity,
+        0,
+      ),
+    ),
     channel: input.channel,
     paymentStatus: "unpaid",
     packingSlipName: slip.soldBy,
   });
   let anyReserved = false;
   for (const row of input.rows) {
-    const shipQty = Math.min(row.quantity, available(await mainLevel(ctx, row.sku._id)));
+    const shipQty = Math.min(
+      row.quantity,
+      available(await mainLevel(ctx, row.sku._id)),
+    );
     if (shipQty > 0) {
       await moveStock(ctx, {
         skuId: row.sku._id,
@@ -156,7 +211,10 @@ const checkoutResultV = v.object({
   orderNumber: v.string(),
   customerId: v.id("storefrontCustomers"),
   fulfillment: v.union(
-    v.object({ kind: v.literal("accepted"), orderId: v.id("fulfillmentOrders") }),
+    v.object({
+      kind: v.literal("accepted"),
+      orderId: v.id("fulfillmentOrders"),
+    }),
     v.object({ kind: v.literal("held"), reason: v.string() }),
   ),
 });
@@ -168,20 +226,68 @@ function checkoutResult(order: Doc<"storefrontOrders">) {
     customerId: order.customerId,
     fulfillment: order.fulfillmentOrderId
       ? { kind: "accepted" as const, orderId: order.fulfillmentOrderId }
-      : { kind: "held" as const, reason: order.fulfillmentHold?.reason ?? "unknown" },
+      : {
+          kind: "held" as const,
+          reason: order.fulfillmentHold?.reason ?? "unknown",
+        },
   };
 }
 
-async function fulfillCheckout(ctx: MutationCtx, storefrontOrder: Doc<"storefrontOrders">, actorId?: string) {
+async function fulfillCheckout(
+  ctx: MutationCtx,
+  storefrontOrder: Doc<"storefrontOrders">,
+  actorId?: string,
+) {
   const found = await storefrontBySlug(ctx, THS_STOREFRONT_SLUG);
-  const items = storefrontOrder.lineItems.map((line) => ({ sku: line.sku, quantity: line.quantity, sellUnitPrice: line.unitPrice }));
+  const squarePaymentIdForLookup = storefrontOrder.squarePaymentId;
+  if (found && squarePaymentIdForLookup) {
+    const existing = await ctx.db
+      .query("fulfillmentOrders")
+      .withIndex("by_storefront_external", (q) =>
+        q
+          .eq("storefrontId", found.storefront._id)
+          .eq("externalOrderId", squarePaymentIdForLookup),
+      )
+      .unique();
+    if (existing) {
+      await ctx.db.patch(storefrontOrder._id, {
+        fulfillmentOrderId: existing._id,
+        fulfillmentHold: undefined,
+        queue: "accepted",
+      });
+      await moveCounted(ctx, "checkout", storefrontOrder.queue, "accepted");
+      if (storefrontOrder.status === "processing")
+        await applyPayment(ctx, existing._id, {
+          kind: "square",
+          paymentId: squarePaymentIdForLookup,
+          status: "COMPLETED",
+          at: storefrontOrder.createdAt,
+        });
+      return;
+    }
+  }
+  const items = storefrontOrder.lineItems.map((line) => ({
+    sku: line.sku,
+    quantity: line.quantity,
+    sellUnitPrice: line.unitPrice,
+  }));
   const resolved: Resolution = found
     ? await resolveItems(ctx, found.storefront, found.client, items)
-    : { ok: false, reason: "no_storefront", detail: "The THS storefront or its client is missing or paused." };
-  const squarePaymentId = storefrontOrder.squarePaymentId ?? storefrontOrder.orderNumber;
+    : {
+        ok: false,
+        reason: "no_storefront",
+        detail: "The THS storefront or its client is missing or paused.",
+      };
+  const squarePaymentId =
+    storefrontOrder.squarePaymentId ?? storefrontOrder.orderNumber;
   if (!found || !resolved.ok) {
-    const hold = resolved.ok ? { reason: "no_storefront", detail: "" } : { reason: resolved.reason, detail: resolved.detail };
-    await ctx.db.patch(storefrontOrder._id, { fulfillmentHold: { ...hold, at: Date.now() }, queue: "held" });
+    const hold = resolved.ok
+      ? { reason: "no_storefront", detail: "" }
+      : { reason: resolved.reason, detail: resolved.detail };
+    await ctx.db.patch(storefrontOrder._id, {
+      fulfillmentHold: { ...hold, at: Date.now() },
+      queue: "held",
+    });
     await moveCounted(ctx, "checkout", storefrontOrder.queue, "held");
     return;
   }
@@ -190,7 +296,8 @@ async function fulfillCheckout(ctx: MutationCtx, storefrontOrder: Doc<"storefron
     client: found.client,
     externalOrderId: squarePaymentId,
     shipTo: {
-      shipToName: `${storefrontOrder.shipping.firstName} ${storefrontOrder.shipping.lastName}`.trim(),
+      shipToName:
+        `${storefrontOrder.shipping.firstName} ${storefrontOrder.shipping.lastName}`.trim(),
       shipToAddress1: storefrontOrder.shipping.address1,
       shipToAddress2: storefrontOrder.shipping.address2,
       shipToCity: storefrontOrder.shipping.city,
@@ -202,9 +309,15 @@ async function fulfillCheckout(ctx: MutationCtx, storefrontOrder: Doc<"storefron
     rows: resolved.rows,
     actorId,
   });
-  await ctx.db.patch(storefrontOrder._id, { fulfillmentOrderId: orderId, queue: "accepted" });
+  await ctx.db.patch(storefrontOrder._id, {
+    fulfillmentOrderId: orderId,
+    queue: "accepted",
+  });
   await moveCounted(ctx, "checkout", storefrontOrder.queue, "accepted");
-  if (storefrontOrder.status === "processing" && storefrontOrder.squarePaymentId) {
+  if (
+    storefrontOrder.status === "processing" &&
+    storefrontOrder.squarePaymentId
+  ) {
     await applyPayment(ctx, orderId, {
       kind: "square",
       paymentId: storefrontOrder.squarePaymentId,
@@ -240,7 +353,9 @@ export const acceptCheckout = internalMutation({
   handler: async (ctx, args) => {
     const existing = await ctx.db
       .query("storefrontOrders")
-      .withIndex("by_square_payment", (q) => q.eq("squarePaymentId", args.squarePaymentId))
+      .withIndex("by_square_payment", (q) =>
+        q.eq("squarePaymentId", args.squarePaymentId),
+      )
       .unique();
     if (existing) return checkoutResult(existing);
 
@@ -248,12 +363,15 @@ export const acceptCheckout = internalMutation({
       .query("storefronts")
       .withIndex("by_slug", (q) => q.eq("slug", THS_STOREFRONT_SLUG))
       .unique();
-    if (!storefront) refuse("no_storefront", "THS storefront is not configured.");
+    if (!storefront)
+      refuse("no_storefront", "THS storefront is not configured.");
     const clerkUserId = args.clerkUserId.trim();
     const email = args.email.trim().toLowerCase();
     let customer = await ctx.db
       .query("storefrontCustomers")
-      .withIndex("by_storefront_clerk", (q) => q.eq("storefrontId", storefront._id).eq("clerkUserId", clerkUserId))
+      .withIndex("by_storefront_clerk", (q) =>
+        q.eq("storefrontId", storefront._id).eq("clerkUserId", clerkUserId),
+      )
       .unique();
     if (!customer) {
       const customerId = await ctx.db.insert("storefrontCustomers", {
@@ -270,7 +388,10 @@ export const acceptCheckout = internalMutation({
       customer = await ctx.db.get(customerId);
       if (!customer) throw new Error("Unable to create customer.");
     }
-    const suffix = args.squarePaymentId.replace(/[^a-zA-Z0-9]/g, "").slice(-8).toUpperCase();
+    const suffix = args.squarePaymentId
+      .replace(/[^a-zA-Z0-9]/g, "")
+      .slice(-8)
+      .toUpperCase();
     const completed = args.paymentStatus?.toUpperCase() === "COMPLETED";
     const storefrontOrderId = await ctx.db.insert("storefrontOrders", {
       storefrontId: storefront._id,
@@ -321,11 +442,16 @@ export const retryHeldCheckout = internalMutation({
 });
 
 export const dismissHeldCheckout = internalMutation({
-  args: { actor: actorV, storefrontOrderId: v.id("storefrontOrders"), note: v.string() },
+  args: {
+    actor: actorV,
+    storefrontOrderId: v.id("storefrontOrders"),
+    note: v.string(),
+  },
   handler: async (ctx, args) => {
     const order = await ctx.db.get(args.storefrontOrderId);
     if (!order) refuse("not_found", "Storefront order not found.");
-    if (order.queue !== "held") refuse("not_held", "This storefront order is not held.");
+    if (order.queue !== "held")
+      refuse("not_held", "This storefront order is not held.");
     const note = requireNote(args.note, "Dismissing a held checkout");
     await ctx.db.patch(order._id, {
       queue: "accepted",
@@ -346,19 +472,38 @@ export const createManual = internalMutation({
     storefrontSlug: v.string(),
     externalOrderId: v.string(),
     ...shipToV,
-    items: v.array(v.object({ sku: v.string(), quantity: v.number(), sellUnitPrice: v.optional(v.number()) })),
+    items: v.array(
+      v.object({
+        sku: v.string(),
+        quantity: v.number(),
+        sellUnitPrice: v.optional(v.number()),
+      }),
+    ),
   },
   handler: async (ctx, args) => {
     const found = await storefrontBySlug(ctx, args.storefrontSlug);
-    if (!found) refuse("no_storefront", `Unknown or paused storefront ${args.storefrontSlug}.`);
+    if (!found)
+      refuse(
+        "no_storefront",
+        `Unknown or paused storefront ${args.storefrontSlug}.`,
+      );
     const externalOrderId = args.externalOrderId.trim();
     if (!externalOrderId) refuse("invalid", "Their order ID is required.");
     const existing = await ctx.db
       .query("fulfillmentOrders")
-      .withIndex("by_storefront_external", (q) => q.eq("storefrontId", found.storefront._id).eq("externalOrderId", externalOrderId))
+      .withIndex("by_storefront_external", (q) =>
+        q
+          .eq("storefrontId", found.storefront._id)
+          .eq("externalOrderId", externalOrderId),
+      )
       .unique();
     if (existing) return { kind: "existing" as const, orderId: existing._id };
-    const resolved = await resolveItems(ctx, found.storefront, found.client, args.items);
+    const resolved = await resolveItems(
+      ctx,
+      found.storefront,
+      found.client,
+      args.items,
+    );
     if (!resolved.ok) refuse(resolved.reason, resolved.detail);
     const orderId = await insertOrder(ctx, {
       storefront: found.storefront,
@@ -380,14 +525,24 @@ export const confirmPayment = internalMutation({
   handler: async (ctx, args) => {
     const order = await ctx.db.get(args.orderId);
     if (!order) refuse("not_found", "Order not found.");
-    if (order.status === "cancelled") refuse("cancelled", "A cancelled order cannot be marked paid.");
+    if (order.status === "cancelled")
+      refuse("cancelled", "A cancelled order cannot be marked paid.");
     const note = requireNote(args.note, "Marking an order paid");
-    const result = await applyPayment(ctx, order._id, { kind: "staff", actorId: args.actor.userId, note, at: Date.now() });
+    const result = await applyPayment(ctx, order._id, {
+      kind: "staff",
+      actorId: args.actor.userId,
+      note,
+      at: Date.now(),
+    });
     return { kind: result };
   },
 });
 
-async function releaseAndClose(ctx: MutationCtx, order: Doc<"fulfillmentOrders">, actorId: string) {
+async function releaseAndClose(
+  ctx: MutationCtx,
+  order: Doc<"fulfillmentOrders">,
+  actorId: string,
+) {
   const lines = await ctx.db
     .query("fulfillmentLines")
     .withIndex("by_order", (q) => q.eq("orderId", order._id))
@@ -395,7 +550,11 @@ async function releaseAndClose(ctx: MutationCtx, order: Doc<"fulfillmentOrders">
   for (const line of lines) {
     const { reserved } = lineQuantities(line);
     if (reserved > 0) {
-      await moveStock(ctx, { skuId: line.skuId, effect: { kind: "release", quantity: reserved }, cause: { orderId: order._id, actorId } });
+      await moveStock(ctx, {
+        skuId: line.skuId,
+        effect: { kind: "release", quantity: reserved },
+        cause: { orderId: order._id, actorId },
+      });
     }
   }
   const tasks = await ctx.db
@@ -405,7 +564,11 @@ async function releaseAndClose(ctx: MutationCtx, order: Doc<"fulfillmentOrders">
   for (const task of tasks) {
     if (task.status === "open") await setTaskStatus(ctx, task, "cancelled");
   }
-  await ctx.db.patch(order._id, { status: "cancelled", cancelledAt: Date.now(), exception: undefined });
+  await ctx.db.patch(order._id, {
+    status: "cancelled",
+    cancelledAt: Date.now(),
+    exception: undefined,
+  });
 }
 
 /**
@@ -417,8 +580,10 @@ export const cancel = internalMutation({
   handler: async (ctx, args) => {
     const order = await ctx.db.get(args.orderId);
     if (!order) refuse("not_found", "Order not found.");
-    if (order.status === "cancelled") return { kind: "already_cancelled" as const };
-    if (order.status === "shipped") refuse("dispatched", "A dispatched order cannot be cancelled.");
+    if (order.status === "cancelled")
+      return { kind: "already_cancelled" as const };
+    if (order.status === "shipped")
+      refuse("dispatched", "A dispatched order cannot be cancelled.");
     const { job, facts } = await loadOrderFacts(ctx, order);
     if (job?.state.kind === "sending" || job?.state.kind === "unknown") {
       return { kind: "shipstation_in_flight" as const };
@@ -427,14 +592,16 @@ export const cancel = internalMutation({
       await ctx.db.patch(order._id, {
         exception: {
           kind: "needs_shipstation_void",
-          message: "Cancel asked for. Void the shipment in ShipStation, then confirm the void here.",
+          message:
+            "Cancel asked for. Void the shipment in ShipStation, then confirm the void here.",
           at: Date.now(),
         },
       });
       await refreshOrder(ctx, order._id);
       return { kind: "needs_shipstation_void" as const };
     }
-    if (job) await setJobState(ctx, job._id, { kind: "withdrawn", at: Date.now() });
+    if (job)
+      await setJobState(ctx, job._id, { kind: "withdrawn", at: Date.now() });
     await releaseAndClose(ctx, order, args.actor.userId);
     await refreshOrder(ctx, order._id);
     return { kind: "cancelled" as const };
@@ -446,12 +613,23 @@ export const confirmVoided = internalMutation({
   handler: async (ctx, args) => {
     const order = await ctx.db.get(args.orderId);
     if (!order) refuse("not_found", "Order not found.");
-    if (order.status === "cancelled") return { kind: "already_cancelled" as const };
-    if (order.status === "shipped") refuse("dispatched", "A dispatched order cannot be cancelled.");
+    if (order.status === "cancelled")
+      return { kind: "already_cancelled" as const };
+    if (order.status === "shipped")
+      refuse("dispatched", "A dispatched order cannot be cancelled.");
     const note = requireNote(args.note, "Confirming a ShipStation void");
     const { job, facts } = await loadOrderFacts(ctx, order);
-    if (job?.state.kind !== "created" && !facts.legacySent) refuse("not_remote", "ShipStation does not hold this shipment. Cancel it normally.");
-    if (job) await setJobState(ctx, job._id, { kind: "withdrawn", at: Date.now(), note: `Voided in ShipStation: ${note}` });
+    if (job?.state.kind !== "created" && !facts.legacySent)
+      refuse(
+        "not_remote",
+        "ShipStation does not hold this shipment. Cancel it normally.",
+      );
+    if (job)
+      await setJobState(ctx, job._id, {
+        kind: "withdrawn",
+        at: Date.now(),
+        note: `Voided in ShipStation: ${note}`,
+      });
     await releaseAndClose(ctx, order, args.actor.userId);
     await refreshOrder(ctx, order._id);
     return { kind: "cancelled" as const };
@@ -464,15 +642,22 @@ export const markDispatched = internalMutation({
   handler: async (ctx, args) => {
     const order = await ctx.db.get(args.orderId);
     if (!order) refuse("not_found", "Order not found.");
-    if (order.status === "shipped") return { kind: "already_dispatched" as const };
-    if (order.status === "cancelled") refuse("cancelled", "A cancelled order cannot be dispatched.");
-    if (order.paymentStatus !== "paid") refuse("unpaid", "Only paid orders can be dispatched.");
+    if (order.status === "shipped")
+      return { kind: "already_dispatched" as const };
+    if (order.status === "cancelled")
+      refuse("cancelled", "A cancelled order cannot be dispatched.");
+    if (order.paymentStatus !== "paid")
+      refuse("unpaid", "Only paid orders can be dispatched.");
     const { lines, job } = await loadOrderFacts(ctx, order);
     if (job?.state.kind === "sending" || job?.state.kind === "unknown") {
-      refuse("shipstation_in_flight", "The ShipStation send has no outcome yet. Check again before dispatching.");
+      refuse(
+        "shipstation_in_flight",
+        "The ShipStation send has no outcome yet. Check again before dispatching.",
+      );
     }
     const short = lines.filter((line) => lineQuantities(line).unmet > 0);
-    if (short.length > 0) refuse("not_reserved", "Some units are still waiting on stock.");
+    if (short.length > 0)
+      refuse("not_reserved", "Some units are still waiting on stock.");
     const consumed: Array<{ skuId: Id<"skus">; qtyDiff: number }> = [];
     for (const line of lines) {
       const { reserved } = lineQuantities(line);
@@ -485,8 +670,17 @@ export const markDispatched = internalMutation({
       consumed.push({ skuId: line.skuId, qtyDiff: -reserved });
     }
     const now = Date.now();
-    await ctx.db.patch(order._id, { status: "shipped", dispatchedAt: now, dispatchedBy: args.actor.userId });
-    if (job && job.state.kind !== "created") await setJobState(ctx, job._id, { kind: "withdrawn", at: now, note: "Dispatched without ShipStation." });
+    await ctx.db.patch(order._id, {
+      status: "shipped",
+      dispatchedAt: now,
+      dispatchedBy: args.actor.userId,
+    });
+    if (job && job.state.kind !== "created")
+      await setJobState(ctx, job._id, {
+        kind: "withdrawn",
+        at: now,
+        note: "Dispatched without ShipStation.",
+      });
     await enqueueStockJob(ctx, {
       source: { kind: "dispatch", orderId: order._id },
       note: `THS WMS dispatch of order ${order.externalOrderId}`,
@@ -497,7 +691,10 @@ export const markDispatched = internalMutation({
   },
 });
 
-const orderRow = async (ctx: Parameters<typeof loadOrderFacts>[0], order: Doc<"fulfillmentOrders">) => {
+const orderRow = async (
+  ctx: Parameters<typeof loadOrderFacts>[0],
+  order: Doc<"fulfillmentOrders">,
+) => {
   const storefront = await ctx.db.get(order.storefrontId);
   const loaded = await loadOrderFacts(ctx, order);
   return {
@@ -516,12 +713,16 @@ const orderRow = async (ctx: Parameters<typeof loadOrderFacts>[0], order: Doc<"f
     unmet: loaded.facts.lines.reduce((sum, line) => sum + line.unmet, 0),
     queue: loaded.view.queue,
     exception: loaded.view.exception,
-    shipstation: loaded.job?.state.kind ?? (loaded.facts.legacySent ? "created" : null),
+    shipstation:
+      loaded.job?.state.kind ?? (loaded.facts.legacySent ? "created" : null),
   };
 };
 
 export const ordersPage = query({
-  args: { queue: v.optional(orderQueueV), paginationOpts: paginationOptsValidator },
+  args: {
+    queue: v.optional(orderQueueV),
+    paginationOpts: paginationOptsValidator,
+  },
   handler: async (ctx, args) => {
     const page = args.queue
       ? await ctx.db
@@ -529,8 +730,14 @@ export const ordersPage = query({
           .withIndex("by_queue", (q) => q.eq("queue", args.queue))
           .order("desc")
           .paginate(args.paginationOpts)
-      : await ctx.db.query("fulfillmentOrders").order("desc").paginate(args.paginationOpts);
-    return { ...page, page: await Promise.all(page.page.map((order) => orderRow(ctx, order))) };
+      : await ctx.db
+          .query("fulfillmentOrders")
+          .order("desc")
+          .paginate(args.paginationOpts);
+    return {
+      ...page,
+      page: await Promise.all(page.page.map((order) => orderRow(ctx, order))),
+    };
   },
 });
 
@@ -543,7 +750,9 @@ export const orderDetail = query({
     const loaded = await loadOrderFacts(ctx, order);
     const storefrontOrder = await ctx.db
       .query("storefrontOrders")
-      .withIndex("by_square_payment", (q) => q.eq("squarePaymentId", order.externalOrderId))
+      .withIndex("by_square_payment", (q) =>
+        q.eq("squarePaymentId", order.externalOrderId),
+      )
       .unique();
     return {
       order,
@@ -556,7 +765,10 @@ export const orderDetail = query({
         title: loaded.skus[index]?.title ?? "Unknown SKU",
         weightOz: loaded.skus[index]?.weightOz ?? null,
         qboItemId: loaded.skus[index]?.qboItemId ?? null,
-        task: loaded.tasks.find((task) => task.lineId === line._id && task.status !== "cancelled") ?? null,
+        task:
+          loaded.tasks.find(
+            (task) => task.lineId === line._id && task.status !== "cancelled",
+          ) ?? null,
       })),
       shipments: loaded.shipments,
       job: loaded.job,
@@ -585,7 +797,11 @@ export const heldCheckoutsPage = query({
         status: order.status,
         createdAt: order.createdAt,
         hold: order.fulfillmentHold ?? null,
-        lines: order.lineItems.map((line) => ({ sku: line.sku, title: line.title, quantity: line.quantity })),
+        lines: order.lineItems.map((line) => ({
+          sku: line.sku,
+          title: line.title,
+          quantity: line.quantity,
+        })),
       })),
     };
   },

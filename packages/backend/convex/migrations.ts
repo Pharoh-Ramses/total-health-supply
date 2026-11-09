@@ -4,7 +4,11 @@ import { internalMutation } from "./_generated/server";
 import { loadOrderFacts } from "./lib/orderFlow";
 import { markInitialized, moveCounted } from "./lib/queues";
 
-const phaseV = v.union(v.literal("orders"), v.literal("tasks"), v.literal("checkouts"));
+const phaseV = v.union(
+  v.literal("orders"),
+  v.literal("tasks"),
+  v.literal("checkouts"),
+);
 const PAGE = 100;
 
 /**
@@ -14,7 +18,11 @@ const PAGE = 100;
  * to completion, then `finishBackfill`. Running it on production needs approval.
  */
 export const backfillQueues = internalMutation({
-  args: { phase: phaseV, dryRun: v.optional(v.boolean()), cursor: v.optional(v.union(v.string(), v.null())) },
+  args: {
+    phase: phaseV,
+    dryRun: v.optional(v.boolean()),
+    cursor: v.optional(v.union(v.string(), v.null())),
+  },
   handler: async (ctx, args) => {
     const dryRun = args.dryRun ?? true;
     const tally: Record<string, number> = {};
@@ -23,19 +31,31 @@ export const backfillQueues = internalMutation({
     };
     const paginationOpts = { numItems: PAGE, cursor: args.cursor ?? null };
     if (args.phase === "orders") {
-      const page = await ctx.db.query("fulfillmentOrders").paginate(paginationOpts);
+      const page = await ctx.db
+        .query("fulfillmentOrders")
+        .paginate(paginationOpts);
       for (const order of page.page) {
         if (order.queue !== undefined) continue;
         const { view } = await loadOrderFacts(ctx, order);
-        note(view.exception ? `${view.queue}:${view.exception.kind}` : view.queue);
+        note(
+          view.exception ? `${view.queue}:${view.exception.kind}` : view.queue,
+        );
         if (dryRun) continue;
         await moveCounted(ctx, "order", undefined, view.queue);
         await ctx.db.patch(order._id, { queue: view.queue });
       }
-      return { phase: args.phase, dryRun, tally, continueCursor: page.continueCursor, isDone: page.isDone };
+      return {
+        phase: args.phase,
+        dryRun,
+        tally,
+        continueCursor: page.continueCursor,
+        isDone: page.isDone,
+      };
     }
     if (args.phase === "tasks") {
-      const page = await ctx.db.query("procurementTasks").paginate(paginationOpts);
+      const page = await ctx.db
+        .query("procurementTasks")
+        .paginate(paginationOpts);
       for (const task of page.page) {
         if (task.queue !== undefined) continue;
         note(task.status);
@@ -43,12 +63,23 @@ export const backfillQueues = internalMutation({
         await moveCounted(ctx, "task", undefined, task.status);
         await ctx.db.patch(task._id, { queue: task.status });
       }
-      return { phase: args.phase, dryRun, tally, continueCursor: page.continueCursor, isDone: page.isDone };
+      return {
+        phase: args.phase,
+        dryRun,
+        tally,
+        continueCursor: page.continueCursor,
+        isDone: page.isDone,
+      };
     }
-    const page = await ctx.db.query("storefrontOrders").paginate(paginationOpts);
+    const page = await ctx.db
+      .query("storefrontOrders")
+      .paginate(paginationOpts);
     for (const order of page.page) {
-      if (order.queue !== undefined || !order.squarePaymentId) continue;
-      const held = order.status === "processing" && !order.fulfillmentOrderId;
+      if (order.queue !== undefined) continue;
+      const held =
+        Boolean(order.squarePaymentId) &&
+        order.status === "processing" &&
+        !order.fulfillmentOrderId;
       note(held ? "held" : "accepted");
       if (dryRun) continue;
       const queue = held ? ("held" as const) : ("accepted" as const);
@@ -56,11 +87,23 @@ export const backfillQueues = internalMutation({
       await ctx.db.patch(order._id, {
         queue,
         ...(held
-          ? { fulfillmentHold: { reason: "legacy_missing_fulfillment", detail: "Paid before fulfillment was recorded with the order.", at: Date.now() } }
+          ? {
+              fulfillmentHold: {
+                reason: "legacy_missing_fulfillment",
+                detail: "Paid before fulfillment was recorded with the order.",
+                at: Date.now(),
+              },
+            }
           : {}),
       });
     }
-    return { phase: args.phase, dryRun, tally, continueCursor: page.continueCursor, isDone: page.isDone };
+    return {
+      phase: args.phase,
+      dryRun,
+      tally,
+      continueCursor: page.continueCursor,
+      isDone: page.isDone,
+    };
   },
 });
 
@@ -68,6 +111,24 @@ export const finishBackfill = internalMutation({
   args: { dryRun: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     if (args.dryRun ?? true) return { initialized: false, dryRun: true };
+    const missingOrder = await ctx.db
+      .query("fulfillmentOrders")
+      .withIndex("by_queue", (q) => q.eq("queue", undefined))
+      .first();
+    const missingTask = await ctx.db
+      .query("procurementTasks")
+      .withIndex("by_queue", (q) => q.eq("queue", undefined))
+      .first();
+    const missingCheckout = await ctx.db
+      .query("storefrontOrders")
+      .withIndex("by_queue", (q) => q.eq("queue", undefined))
+      .first();
+    if (missingOrder || missingTask || missingCheckout)
+      return {
+        initialized: false,
+        dryRun: false,
+        reason: "backfill_incomplete" as const,
+      };
     await markInitialized(ctx);
     return { initialized: true, dryRun: false };
   },
