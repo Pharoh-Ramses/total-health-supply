@@ -1,7 +1,9 @@
-import { httpRouter } from "convex/server";
+import { httpRouter, type FunctionReference } from "convex/server";
+import { ConvexError } from "convex/values";
 
 import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
+import { STOREFRONT_COMMANDS, WMS_COMMANDS } from "../commands";
 import {
   INTAKE_BODY_LIMIT,
   INTAKE_CAPACITY,
@@ -25,8 +27,8 @@ http.route({
   path: "/intake",
   method: "POST",
   handler: httpAction(async (ctx, request) => {
-    if (!bearerMatches(request)) return json({ outcome: "unavailable" }, 401);
-    const body = await readJson(request);
+    if (!bearerMatches(request, "INTAKE_BEARER")) return json({ outcome: "unavailable" }, 401);
+    const body = await readJson(request, INTAKE_BODY_LIMIT);
     if (body.ok === false) return json({ outcome: "invalid" }, 400);
     const record = body.value;
     if (!isRecord(record)) return json({ outcome: "invalid" }, 400);
@@ -52,7 +54,7 @@ http.route({
   path: "/intake/recent",
   method: "POST",
   handler: httpAction(async (ctx, request) => {
-    if (!bearerMatches(request)) return json({ outcome: "unavailable" }, 401);
+    if (!bearerMatches(request, "INTAKE_BEARER")) return json({ outcome: "unavailable" }, 401);
     const requests = await ctx.runQuery(internal.intake.listRecent, {});
     return json({ requests }, 200);
   }),
@@ -62,8 +64,8 @@ http.route({
   path: "/intake/receipt",
   method: "POST",
   handler: httpAction(async (ctx, request) => {
-    if (!bearerMatches(request)) return json({ outcome: "unavailable" }, 401);
-    const body = await readJson(request);
+    if (!bearerMatches(request, "INTAKE_BEARER")) return json({ outcome: "unavailable" }, 401);
+    const body = await readJson(request, INTAKE_BODY_LIMIT);
     if (body.ok === false || !isRecord(body.value) || typeof body.value.receiptId !== "string") {
       return json({ outcome: "invalid" }, 400);
     }
@@ -75,10 +77,51 @@ http.route({
   }),
 });
 
+const COMMAND_BODY_LIMIT = 256 * 1024;
+
+function commandRoute(
+  secretName: "WMS_COMMAND_BEARER" | "STOREFRONT_COMMAND_BEARER",
+  registry: Record<string, FunctionReference<"mutation", "internal">>,
+  withActor: boolean,
+) {
+  return httpAction(async (ctx, request) => {
+    if (!bearerMatches(request, secretName)) return json({ ok: false, error: { code: "unauthorized" } }, 401);
+    const body = await readJson(request, COMMAND_BODY_LIMIT);
+    if (body.ok === false || !isRecord(body.value)) return json({ ok: false, error: { code: "invalid" } }, 400);
+    const { command, args, actor } = body.value;
+    if (typeof command !== "string" || !Object.prototype.hasOwnProperty.call(registry, command) || !isRecord(args)) {
+      return json({ ok: false, error: { code: "unknown_command" } }, 404);
+    }
+    if (withActor && !(isRecord(actor) && typeof actor.userId === "string" && typeof actor.orgId === "string")) {
+      return json({ ok: false, error: { code: "invalid_actor" } }, 400);
+    }
+    const reference = registry[command];
+    const input = withActor && isRecord(actor) ? { ...args, actor: { userId: actor.userId, orgId: actor.orgId } } : args;
+    try {
+      const result: unknown = await ctx.runMutation(reference, input);
+      return json({ ok: true, result: result ?? null }, 200);
+    } catch (error) {
+      const data = error instanceof ConvexError ? errorData(error.data) : null;
+      if (isRecord(data) && typeof data.code === "string") return json({ ok: false, error: data }, 422);
+      const name = error instanceof Error ? error.name : "Error";
+      console.error("[command] failed", command, name);
+      return json({ ok: false, error: { code: "failed", message: "The command failed. Check its arguments and try again." } }, 500);
+    }
+  });
+}
+
+http.route({ path: "/wms/command", method: "POST", handler: commandRoute("WMS_COMMAND_BEARER", WMS_COMMANDS, true) });
+http.route({
+  path: "/storefront/command",
+  method: "POST",
+  handler: commandRoute("STOREFRONT_COMMAND_BEARER", STOREFRONT_COMMANDS, false),
+});
+
 export default http;
 
-function bearerMatches(request: Request): boolean {
-  const secret = process.env.INTAKE_BEARER?.trim() ?? "";
+/** Constant-time compare against a server-only secret. An unset secret refuses every caller. */
+function bearerMatches(request: Request, secretName: "INTAKE_BEARER" | "WMS_COMMAND_BEARER" | "STOREFRONT_COMMAND_BEARER"): boolean {
+  const secret = process.env[secretName]?.trim() ?? "";
   const header = request.headers.get("authorization") ?? "";
   const prefix = "Bearer ";
   if (!secret || !header.startsWith(prefix)) return false;
@@ -122,9 +165,10 @@ function positiveInt(raw: string | undefined, fallback: number): number {
 
 async function readJson(
   request: Request,
+  limit: number,
 ): Promise<{ ok: true; value: unknown } | { ok: false }> {
   const declared = request.headers.get("content-length");
-  if (declared && Number(declared) > INTAKE_BODY_LIMIT) return { ok: false };
+  if (declared && Number(declared) > limit) return { ok: false };
   const reader = request.body?.getReader();
   if (!reader) return { ok: false };
   const chunks: Uint8Array[] = [];
@@ -133,7 +177,7 @@ async function readJson(
     const next = await reader.read();
     if (next.done) break;
     total += next.value.byteLength;
-    if (total > INTAKE_BODY_LIMIT) {
+    if (total > limit) {
       await reader.cancel();
       return { ok: false };
     }
@@ -173,6 +217,15 @@ function json(body: unknown, status: number): Response {
     status,
     headers: { "content-type": "application/json" },
   });
+}
+
+function errorData(data: unknown): unknown {
+  if (typeof data !== "string") return data;
+  try {
+    return JSON.parse(data);
+  } catch {
+    return null;
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

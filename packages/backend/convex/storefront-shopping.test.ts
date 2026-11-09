@@ -1,13 +1,13 @@
 import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/!(*.*.*)*.*s");
 
 test("search continues beyond 48 active matches without dropping or repeating products", async () => {
   const t = convexTest(schema, modules);
-  await t.mutation(api.seed.demo, {});
+  await t.mutation(internal.seed.demo, {});
   await t.run(async (ctx) => {
     const storefront = await ctx.db
       .query("storefronts")

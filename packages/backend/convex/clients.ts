@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 
-import { mutation, query } from "./_generated/server";
+import { internalMutation, query } from "./_generated/server";
+import { actorV } from "./lib/command";
 
 export const list = query({
   args: {},
@@ -10,8 +11,9 @@ export const list = query({
   },
 });
 
-export const upsert = mutation({
+export const upsert = internalMutation({
   args: {
+    actor: actorV,
     slug: v.string(),
     name: v.string(),
     status: v.optional(v.union(v.literal("active"), v.literal("paused"))),
@@ -48,8 +50,9 @@ export const upsert = mutation({
   },
 });
 
-export const setWholesalePrice = mutation({
+export const setWholesalePrice = internalMutation({
   args: {
+    actor: actorV,
     clientSlug: v.string(),
     sku: v.string(),
     unitPrice: v.number(),

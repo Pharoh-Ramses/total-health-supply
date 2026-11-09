@@ -159,6 +159,50 @@ export async function readItemPage(
   return { kind: "ok", value: parsed(readItems(called.value.body, start)) };
 }
 
+const ADJUSTMENT_TIMEOUT_MS = 20_000;
+
+/**
+ * Creates one InventoryAdjustment. The requestid makes a repeat of the same
+ * request return Intuit's first answer instead of a second adjustment.
+ */
+export async function postInventoryAdjustment(
+  grant: AccessGrant,
+  input: { requestId: string; body: string },
+  options: { deadline: number },
+): Promise<IntuitCall<{ id: string }>> {
+  const host = INTUIT.apiHost[grant.environment];
+  const realm = encodeURIComponent(grant.realmId);
+  const params = new URLSearchParams({ requestid: input.requestId, minorversion: INTUIT.minorVersion });
+  let response: Response;
+  try {
+    response = await fetch(`${host}/v3/company/${realm}/inventoryadjustment?${params.toString()}`, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${grant.accessToken}`,
+      },
+      body: input.body,
+      signal: AbortSignal.timeout(Math.max(0, Math.min(options.deadline, Date.now() + ADJUSTMENT_TIMEOUT_MS) - Date.now())),
+    });
+  } catch {
+    return { kind: "unavailable", status: null, intuitTid: null };
+  }
+  const intuitTid = response.headers.get("intuit_tid");
+  if (response.status === 401) return { kind: "credential_rejected", intuitTid };
+  if (response.status === 408 || response.status === 429 || response.status >= 500) {
+    return { kind: "unavailable", status: response.status, intuitTid };
+  }
+  const body = await readBody(response);
+  const fault = faultCode(body);
+  if (response.status !== 200 || fault !== undefined) {
+    return { kind: "refused", status: response.status, error: fault ?? null, intuitTid };
+  }
+  const created = isRecord(body) && isRecord(body.InventoryAdjustment) ? body.InventoryAdjustment.Id : undefined;
+  if (typeof created !== "string" || created === "") return { kind: "unavailable", status: response.status, intuitTid };
+  return { kind: "ok", value: { id: created } };
+}
+
 function parsed<T>(value: T | null): Parsed<T> {
   return value === null ? { kind: "malformed" } : { kind: "parsed", value };
 }

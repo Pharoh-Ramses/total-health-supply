@@ -11,8 +11,6 @@ export type InventoryLevel = {
   reserved: number;
 };
 
-export type MovementType = "receive" | "reserve" | "release" | "ship" | "adjust";
-
 export type Promotion =
   | { type: "percent_off"; percentOff: number; skuId?: string | null }
   | { type: "amount_off"; amountOff: number; skuId?: string | null }
@@ -20,53 +18,6 @@ export type Promotion =
 
 export function availableQuantity(level: InventoryLevel): number {
   return Math.max(0, level.onHand - level.reserved);
-}
-
-export function applyMovement(
-  level: InventoryLevel,
-  type: MovementType,
-  quantity: number,
-): { level: InventoryLevel; error?: string } {
-  if (!Number.isFinite(quantity) || quantity <= 0) {
-    return { level, error: "Quantity must be a positive number." };
-  }
-
-  const next = { ...level };
-
-  switch (type) {
-    case "receive":
-      next.onHand += quantity;
-      break;
-    case "reserve":
-      if (availableQuantity(next) < quantity) {
-        return { level, error: "Insufficient available quantity." };
-      }
-      next.reserved += quantity;
-      break;
-    case "release":
-      if (next.reserved < quantity) {
-        return { level, error: "Cannot release more than is reserved." };
-      }
-      next.reserved -= quantity;
-      break;
-    case "ship":
-      if (next.reserved < quantity || next.onHand < quantity) {
-        return { level, error: "Cannot ship more than is on hand and reserved." };
-      }
-      next.onHand -= quantity;
-      next.reserved -= quantity;
-      break;
-    case "adjust":
-      next.onHand = quantity;
-      if (next.reserved > next.onHand) {
-        next.reserved = next.onHand;
-      }
-      break;
-    default:
-      return { level, error: "Unknown movement type." };
-  }
-
-  return { level: next };
 }
 
 export function canListDistributionClass(

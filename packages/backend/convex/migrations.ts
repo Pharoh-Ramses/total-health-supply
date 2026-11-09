@@ -1,0 +1,74 @@
+import { v } from "convex/values";
+
+import { internalMutation } from "./_generated/server";
+import { loadOrderFacts } from "./lib/orderFlow";
+import { markInitialized, moveCounted } from "./lib/queues";
+
+const phaseV = v.union(v.literal("orders"), v.literal("tasks"), v.literal("checkouts"));
+const PAGE = 100;
+
+/**
+ * Counts rows written before queue counting existed. Dry run by default: it
+ * reports what it would set and writes nothing. It never sends to ShipStation
+ * or QuickBooks and never changes stock. Run phases orders, tasks, checkouts
+ * to completion, then `finishBackfill`. Running it on production needs approval.
+ */
+export const backfillQueues = internalMutation({
+  args: { phase: phaseV, dryRun: v.optional(v.boolean()), cursor: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, args) => {
+    const dryRun = args.dryRun ?? true;
+    const tally: Record<string, number> = {};
+    const note = (queue: string) => {
+      tally[queue] = (tally[queue] ?? 0) + 1;
+    };
+    const paginationOpts = { numItems: PAGE, cursor: args.cursor ?? null };
+    if (args.phase === "orders") {
+      const page = await ctx.db.query("fulfillmentOrders").paginate(paginationOpts);
+      for (const order of page.page) {
+        if (order.queue !== undefined) continue;
+        const { view } = await loadOrderFacts(ctx, order);
+        note(view.exception ? `${view.queue}:${view.exception.kind}` : view.queue);
+        if (dryRun) continue;
+        await moveCounted(ctx, "order", undefined, view.queue);
+        await ctx.db.patch(order._id, { queue: view.queue });
+      }
+      return { phase: args.phase, dryRun, tally, continueCursor: page.continueCursor, isDone: page.isDone };
+    }
+    if (args.phase === "tasks") {
+      const page = await ctx.db.query("procurementTasks").paginate(paginationOpts);
+      for (const task of page.page) {
+        if (task.queue !== undefined) continue;
+        note(task.status);
+        if (dryRun) continue;
+        await moveCounted(ctx, "task", undefined, task.status);
+        await ctx.db.patch(task._id, { queue: task.status });
+      }
+      return { phase: args.phase, dryRun, tally, continueCursor: page.continueCursor, isDone: page.isDone };
+    }
+    const page = await ctx.db.query("storefrontOrders").paginate(paginationOpts);
+    for (const order of page.page) {
+      if (order.queue !== undefined || !order.squarePaymentId) continue;
+      const held = order.status === "processing" && !order.fulfillmentOrderId;
+      note(held ? "held" : "accepted");
+      if (dryRun) continue;
+      const queue = held ? ("held" as const) : ("accepted" as const);
+      await moveCounted(ctx, "checkout", undefined, queue);
+      await ctx.db.patch(order._id, {
+        queue,
+        ...(held
+          ? { fulfillmentHold: { reason: "legacy_missing_fulfillment", detail: "Paid before fulfillment was recorded with the order.", at: Date.now() } }
+          : {}),
+      });
+    }
+    return { phase: args.phase, dryRun, tally, continueCursor: page.continueCursor, isDone: page.isDone };
+  },
+});
+
+export const finishBackfill = internalMutation({
+  args: { dryRun: v.optional(v.boolean()) },
+  handler: async (ctx, args) => {
+    if (args.dryRun ?? true) return { initialized: false, dryRun: true };
+    await markInitialized(ctx);
+    return { initialized: true, dryRun: false };
+  },
+});

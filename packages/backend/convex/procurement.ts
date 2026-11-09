@@ -1,75 +1,64 @@
+import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 
-import { mutation, query } from "./_generated/server";
+import { internalMutation, query } from "./_generated/server";
+import { actorV, refuse } from "./lib/command";
+import { setTaskStatus } from "./lib/orderFlow";
 import { procurementStatus } from "./schema";
 
-export const list = query({
-  args: { status: procurementStatus },
+/** Open demand by purchasing status. A task leaves "open" or "ordered" only when a delivery covers it or its order is cancelled. */
+export const tasksPage = query({
+  args: { status: procurementStatus, paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
-    const tasks = await ctx.db
+    const page = await ctx.db
       .query("procurementTasks")
       .withIndex("by_status", (q) => q.eq("status", args.status))
-      .take(200);
+      .paginate(args.paginationOpts);
     const rows = await Promise.all(
-      tasks.map(async (task) => {
-        const [sku, order] = await Promise.all([
-          ctx.db.get(task.skuId),
-          ctx.db.get(task.orderId),
-        ]);
+      page.page.map(async (task) => {
+        const [sku, order] = await Promise.all([ctx.db.get(task.skuId), ctx.db.get(task.orderId)]);
+        const receivedQty = task.receivedQty ?? 0;
         return {
-          ...task,
+          _id: task._id,
+          _creationTime: task._creationTime,
+          status: task.status,
+          note: task.note ?? null,
+          quantity: task.quantity,
+          receivedQty,
+          remaining: Math.max(0, task.quantity - receivedQty),
+          skuId: task.skuId,
           sku: sku?.sku ?? "unknown",
           title: sku?.title ?? "Unknown SKU",
+          orderId: task.orderId,
           externalOrderId: order?.externalOrderId ?? "unknown",
-          orderStatus: order?.status ?? "missing",
+          paid: order?.paymentStatus === "paid",
         };
       }),
     );
-    return rows.sort((a, b) => b._creationTime - a._creationTime);
+    return { ...page, page: rows };
   },
 });
 
-export const markOrdered = mutation({
-  args: { taskId: v.id("procurementTasks") },
+export const markOrdered = internalMutation({
+  args: { actor: actorV, taskId: v.id("procurementTasks") },
   handler: async (ctx, args) => {
     const task = await ctx.db.get(args.taskId);
-    if (!task) throw new Error("Procurement task not found.");
-    if (task.status === "ordered") return task._id;
-    if (task.status !== "open") {
-      throw new Error("Only open procurement tasks can be marked ordered.");
-    }
-    await ctx.db.patch(task._id, { status: "ordered" });
-    return task._id;
+    if (!task) refuse("not_found", "Purchasing task not found.");
+    if (task.status === "ordered") return { kind: "already_ordered" as const };
+    if (task.status !== "open") refuse("not_open", "Only open purchasing tasks can be marked ordered.");
+    const order = await ctx.db.get(task.orderId);
+    if (order?.paymentStatus !== "paid") refuse("unpaid", "Buy only for paid orders. This order is not paid.");
+    await setTaskStatus(ctx, task, "ordered");
+    return { kind: "ordered" as const };
   },
 });
 
-/**
- * Records that the buy arrived. Does not change warehouse on-hand or qbOnHand;
- * those quantities move through inventory receive and the QuickBooks SKU field.
- */
-export const markReceived = mutation({
-  args: { taskId: v.id("procurementTasks") },
+export const saveNote = internalMutation({
+  args: { actor: actorV, taskId: v.id("procurementTasks"), note: v.string() },
   handler: async (ctx, args) => {
     const task = await ctx.db.get(args.taskId);
-    if (!task) throw new Error("Procurement task not found.");
-    if (task.status === "received") return task._id;
-    if (task.status !== "ordered") {
-      throw new Error("Only ordered procurement tasks can be marked received.");
-    }
-    await ctx.db.patch(task._id, { status: "received" });
-    return task._id;
-  },
-});
-
-export const saveNote = mutation({
-  args: {
-    taskId: v.id("procurementTasks"),
-    note: v.string(),
-  },
-  handler: async (ctx, args) => {
-    const task = await ctx.db.get(args.taskId);
-    if (!task) throw new Error("Procurement task not found.");
-    await ctx.db.patch(task._id, { note: args.note.trim() });
-    return task._id;
+    if (!task) refuse("not_found", "Purchasing task not found.");
+    await ctx.db.patch(task._id, { note: args.note.trim().slice(0, 500) });
+    return { kind: "saved" as const };
   },
 });

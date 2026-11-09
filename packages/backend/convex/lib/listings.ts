@@ -95,7 +95,7 @@ async function listingSnapshot(
     title: sku.title,
     brand: sku.brand,
     brandSlug: brandSlug(sku.brand),
-    imageUrl: sku.imageUrl,
+    imageUrl: sku.photo?.url ?? sku.imageUrl,
     distributionClass: sku.distributionClass,
     searchText: searchTextForSku(sku, categories),
     ...stock,

@@ -2,25 +2,12 @@ import assert from "node:assert/strict";
 
 import {
   advertisedRetailPrice,
-  applyMovement,
   availableQuantity,
   canListDistributionClass,
   packingSlipName,
 } from "./convex/lib/domain";
 
 assert.equal(availableQuantity({ onHand: 10, reserved: 3 }), 7);
-
-const reserved = applyMovement({ onHand: 10, reserved: 0 }, "reserve", 4);
-assert.equal(reserved.error, undefined);
-assert.equal(reserved.level.reserved, 4);
-assert.equal(availableQuantity(reserved.level), 6);
-
-const oversell = applyMovement({ onHand: 2, reserved: 0 }, "reserve", 3);
-assert.equal(oversell.error, "Insufficient available quantity.");
-
-const shipped = applyMovement({ onHand: 10, reserved: 4 }, "ship", 4);
-assert.equal(shipped.level.onHand, 6);
-assert.equal(shipped.level.reserved, 0);
 
 assert.equal(
   canListDistributionClass("provider_only", {

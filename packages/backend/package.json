@@ -28,13 +28,17 @@
     "./intake": {
       "types": "./convex/intakePayload.ts",
       "default": "./convex/intakePayload.ts"
+    },
+    "./commands": {
+      "types": "./commands.ts",
+      "default": "./commands.ts"
     }
   },
   "scripts": {
     "dev": "convex dev",
     "setup": "convex dev --until-success",
     "codegen": "convex codegen",
-    "lint": "tsc --noEmit",
+    "lint": "tsc --noEmit && bun scripts/codegen-api.ts --check",
     "test": "tsx domain.test.ts && tsx scripts/woo-transform.test.ts && tsx scripts/verify-intake-boundary.ts && vitest run --environment edge-runtime",
     "woo:build-import": "tsx scripts/build-woo-import.ts"
   },
