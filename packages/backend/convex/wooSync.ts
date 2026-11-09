@@ -110,9 +110,10 @@ export function planUnit(unit: WooUnit, byId: Doc<"skus"> | null, bySku: Doc<"sk
 }
 
 /**
- * Woo fields always follow Woo. Copy (title, description, brand, image,
- * categories) follows Woo only until staff edit the product in the WMS, which
- * sets `updatedAt`. Price and publication on the THS site stay with staff.
+ * Woo fields always follow Woo. Copy (title, description, brand, categories)
+ * follows Woo only until staff edit the product in the WMS, which sets
+ * `updatedAt`. Price and publication on the THS site stay with staff. An
+ * existing image stays: the import points it at a mirrored copy, not WordPress.
  */
 export function updateFor(sku: Doc<"skus">, unit: WooUnit): Partial<Doc<"skus">> {
   const wanted: Partial<Doc<"skus">> = {
@@ -125,7 +126,6 @@ export function updateFor(sku: Doc<"skus">, unit: WooUnit): Partial<Doc<"skus">>
       title: unit.title,
       description: unit.description,
       brand: unit.brand,
-      imageUrl: unit.imageUrl,
     });
   }
   const patch: Record<string, unknown> = {};
@@ -180,7 +180,7 @@ async function apply(ctx: MutationCtx, unit: WooUnit): Promise<"created" | "upda
       if ("wooCategoryIds" in patch) {
         await setCategories(ctx, plan.sku._id, await categorySlugs(ctx, unit.wooCategoryIds));
       }
-      if (["title", "brand", "imageUrl", "wooCategoryIds"].some((key) => key in patch)) {
+      if (["title", "brand", "wooCategoryIds"].some((key) => key in patch)) {
         await syncListingsForSku(ctx, plan.sku._id);
       }
       return "updated";

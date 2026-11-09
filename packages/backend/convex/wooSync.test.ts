@@ -77,7 +77,7 @@ async function seeded(): Promise<Tester> {
   await t.mutation(internal.seed.demo, {});
   await t.run(async (ctx) => {
     const base = { distributionClass: "otc" as const, status: "active" as const, wooCategoryIds: [] };
-    await ctx.db.insert("skus", { ...base, sku: "A-1", title: "Old title", slug: "a-1", wooCommerceId: 10, wooRetailPrice: 5, mergedWooCommerceIds: [10] });
+    await ctx.db.insert("skus", { ...base, sku: "A-1", title: "Old title", slug: "a-1", imageUrl: "https://mirror.example/a-1.jpg", wooCommerceId: 10, wooRetailPrice: 5, mergedWooCommerceIds: [10] });
     await ctx.db.insert("skus", { ...base, sku: "B-1", title: "Staff title", slug: "b-1", wooCommerceId: 20, wooRetailPrice: 5, mergedWooCommerceIds: [20], updatedAt: 1 });
     await ctx.db.insert("skus", { ...base, sku: "C-1", title: "Gone soon", slug: "c-1", wooCommerceId: 30, wooRetailPrice: 5, mergedWooCommerceIds: [30] });
     await ctx.db.insert("skus", { ...base, sku: "D-1", title: "Merged", slug: "d-1", wooCommerceId: 40, wooRetailPrice: 5, mergedWooCommerceIds: [40, 41] });
@@ -97,10 +97,10 @@ async function run(t: Tester, mode: "full" | "changes") {
 
 function catalog() {
   live = [
-    product(10, "A-1", "New title", "12.50"),
+    product(10, "A-1", "New title", "12.50", { images: [{ src: "https://shop.example/wp/a-1.jpg" }] }),
     product(20, "B-1", "Woo title", "9"),
     product(41, "D-1", "Merged", "5"),
-    product(50, "NEW 1", "New product", "3"),
+    product(50, "NEW 1", "New product", "3", { images: [{ src: "https://shop.example/wp/new-1.jpg" }] }),
     product(60, "A-1", "Different product", "4"),
     product(70, "VAR", "Var", "1", { type: "variable", variations: [71, 72] }),
     product(80, "H-1", "Hidden", "2", { catalog_visibility: "hidden" }),
@@ -123,7 +123,7 @@ test("a full run creates new products, follows Woo on untouched ones, keeps staf
   expect(synced.run).toBeNull();
   expect(synced.last).toMatchObject({ outcome: "ok", mode: "full", created: 4, updated: 3 });
 
-  expect(await sku(t, "A-1")).toMatchObject({ title: "New title", wooRetailPrice: 12.5, wooListed: true });
+  expect(await sku(t, "A-1")).toMatchObject({ title: "New title", wooRetailPrice: 12.5, wooListed: true, imageUrl: "https://mirror.example/a-1.jpg" });
   expect(await sku(t, "B-1")).toMatchObject({ title: "Staff title", wooRetailPrice: 9 });
   expect(await sku(t, "C-1")).toMatchObject({ wooListed: false, status: "active" });
   expect(await sku(t, "D-1")).toMatchObject({ mergedWooCommerceIds: [40, 41] });
@@ -133,7 +133,7 @@ test("a full run creates new products, follows Woo on untouched ones, keeps staf
   expect(await sku(t, "H-1")).toBeNull();
 
   const created = await sku(t, "NEW 1");
-  expect(created).toMatchObject({ title: "New product", status: "active", wooCommerceId: 50, wooListed: true });
+  expect(created).toMatchObject({ title: "New product", status: "active", wooCommerceId: 50, wooListed: true, imageUrl: "https://shop.example/wp/new-1.jpg" });
   const listing = await t.run(async (ctx) =>
     ctx.db.query("storefrontListings").withIndex("by_sku", (q) => q.eq("skuId", created!._id)).unique(),
   );
