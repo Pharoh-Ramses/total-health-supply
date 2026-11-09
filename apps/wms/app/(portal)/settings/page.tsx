@@ -1,0 +1,48 @@
+import Link from "next/link";
+import { PageHeader, Section, linkClass } from "@/components/ui";
+export default function SettingsPage() {
+  return (
+    <div className="space-y-8">
+      <PageHeader title="Settings">
+        Connections, accounting delivery, and secondary administration.
+      </PageHeader>
+      <Section title="Connections">
+        <ul className="space-y-3">
+          <li>
+            <Link className={linkClass} href="/quickbooks">
+              QuickBooks connection and saved inventory comparison
+            </Link>
+          </li>
+          <li>
+            <Link className={linkClass} href="/settings/quickbooks-posting">
+              QuickBooks posting policy and delivery jobs
+            </Link>
+          </li>
+        </ul>
+        <p className="text-sm text-ink-secondary">
+          ShipStation labels are printed in ShipStation. Sending requires its
+          API key and warehouse configuration on the backend.
+        </p>
+      </Section>
+      <Section title="Administration">
+        <ul className="space-y-3">
+          <li>
+            <Link className={linkClass} href="/clients">
+              Clients and wholesale pricing
+            </Link>
+          </li>
+          <li>
+            <Link className={linkClass} href="/intake">
+              Website contact and quote requests
+            </Link>
+          </li>
+          <li>
+            <Link className={linkClass} href="/channels">
+              Channel eligibility reference
+            </Link>
+          </li>
+        </ul>
+      </Section>
+    </div>
+  );
+}
