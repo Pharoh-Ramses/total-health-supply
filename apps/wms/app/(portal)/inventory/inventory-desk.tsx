@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { useDeferredValue, useState } from "react";
 import { api } from "@ths/backend/api";
 import { ChipSelect, SearchBox, Segmented } from "@/components/list-controls";
+import { Stat } from "@/components/panels";
 import { StockBadge, StockMeter } from "@/components/stock";
 import { SyncPanel } from "@/components/sync-panel";
 import {
@@ -23,13 +24,50 @@ import {
   inventoryHref,
   parseInventoryFilter,
   type InventoryFilter,
+  type LevelView,
+  type StockView,
 } from "./inventory-filter";
 
 type Row = FunctionReturnType<
   typeof api.inventory.inventoryPage
 >["page"][number];
+type Summary = FunctionReturnType<typeof api.inventory.stockSummary>;
+type Live = {
+  results: Row[];
+  status: "LoadingFirstPage" | "CanLoadMore" | "LoadingMore" | "Exhausted";
+  loadMore: (count: number) => void;
+};
 
 const PAGE = 50;
+
+function useRows(filter: InventoryFilter, search: string): Live {
+  const catalog = filter.view === "all";
+  const searching = !catalog && search.trim() !== "";
+  const levelView = filter.view === "all" ? "in_stock" : filter.view;
+  const all = usePaginatedQuery(
+    api.inventory.inventoryPage,
+    catalog
+      ? { search, searchBy: filter.searchBy, view: filter.status ?? "all" }
+      : "skip",
+    { initialNumItems: PAGE },
+  );
+  const levels = usePaginatedQuery(
+    api.inventory.stockPage,
+    !catalog && !searching ? { view: levelView } : "skip",
+    { initialNumItems: PAGE },
+  );
+  const found = useQuery(
+    api.inventory.stockSearch,
+    searching ? { view: levelView, search: search.trim() } : "skip",
+  );
+  if (catalog) return all;
+  if (!searching) return levels;
+  return {
+    results: found?.rows ?? [],
+    status: found === undefined ? "LoadingFirstPage" : "Exhausted",
+    loadMore: () => {},
+  };
+}
 
 export function InventoryDesk() {
   const params = useSearchParams();
@@ -37,32 +75,20 @@ export function InventoryDesk() {
     parseInventoryFilter(Object.fromEntries(params)),
   );
   const search = useDeferredValue(filter.search);
-  const low = filter.view === "low";
-  const all = usePaginatedQuery(
-    api.inventory.inventoryPage,
-    low
-      ? "skip"
-      : { search, searchBy: filter.searchBy, view: filter.status ?? "all" },
-    { initialNumItems: PAGE },
-  );
-  const lows = usePaginatedQuery(
-    api.inventory.lowStockPage,
-    low ? {} : "skip",
-    {
-      initialNumItems: PAGE,
-    },
-  );
-  const totals = useQuery(api.overview.totals, {});
-  const lowCount =
-    totals?.totals.kind === "counted" ? totals.totals.counts.stock.low : null;
-  const live = low ? lows : all;
+  const live = useRows(filter, search);
+  const summary = useQuery(api.inventory.stockSummary, {});
   const loading = live.status === "LoadingFirstPage";
-  const [held, setHeld] = useState<{ low: boolean; rows: Row[] } | null>(
+  const [held, setHeld] = useState<{ view: StockView; rows: Row[] } | null>(
     null,
   );
-  if (!loading && (held?.rows !== live.results || held.low !== low))
-    setHeld({ low, rows: live.results });
-  const rows = loading ? (held?.low === low ? held.rows : null) : live.results;
+  if (!loading && (held?.rows !== live.results || held.view !== filter.view))
+    setHeld({ view: filter.view, rows: live.results });
+  const rows = loading
+    ? held?.view === filter.view
+      ? held.rows
+      : null
+    : live.results;
+  const catalog = filter.view === "all";
 
   function update(change: Partial<InventoryFilter>) {
     const next = { ...filter, ...change };
@@ -80,30 +106,33 @@ export function InventoryDesk() {
           </Link>
         }
       >
-        Actual on-hand stock in the warehouse. Free is what is left after orders
-        reserve their units.
+        What is on the shelves in the warehouse. Free is what is left after
+        orders reserve their units.
       </PageHeader>
-      <SyncPanel source="qbo" />
+
+      <StockSummary summary={summary} />
 
       <div className="space-y-3">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <Segmented
             label="Stock view"
             options={STOCK_VIEWS.map((entry) => ({
               ...entry,
-              count: entry.id === "low" ? lowCount : null,
+              count:
+                entry.id === "all" || summary === undefined
+                  ? null
+                  : VIEW_TALLY[entry.id](summary).products,
             }))}
             value={filter.view}
             onChange={(view) => update({ view })}
           />
-          {low ? null : <SearchBox filter={filter} onChange={update} />}
+          <SearchBox
+            filter={catalog ? filter : { search: filter.search }}
+            label="Search name or SKU"
+            onChange={update}
+          />
         </div>
-        {low ? (
-          <p className="font-display text-sm text-ink-secondary">
-            Every product whose free stock is at or under its low-stock
-            threshold, in any status.
-          </p>
-        ) : (
+        {filter.view === "all" ? (
           <div
             role="group"
             aria-label="Filters"
@@ -116,6 +145,10 @@ export function InventoryDesk() {
               onChange={(status) => update({ status })}
             />
           </div>
+        ) : (
+          <p className="font-display text-sm text-ink-secondary">
+            {VIEW_NOTE[filter.view]}
+          </p>
         )}
       </div>
 
@@ -126,7 +159,7 @@ export function InventoryDesk() {
         >
           <table className="w-full text-left font-display text-sm">
             <caption className="sr-only">
-              {low ? "Low stock" : "Inventory"}
+              {STOCK_VIEWS.find((entry) => entry.id === filter.view)?.label}
             </caption>
             <thead className="border-b border-border text-xs text-muted">
               <tr>
@@ -195,7 +228,62 @@ export function InventoryDesk() {
           <LoadMore status={live.status} onMore={() => live.loadMore(PAGE)} />
         </div>
       ) : null}
+
+      <SyncPanel source="qbo" />
     </div>
+  );
+}
+
+const VIEW_TALLY: Record<LevelView, (summary: Summary) => Summary["inStock"]> =
+  {
+    in_stock: (summary) => summary.inStock,
+    reserved: (summary) => summary.reserved,
+    low: (summary) => summary.low,
+    out: (summary) => summary.out,
+  };
+
+const VIEW_NOTE: Record<LevelView, string> = {
+  in_stock: "Every product with units on hand, most first.",
+  reserved: "Products with units claimed by orders, most reserved first.",
+  low: "Products whose free stock is at or under their low-stock threshold.",
+  out: "Products that have a stock record and nothing on hand.",
+};
+
+function StockSummary({ summary }: { summary: Summary | undefined }) {
+  const figures = [
+    {
+      label: "Units on hand",
+      tally: summary?.inStock,
+      value: summary?.inStock.units,
+    },
+    {
+      label: "Products in stock",
+      tally: summary?.inStock,
+      value: summary?.inStock.products,
+    },
+    {
+      label: "Reserved units",
+      tally: summary?.reserved,
+      value: summary?.reserved.units,
+    },
+    { label: "Low stock", tally: summary?.low, value: summary?.low.products },
+  ];
+  return (
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-border px-5 py-4 font-display sm:grid-cols-4">
+      {figures.map(({ label, tally, value }) => (
+        <Stat
+          key={label}
+          label={label}
+          value={
+            tally === undefined || value === undefined ? (
+              <span className="inline-block h-5 w-14 animate-pulse rounded-sm bg-surface-raised align-middle" />
+            ) : (
+              `${value.toLocaleString()}${tally.complete ? "" : "+"}`
+            )
+          }
+        />
+      ))}
+    </dl>
   );
 }
 
@@ -252,7 +340,7 @@ function StockRow({ row }: { row: Row }) {
           <StockMeter level={row} />
         </div>
       </td>
-      <td className="hidden text-right tabular-nums text-ink-secondary lg:table-cell">
+      <td className="hidden whitespace-nowrap text-right tabular-nums text-ink-secondary lg:table-cell">
         {row.lowStockThreshold === null ? (
           <span className="text-muted">Not set</span>
         ) : (
@@ -291,6 +379,33 @@ function SkeletonRows() {
   ));
 }
 
+const EMPTY_VIEW: Record<
+  LevelView,
+  { title: string; detail: string; noun: string }
+> = {
+  in_stock: {
+    noun: "No product in stock",
+    title: "Nothing is on the shelves yet.",
+    detail: "Add stock to a product to see it here.",
+  },
+  reserved: {
+    noun: "No reserved product",
+    title: "No units are reserved for orders.",
+    detail: "Orders reserve free stock when they are accepted.",
+  },
+  low: {
+    noun: "No low-stock product",
+    title: "No product is at or under its low-stock threshold.",
+    detail:
+      "Set a threshold under Product details on a product page to watch it here.",
+  },
+  out: {
+    noun: "No out-of-stock product",
+    title: "No stocked product has run out.",
+    detail: "A product shows here once its last units leave.",
+  },
+};
+
 function EmptyResult({
   filter,
   onChange,
@@ -300,20 +415,34 @@ function EmptyResult({
 }) {
   const box =
     "rounded-lg border border-dashed border-border px-6 py-10 text-center font-display text-sm";
-  if (filter.view === "low") {
+  const query = filter.search.trim();
+  if (filter.view !== "all") {
+    const { title, detail, noun } = EMPTY_VIEW[filter.view];
+    if (query === "") {
+      return (
+        <div className={box}>
+          <p className="text-ink">{title}</p>
+          <p className="mt-1 text-ink-secondary">{detail}</p>
+        </div>
+      );
+    }
     return (
       <div className={box}>
         <p className="text-ink">
-          No product is at or under its low-stock threshold.
+          {noun} matches &ldquo;{query}&rdquo;.
         </p>
-        <p className="mt-1 text-ink-secondary">
-          Set a threshold under Product details on a product page to watch it
-          here.
-        </p>
+        <div className="mt-3 flex justify-center">
+          <button
+            type="button"
+            className={secondaryButton}
+            onClick={() => onChange({ view: "all" })}
+          >
+            Search all products
+          </button>
+        </div>
       </div>
     );
   }
-  const query = filter.search.trim();
   const status = STATUSES.find((entry) => entry.id === filter.status);
   const scope = status ? `${status.label.toLowerCase()} ` : "";
   const other = filter.searchBy === "name" ? "sku" : "name";
