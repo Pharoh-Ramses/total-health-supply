@@ -20,6 +20,7 @@ import type * as intake from "../intake.js";
 import type * as intakePayload from "../intakePayload.js";
 import type * as inventory from "../inventory.js";
 import type * as invoices from "../invoices.js";
+import type * as lib_access from "../lib/access.js";
 import type * as lib_catalog from "../lib/catalog.js";
 import type * as lib_catalogQuery from "../lib/catalogQuery.js";
 import type * as lib_command from "../lib/command.js";
@@ -85,6 +86,7 @@ declare const fullApi: ApiFromModules<{
   intakePayload: typeof intakePayload;
   inventory: typeof inventory;
   invoices: typeof invoices;
+  "lib/access": typeof lib_access;
   "lib/catalog": typeof lib_catalog;
   "lib/catalogQuery": typeof lib_catalogQuery;
   "lib/command": typeof lib_command;
