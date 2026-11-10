@@ -1,4 +1,4 @@
-import { query } from "./_generated/server";
+import { staffQuery } from "./lib/access";
 import { postingPolicy } from "./lib/qboJobs";
 import { readTotals } from "./lib/queues";
 
@@ -7,7 +7,7 @@ function present(name: string): boolean {
 }
 
 /** Exact queue totals from the transactional counters, plus which integrations are set up. Never secret values. */
-export const totals = query({
+export const totals = staffQuery({
   args: {},
   handler: async (ctx) => {
     const policy = await postingPolicy(ctx);

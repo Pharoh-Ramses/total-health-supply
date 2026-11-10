@@ -1,9 +1,10 @@
 import { v } from "convex/values";
 
-import { internalMutation, query } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
+import { staffQuery } from "./lib/access";
 import { actorV } from "./lib/command";
 
-export const list = query({
+export const list = staffQuery({
   args: {},
   handler: async (ctx) => {
     const clients = await ctx.db.query("clients").collect();
@@ -94,7 +95,7 @@ export const setWholesalePrice = internalMutation({
   },
 });
 
-export const pricesForClient = query({
+export const pricesForClient = staffQuery({
   args: { clientSlug: v.string() },
   handler: async (ctx, args) => {
     const client = await ctx.db

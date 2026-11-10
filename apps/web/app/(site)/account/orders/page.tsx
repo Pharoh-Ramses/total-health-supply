@@ -32,11 +32,10 @@ export default async function AccountOrdersPage({ searchParams }: OrdersPageProp
     );
   }
 
-  const { orders, total, totalPages } = await getOrdersForCustomer(
-    session.clerkUserId,
-    session.email,
-    { page, limit: 10 },
-  );
+  const { orders, total, totalPages } = await getOrdersForCustomer({
+    page,
+    limit: 10,
+  });
 
   return (
     <AccountShell

@@ -2,7 +2,8 @@ import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, query, type MutationCtx } from "./_generated/server";
+import { internalMutation, type MutationCtx } from "./_generated/server";
+import { staffQuery } from "./lib/access";
 import { actorV, refuse, requireNote } from "./lib/command";
 import { packingSlipName } from "./lib/domain";
 import {
@@ -722,7 +723,7 @@ const orderRow = async (
   };
 };
 
-export const ordersPage = query({
+export const ordersPage = staffQuery({
   args: {
     queue: v.optional(orderQueueV),
     paginationOpts: paginationOptsValidator,
@@ -745,7 +746,7 @@ export const ordersPage = query({
   },
 });
 
-export const orderDetail = query({
+export const orderDetail = staffQuery({
   args: { orderId: v.id("fulfillmentOrders") },
   handler: async (ctx, args) => {
     const order = await ctx.db.get(args.orderId);
@@ -782,7 +783,7 @@ export const orderDetail = query({
   },
 });
 
-export const heldCheckoutsPage = query({
+export const heldCheckoutsPage = staffQuery({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
     const page = await ctx.db

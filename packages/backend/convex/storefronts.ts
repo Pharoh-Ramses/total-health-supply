@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 
-import { mutation, query } from "./_generated/server";
+import { publicQuery, staffMutation, staffQuery } from "./lib/access";
 import {
   catalogItemValidator,
   catalogPageValidator,
@@ -25,7 +25,7 @@ const facetItemValidator = v.object({
   productCount: v.number(),
 });
 
-export const list = query({
+export const list = staffQuery({
   args: {},
   handler: async (ctx) => {
     const storefronts = await ctx.db.query("storefronts").take(64);
@@ -43,7 +43,7 @@ export const list = query({
   },
 });
 
-export const getBySlug = query({
+export const getBySlug = staffQuery({
   args: { slug: v.string() },
   handler: async (ctx, args) => {
     const storefront = await ctx.db
@@ -56,7 +56,7 @@ export const getBySlug = query({
   },
 });
 
-export const stats = query({
+export const stats = publicQuery({
   args: { storefrontSlug: v.string() },
   returns: v.object({
     listingCount: v.number(),
@@ -68,7 +68,7 @@ export const stats = query({
   },
 });
 
-export const upsert = mutation({
+export const upsert = staffMutation({
   args: {
     slug: v.string(),
     name: v.string(),
@@ -113,7 +113,7 @@ export const upsert = mutation({
   },
 });
 
-export const upsertListing = mutation({
+export const upsertListing = staffMutation({
   args: {
     storefrontSlug: v.string(),
     sku: v.string(),
@@ -161,7 +161,7 @@ export const upsertListing = mutation({
   },
 });
 
-export const catalogPage = query({
+export const catalogPage = publicQuery({
   args: {
     storefrontSlug: v.string(),
     now: v.number(),
@@ -172,7 +172,6 @@ export const catalogPage = query({
     brandSlug: v.optional(v.string()),
     stock: v.optional(stockFilterValidator),
     cursor: v.optional(v.union(v.string(), v.null())),
-    includeWholesale: v.optional(v.boolean()),
   },
   returns: catalogPageValidator,
   handler: async (ctx, args) => {
@@ -186,12 +185,42 @@ export const catalogPage = query({
       brandSlug: args.brandSlug,
       stock: args.stock,
       cursor: args.cursor,
-      includeWholesale: args.includeWholesale,
+      includeWholesale: false,
     });
   },
 });
 
-export const getListingBySlug = query({
+/** The storefront catalog with each listing's wholesale cost, for merchandisers on /manage. */
+export const manageCatalogPage = staffQuery({
+  args: {
+    storefrontSlug: v.string(),
+    now: v.number(),
+    page: v.optional(v.number()),
+    pageSize: v.optional(v.number()),
+    sort: v.optional(catalogSortValidator),
+    categorySlug: v.optional(v.string()),
+    brandSlug: v.optional(v.string()),
+    stock: v.optional(stockFilterValidator),
+    cursor: v.optional(v.union(v.string(), v.null())),
+  },
+  returns: catalogPageValidator,
+  handler: async (ctx, args) => {
+    return await loadCatalogPage(ctx, {
+      storefrontSlug: args.storefrontSlug,
+      now: args.now,
+      page: args.page ?? 1,
+      pageSize: args.pageSize ?? 48,
+      sort: args.sort ?? "title-asc",
+      categorySlug: args.categorySlug,
+      brandSlug: args.brandSlug,
+      stock: args.stock,
+      cursor: args.cursor,
+      includeWholesale: true,
+    });
+  },
+});
+
+export const getListingBySlug = publicQuery({
   args: {
     storefrontSlug: v.string(),
     slug: v.string(),
@@ -208,7 +237,7 @@ export const getListingBySlug = query({
   },
 });
 
-export const getListingsByIds = query({
+export const getListingsByIds = publicQuery({
   args: {
     storefrontSlug: v.string(),
     skuIds: v.array(v.string()),
@@ -225,7 +254,7 @@ export const getListingsByIds = query({
   },
 });
 
-export const search = query({
+export const search = publicQuery({
   args: {
     storefrontSlug: v.string(),
     query: v.string(),
@@ -244,7 +273,7 @@ export const search = query({
   },
 });
 
-export const searchPage = query({
+export const searchPage = publicQuery({
   args: {
     storefrontSlug: v.string(),
     query: v.string(),
@@ -259,7 +288,7 @@ export const searchPage = query({
   handler: async (ctx, args) => await searchListingsPage(ctx, args),
 });
 
-export const facets = query({
+export const facets = publicQuery({
   args: { storefrontSlug: v.string(), now: v.number() },
   returns: v.object({
     brands: v.array(facetItemValidator),
@@ -270,7 +299,7 @@ export const facets = query({
   },
 });
 
-export const featured = query({
+export const featured = publicQuery({
   args: {
     storefrontSlug: v.string(),
     now: v.number(),
@@ -287,7 +316,7 @@ export const featured = query({
   },
 });
 
-export const sitemapPage = query({
+export const sitemapPage = publicQuery({
   args: {
     storefrontSlug: v.string(),
     pageIndex: v.number(),

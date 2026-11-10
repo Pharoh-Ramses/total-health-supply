@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
+import { STAFF } from "../testing";
 
 const modules = import.meta.glob("./**/!(*.*.*)*.*s");
 const actor = { userId: "user_staff", orgId: "org_admin" };
@@ -73,7 +74,7 @@ afterEach(() => {
 });
 
 async function seeded(): Promise<Tester> {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   await t.mutation(internal.seed.demo, {});
   await t.run(async (ctx) => {
     const base = { distributionClass: "otc" as const, status: "active" as const, wooCategoryIds: [] };

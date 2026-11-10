@@ -1,7 +1,7 @@
-import { query } from "./_generated/server";
+import { staffQuery } from "./lib/access";
 import { canListDistributionClass } from "./lib/domain";
 
-export const listPolicies = query({
+export const listPolicies = staffQuery({
   args: {},
   handler: async (ctx) => {
     const policies = await ctx.db.query("channelPolicies").take(32);
@@ -9,7 +9,7 @@ export const listPolicies = query({
   },
 });
 
-export const eligibleSkus = query({
+export const eligibleSkus = staffQuery({
   args: {},
   handler: async (ctx) => {
     const [policies, otc, providerOnly] = await Promise.all([

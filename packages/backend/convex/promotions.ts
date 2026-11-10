@@ -1,9 +1,9 @@
 import { v } from "convex/values";
 
-import { mutation, query } from "./_generated/server";
+import { publicQuery, staffMutation } from "./lib/access";
 import type { Id } from "./_generated/dataModel";
 
-export const listForStorefront = query({
+export const listForStorefront = publicQuery({
   args: { storefrontSlug: v.string() },
   handler: async (ctx, args) => {
     const storefront = await ctx.db
@@ -34,7 +34,7 @@ export const listForStorefront = query({
   },
 });
 
-export const upsert = mutation({
+export const upsert = staffMutation({
   args: {
     storefrontSlug: v.string(),
     promotionId: v.optional(v.id("promotions")),
@@ -95,7 +95,7 @@ export const upsert = mutation({
   },
 });
 
-export const setEnabled = mutation({
+export const setEnabled = staffMutation({
   args: {
     promotionId: v.id("promotions"),
     enabled: v.boolean(),

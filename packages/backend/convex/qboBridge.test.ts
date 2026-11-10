@@ -29,6 +29,7 @@ import {
 import { SAVE_GRACE_MS } from "./lib/qbo/saved";
 import { vaultFor } from "./lib/qbo/vault";
 import schema from "./schema";
+import { STAFF } from "../testing";
 
 type Tester = TestConvex<typeof schema>;
 
@@ -100,7 +101,7 @@ afterEach(() => {
 });
 
 test("rejects an unsigned, tampered, stale, or unknown bridge call without writing", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   const unsigned = await t.fetch("/qbo/bridge", {
     method: "POST",
     body: JSON.stringify({ v: 1 }),
@@ -135,7 +136,7 @@ test("missing Convex keys return the selected environment's names only", async (
   delete process.env.INTUIT_DEV_CLIENT_SECRET;
   process.env.INTUIT_CLIENT_ID = CLIENT_ID;
   process.env.INTUIT_CLIENT_SECRET = CLIENT_SECRET;
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   const response = await t.fetch("/qbo/bridge", { method: "POST", body: "{}" });
   expect(response.status).toBe(503);
   const text = await response.text();
@@ -167,7 +168,7 @@ test("missing Convex keys return the selected environment's names only", async (
 });
 
 test("a request for another environment than Convex is set to is refused before any read", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   for (const request of [
     { op: "check", environment: "production" },
     { op: "inventory_start", environment: "production" },
@@ -183,7 +184,7 @@ test("a request for another environment than Convex is set to is refused before 
 });
 
 test("callback state is single use and bound to the user", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   const state = await begin(t);
@@ -209,7 +210,7 @@ test("an expired attempt does not exchange the code", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   try {
     vi.setSystemTime(new Date("2026-11-06T12:00:00Z"));
-    const t = convexTest(schema, modules);
+    const t = convexTest(schema, modules).withIdentity(STAFF);
     const state = await begin(t);
     vi.setSystemTime(new Date("2026-11-06T12:10:01Z"));
     const response = await post(t, {
@@ -224,7 +225,7 @@ test("an expired attempt does not exchange the code", async () => {
 });
 
 test("replaying a callback exchanges the code once", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse(), () => grantResponse());
   companyQueue.push(() => companyResponse());
   const state = await begin(t);
@@ -239,7 +240,7 @@ test("replaying a callback exchanges the code once", async () => {
 });
 
 test("callback and exchange failures leave no connection", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   const state = await begin(t);
   const malformed = await post(t, { op: "complete", callback: { kind: "malformed", state } });
   expect(await malformed.json()).toEqual({ outcome: "malformed_callback" });
@@ -264,7 +265,7 @@ test("callback and exchange failures leave no connection", async () => {
 });
 
 test("a successful connection stores a seal and leaves warehouse rows unchanged", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   await seedWarehouse(t);
   const before = await warehouseDump(t);
   tokenQueue.push(() => grantResponse());
@@ -295,7 +296,7 @@ test("a successful connection stores a seal and leaves warehouse rows unchanged"
 });
 
 test("an expired access token refreshes once and the next check reuses it", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);
@@ -322,7 +323,7 @@ test("an expired access token refreshes once and the next check reuses it", asyn
 });
 
 test("two checks share one refresh", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);
@@ -344,7 +345,7 @@ test("two checks share one refresh", async () => {
 });
 
 test("a race loser cannot reject the newer credential", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   await t.mutation(internal.qboConnection.storeGrant, {
     orgId: ACTOR.orgId,
     userId: ACTOR.userId,
@@ -394,7 +395,7 @@ test("a race loser cannot reject the newer credential", async () => {
 });
 
 test("a token outage stays usable and a later invalid_grant can heal", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);
@@ -427,7 +428,7 @@ test("a token outage stays usable and a later invalid_grant can heal", async () 
 });
 
 test("a second company 401 after a forced refresh rejects the credential and keeps the seal", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);
@@ -449,7 +450,7 @@ test("a second company 401 after a forced refresh rejects the credential and kee
 });
 
 test("a lapsed refresh lifetime is lost without an Intuit call", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);
@@ -462,7 +463,7 @@ test("a lapsed refresh lifetime is lost without an Intuit call", async () => {
 });
 
 test("a seal that cannot be opened is lost", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);
@@ -473,7 +474,7 @@ test("a seal that cannot be opened is lost", async () => {
 });
 
 test("switching Convex to production leaves the sandbox seal unopened and readable by the dev keys", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);
@@ -497,7 +498,7 @@ test("switching Convex to production leaves the sandbox seal unopened and readab
 });
 
 test("a delayed company result cannot overwrite a reconnected company", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);
@@ -518,7 +519,7 @@ test("a delayed company result cannot overwrite a reconnected company", async ()
 });
 
 test("a sandbox check cannot retry against a reconnected production company", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);
@@ -536,7 +537,7 @@ test("a sandbox check cannot retry against a reconnected production company", as
 });
 
 test("a signed begin envelope stays single use after its OAuth state is consumed", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   const key = await deriveBridgeKey(CLIENT_ID, CLIENT_SECRET);
   const sealed = await sealEnvelope(key, {
     v: 1, issuedAt: Date.now(), actor: ACTOR,
@@ -560,7 +561,7 @@ test("a signed begin envelope stays single use after its OAuth state is consumed
 });
 
 test("the company request gets its own timeout after a slow refresh", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);
@@ -584,7 +585,7 @@ test("the company request gets its own timeout after a slow refresh", async () =
 });
 
 test("a complete read pages every source and compares the whole catalog without writing", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   await seedWarehouse(t);
   await seedCatalog(t);
   tokenQueue.push(() => grantResponse());
@@ -660,7 +661,7 @@ test("a complete read pages every source and compares the whole catalog without 
 });
 
 test("66,936 SKUs and 70,000 QuickBooks items read completely in bounded pages and match a single pass", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   const SKUS = 66_936;
   const ITEMS = 70_000;
   await t.run(async (ctx) => {
@@ -753,7 +754,7 @@ test("66,936 SKUs and 70,000 QuickBooks items read completely in bounded pages a
 }, 300_000);
 
 test("a source that ends on a full page finishes on the next empty page, and an empty company is complete", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   await t.run(async (ctx) => {
     for (let index = 0; index < 1000; index += 1) {
       await ctx.db.insert("skus", { sku: `S-${index}`, title: "T", slug: `s-${index}`, distributionClass: "otc", status: "active" });
@@ -773,7 +774,7 @@ test("a source that ends on a full page finishes on the next empty page, and an 
 });
 
 test("a missing Item list counts as empty, so a nonzero count makes the read stop", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);
@@ -784,7 +785,7 @@ test("a missing Item list counts as empty, so a nonzero count makes the read sto
 });
 
 test("a page that cannot be read, a repeated item, or a count that moved stops the whole read with no rows", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);
@@ -814,7 +815,7 @@ test("a page that cannot be read, a repeated item, or a count that moved stops t
 });
 
 test("a late provider outage stops the read after its retries, and a single blip is retried", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);
@@ -854,7 +855,7 @@ test("a late provider outage stops the read after its retries, and a single blip
 });
 
 test("a 401 in the middle of a read refreshes once and continues from the same page", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);
@@ -873,7 +874,7 @@ test("a 401 in the middle of a read refreshes once and continues from the same p
 });
 
 test("a reconnect to another company or environment stops the read before the next QuickBooks call", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);
@@ -906,7 +907,7 @@ test("a reconnect to another company or environment stops the read before the ne
 });
 
 test("a reconnect after QuickBooks finishes invalidates the remaining WMS pages", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);
@@ -926,7 +927,7 @@ test("a reconnect after QuickBooks finishes invalidates the remaining WMS pages"
 });
 
 test("a reconnect during the final QuickBooks page discards that page", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);
@@ -947,7 +948,7 @@ test("a reconnect during the final QuickBooks page discards that page", async ()
 });
 
 test("a forged, foreign, expired, or exhausted cursor reads nothing", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   await seedWarehouse(t);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
@@ -977,7 +978,7 @@ test("a forged, foreign, expired, or exhausted cursor reads nothing", async () =
 });
 
 test("a page keeps its rows under the byte budget, and a row that cannot fit stops the read", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   await t.run(async (ctx) => {
     for (let index = 0; index < 12; index += 1) {
       await ctx.db.insert("skus", { sku: `BIG-${index}`, title: "€".repeat(100_000), slug: `big-${index}`, distributionClass: "otc", status: "active" });
@@ -1011,7 +1012,7 @@ test("a page keeps its rows under the byte budget, and a row that cannot fit sto
 });
 
 test("a read without a usable connection or a valid signature starts nothing", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   expect(await startRead(t)).toEqual({ kind: "stopped", stop: { kind: "not_connected" } });
   const forged = await post(t, { op: "inventory_start", environment: "sandbox" }, { secret: "other-secret" });
   expect(forged.status).toBe(401);
@@ -1030,7 +1031,7 @@ test("a read without a usable connection or a valid signature starts nothing", a
 });
 
 test("an update saves the QuickBooks read, and a visit compares it with the current WMS without calling Intuit", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   await seedWarehouse(t);
   await seedCatalog(t);
   tokenQueue.push(() => grantResponse());
@@ -1064,7 +1065,7 @@ test("an update saves the QuickBooks read, and a visit compares it with the curr
 });
 
 test("a failed or inconsistent update leaves the saved read in place", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);
@@ -1088,7 +1089,7 @@ test("a failed or inconsistent update leaves the saved read in place", async () 
 });
 
 test("a retried page replays the saved page without calling Intuit, and a skipped page reads and writes nothing", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);
@@ -1111,7 +1112,7 @@ test("a retried page replays the saved page without calling Intuit, and a skippe
 });
 
 test("a saved read is served only for the company and environment it came from", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);
@@ -1138,7 +1139,7 @@ test("a saved read is served only for the company and environment it came from",
 });
 
 test("a replaced or abandoned save is swept after its grace period, and the current save stays", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);
@@ -1525,7 +1526,7 @@ async function seedCatalog(t: Tester) {
 test("a scheduled read saves every item as the current read without a browser", async () => {
   vi.useFakeTimers();
   try {
-    const t = convexTest(schema, modules);
+    const t = convexTest(schema, modules).withIdentity(STAFF);
     tokenQueue.push(() => grantResponse());
     companyQueue.push(() => companyResponse());
     await connect(t);
@@ -1547,7 +1548,7 @@ test("a scheduled read saves every item as the current read without a browser", 
 test("a scheduled read that loses an item fails and keeps no partial read as current", async () => {
   vi.useFakeTimers();
   try {
-    const t = convexTest(schema, modules);
+    const t = convexTest(schema, modules).withIdentity(STAFF);
     tokenQueue.push(() => grantResponse());
     companyQueue.push(() => companyResponse());
     await connect(t);
@@ -1572,7 +1573,7 @@ test("a scheduled read that loses an item fails and keeps no partial read as cur
 test("a scheduled read without a connection fails with a reason and frees the next run", async () => {
   vi.useFakeTimers();
   try {
-    const t = convexTest(schema, modules);
+    const t = convexTest(schema, modules).withIdentity(STAFF);
     await t.mutation(internal.syncs.requestQbo, { actor: ACTOR });
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     const status = await t.query(api.syncs.status, {});
@@ -1586,7 +1587,7 @@ test("a scheduled read without a connection fails with a reason and frees the ne
 test("a slow scheduled read hands off to a fresh action and still saves every item once", async () => {
   vi.useFakeTimers();
   try {
-    const t = convexTest(schema, modules);
+    const t = convexTest(schema, modules).withIdentity(STAFF);
     tokenQueue.push(() => grantResponse());
     companyQueue.push(() => companyResponse());
     await connect(t);
@@ -1612,7 +1613,7 @@ test("a slow scheduled read hands off to a fresh action and still saves every it
 test("opening on-hand comes from the saved read for exact single matches, links the item, and queues nothing for QuickBooks", async () => {
   vi.useFakeTimers();
   try {
-    const t = convexTest(schema, modules);
+    const t = convexTest(schema, modules).withIdentity(STAFF);
     tokenQueue.push(() => grantResponse());
     companyQueue.push(() => companyResponse());
     await connect(t);
@@ -1681,7 +1682,7 @@ test("opening on-hand comes from the saved read for exact single matches, links 
 });
 
 test("forgetting one org's connection leaves the other org's connection to the same company", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   tokenQueue.push(() => grantResponse());
   companyQueue.push(() => companyResponse());
   await connect(t);

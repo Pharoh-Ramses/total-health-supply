@@ -16,7 +16,7 @@ import type {
   PortalPurchase,
   PortalSubscription,
 } from "@/lib/commerce/types";
-import { getConvexHttpClient, requireConvexHttpClient } from "@/lib/convex/client";
+import { getShopperConvexClient } from "@/lib/convex/client";
 
 function displayName(customer: {
   firstName?: string;
@@ -180,23 +180,20 @@ function mapPortalOrderDetail(order: {
   };
 }
 
-export async function getCustomerByClerkUserId(clerkUserId: string) {
-  const client = getConvexHttpClient();
-  if (!client || !clerkUserId) return null;
-  return await client.query(api.commerce.getCustomerByClerkUserId, {
-    clerkUserId,
-  });
+export async function getStorefrontCustomer() {
+  const client = await getShopperConvexClient();
+  if (!client) return null;
+  return await client.query(api.commerce.getCustomer, {});
 }
 
 export async function ensureStorefrontCustomer(input: {
-  clerkUserId: string;
   email: string;
   firstName?: string | null;
   lastName?: string | null;
 }) {
-  const client = requireConvexHttpClient();
+  const client = await getShopperConvexClient();
+  if (!client) throw new Error("Sign in is required.");
   return await client.mutation(api.commerce.ensureCustomer, {
-    clerkUserId: input.clerkUserId,
     email: input.email,
     firstName: input.firstName ?? undefined,
     lastName: input.lastName ?? undefined,
@@ -204,8 +201,6 @@ export async function ensureStorefrontCustomer(input: {
 }
 
 export async function getOrdersForCustomer(
-  clerkUserId: string,
-  _email: string,
   options: { page?: number; limit?: number } = {},
 ): Promise<{
   orders: PortalOrderSummary[];
@@ -213,16 +208,14 @@ export async function getOrdersForCustomer(
   page: number;
   totalPages: number;
 }> {
-  const client = getConvexHttpClient();
+  const client = await getShopperConvexClient();
   const page = options.page ?? 1;
   const limit = options.limit ?? 10;
   if (!client) {
     return { orders: [], total: 0, page, totalPages: 1 };
   }
 
-  const all = await client.query(api.commerce.listOrdersForClerkUser, {
-    clerkUserId,
-  });
+  const all = await client.query(api.commerce.listOrders, {});
   const total = all.length;
   const start = (page - 1) * limit;
   return {
@@ -234,28 +227,20 @@ export async function getOrdersForCustomer(
 }
 
 export async function getRecentOrdersForCustomer(
-  clerkUserId: string,
-  email: string,
   limit = 5,
 ): Promise<PortalOrderSummary[]> {
-  const { orders } = await getOrdersForCustomer(clerkUserId, email, {
-    limit,
-    page: 1,
-  });
+  const { orders } = await getOrdersForCustomer({ limit, page: 1 });
   return orders;
 }
 
 export async function getOrderForCustomer(
   orderId: string,
-  clerkUserId: string,
-  _email?: string,
 ): Promise<PortalOrderDetail | null> {
-  const client = getConvexHttpClient();
+  const client = await getShopperConvexClient();
   if (!client) return null;
 
   try {
-    const order = await client.query(api.commerce.getOrderForClerkUser, {
-      clerkUserId,
+    const order = await client.query(api.commerce.getOrder, {
       orderId: orderId as never,
     });
     return order ? mapPortalOrderDetail(order) : null;
@@ -266,20 +251,16 @@ export async function getOrderForCustomer(
 
 export async function getOrderDetailForReorder(
   orderId: string,
-  clerkUserId: string,
-  email?: string,
 ): Promise<PortalOrderDetail | null> {
-  return await getOrderForCustomer(orderId, clerkUserId, email);
+  return await getOrderForCustomer(orderId);
 }
 
 export async function getPurchaseForCustomer(
   purchaseId: string,
-  clerkUserId: string,
-  _email?: string,
 ): Promise<PortalPurchase | null> {
   const [orderId, indexRaw] = purchaseId.split(":");
   if (!orderId) return null;
-  const order = await getOrderForCustomer(orderId, clerkUserId);
+  const order = await getOrderForCustomer(orderId);
   if (!order) return null;
   const index = Number.parseInt(indexRaw ?? "0", 10);
   const line = order.lineItems[index];
@@ -331,39 +312,25 @@ function purchasesFromOrders(
 }
 
 export async function getBuyAgainPatternsForCustomer(
-  clerkUserId: string,
-  _email: string,
   options: { limit?: number } = {},
 ): Promise<PurchasePattern[]> {
-  const client = getConvexHttpClient();
+  const client = await getShopperConvexClient();
   if (!client) return [];
-  const orders = await client.query(api.commerce.listOrdersForClerkUser, {
-    clerkUserId,
-  });
+  const orders = await client.query(api.commerce.listOrders, {});
   const patterns = aggregatePurchasePatterns(purchasesFromOrders(orders));
   return patterns.slice(0, options.limit ?? 12);
 }
 
-export async function getPurchasePatternsForCustomer(
-  clerkUserId: string,
-  email: string,
-): Promise<PurchasePattern[]> {
-  return await getBuyAgainPatternsForCustomer(clerkUserId, email, {
-    limit: 50,
-  });
+export async function getPurchasePatternsForCustomer(): Promise<PurchasePattern[]> {
+  return await getBuyAgainPatternsForCustomer({ limit: 50 });
 }
 
-export async function getAccountInsightsForCustomer(
-  clerkUserId: string,
-  _email: string,
-): Promise<AccountInsights> {
-  const client = getConvexHttpClient();
+export async function getAccountInsightsForCustomer(): Promise<AccountInsights> {
+  const client = await getShopperConvexClient();
   if (!client) {
     return buildAccountInsights({ purchases: [], orderCount: 0 });
   }
-  const orders = await client.query(api.commerce.listOrdersForClerkUser, {
-    clerkUserId,
-  });
+  const orders = await client.query(api.commerce.listOrders, {});
   return buildAccountInsights({
     purchases: purchasesFromOrders(orders),
     orderCount: orders.length,

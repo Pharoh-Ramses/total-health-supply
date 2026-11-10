@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 
-import { query } from "./_generated/server";
+import { publicQuery } from "./lib/access";
 
 const categoryItemValidator = v.object({
   slug: v.string(),
@@ -8,7 +8,7 @@ const categoryItemValidator = v.object({
   productCount: v.number(),
 });
 
-export const getBySlug = query({
+export const getBySlug = publicQuery({
   args: { slug: v.string() },
   returns: v.union(
     v.object({
@@ -48,7 +48,7 @@ export const getBySlug = query({
   },
 });
 
-export const listRoots = query({
+export const listRoots = publicQuery({
   args: {},
   returns: v.array(categoryItemValidator),
   handler: async (ctx) => {

@@ -1,8 +1,8 @@
 import { v } from "convex/values";
 
-import { query } from "./_generated/server";
+import { staffQuery } from "./lib/access";
 
-export const itemIdsForSkus = query({
+export const itemIdsForSkus = staffQuery({
   args: { skus: v.array(v.string()) },
   handler: async (ctx, args) => {
     const codes = [...new Set(args.skus.map((sku) => sku.trim()).filter(Boolean))].slice(

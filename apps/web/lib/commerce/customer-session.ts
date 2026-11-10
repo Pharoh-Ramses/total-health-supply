@@ -1,7 +1,7 @@
 import { getAuthUser, getAuthUserId } from "@/lib/auth";
 import {
   ensureStorefrontCustomer,
-  getCustomerByClerkUserId,
+  getStorefrontCustomer,
   mapPortalCustomer,
 } from "@/lib/commerce/queries";
 import type { PortalCustomer } from "@/lib/commerce/types";
@@ -33,11 +33,10 @@ export async function getCustomerSession(): Promise<CustomerSession> {
     return { matched: false, email, clerkUserId: null };
   }
 
-  let customer = await getCustomerByClerkUserId(clerkUserId);
+  let customer = await getStorefrontCustomer();
 
   if (!customer && email) {
     customer = await ensureStorefrontCustomer({
-      clerkUserId,
       email,
       firstName,
       lastName,

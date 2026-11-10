@@ -2,7 +2,8 @@ import { paginationOptsValidator, type OrderedQuery } from "convex/server";
 import { v, type Infer } from "convex/values";
 
 import type { DataModel, Doc, Id } from "./_generated/dataModel";
-import { internalMutation, query, type QueryCtx } from "./_generated/server";
+import { internalMutation, type QueryCtx } from "./_generated/server";
+import { staffQuery } from "./lib/access";
 import { digestCanonical } from "./intakePayload";
 import { actorV, refuse, requireNote } from "./lib/command";
 import { allocateReceived, type Allocation } from "./lib/orderFlow";
@@ -353,7 +354,7 @@ async function levelRows(ctx: QueryCtx, levels: Doc<"inventoryLevels">[]) {
   return rows.filter((row) => row !== null);
 }
 
-export const inventoryPage = query({
+export const inventoryPage = staffQuery({
   args: {
     view: v.optional(productViewV),
     search: v.optional(v.string()),
@@ -426,7 +427,7 @@ const STOCK_VIEWS: Record<
  */
 export const VIEW_SCAN_LIMIT = 2000;
 
-export const stockPage = query({
+export const stockPage = staffQuery({
   args: { view: stockViewV, paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
     const levels = STOCK_VIEWS[args.view](ctx, await mainLocationId(ctx));
@@ -436,7 +437,7 @@ export const stockPage = query({
 });
 
 /** Every word must appear in the product name or SKU, in any case. */
-export const stockSearch = query({
+export const stockSearch = staffQuery({
   args: { view: stockViewV, search: v.string() },
   handler: async (ctx, args) => {
     const words = args.search.toLowerCase().split(/\s+/).filter(Boolean);
@@ -455,7 +456,7 @@ export const stockSearch = query({
   },
 });
 
-export const stockSummary = query({
+export const stockSummary = staffQuery({
   args: {},
   handler: async (ctx) => {
     const main = await mainLocationId(ctx);
@@ -480,7 +481,7 @@ export const stockSummary = query({
   },
 });
 
-export const stockForSku = query({
+export const stockForSku = staffQuery({
   args: { skuId: v.id("skus") },
   handler: async (ctx, args) => {
     const sku = await ctx.db.get(args.skuId);
@@ -488,7 +489,7 @@ export const stockForSku = query({
   },
 });
 
-export const movementsPage = query({
+export const movementsPage = staffQuery({
   args: { skuId: v.id("skus"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
     const page = await ctx.db
@@ -525,7 +526,7 @@ export const movementsPage = query({
   },
 });
 
-export const receiptsPage = query({
+export const receiptsPage = staffQuery({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
     return await ctx.db
@@ -535,7 +536,7 @@ export const receiptsPage = query({
   },
 });
 
-export const receiptDetail = query({
+export const receiptDetail = staffQuery({
   args: { receiptId: v.id("receipts") },
   handler: async (ctx, args) => {
     const receipt = await ctx.db.get(args.receiptId);

@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
+import { STAFF } from "../testing";
 
 const modules = import.meta.glob("./**/!(*.*.*)*.*s");
 const actor = { userId: "user_staff", orgId: "org_admin" };
@@ -15,7 +16,7 @@ const GAUZE = "GAU-4X4-100";
 const LIDO = "LIDO-2-50";
 
 async function seeded(): Promise<Tester> {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   await t.mutation(internal.seed.demo, {});
   return t;
 }

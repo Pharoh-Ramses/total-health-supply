@@ -2,7 +2,8 @@ import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { internalMutation, query } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
+import { staffQuery } from "./lib/access";
 import { actorV } from "./lib/command";
 
 const INVOICE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -41,7 +42,7 @@ async function allocateInvoiceNumber(ctx: MutationCtx): Promise<string> {
   throw new Error("Could not allocate an invoice number.");
 }
 
-export const getByOrder = query({
+export const getByOrder = staffQuery({
   args: { orderId: v.id("fulfillmentOrders") },
   handler: async (ctx, args) => {
     const existing = await invoicesForOrder(ctx, args.orderId);

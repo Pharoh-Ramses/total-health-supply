@@ -1,3 +1,4 @@
+import { ClerkProvider } from "@clerk/nextjs";
 import { Bricolage_Grotesque, Literata } from "next/font/google";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
@@ -32,9 +33,11 @@ export default function ManageLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${bricolage.variable} ${literata.variable} h-full antialiased`}>
       <body className="min-h-full">
         <ThemeProvider>
-          <ManageShell>
-            <ConvexClientProvider>{children}</ConvexClientProvider>
-          </ManageShell>
+          <ClerkProvider>
+            <ManageShell>
+              <ConvexClientProvider>{children}</ConvexClientProvider>
+            </ManageShell>
+          </ClerkProvider>
         </ThemeProvider>
       </body>
     </html>

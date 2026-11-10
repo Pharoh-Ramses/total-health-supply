@@ -40,11 +40,11 @@ export default async function AccountOverviewPage() {
   const { customer, email, clerkUserId } = session;
   const [orders, buyAgain, memberships, subscriptions, insights] =
     await Promise.all([
-      getRecentOrdersForCustomer(clerkUserId, email, 5),
-      getBuyAgainPatternsForCustomer(clerkUserId, email, { limit: 6 }),
+      getRecentOrdersForCustomer(5),
+      getBuyAgainPatternsForCustomer({ limit: 6 }),
       getMembershipsForCustomer(clerkUserId),
       getSubscriptionsForCustomer(clerkUserId, { limit: 5, email }),
-      getAccountInsightsForCustomer(clerkUserId, email),
+      getAccountInsightsForCustomer(),
     ]);
 
   const displayName =

@@ -1,12 +1,13 @@
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
-import { internalMutation, query } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
+import { staffQuery } from "./lib/access";
 import { brandSlug, searchTextForSku } from "./lib/listings";
 
 const STITCH_PAGE_SIZE = 40;
 
-export const progress = query({
+export const progress = staffQuery({
   args: {},
   returns: v.object({
     expectedSkus: v.number(),

@@ -3,24 +3,12 @@ import { getFunctionName } from "convex/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { STOREFRONT_COMMANDS, WMS_COMMANDS } from "../commands";
+import { registered } from "../testing";
 import { internal } from "./_generated/api";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/!(*.*.*)*.*s");
 const actor = { userId: "user_staff", orgId: "org_admin" };
-
-/**
- * Public writers this change did not touch. Shopper account writes and the
- * /manage merchandising screens stay public until storefront auth lands.
- */
-const BASELINE_PUBLIC_WRITERS = new Set([
-  "commerce:ensureCustomer",
-  "commerce:saveAddresses",
-  "storefronts:upsert",
-  "storefronts:upsertListing",
-  "promotions:upsert",
-  "promotions:setEnabled",
-]);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -33,33 +21,8 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-type Registered = { isPublic?: boolean; isInternal?: boolean; isMutation?: boolean; isAction?: boolean; isQuery?: boolean; exportArgs?: () => string };
-
-async function registered(): Promise<Map<string, Registered>> {
-  const found = new Map<string, Registered>();
-  for (const [file, load] of Object.entries(modules)) {
-    if (file.includes("_generated") || /\.test\.ts$/.test(file) || file.endsWith("schema.ts")) continue;
-    const loaded = (await (load as () => Promise<unknown>)()) as Record<string, unknown>;
-    const name = file.replace(/^\.\//, "").replace(/\.ts$/, "");
-    for (const [key, value] of Object.entries(loaded)) {
-      if (typeof value !== "function" && (typeof value !== "object" || value === null)) continue;
-      const fn = value as Registered;
-      if (fn.isMutation || fn.isAction || fn.isQuery) found.set(`${name}:${key}`, fn);
-    }
-  }
-  return found;
-}
-
-test("every public mutation or action is on the reviewed baseline list", async () => {
-  const writers = [...(await registered())]
-    .filter(([, fn]) => fn.isPublic && (fn.isMutation || fn.isAction))
-    .map(([name]) => name)
-    .sort();
-  expect(writers).toEqual([...BASELINE_PUBLIC_WRITERS].sort());
-});
-
 test("every command routes to an internal mutation, and every staff command records its actor", async () => {
-  const functions = await registered();
+  const functions = await registered(modules);
   for (const [registry, needsActor] of [
     [WMS_COMMANDS, true],
     [STOREFRONT_COMMANDS, false],
