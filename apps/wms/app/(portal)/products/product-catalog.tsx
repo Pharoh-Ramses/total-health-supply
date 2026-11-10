@@ -21,6 +21,12 @@ import {
   primaryButton,
   secondaryButton,
 } from "@/components/ui";
+import {
+  ChipSelect,
+  SearchBox,
+  Segmented,
+  chipClass,
+} from "@/components/list-controls";
 import { SyncPanel } from "@/components/sync-panel";
 import { useCommand } from "@/components/use-command";
 
@@ -34,7 +40,6 @@ import {
   hasRefinements,
   parseCatalogFilter,
   type CatalogFilter,
-  type FacetKey,
 } from "./catalog-filter";
 
 type Result = FunctionReturnType<typeof api.skus.productsPage>;
@@ -161,7 +166,12 @@ export function ProductCatalog() {
 
       <div ref={top} className="scroll-mt-6 space-y-3">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <ViewTabs view={filter.view} onChange={(view) => update({ view })} />
+          <Segmented
+            label="Product status"
+            options={CATALOG_VIEWS}
+            value={filter.view}
+            onChange={(view) => update({ view })}
+          />
           <SearchBox filter={filter} onChange={update} />
         </div>
         <FilterBar filter={filter} categories={categories} onChange={update} />
@@ -260,9 +270,10 @@ function FilterBar({
       className="flex flex-wrap items-center gap-2"
     >
       {FACET_KEYS.map((key) => (
-        <FacetSelect
+        <ChipSelect
           key={key}
-          facet={key}
+          label={FACETS[key].label}
+          options={FACETS[key].options}
           value={filter[key]}
           onChange={(value) => onChange({ [key]: value })}
         />
@@ -282,54 +293,6 @@ function FilterBar({
         </button>
       ) : null}
     </div>
-  );
-}
-
-const chip =
-  "relative inline-flex h-9 items-center gap-1.5 rounded-md border font-display text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary";
-
-function FacetSelect({
-  facet,
-  value,
-  onChange,
-}: {
-  facet: FacetKey;
-  value: string | null;
-  onChange: (value: string | null) => void;
-}) {
-  const { label, options } = FACETS[facet];
-  return (
-    <label
-      className={`${chip} pl-3 pr-2 ${value ? "border-primary/40 bg-primary-subtle" : "border-border hover:border-border-strong"}`}
-    >
-      <span className="text-muted">{label}</span>
-      <select
-        value={value ?? ""}
-        onChange={(event) => onChange(event.target.value || null)}
-        className="cursor-pointer appearance-none bg-transparent pr-5 font-medium text-ink outline-none [field-sizing:content]"
-      >
-        <option value="">Any</option>
-        {options.map((option) => (
-          <option key={option.id} value={option.id}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      <svg
-        viewBox="0 0 16 16"
-        className="pointer-events-none absolute right-2 size-3.5 text-muted"
-        aria-hidden="true"
-      >
-        <path
-          d="M4.5 6.5L8 10l3.5-3.5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </label>
   );
 }
 
@@ -355,7 +318,9 @@ function CategoryFilter({
   }
   const option = options?.find((entry) => entry.slug === value);
   return (
-    <span className={`${chip} border-primary/40 bg-primary-subtle pl-3 pr-1`}>
+    <span
+      className={`${chipClass} border-primary/40 bg-primary-subtle pl-3 pr-1`}
+    >
       <span className="text-muted">Category</span>
       <span className="font-medium text-ink">{option?.title ?? value}</span>
       {option?.parent ? (
@@ -469,161 +434,6 @@ function Pager({
         </button>
       </div>
     </nav>
-  );
-}
-
-function ViewTabs({
-  view,
-  onChange,
-}: {
-  view: CatalogFilter["view"];
-  onChange: (view: CatalogFilter["view"]) => void;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label="Product status"
-      className="inline-flex self-start rounded-md bg-surface p-1"
-    >
-      {CATALOG_VIEWS.map((entry) => (
-        <button
-          key={entry.id}
-          type="button"
-          aria-pressed={view === entry.id}
-          onClick={() => onChange(entry.id)}
-          className={[
-            "rounded-sm px-3 py-1.5 font-display text-sm font-medium",
-            view === entry.id
-              ? "bg-bg text-ink shadow-[0_1px_2px_oklch(0.22_0.025_230/0.08)]"
-              : "text-ink-secondary hover:text-ink",
-          ].join(" ")}
-        >
-          {entry.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function SearchBox({
-  filter,
-  onChange,
-}: {
-  filter: CatalogFilter;
-  onChange: (change: Partial<CatalogFilter>) => void;
-}) {
-  const input = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      const target = event.target;
-      const typing =
-        target instanceof HTMLElement &&
-        (target.isContentEditable ||
-          ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
-      if (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey) {
-        event.preventDefault();
-        input.current?.focus();
-      }
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
-
-  return (
-    <div className="flex min-w-0 gap-2 md:w-[28rem]">
-      <div className="relative min-w-0 flex-1">
-        <svg
-          viewBox="0 0 16 16"
-          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
-          aria-hidden="true"
-        >
-          <circle
-            cx="7"
-            cy="7"
-            r="4.5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-          />
-          <path
-            d="M10.5 10.5L14 14"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          />
-        </svg>
-        <input
-          ref={input}
-          type="search"
-          aria-label={
-            filter.searchBy === "sku"
-              ? "Search by SKU prefix"
-              : "Search by product name"
-          }
-          className={`${inputClass} pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden`}
-          value={filter.search}
-          onChange={(event) => onChange({ search: event.target.value })}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") onChange({ search: "" });
-          }}
-          placeholder={
-            filter.searchBy === "sku"
-              ? "SKU starts with…"
-              : "Search product names"
-          }
-        />
-        {filter.search === "" ? (
-          <kbd className="pointer-events-none absolute right-2.5 hidden md:block top-1/2 -translate-y-1/2 rounded-sm border border-border px-1.5 font-display text-xs text-muted">
-            /
-          </kbd>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              onChange({ search: "" });
-              input.current?.focus();
-            }}
-            aria-label="Clear search"
-            className="absolute right-1.5 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-sm text-muted hover:bg-surface hover:text-ink"
-          >
-            <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
-              <path
-                d="M4 4l8 8M12 4l-8 8"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-        )}
-      </div>
-      <div
-        role="group"
-        aria-label="Search by"
-        className="inline-flex shrink-0 rounded-md border border-border p-0.5"
-      >
-        {(["name", "sku"] as const).map((by) => (
-          <button
-            key={by}
-            type="button"
-            aria-pressed={filter.searchBy === by}
-            onClick={() => {
-              onChange({ searchBy: by });
-              input.current?.focus();
-            }}
-            className={[
-              "rounded-sm px-2.5 font-display text-sm font-medium",
-              filter.searchBy === by
-                ? "bg-surface-raised text-ink"
-                : "text-muted hover:text-ink",
-            ].join(" ")}
-          >
-            {by === "name" ? "Name" : "SKU"}
-          </button>
-        ))}
-      </div>
-    </div>
   );
 }
 
