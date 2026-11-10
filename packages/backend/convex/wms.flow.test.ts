@@ -1,4 +1,5 @@
 import { convexTest, type TestConvex } from "convex-test";
+import type { FunctionArgs } from "convex/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
@@ -359,6 +360,100 @@ test("the product list pages past 200 rows and searches by name and SKU prefix o
   expect(bySku.page.map((row) => row.sku)).toEqual(
     Array.from({ length: 10 }, (_, i) => `BULK-24${i}`),
   );
+});
+
+async function productSkus(
+  t: Tester,
+  filters: Omit<FunctionArgs<typeof api.skus.productsPage>, "paginationOpts">,
+): Promise<string[]> {
+  const skus: string[] = [];
+  let cursor: string | null = null;
+  for (let pages = 0; pages < 50; pages += 1) {
+    const page: {
+      page: Array<{ sku: string }>;
+      isDone: boolean;
+      continueCursor: string;
+    } = await t.query(api.skus.productsPage, {
+      ...filters,
+      paginationOpts: { numItems: 5, cursor },
+    });
+    skus.push(...page.page.map((row) => row.sku));
+    if (page.isDone) return skus.filter((sku) => sku.startsWith("FLT-")).sort();
+    cursor = page.continueCursor;
+  }
+  throw new Error("product list did not finish");
+}
+
+test("the product list filters by website, stock, category, distribution, and photo across pages", async () => {
+  const t = await seeded();
+  async function make(
+    sku: string,
+    distributionClass: "otc" | "provider_only",
+    changes = {},
+  ) {
+    const created = await t.mutation(internal.skus.createProduct, {
+      actor,
+      sku,
+      title: `Filter item ${sku}`,
+      distributionClass,
+      changes,
+    });
+    return created.skuId;
+  }
+  const live = await make("FLT-1", "otc");
+  await t.mutation(internal.skus.setListing, {
+    actor,
+    skuId: live,
+    retailPrice: 5,
+    categorySlugs: ["wound-care"],
+  });
+  expect(
+    await t.mutation(internal.skus.publish, { actor, skuId: live }),
+  ).toEqual({ kind: "published" });
+  await setStock(t, "FLT-1", 10);
+  const pictured = await make("FLT-2", "provider_only");
+  await t.run(async (ctx) =>
+    ctx.db.patch(pictured, { imageUrl: "https://example.com/flt-2.jpg" }),
+  );
+  await make("FLT-3", "otc", { lowStockThreshold: 3 });
+  await setStock(t, "FLT-3", 2);
+  await make("FLT-4", "otc", { status: "draft" });
+
+  expect(await productSkus(t, {})).toEqual(["FLT-1", "FLT-2", "FLT-3"]);
+  expect(await productSkus(t, { view: "all" })).toEqual([
+    "FLT-1",
+    "FLT-2",
+    "FLT-3",
+    "FLT-4",
+  ]);
+  expect(await productSkus(t, { website: "published" })).toEqual(["FLT-1"]);
+  expect(await productSkus(t, { website: "hidden" })).toEqual([
+    "FLT-2",
+    "FLT-3",
+  ]);
+  expect(await productSkus(t, { stock: "in_stock" })).toEqual([
+    "FLT-1",
+    "FLT-3",
+  ]);
+  expect(await productSkus(t, { stock: "low" })).toEqual(["FLT-3"]);
+  expect(await productSkus(t, { stock: "out" })).toEqual(["FLT-2"]);
+  expect(await productSkus(t, { category: "wound-care" })).toEqual(["FLT-1"]);
+  expect(await productSkus(t, { distribution: "provider_only" })).toEqual([
+    "FLT-2",
+  ]);
+  expect(await productSkus(t, { photo: "with" })).toEqual(["FLT-2"]);
+  expect(
+    await productSkus(t, { stock: "in_stock", website: "hidden" }),
+  ).toEqual(["FLT-3"]);
+  expect(
+    await productSkus(t, {
+      search: "FLT-",
+      searchBy: "sku",
+      stock: "out",
+      view: "all",
+    }),
+  ).toEqual(["FLT-2", "FLT-4"]);
+  expect(await productSkus(t, { category: "no-such-category" })).toEqual([]);
 });
 
 test("catalog import changes only filled columns, creates unpublished listings, and never touches stock", async () => {

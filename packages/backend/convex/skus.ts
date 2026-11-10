@@ -19,7 +19,8 @@ import {
   syncListingsForSku,
   writeListing,
 } from "./lib/listings";
-import { productViewV, searchByV, skuPage } from "./lib/skuSearch";
+import { catalogFilterArgs, catalogPage } from "./lib/catalogQuery";
+import { productViewV, searchByV } from "./lib/skuSearch";
 import { available, mainLevel, refreshLowStock } from "./lib/stock";
 import { distributionClass } from "./schema";
 
@@ -107,7 +108,10 @@ export function publishBlocks(input: {
   return blocks;
 }
 
-export async function uniqueSlug(ctx: MutationCtx, base: string): Promise<string> {
+export async function uniqueSlug(
+  ctx: MutationCtx,
+  base: string,
+): Promise<string> {
   const root = base || "product";
   for (let suffix = 1; suffix < 1000; suffix += 1) {
     const candidate = suffix === 1 ? root : `${root.slice(0, 74)}-${suffix}`;
@@ -629,54 +633,30 @@ export const importRows = internalMutation({
   },
 });
 
-async function productRow(
-  ctx: QueryCtx,
-  sku: Doc<"skus">,
-  storefrontId: Id<"storefronts"> | null,
-) {
-  const listing = storefrontId
-    ? await thsListing(ctx, storefrontId, sku._id)
-    : null;
-  const level = await mainLevel(ctx, sku._id);
-  return {
-    _id: sku._id,
-    sku: sku.sku,
-    title: sku.title,
-    brand: sku.brand ?? null,
-    status: sku.status,
-    distributionClass: sku.distributionClass,
-    imageUrl: sku.photo?.url ?? sku.imageUrl ?? null,
-    published: listing?.active ?? false,
-    retailPrice: listing?.retailPrice ?? null,
-    notOnWoo: sku.wooListed === false,
-    onHand: level.onHand,
-    available: available(level),
-  };
-}
-
 export const productsPage = query({
   args: {
     view: v.optional(productViewV),
     search: v.optional(v.string()),
     searchBy: v.optional(searchByV),
+    ...catalogFilterArgs,
     paginationOpts: paginationOptsValidator,
   },
-  handler: async (ctx, args) => {
+  handler: async (
+    ctx,
+    { paginationOpts, view, search, searchBy, ...filters },
+  ) => {
     const site = await ths(ctx);
-    const page = await skuPage(ctx, {
-      view: args.view ?? "active",
-      search: args.search,
-      searchBy: args.searchBy,
-      paginationOpts: args.paginationOpts,
-    });
-    return {
-      ...page,
-      page: await Promise.all(
-        page.page.map((sku) =>
-          productRow(ctx, sku, site?.storefront._id ?? null),
-        ),
-      ),
-    };
+    return await catalogPage(
+      ctx,
+      {
+        ...filters,
+        view: view ?? "active",
+        search: search?.trim() ?? "",
+        searchBy: searchBy ?? "name",
+      },
+      site?.storefront._id ?? null,
+      paginationOpts,
+    );
   },
 });
 
