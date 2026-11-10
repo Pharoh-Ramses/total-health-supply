@@ -1334,7 +1334,8 @@ test("a zero-stock new product with a threshold appears in low stock", async () 
     skuId,
     changes: { lowStockThreshold: 2 },
   });
-  const page = await t.query(api.inventory.lowStockPage, {
+  const page = await t.query(api.inventory.stockPage, {
+    view: "low",
     paginationOpts: { numItems: 50, cursor: null },
   });
   expect(

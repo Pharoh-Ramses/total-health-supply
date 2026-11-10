@@ -3,6 +3,7 @@
 import type { WmsCommands } from "@ths/backend/commands";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   useEffect,
   useRef,
@@ -70,11 +71,16 @@ export function DeliveryBuilder() {
   const [reference, setReference] = useState("");
   const [supplier, setSupplier] = useState("");
   const [note, setNote] = useState("");
-  const [lines, setLines] = useState<DraftLine[]>([]);
+  const params = useSearchParams();
+  const [lines, setLines] = useState<DraftLine[]>(() => {
+    const sku = params.get("sku")?.trim();
+    return sku ? [{ key: newKey(), sku, quantity: "", unitCost: "" }] : [];
+  });
   const [lookup, setLookup] = useState<ReadonlyMap<string, Match | null>>(
     () => new Map(),
   );
   const [focus, setFocus] = useState<string | null>(null);
+  const [prefilled] = useState(lines.length > 0);
   const [tried, setTried] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
 
@@ -210,6 +216,7 @@ export function DeliveryBuilder() {
                 value={reference}
                 onChange={(event) => setReference(event.target.value)}
                 maxLength={80}
+                autoFocus={prefilled}
                 aria-invalid={tried && reference.trim() === ""}
                 aria-required="true"
               />
