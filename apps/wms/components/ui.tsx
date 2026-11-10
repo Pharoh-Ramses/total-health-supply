@@ -185,3 +185,41 @@ export function Section({
     </section>
   );
 }
+
+const BADGE_TONE = {
+  positive: "bg-accent-subtle text-success-ink",
+  neutral: "bg-surface-raised text-ink-secondary",
+  caution: "bg-warning-bg text-warning-ink",
+  info: "bg-primary-subtle text-primary",
+} as const;
+
+export function Badge({
+  tone,
+  children,
+}: {
+  tone: keyof typeof BADGE_TONE;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={`inline-flex items-center whitespace-nowrap rounded-sm px-2 py-0.5 font-display text-xs font-medium ${BADGE_TONE[tone]}`}
+    >
+      {children}
+    </span>
+  );
+}
+
+const PRODUCT_STATUS = {
+  active: { label: "Active", tone: "positive" },
+  draft: { label: "Draft", tone: "neutral" },
+  archived: { label: "Archived", tone: "caution" },
+} as const;
+
+export function ProductStatusBadge({
+  status,
+}: {
+  status: keyof typeof PRODUCT_STATUS;
+}) {
+  const { label, tone } = PRODUCT_STATUS[status];
+  return <Badge tone={tone}>{label}</Badge>;
+}

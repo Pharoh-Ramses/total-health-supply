@@ -9,12 +9,14 @@ import { api } from "@ths/backend/api";
 import type { Id } from "@ths/backend/dataModel";
 import type { FunctionReturnType } from "convex/server";
 import {
+  Badge,
   Empty,
   Field,
   inputClass,
   linkClass,
   money,
   primaryButton,
+  ProductStatusBadge,
   secondaryButton,
   textareaClass,
   type Notice,
@@ -38,13 +40,6 @@ function isUploadReply(value: unknown): value is UploadReply {
   );
 }
 
-const STATUS_BADGE: Record<Product["status"], { label: string; tone: string }> =
-  {
-    active: { label: "Active", tone: "bg-accent-subtle text-success-ink" },
-    draft: { label: "Draft", tone: "bg-surface-raised text-ink-secondary" },
-    archived: { label: "Archived", tone: "bg-warning-bg text-warning-ink" },
-  };
-
 export default function ProductDetailPage() {
   const { id } = useParams<{ id: Id<"skus"> }>();
   const data = useQuery(api.skus.productDetail, { skuId: id });
@@ -62,7 +57,6 @@ export default function ProductDetailPage() {
   const p = data.product;
   const archived = p.status === "archived";
   const published = data.listing?.published ?? false;
-  const status = STATUS_BADGE[p.status];
   return (
     <div className="space-y-6">
       <header>
@@ -90,14 +84,8 @@ export default function ProductDetailPage() {
           <span className="text-border-strong" aria-hidden="true">
             ·
           </span>
-          <Badge tone={status.tone}>{status.label}</Badge>
-          <Badge
-            tone={
-              published
-                ? "bg-primary-subtle text-primary"
-                : "bg-surface-raised text-ink-secondary"
-            }
-          >
+          <ProductStatusBadge status={p.status} />
+          <Badge tone={published ? "info" : "neutral"}>
             {published ? "On THS website" : "Not on website"}
           </Badge>
         </div>
@@ -980,16 +968,6 @@ function Stat({ label, value }: { label: string; value: ReactNode }) {
         {value}
       </dd>
     </div>
-  );
-}
-
-function Badge({ tone, children }: { tone: string; children: ReactNode }) {
-  return (
-    <span
-      className={`inline-flex items-center rounded-sm px-2 py-0.5 text-xs font-medium ${tone}`}
-    >
-      {children}
-    </span>
   );
 }
 
