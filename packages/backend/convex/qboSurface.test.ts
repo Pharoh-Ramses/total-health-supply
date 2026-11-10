@@ -13,6 +13,7 @@ test("QuickBooks Convex exports stay internal, and Intuit calls stay named", () 
     "acquireAccess",
     "connectedOrg",
     "consumeAuthorization",
+    "forget",
     "openAuthorization",
     "recordCheck",
     "settleAttempt",

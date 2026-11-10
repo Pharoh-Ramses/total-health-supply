@@ -210,3 +210,27 @@ export const connectedOrg = internalQuery({
     };
   },
 });
+
+/**
+ * Removes one org's connection without revoking it at Intuit. Revoking can end
+ * the app's access to the whole company, which another org's connection to the
+ * same company still uses. The forgotten refresh token expires unused.
+ */
+export const forget = internalMutation({
+  args: { orgId: v.string(), realmId: v.string() },
+  handler: async (ctx, args) => {
+    const row = await ctx.db
+      .query("qboConnections")
+      .withIndex("by_org", (q) => q.eq("orgId", args.orgId))
+      .unique();
+    if (row === null) return { kind: "none" as const };
+    if (row.realmId !== args.realmId) return { kind: "other_realm" as const, realmId: row.realmId };
+    await ctx.db.delete(row._id);
+    const pending = await ctx.db
+      .query("qboAuthorizations")
+      .withIndex("by_org", (q) => q.eq("orgId", args.orgId))
+      .collect();
+    for (const authorization of pending) await ctx.db.delete(authorization._id);
+    return { kind: "forgotten" as const, authorizations: pending.length };
+  },
+});
