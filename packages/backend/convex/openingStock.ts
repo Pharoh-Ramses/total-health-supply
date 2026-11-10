@@ -2,7 +2,7 @@ import { v, type Infer } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { internalAction, internalMutation } from "./_generated/server";
+import { internalAction, internalMutation, type ActionCtx } from "./_generated/server";
 import { buildCatalog, compareInventory, matchKey } from "./lib/qbo/comparison";
 import { READ_CATALOG_PAGE_SIZE, qboEnvironmentV, type LevelRow, type QboItem, type SkuRow } from "./lib/qbo/protocol";
 import { levelAt, mainLocationId, moveStock } from "./lib/stock";
@@ -42,10 +42,9 @@ type Line = Infer<typeof lineV>;
  * SKUs matched since.
  */
 export const run = internalAction({
-  args: { dryRun: v.boolean() },
+  args: { dryRun: v.boolean(), orgId: v.optional(v.string()) },
   handler: async (ctx, args): Promise<RunResult> => {
-    const org = await ctx.runQuery(internal.qboConnection.connectedOrg, {});
-    if (org.kind !== "one") throw new Error(org.kind === "none" ? "No QuickBooks company is connected." : "More than one QuickBooks company is connected.");
+    const org = await companyFor(ctx, args.orgId);
     const save = await ctx.runQuery(internal.qboSaved.current, {
       orgId: org.orgId,
       environment: org.environment,
@@ -132,6 +131,25 @@ export const run = internalAction({
     };
   },
 });
+
+/** The named org's connection, or the only connection when none is named. */
+async function companyFor(ctx: ActionCtx, orgId: string | undefined) {
+  if (orgId === undefined) {
+    const org = await ctx.runQuery(internal.qboConnection.connectedOrg, {});
+    if (org.kind === "one") return org;
+    throw new Error(
+      org.kind === "none" ? "No QuickBooks company is connected." : "More than one org has a QuickBooks connection. Name the org to use.",
+    );
+  }
+  const connection = await ctx.runQuery(internal.qboConnection.snapshot, { orgId });
+  if (connection === null) throw new Error(`Org ${orgId} has no QuickBooks connection.`);
+  return {
+    orgId,
+    environment: connection.environment,
+    realmId: connection.realmId,
+    companyName: connection.company?.name ?? null,
+  };
+}
 
 export const apply = internalMutation({
   args: {
