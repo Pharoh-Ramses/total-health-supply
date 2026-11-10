@@ -44,6 +44,8 @@ export const integrationSyncFields = {
   last: v.optional(syncLastV),
   /** Start of the last successful run. The next changes-only run asks for products modified after it. */
   okSince: v.optional(v.number()),
+  /** When a WooCommerce webhook last changed or confirmed a product. */
+  lastEventAt: v.optional(v.number()),
 };
 
 type SyncRow = { run: SyncRun | null; okSince?: number };

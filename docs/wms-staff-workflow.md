@@ -28,13 +28,14 @@ The new write paths fail closed if their server-only bearer is absent or wrong. 
 - Retain the QuickBooks client credentials and environment on the WMS server and Convex. Existing saved reads stay comparison evidence. They never overwrite warehouse stock.
 - Set `SHIPSTATION_API_KEY` and `SHIPSTATION_WAREHOUSE_ID` on Convex. `SHIPSTATION_STORE_ID` is optional. Retain the authenticated ShipStation webhook setup on the website.
 - Set `WOO_STORE_URL`, `WOO_CONSUMER_KEY`, and `WOO_CONSUMER_SECRET` on Convex. A read-only WooCommerce REST key is enough.
+- Set `WOO_WEBHOOK_SECRET` on Convex to the secret of the WooCommerce product webhooks.
 - Set `SCHEDULED_SYNC=on` on exactly one Convex deployment, the one staff use. Only that deployment syncs WooCommerce and reads QuickBooks on a schedule. A second deployment that shares the QuickBooks connection would rotate its tokens.
 
 Provision secrets through the deployment's secret settings. Do not put values in this document or commit them. No deployment or production configuration was changed during implementation.
 
 ## Keep the catalog and QuickBooks read current
 
-Products shows the WooCommerce catalog sync. Changes sync every 15 minutes, and the whole catalog syncs daily at 10:00 UTC. **Sync changes** and **Full sync** start a run now. A changes run re-reads the 10 minutes before the last success and misses an edit made only to a variation. The daily full run catches it. If a run stops responding for 15 minutes, the panel says so and the next run replaces it.
+Products shows the WooCommerce catalog sync. WooCommerce webhooks apply a product change within seconds. Because WooCommerce never resends a missed delivery, changes also sync every hour, and the whole catalog syncs daily at 10:00 UTC. **Sync changes** and **Full sync** start a run now. A changes run re-reads the 10 minutes before the last success and misses an edit made only to a variation. The daily full run catches it. If a run stops responding for 15 minutes, the panel says so and the next run replaces it.
 
 - A new WooCommerce product becomes an active SKU with an unpublished THS listing at the WooCommerce price. Staff publish it.
 - An existing product takes the WooCommerce price, categories, and listed state on every sync. Its title, description, brand, class, and categories follow WooCommerce only until staff change it in the WMS. An edit, a photo, an archive, or a restore counts as a change. Its image and THS price never change.
@@ -42,6 +43,17 @@ Products shows the WooCommerce catalog sync. Changes sync every 15 minutes, and 
 - A product under an existing SKU string merges into it when the titles match. Otherwise it gets its own `SKU__id`, as the catalog import did.
 
 Inventory shows the QuickBooks read. It runs every hour, and **Read QuickBooks now** starts one. A complete read becomes the saved read that **Compare with warehouse stock** uses. A read that stops part way leaves the previous saved read in place.
+
+### Connect the WooCommerce webhooks
+
+In WooCommerce, open **Settings > Advanced > Webhooks** and add one webhook for each topic: **Product created**, **Product updated**, **Product deleted**, and **Product restored**. Give each one these settings:
+
+- **Status**: Active.
+- **Delivery URL**: `https://<deployment>.convex.site/woo/webhook`, with the `.convex.site` host of the Convex deployment staff use.
+- **Secret**: the same value as `WOO_WEBHOOK_SECRET` on that deployment.
+- **API version**: WP REST API Integration v3.
+
+Set `WOO_WEBHOOK_SECRET` before you save the webhooks. WooCommerce turns a webhook off after several failed deliveries, and a delivery without a matching secret fails. If a webhook shows as disabled, set it back to Active. Products shows when the last change arrived.
 
 ## Enable QuickBooks posting deliberately
 

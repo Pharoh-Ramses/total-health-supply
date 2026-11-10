@@ -6,7 +6,7 @@ const crons = cronJobs();
 
 crons.interval("retry ShipStation sends", { minutes: 10 }, internal.shipstation.sweep, {});
 crons.interval("retry QuickBooks stock posts", { minutes: 15 }, internal.qboStock.sweep, {});
-crons.interval("sync WooCommerce changes", { minutes: 15 }, internal.syncs.scheduled, { source: "woo", mode: "changes" });
+crons.interval("sync WooCommerce changes", { minutes: 60 }, internal.syncs.scheduled, { source: "woo", mode: "changes" });
 crons.daily("sync the whole WooCommerce catalog", { hourUTC: 10, minuteUTC: 0 }, internal.syncs.scheduled, { source: "woo", mode: "full" });
 crons.interval("read QuickBooks items", { hours: 1 }, internal.syncs.scheduled, { source: "qbo", mode: "full" });
 

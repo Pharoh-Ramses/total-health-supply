@@ -57,7 +57,7 @@ export const status = query({
     const pick = (source: SyncSource) => {
       const row = rows.find((candidate) => candidate.source === source);
       const run = row?.run ?? null;
-      return { run, stale: run !== null && isStale(run, now), last: row?.last ?? null };
+      return { run, stale: run !== null && isStale(run, now), last: row?.last ?? null, lastEventAt: row?.lastEventAt ?? null };
     };
     return { woo: pick("woo"), qbo: pick("qbo") };
   },

@@ -54,6 +54,9 @@ export function SyncPanel({ source }: { source: Source }) {
           <p className="font-display text-sm text-ink-secondary" aria-live="polite">
             {line}
           </p>
+          {source === "woo" && state?.lastEventAt ? (
+            <p className="font-display text-xs text-muted">Last product change from WooCommerce {when(state.lastEventAt)}.</p>
+          ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
           {source === "woo" ? (

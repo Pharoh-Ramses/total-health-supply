@@ -5,7 +5,7 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalMutation, type MutationCtx } from "./_generated/server";
 import { syncListingsForSku, writeListing } from "./lib/listings";
-import { fetchProductPage, fetchVariations, wooConfigFromEnv } from "./lib/woo";
+import { fetchProduct, fetchProductPage, fetchVariations, parseProduct, wooConfigFromEnv } from "./lib/woo";
 import { setCategories, ths, uniqueSlug } from "./skus";
 import { recordPage } from "./syncs";
 
@@ -225,21 +225,69 @@ export const applyPage = internalMutation({
     if ((await ctx.db.query("integrationSyncs").withIndex("by_source", (q) => q.eq("source", "woo")).unique())?.run?.id !== args.runId) {
       return false;
     }
-    const tally = { processed: args.units.length + args.unlisted.length, created: 0, updated: 0 };
-    for (const unit of args.units) {
-      const outcome = await apply(ctx, unit);
-      if (outcome !== "unchanged") tally[outcome] += 1;
+    return await recordPage(ctx, "woo", args.runId, await applyUnits(ctx, args.units, args.unlisted));
+  },
+});
+
+async function applyUnits(ctx: MutationCtx, units: WooUnit[], unlisted: number[]) {
+  const tally = { processed: units.length + unlisted.length, created: 0, updated: 0 };
+  for (const unit of units) {
+    const outcome = await apply(ctx, unit);
+    if (outcome !== "unchanged") tally[outcome] += 1;
+  }
+  for (const wooId of unlisted) {
+    const sku = await ctx.db
+      .query("skus")
+      .withIndex("by_woo_commerce_id", (q) => q.eq("wooCommerceId", wooId))
+      .first();
+    if (sku && sku.wooListed !== false) {
+      await ctx.db.patch(sku._id, { wooListed: false });
+      tally.updated += 1;
     }
-    for (const wooId of args.unlisted) {
-      const sku = await ctx.db
-        .query("skus")
-        .withIndex("by_woo_commerce_id", (q) => q.eq("wooCommerceId", wooId))
-        .first();
-      if (sku && sku.wooListed !== false) {
-        await ctx.db.patch(sku._id, { wooListed: false });
-        tally.updated += 1;
+  }
+  return tally;
+}
+
+/** Applies one webhook's product outside any run, and records when it arrived. */
+export const applyEvent = internalMutation({
+  args: { units: v.array(wooUnitV), unlisted: v.array(v.number()) },
+  handler: async (ctx, args) => {
+    await applyUnits(ctx, args.units, args.unlisted);
+    const row = await ctx.db
+      .query("integrationSyncs")
+      .withIndex("by_source", (q) => q.eq("source", "woo"))
+      .unique();
+    if (row) await ctx.db.patch(row._id, { lastEventAt: Date.now() });
+    else await ctx.db.insert("integrationSyncs", { source: "woo", run: null, lastEventAt: Date.now() });
+    return null;
+  },
+});
+
+/**
+ * One verified webhook delivery. A variation's event re-reads its parent so the
+ * import rules see the whole product. A failure here waits for the next scheduled run.
+ */
+export const handleEvent = internalAction({
+  args: { topic: v.string(), body: v.string() },
+  handler: async (ctx, args) => {
+    try {
+      const raw: unknown = JSON.parse(args.body);
+      if (typeof raw !== "object" || raw === null || !("id" in raw) || typeof raw.id !== "number") return;
+      if (args.topic === "product.deleted") {
+        await ctx.runMutation(internal.wooSync.applyEvent, { units: [], unlisted: [raw.id] });
+        return;
       }
+      const config = wooConfigFromEnv(process.env);
+      if (config === null) throw new Error("WooCommerce keys are not set.");
+      const record = raw as Record<string, unknown>;
+      const parentId = record.type === "variation" && typeof record.parent_id === "number" ? record.parent_id : null;
+      const product = parentId === null ? parseProduct(raw) : await fetchProduct(config, parentId);
+      if (product === null) throw new Error(`WooCommerce sent product ${raw.id} in a shape this app could not read.`);
+      if (product.productType === "variable") product.variations = await fetchVariations(config, product.wooCommerceId);
+      const { units, unlisted } = sortProducts([product], product.status === "trash" ? "trash" : "any");
+      await ctx.runMutation(internal.wooSync.applyEvent, { units, unlisted });
+    } catch (error) {
+      console.error(`[woo] webhook ${args.topic} failed: ${error instanceof Error ? error.message : "unknown error"}`);
     }
-    return await recordPage(ctx, "woo", args.runId, tally);
   },
 });

@@ -188,7 +188,7 @@ test("scheduled runs start only where SCHEDULED_SYNC is on", async () => {
   const t = await seeded();
   catalog();
   await t.mutation(internal.syncs.scheduled, { source: "woo", mode: "full" });
-  expect((await t.query(api.syncs.status, {})).woo).toEqual({ run: null, stale: false, last: null });
+  expect((await t.query(api.syncs.status, {})).woo).toEqual({ run: null, stale: false, last: null, lastEventAt: null });
   vi.stubEnv("SCHEDULED_SYNC", "on");
   await t.mutation(internal.syncs.scheduled, { source: "woo", mode: "full" });
   expect((await t.query(api.syncs.status, {})).woo.run).toMatchObject({ mode: "full" });
@@ -232,4 +232,66 @@ test("a page that cannot be saved fails the run instead of leaving it running", 
   expect(synced.last?.outcome).toBe("failed");
   expect(synced.last?.message).toContain("Saving page 1 failed");
   expect(await sku(t, "BAD 1")).toBeNull();
+});
+
+async function deliver(t: Tester, topic: string | null, body: string, secret = "whsec") {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body)));
+  const headers: Record<string, string> = { "content-type": "application/json", "x-wc-webhook-signature": btoa(String.fromCharCode(...mac)) };
+  if (topic) headers["x-wc-webhook-topic"] = topic;
+  const response = await t.fetch("/woo/webhook", { method: "POST", body, headers });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  return response;
+}
+
+test("a webhook ping answers before a secret exists, and an unsigned product change is refused", async () => {
+  const t = await seeded();
+  const ping = await t.fetch("/woo/webhook", {
+    method: "POST",
+    body: "webhook_id=12",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+  });
+  expect(ping.status).toBe(200);
+  expect((await deliver(t, "product.updated", JSON.stringify(product(10, "A-1", "Hacked", "1")))).status).toBe(401);
+  vi.stubEnv("WOO_WEBHOOK_SECRET", "whsec");
+  expect((await deliver(t, "product.updated", JSON.stringify(product(10, "A-1", "Hacked", "1")), "wrong")).status).toBe(401);
+  expect(await sku(t, "A-1")).toMatchObject({ title: "Old title", wooRetailPrice: 5 });
+});
+
+test("signed webhooks update, create, and remove products, and record when the last one arrived", async () => {
+  const t = await seeded();
+  vi.stubEnv("WOO_WEBHOOK_SECRET", "whsec");
+  expect((await deliver(t, "product.updated", JSON.stringify(product(10, "A-1", "Webhook title", "7")))).status).toBe(200);
+  expect(await sku(t, "A-1")).toMatchObject({ title: "Webhook title", wooRetailPrice: 7 });
+
+  await deliver(t, "product.created", JSON.stringify(product(120, "HOOK 1", "Hooked", "4")));
+  expect(await sku(t, "HOOK 1")).toMatchObject({ wooCommerceId: 120, status: "active" });
+
+  await deliver(t, "product.deleted", JSON.stringify({ id: 30 }));
+  expect(await sku(t, "C-1")).toMatchObject({ wooListed: false });
+
+  expect((await t.query(api.syncs.status, {})).woo.lastEventAt).toBe(Date.now());
+  expect(requested).toEqual([]);
+});
+
+test("a variation webhook re-reads its parent so each variation keeps its own SKU", async () => {
+  const t = await seeded();
+  vi.stubEnv("WOO_WEBHOOK_SECRET", "whsec");
+  catalog();
+  live = [product(70, "VAR", "Var", "1", { type: "variable", variations: [71, 72] })];
+  variations[70] = [
+    { id: 71, sku: "VAR-EA", name: "Each", price: "2", regular_price: "2", image: null },
+    { id: 72, sku: "VAR-BX", name: "Box", price: "10", regular_price: "10", image: null },
+  ];
+  vi.mocked(globalThis.fetch).mockImplementation(async (input) => {
+    const url = new URL(String(input));
+    requested.push(url);
+    const rows = url.pathname.endsWith("/variations") ? variations[70] : live[0];
+    return new Response(JSON.stringify(rows), { headers: { "content-type": "application/json", "x-wp-totalpages": "1" } });
+  });
+
+  await deliver(t, "product.updated", JSON.stringify({ id: 71, type: "variation", parent_id: 70, sku: "VAR-EA", price: "2" }));
+  expect(requested.map((url) => url.pathname)).toEqual(["/wp-json/wc/v3/products/70", "/wp-json/wc/v3/products/70/variations"]);
+  expect(await sku(t, "VAR-EA")).toMatchObject({ title: "Var – Each", wooRetailPrice: 2 });
+  expect(await sku(t, "VAR-BX")).toMatchObject({ wooRetailPrice: 10 });
 });

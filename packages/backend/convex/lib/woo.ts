@@ -110,7 +110,23 @@ async function getJson(config: WooConfig, path: string): Promise<{ body: unknown
   throw new Error(lastError);
 }
 
-function parseProduct(raw: unknown): WooExportProduct | null {
+export async function fetchProduct(config: WooConfig, productId: number): Promise<WooExportProduct | null> {
+  const { body } = await getJson(config, `/products/${productId}?${new URLSearchParams({ _fields: PRODUCT_FIELDS })}`);
+  return parseProduct(body);
+}
+
+/** WooCommerce signs each delivery with base64(HMAC-SHA256(raw body, webhook secret)). */
+export async function wooSignatureMatches(secret: string, body: string, signature: string): Promise<boolean> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body)));
+  const expected = btoa(String.fromCharCode(...mac));
+  if (expected.length !== signature.length) return false;
+  let difference = 0;
+  for (let index = 0; index < expected.length; index += 1) difference |= expected.charCodeAt(index) ^ signature.charCodeAt(index);
+  return difference === 0;
+}
+
+export function parseProduct(raw: unknown): WooExportProduct | null {
   if (!isRecord(raw) || !isWooId(raw.id) || typeof raw.name !== "string") return null;
   return {
     wooCommerceId: raw.id,
