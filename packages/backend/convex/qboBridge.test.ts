@@ -1679,3 +1679,24 @@ test("opening on-hand comes from the saved read for exact single matches, links 
     vi.useRealTimers();
   }
 });
+
+test("forgetting one org's connection leaves the other org's connection to the same company", async () => {
+  const t = convexTest(schema, modules);
+  tokenQueue.push(() => grantResponse());
+  companyQueue.push(() => companyResponse());
+  await connect(t);
+  const other = await t.run(async (ctx) => {
+    const row = await ctx.db.query("qboConnections").first();
+    if (row === null) throw new Error("not connected");
+    const { _id: _ignored, _creationTime: _created, ...fields } = row;
+    await ctx.db.insert("qboConnections", { ...fields, orgId: "org_b" });
+    return row.orgId;
+  });
+  expect(await t.query(internal.qboConnection.connectedOrg, {})).toEqual({ kind: "several" });
+
+  expect(await t.mutation(internal.qboConnection.forget, { orgId: "org_b", realmId: "123" })).toEqual({ kind: "other_realm", realmId: REALM });
+  expect(await t.mutation(internal.qboConnection.forget, { orgId: "org_b", realmId: REALM })).toMatchObject({ kind: "forgotten" });
+  expect(await t.mutation(internal.qboConnection.forget, { orgId: "org_b", realmId: REALM })).toEqual({ kind: "none" });
+  expect(await t.query(internal.qboConnection.connectedOrg, {})).toMatchObject({ kind: "one", orgId: other, realmId: REALM });
+  expect(calls.some((call) => call.url.includes("revoke"))).toBe(false);
+});
