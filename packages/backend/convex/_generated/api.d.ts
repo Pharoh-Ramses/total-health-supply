@@ -43,6 +43,7 @@ import type * as lib_stock from "../lib/stock.js";
 import type * as lib_syncState from "../lib/syncState.js";
 import type * as lib_woo from "../lib/woo.js";
 import type * as migrations from "../migrations.js";
+import type * as openingStock from "../openingStock.js";
 import type * as overview from "../overview.js";
 import type * as procurement from "../procurement.js";
 import type * as promotions from "../promotions.js";
@@ -102,6 +103,7 @@ declare const fullApi: ApiFromModules<{
   "lib/syncState": typeof lib_syncState;
   "lib/woo": typeof lib_woo;
   migrations: typeof migrations;
+  openingStock: typeof openingStock;
   overview: typeof overview;
   procurement: typeof procurement;
   promotions: typeof promotions;
