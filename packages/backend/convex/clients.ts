@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { staffQuery } from "./lib/access";
@@ -290,7 +291,11 @@ export async function refreshClient(ctx: MutationCtx, clientId: Id<"clients">, a
   };
 }
 
-/** Assigns each order's client, sales first so a sale's new client is there for the rest, then refreshes every client touched. */
+/**
+ * Assigns each order's client, sales first so a sale's new client is there
+ * for the rest. Each touched client refreshes in its own transaction, so a
+ * failed refresh never fails the order sync that triggered it.
+ */
 export async function syncOrderClients(ctx: MutationCtx, orderIds: Id<"storefrontOrders">[]) {
   const orders = (await Promise.all(orderIds.map((id) => ctx.db.get(id)))).filter((order) => order !== null);
   orders.sort((a, b) => Number(countsAsSale(b.status)) - Number(countsAsSale(a.status)));
@@ -298,7 +303,7 @@ export async function syncOrderClients(ctx: MutationCtx, orderIds: Id<"storefron
   for (const order of orders) {
     for (const clientId of (await assignOrderClient(ctx, order)).touched) touched.add(clientId);
   }
-  for (const clientId of touched) await refreshClient(ctx, clientId);
+  for (const clientId of touched) await ctx.scheduler.runAfter(0, internal.clients.refresh, { clientId });
 }
 
 export const refresh = internalMutation({

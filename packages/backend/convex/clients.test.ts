@@ -1,5 +1,5 @@
 import { convexTest, type TestConvex } from "convex-test";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { STAFF } from "../testing";
 import { api, internal } from "./_generated/api";
@@ -70,7 +70,13 @@ function wooOrder(id: number, sale: Sale) {
 }
 
 async function sync(t: Tester, orders: Array<[id: number, sale: Sale]>) {
-  await t.mutation(internal.wooOrders.applyEvent, { orders: orders.map(([id, sale]) => wooOrder(id, sale)), trashed: [] });
+  vi.useFakeTimers();
+  try {
+    await t.mutation(internal.wooOrders.applyEvent, { orders: orders.map(([id, sale]) => wooOrder(id, sale)), trashed: [] });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+  } finally {
+    vi.useRealTimers();
+  }
 }
 
 async function clientNamed(t: Tester, name: string) {
