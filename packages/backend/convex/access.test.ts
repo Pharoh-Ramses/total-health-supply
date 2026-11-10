@@ -82,6 +82,32 @@ test("only staff read wholesale cost through the catalog", async () => {
   expect(staff.products.some((product) => product.wholesalePrice !== null)).toBe(true);
 });
 
+test("no public storefront read returns wholesale cost", async () => {
+  const t = await seeded();
+  const base = { storefrontSlug: "ths", now: Date.now() };
+  const page = await t.query(api.storefronts.catalogPage, base);
+  const first = page.products[0];
+  const query = first.title.split(" ")[0];
+  const reads = {
+    catalogPage: page,
+    getListingBySlug: await t.query(api.storefronts.getListingBySlug, { ...base, slug: first.slug }),
+    getListingsByIds: await t.query(api.storefronts.getListingsByIds, { ...base, skuIds: page.products.map((p) => p.skuId) }),
+    search: await t.query(api.storefronts.search, { ...base, query, limit: 50 }),
+    searchPage: await t.query(api.storefronts.searchPage, { ...base, query, cursor: null }),
+    featured: await t.query(api.storefronts.featured, base),
+  };
+  expect(Object.values(reads).every((read) => JSON.stringify(read) !== "null")).toBe(true);
+  expect(wholesaleLeaks(reads)).toEqual([]);
+});
+
+function wholesaleLeaks(value: unknown, path = "$"): string[] {
+  if (Array.isArray(value)) return value.flatMap((item, index) => wholesaleLeaks(item, `${path}[${index}]`));
+  if (typeof value !== "object" || value === null) return [];
+  return Object.entries(value).flatMap(([key, item]) =>
+    key === "wholesalePrice" && item !== null ? [`${path}.${key}`] : wholesaleLeaks(item, `${path}.${key}`),
+  );
+}
+
 async function orderFor(t: TestConvex<typeof schema>, clerkUserId: string, squarePaymentId: string): Promise<Id<"storefrontOrders">> {
   const address = { firstName: "Ada", lastName: "Buyer", address1: "1 Main St", city: "Irvine", state: "CA", postcode: "92618", country: "US" };
   const result = await t.mutation(internal.fulfillment.acceptCheckout, {
