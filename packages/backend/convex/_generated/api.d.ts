@@ -26,6 +26,8 @@ import type * as lib_command from "../lib/command.js";
 import type * as lib_domain from "../lib/domain.js";
 import type * as lib_listings from "../lib/listings.js";
 import type * as lib_orderFlow from "../lib/orderFlow.js";
+import type * as lib_orderLines from "../lib/orderLines.js";
+import type * as lib_orderStatus from "../lib/orderStatus.js";
 import type * as lib_orders from "../lib/orders.js";
 import type * as lib_qbo_collect from "../lib/qbo/collect.js";
 import type * as lib_qbo_comparison from "../lib/qbo/comparison.js";
@@ -87,6 +89,8 @@ declare const fullApi: ApiFromModules<{
   "lib/domain": typeof lib_domain;
   "lib/listings": typeof lib_listings;
   "lib/orderFlow": typeof lib_orderFlow;
+  "lib/orderLines": typeof lib_orderLines;
+  "lib/orderStatus": typeof lib_orderStatus;
   "lib/orders": typeof lib_orders;
   "lib/qbo/collect": typeof lib_qbo_collect;
   "lib/qbo/comparison": typeof lib_qbo_comparison;
