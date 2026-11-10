@@ -1,10 +1,10 @@
 "use client";
 
-import { usePaginatedQuery, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { api } from "@ths/backend/api";
 import type { Id } from "@ths/backend/dataModel";
 import { ORDER_STATUS } from "@ths/backend/order-status";
@@ -16,12 +16,12 @@ import {
   PageSkeleton,
   Panel,
 } from "@/components/panels";
+import { Pager, usePagedQuery } from "@/components/paging";
 import { MOVEMENT_TYPE, StockBadge, signed } from "@/components/stock";
 import {
   Badge,
   Empty,
   Field,
-  LoadMore,
   ProductStatusBadge,
   inputClass,
   linkClass,
@@ -207,20 +207,21 @@ function SalesPanel({ sales }: { sales: Sales | undefined }) {
 }
 
 function OrdersPanel({ skuId }: { skuId: Id<"skus"> }) {
-  const orders = usePaginatedQuery(
+  const orders = usePagedQuery(
     api.skuHistory.ordersPage,
     { skuId },
-    { initialNumItems: PAGE },
+    { size: PAGE, key: "ordersAfter" },
   );
-  const rows = orders.results;
-  const unsold = rows.some((row) => !row.status.sale);
+  const top = useRef<HTMLDivElement>(null);
+  const rows = orders.rows;
+  const unsold = rows?.some((row) => !row.status.sale) ?? false;
   return (
     <Panel
       title="Orders with this SKU"
       description="Every website order that carried it, newest first, in any status."
     >
-      <div className="px-5 pb-5">
-        {orders.status === "LoadingFirstPage" ? (
+      <div className="space-y-3 px-5 pb-5">
+        {rows === undefined ? (
           <div
             className="space-y-2"
             aria-busy="true"
@@ -235,11 +236,17 @@ function OrdersPanel({ skuId }: { skuId: Id<"skus"> }) {
           </div>
         ) : rows.length === 0 ? (
           <p className="rounded-md border border-dashed border-border px-4 py-6 text-center font-display text-sm text-ink-secondary">
-            No website order has carried this SKU.
+            {orders.number === 1
+              ? "No website order has carried this SKU."
+              : "No more orders carried this SKU."}
           </p>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <div
+              ref={top}
+              aria-busy={orders.status === "loading"}
+              className={`overflow-x-auto transition-opacity duration-150 ${orders.status === "loading" ? "opacity-60" : ""}`}
+            >
               <table className="w-full text-left font-display text-sm">
                 <caption className="sr-only">Orders with this SKU</caption>
                 <thead className="border-b border-border text-xs text-muted">
@@ -319,19 +326,15 @@ function OrdersPanel({ skuId }: { skuId: Id<"skus"> }) {
                 </tbody>
               </table>
             </div>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 font-display text-sm">
-              <p className="text-xs text-muted">
-                {unsold
-                  ? `Rows marked not a sale are listed for reference and left out of the figures above.`
-                  : `${rows.length.toLocaleString()} ${rows.length === 1 ? "order" : "orders"}${orders.status === "Exhausted" ? "" : " so far"}.`}
+            {unsold ? (
+              <p className="font-display text-xs text-muted">
+                Rows marked not a sale are listed for reference and left out of
+                the figures above.
               </p>
-              <LoadMore
-                status={orders.status}
-                onMore={() => orders.loadMore(PAGE)}
-              />
-            </div>
+            ) : null}
           </>
         )}
+        <Pager list={orders} noun={["order", "orders"]} top={top} />
       </div>
     </Panel>
   );
@@ -339,11 +342,13 @@ function OrdersPanel({ skuId }: { skuId: Id<"skus"> }) {
 
 function StockPanel({ skuId }: { skuId: Id<"skus"> }) {
   const timeline = useQuery(api.skuHistory.stockTimeline, { skuId });
-  const movements = usePaginatedQuery(
+  const movements = usePagedQuery(
     api.inventory.movementsPage,
     { skuId },
-    { initialNumItems: PAGE },
+    { size: PAGE, key: "movesAfter" },
   );
+  const top = useRef<HTMLDivElement>(null);
+  const moves = movements.rows;
   return (
     <Panel
       title="Stock history"
@@ -359,9 +364,18 @@ function StockPanel({ skuId }: { skuId: Id<"skus"> }) {
         ) : (
           <StockLevelChart timeline={timeline} />
         )}
-        {movements.status === "LoadingFirstPage" ? null : movements.results
-            .length === 0 ? null : (
-          <div>
+        {moves === undefined ? null : moves.length === 0 ? (
+          movements.number === 1 ? null : (
+            <p className="rounded-md border border-dashed border-border px-4 py-6 text-center font-display text-sm text-ink-secondary">
+              No more movements.
+            </p>
+          )
+        ) : (
+          <div
+            ref={top}
+            aria-busy={movements.status === "loading"}
+            className={`transition-opacity duration-150 ${movements.status === "loading" ? "opacity-60" : ""}`}
+          >
             <div className="overflow-x-auto">
               <table className="w-full text-left font-display text-sm">
                 <caption className="sr-only">Movement history</caption>
@@ -391,7 +405,7 @@ function StockPanel({ skuId }: { skuId: Id<"skus"> }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {movements.results.map((m) => {
+                  {moves.map((m) => {
                     const type = MOVEMENT_TYPE[m.type];
                     return (
                       <tr
@@ -439,14 +453,9 @@ function StockPanel({ skuId }: { skuId: Id<"skus"> }) {
                 </tbody>
               </table>
             </div>
-            <div className="mt-3">
-              <LoadMore
-                status={movements.status}
-                onMore={() => movements.loadMore(PAGE)}
-              />
-            </div>
           </div>
         )}
+        <Pager list={movements} noun={["movement", "movements"]} top={top} />
       </div>
     </Panel>
   );

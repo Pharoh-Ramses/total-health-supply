@@ -1,17 +1,22 @@
 "use client";
 
-import { usePaginatedQuery, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useDeferredValue, useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "@ths/backend/api";
 import { ChipSelect, SearchBox, Segmented } from "@/components/list-controls";
+import {
+  Pager,
+  usePagedQuery,
+  useUrlDraft,
+  type PagedList,
+} from "@/components/paging";
 import { Stat } from "@/components/panels";
 import { StockBadge, StockMeter } from "@/components/stock";
 import { SyncPanel } from "@/components/sync-panel";
 import {
-  LoadMore,
   PageHeader,
   ProductStatusBadge,
   primaryButton,
@@ -33,68 +38,66 @@ type Row = FunctionReturnType<
   typeof api.inventory.inventoryPage
 >["page"][number];
 type Summary = FunctionReturnType<typeof api.inventory.stockSummary>;
-type Live = {
-  results: Row[];
-  status: "LoadingFirstPage" | "CanLoadMore" | "LoadingMore" | "Exhausted";
-  loadMore: (count: number) => void;
-};
+/** Catalog and stock views page through Convex. Searching a stock view reads one bounded scan instead. */
+type Live =
+  | { kind: "paged"; list: PagedList<Row> }
+  | { kind: "found"; rows: Row[] | undefined };
 
 const PAGE = 50;
 
-function useRows(filter: InventoryFilter, search: string): Live {
+function useRows(filter: InventoryFilter): Live {
   const catalog = filter.view === "all";
-  const searching = !catalog && search.trim() !== "";
+  const search = filter.search.trim();
+  const searching = !catalog && search !== "";
   const levelView = filter.view === "all" ? "in_stock" : filter.view;
-  const all = usePaginatedQuery(
+  const all = usePagedQuery(
     api.inventory.inventoryPage,
     catalog
       ? { search, searchBy: filter.searchBy, view: filter.status ?? "all" }
       : "skip",
-    { initialNumItems: PAGE },
+    { size: PAGE },
   );
-  const levels = usePaginatedQuery(
+  const levels = usePagedQuery(
     api.inventory.stockPage,
     !catalog && !searching ? { view: levelView } : "skip",
-    { initialNumItems: PAGE },
+    { size: PAGE },
   );
   const found = useQuery(
     api.inventory.stockSearch,
-    searching ? { view: levelView, search: search.trim() } : "skip",
+    searching ? { view: levelView, search } : "skip",
   );
-  if (catalog) return all;
-  if (!searching) return levels;
-  return {
-    results: found?.rows ?? [],
-    status: found === undefined ? "LoadingFirstPage" : "Exhausted",
-    loadMore: () => {},
-  };
+  if (catalog) return { kind: "paged", list: all };
+  if (!searching) return { kind: "paged", list: levels };
+  return { kind: "found", rows: found?.rows };
 }
 
 export function InventoryDesk() {
   const params = useSearchParams();
-  const [filter, setFilter] = useState(() =>
-    parseInventoryFilter(Object.fromEntries(params)),
-  );
-  const search = useDeferredValue(filter.search);
-  const live = useRows(filter, search);
+  const filter = parseInventoryFilter(Object.fromEntries(params));
+  const [draft, setDraft] = useUrlDraft("q");
+  const live = useRows(filter);
   const summary = useQuery(api.inventory.stockSummary, {});
   const [adding, setAdding] = useState(false);
-  const loading = live.status === "LoadingFirstPage";
-  const [held, setHeld] = useState<{ view: StockView; rows: Row[] } | null>(
-    null,
-  );
-  if (!loading && (held?.rows !== live.results || held.view !== filter.view))
-    setHeld({ view: filter.view, rows: live.results });
-  const rows = loading
-    ? held?.view === filter.view
-      ? held.rows
-      : null
-    : live.results;
+  const ready =
+    live.kind === "found"
+      ? live.rows
+      : live.list.status === "ready"
+        ? live.list.rows
+        : undefined;
+  const loading = ready === undefined;
+  const [held, setHeld] = useState<{
+    view: StockView;
+    rows: readonly Row[];
+  } | null>(null);
+  if (ready && (held?.rows !== ready || held.view !== filter.view))
+    setHeld({ view: filter.view, rows: ready });
+  const rows = ready ?? (held?.view === filter.view ? held.rows : null);
   const catalog = filter.view === "all";
+  const top = useRef<HTMLDivElement>(null);
 
   function update(change: Partial<InventoryFilter>) {
-    const next = { ...filter, ...change };
-    setFilter(next);
+    if (change.search !== undefined) setDraft(change.search);
+    const next = { ...filter, search: draft, ...change };
     window.history.replaceState(null, "", inventoryHref(next));
   }
 
@@ -141,7 +144,7 @@ export function InventoryDesk() {
             onChange={(view) => update({ view })}
           />
           <SearchBox
-            filter={catalog ? filter : { search: filter.search }}
+            filter={catalog ? { ...filter, search: draft } : { search: draft }}
             label="Search name or SKU"
             onChange={update}
           />
@@ -168,6 +171,7 @@ export function InventoryDesk() {
 
       {rows === null || rows.length > 0 ? (
         <div
+          ref={top}
           aria-busy={loading}
           className={`overflow-x-auto transition-opacity duration-150 ${loading && rows ? "opacity-60" : ""}`}
         >
@@ -221,26 +225,31 @@ export function InventoryDesk() {
             </tbody>
           </table>
         </div>
-      ) : live.status === "Exhausted" ? (
-        <EmptyResult filter={filter} onChange={update} />
+      ) : live.kind === "paged" &&
+        live.list.status === "ready" &&
+        live.list.next !== null ? (
+        <p className="rounded-lg border border-dashed border-border px-6 py-10 text-center font-display text-sm text-ink-secondary">
+          Nothing on this page matched. Next keeps looking further into the
+          catalog.
+        </p>
+      ) : live.kind === "paged" && live.list.number > 1 ? (
+        <p className="rounded-lg border border-dashed border-border px-6 py-10 text-center font-display text-sm text-ink-secondary">
+          No more products.
+        </p>
       ) : (
-        <div className="rounded-lg border border-dashed border-border px-6 py-10 text-center font-display text-sm text-ink-secondary">
-          <p>Nothing matched in the products read so far.</p>
-          <div className="mt-3 flex justify-center">
-            <LoadMore status={live.status} onMore={() => live.loadMore(PAGE)} />
-          </div>
-        </div>
+        <EmptyResult filter={filter} onChange={update} />
       )}
 
-      {rows !== null && rows.length > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 font-display text-sm">
-          <p className="tabular-nums text-muted" aria-live="polite">
-            {rows.length.toLocaleString()}{" "}
-            {rows.length === 1 ? "product" : "products"}
-            {live.status === "Exhausted" ? "" : " so far"}
-          </p>
-          <LoadMore status={live.status} onMore={() => live.loadMore(PAGE)} />
-        </div>
+      {live.kind === "paged" ? (
+        <Pager list={live.list} noun={["product", "products"]} top={top} />
+      ) : rows !== null && rows.length > 0 ? (
+        <p
+          className="font-display text-sm tabular-nums text-muted"
+          aria-live="polite"
+        >
+          {rows.length.toLocaleString()}{" "}
+          {rows.length === 1 ? "product" : "products"}
+        </p>
       ) : null}
 
       <SyncPanel source="qbo" />

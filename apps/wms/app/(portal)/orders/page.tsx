@@ -1,12 +1,12 @@
 "use client";
-import { usePaginatedQuery } from "convex/react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useRef } from "react";
 import { api } from "@ths/backend/api";
 import { OrdersSwitch } from "@/components/orders-switch";
+import { Pager, usePagedQuery } from "@/components/paging";
 import {
   Empty,
-  LoadMore,
   PageHeader,
   Table,
   Tabs,
@@ -30,11 +30,12 @@ function queueOf(raw: string | null) {
 export default function OrdersPage() {
   const params = useSearchParams();
   const queue = queueOf(params.get("queue"));
-  const page = usePaginatedQuery(
+  const page = usePagedQuery(
     api.fulfillment.ordersPage,
     { ...(queue ? { queue } : {}) },
-    { initialNumItems: 50 },
+    { size: 50 },
   );
+  const top = useRef<HTMLDivElement>(null);
   return (
     <div className="space-y-6">
       <PageHeader
@@ -67,52 +68,60 @@ export default function OrdersPage() {
           Check held website orders on Overview.
         </Link>
       </p>
-      {page.status === "LoadingFirstPage" ? (
+      {page.rows === undefined ? (
         <Empty>Loading orders…</Empty>
-      ) : page.results.length === 0 ? (
-        <Empty>No orders in this view.</Empty>
+      ) : page.rows.length === 0 ? (
+        <Empty>
+          {page.number === 1 ? "No orders in this view." : "No more orders."}
+        </Empty>
       ) : (
-        <Table
-          head={[
-            "Order",
-            "Customer",
-            "Payment",
-            "Progress",
-            "Units",
-            "Created",
-          ]}
+        <div
+          ref={top}
+          aria-busy={page.status === "loading"}
+          className={`transition-opacity duration-150 ${page.status === "loading" ? "opacity-60" : ""}`}
         >
-          {page.results.map((o) => (
-            <tr key={o._id} className="border-b border-border">
-              <td className="py-3 pr-4">
-                <Link className={linkClass} href={`/orders/${o._id}`}>
-                  {o.externalOrderId}
-                </Link>
-                <span className="block text-xs text-muted">
-                  {o.storefrontName} · {o.channel}
-                </span>
-              </td>
-              <td className="pr-4">
-                {o.shipToName}
-                <span className="block text-xs text-muted">
-                  {o.shipToCity}, {o.shipToState}
-                </span>
-              </td>
-              <td className="pr-4">{o.paymentStatus}</td>
-              <td className="pr-4">
-                {o.queue.replaceAll("_", " ")}
-                <span className="block text-xs">{o.exception?.message}</span>
-              </td>
-              <td className="pr-4">
-                {o.units}
-                {o.unmet > 0 && ` (${o.unmet} awaiting stock)`}
-              </td>
-              <td>{when(o._creationTime)}</td>
-            </tr>
-          ))}
-        </Table>
+          <Table
+            head={[
+              "Order",
+              "Customer",
+              "Payment",
+              "Progress",
+              "Units",
+              "Created",
+            ]}
+          >
+            {page.rows.map((o) => (
+              <tr key={o._id} className="border-b border-border">
+                <td className="py-3 pr-4">
+                  <Link className={linkClass} href={`/orders/${o._id}`}>
+                    {o.externalOrderId}
+                  </Link>
+                  <span className="block text-xs text-muted">
+                    {o.storefrontName} · {o.channel}
+                  </span>
+                </td>
+                <td className="pr-4">
+                  {o.shipToName}
+                  <span className="block text-xs text-muted">
+                    {o.shipToCity}, {o.shipToState}
+                  </span>
+                </td>
+                <td className="pr-4">{o.paymentStatus}</td>
+                <td className="pr-4">
+                  {o.queue.replaceAll("_", " ")}
+                  <span className="block text-xs">{o.exception?.message}</span>
+                </td>
+                <td className="pr-4">
+                  {o.units}
+                  {o.unmet > 0 && ` (${o.unmet} awaiting stock)`}
+                </td>
+                <td>{when(o._creationTime)}</td>
+              </tr>
+            ))}
+          </Table>
+        </div>
       )}
-      <LoadMore status={page.status} onMore={() => page.loadMore(50)} />
+      <Pager list={page} noun={["order", "orders"]} top={top} />
     </div>
   );
 }

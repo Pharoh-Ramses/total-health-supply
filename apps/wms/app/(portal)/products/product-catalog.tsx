@@ -5,7 +5,7 @@ import type { FunctionReturnType } from "convex/server";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useDeferredValue, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "@ths/backend/api";
 import {
   CategorySearch,
@@ -27,6 +27,7 @@ import {
   Segmented,
   chipClass,
 } from "@/components/list-controls";
+import { Pager, usePagedQuery, useUrlDraft } from "@/components/paging";
 import { SyncPanel } from "@/components/sync-panel";
 import { useCommand } from "@/components/use-command";
 
@@ -51,93 +52,38 @@ const DISTRIBUTION: Record<Row["distributionClass"], string> = {
   unclassified: "Unclassified",
 };
 
-const PAGES_KEY = "wms-products-pages";
-
-type Pages = { key: string; cursors: Array<string | null> };
-
-function restorePages(key: string): Pages {
-  try {
-    const saved: unknown = JSON.parse(
-      window.sessionStorage.getItem(PAGES_KEY) ?? "null",
-    );
-    if (
-      typeof saved === "object" &&
-      saved !== null &&
-      "key" in saved &&
-      saved.key === key &&
-      "cursors" in saved &&
-      Array.isArray(saved.cursors) &&
-      saved.cursors.length > 0 &&
-      saved.cursors.every((c) => c === null || typeof c === "string")
-    ) {
-      return { key, cursors: saved.cursors };
-    }
-  } catch {}
-  return { key, cursors: [null] };
-}
-
-function usePages(key: string) {
-  const [pages, setPages] = useState<Pages>(() =>
-    typeof window === "undefined"
-      ? { key, cursors: [null] }
-      : restorePages(key),
-  );
-  const current = pages.key === key ? pages : { key, cursors: [null] };
-  if (current !== pages) setPages(current);
-  useEffect(() => {
-    try {
-      window.sessionStorage.setItem(PAGES_KEY, JSON.stringify(pages));
-    } catch {}
-  }, [pages]);
-  return {
-    page: current.cursors.length,
-    cursor: current.cursors[current.cursors.length - 1],
-    next: (cursor: string) =>
-      setPages({ key, cursors: [...current.cursors, cursor] }),
-    previous: () => setPages({ key, cursors: current.cursors.slice(0, -1) }),
-  };
-}
-
 export function ProductCatalog() {
   const params = useSearchParams();
-  const [filter, setFilter] = useState(() =>
-    parseCatalogFilter(Object.fromEntries(params)),
-  );
+  const filter = parseCatalogFilter(Object.fromEntries(params));
+  const [draft, setDraft] = useUrlDraft("q");
   const [creating, setCreating] = useState(false);
-  const search = useDeferredValue(filter.search);
-  const queried = { ...filter, search };
-  const pages = usePages(catalogHref(queried));
   const categories = useQuery(api.skus.categoryOptions, {});
-  const result = useQuery(api.skus.productsPage, {
-    view: queried.view,
-    search: queried.search,
-    searchBy: queried.searchBy,
-    website: queried.website ?? undefined,
-    stock: queried.stock ?? undefined,
-    distribution: queried.distribution ?? undefined,
-    photo: queried.photo ?? undefined,
-    category: queried.category ?? undefined,
-    paginationOpts: { numItems: queried.size, cursor: pages.cursor },
-  });
-  const [held, setHeld] = useState<Result | undefined>(result);
-  if (result !== undefined && result !== held) setHeld(result);
-  const shown = result ?? held;
-  const loading = result === undefined;
+  const list = usePagedQuery(
+    api.skus.productsPage,
+    {
+      view: filter.view,
+      search: filter.search,
+      searchBy: filter.searchBy,
+      website: filter.website ?? undefined,
+      stock: filter.stock ?? undefined,
+      distribution: filter.distribution ?? undefined,
+      photo: filter.photo ?? undefined,
+      category: filter.category ?? undefined,
+    },
+    { size: filter.size, scope: "products" },
+  );
+  const loading = list.status === "loading";
   const top = useRef<HTMLDivElement>(null);
 
   function update(change: Partial<CatalogFilter>) {
-    const next = { ...filter, ...change };
-    setFilter(next);
+    if (change.search !== undefined) setDraft(change.search);
+    const next = { ...filter, search: draft, ...change };
     window.history.replaceState(null, "", catalogHref(next));
   }
 
-  function turn(go: () => void) {
-    go();
-    const box = top.current?.getBoundingClientRect();
-    if (box && box.top < 0) top.current?.scrollIntoView({ block: "start" });
-  }
-
-  const rows = shown?.page ?? [];
+  const rows = list.rows ?? [];
+  const empty = list.rows !== undefined && rows.length === 0;
+  const next = list.status === "ready" ? list.next : null;
 
   return (
     <div className="space-y-6">
@@ -172,15 +118,15 @@ export function ProductCatalog() {
             value={filter.view}
             onChange={(view) => update({ view })}
           />
-          <SearchBox filter={filter} onChange={update} />
+          <SearchBox filter={{ ...filter, search: draft }} onChange={update} />
         </div>
         <FilterBar filter={filter} categories={categories} onChange={update} />
       </div>
 
-      {shown === undefined || rows.length > 0 ? (
+      {!empty ? (
         <div
           aria-busy={loading}
-          className={`overflow-x-auto transition-opacity duration-150 ${loading && shown ? "opacity-60" : ""}`}
+          className={`overflow-x-auto transition-opacity duration-150 ${loading && list.rows ? "opacity-60" : ""}`}
         >
           <table className="w-full text-left font-display text-sm">
             <caption className="sr-only">Products</caption>
@@ -213,7 +159,7 @@ export function ProductCatalog() {
               </tr>
             </thead>
             <tbody>
-              {shown === undefined ? (
+              {list.rows === undefined ? (
                 <SkeletonRows />
               ) : (
                 rows.map((row) => (
@@ -227,29 +173,21 @@ export function ProductCatalog() {
             </tbody>
           </table>
         </div>
-      ) : shown.isDone && pages.page === 1 ? (
+      ) : list.number === 1 && next === null ? (
         <EmptyResult filter={filter} onChange={update} />
       ) : (
         <p className="rounded-lg border border-dashed border-border px-6 py-10 text-center font-display text-sm text-ink-secondary">
-          {shown.isDone
+          {next === null
             ? "No more products."
             : "Nothing on this page matched the filters. Next keeps looking further into the catalog."}
         </p>
       )}
 
-      {shown !== undefined &&
-      !(shown.isDone && pages.page === 1 && rows.length === 0) ? (
-        <Pager
-          page={pages.page}
-          count={rows.length}
-          size={filter.size}
-          busy={loading}
-          canNext={!shown.isDone}
-          onSize={(size) => update({ size })}
-          onPrevious={() => turn(pages.previous)}
-          onNext={() => turn(() => pages.next(shown.continueCursor))}
-        />
-      ) : null}
+      {empty && list.number === 1 && next === null ? null : (
+        <Pager list={list} noun={["product", "products"]} top={top}>
+          <PageSize size={filter.size} onSize={(size) => update({ size })} />
+        </Pager>
+      )}
     </div>
   );
 }
@@ -345,95 +283,33 @@ function CategoryFilter({
   );
 }
 
-function Pager({
-  page,
-  count,
+function PageSize({
   size,
-  busy,
-  canNext,
   onSize,
-  onPrevious,
-  onNext,
 }: {
-  page: number;
-  count: number;
   size: CatalogFilter["size"];
-  busy: boolean;
-  canNext: boolean;
   onSize: (size: CatalogFilter["size"]) => void;
-  onPrevious: () => void;
-  onNext: () => void;
 }) {
   return (
-    <nav
-      aria-label="Pages"
-      className="flex flex-wrap items-center justify-between gap-3 font-display text-sm"
-    >
-      <label className="flex items-center gap-2 text-muted">
-        Rows per page
-        <select
-          value={size}
-          onChange={(event) => {
-            const next = PAGE_SIZES.find(
-              (entry) => String(entry) === event.target.value,
-            );
-            if (next) onSize(next);
-          }}
-          className="h-9 rounded-md border border-border bg-bg px-2 text-ink"
-        >
-          {PAGE_SIZES.map((entry) => (
-            <option key={entry} value={entry}>
-              {entry}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="flex items-center gap-2">
-        <p className="mr-2 tabular-nums text-ink-secondary" aria-live="polite">
-          Page {page}
-          <span className="text-muted">
-            {" "}
-            · {count} {count === 1 ? "product" : "products"}
-          </span>
-        </p>
-        <button
-          type="button"
-          className={`${secondaryButton} gap-1 px-3`}
-          disabled={page === 1 || busy}
-          onClick={onPrevious}
-        >
-          <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
-            <path
-              d="M10 3.5L5.5 8l4.5 4.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          Previous
-        </button>
-        <button
-          type="button"
-          className={`${secondaryButton} gap-1 px-3`}
-          disabled={!canNext || busy}
-          onClick={onNext}
-        >
-          Next
-          <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
-            <path
-              d="M6 3.5L10.5 8 6 12.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
-      </div>
-    </nav>
+    <label className="flex items-center gap-2 text-muted">
+      Rows per page
+      <select
+        value={size}
+        onChange={(event) => {
+          const next = PAGE_SIZES.find(
+            (entry) => String(entry) === event.target.value,
+          );
+          if (next) onSize(next);
+        }}
+        className="h-9 rounded-md border border-border bg-bg px-2 text-ink"
+      >
+        {PAGE_SIZES.map((entry) => (
+          <option key={entry} value={entry}>
+            {entry}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
