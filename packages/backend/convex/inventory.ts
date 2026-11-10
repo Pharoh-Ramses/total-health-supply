@@ -1,14 +1,20 @@
-import { paginationOptsValidator } from "convex/server";
-import { v } from "convex/values";
+import { paginationOptsValidator, type OrderedQuery } from "convex/server";
+import { v, type Infer } from "convex/values";
 
-import type { Doc, Id } from "./_generated/dataModel";
+import type { DataModel, Doc, Id } from "./_generated/dataModel";
 import { internalMutation, query, type QueryCtx } from "./_generated/server";
 import { digestCanonical } from "./intakePayload";
 import { actorV, refuse, requireNote } from "./lib/command";
 import { allocateReceived, type Allocation } from "./lib/orderFlow";
 import { enqueueStockJob } from "./lib/qboJobs";
 import { productViewV, searchByV, skuPage } from "./lib/skuSearch";
-import { available, mainLevel, moveStock } from "./lib/stock";
+import {
+  available,
+  mainLevel,
+  mainLocationId,
+  moveStock,
+  type Level,
+} from "./lib/stock";
 
 export const RECEIPT_LINE_LIMIT = 200;
 const REFERENCE_MAX = 80;
@@ -316,8 +322,7 @@ export const setCount = internalMutation({
   },
 });
 
-async function stockRow(ctx: QueryCtx, sku: Doc<"skus">) {
-  const level = await mainLevel(ctx, sku._id);
+function stockRowOf(sku: Doc<"skus">, level: Level) {
   return {
     skuId: sku._id,
     sku: sku.sku,
@@ -332,6 +337,20 @@ async function stockRow(ctx: QueryCtx, sku: Doc<"skus">) {
       available(level) <= sku.lowStockThreshold,
     legacyQbOnHand: sku.qbOnHand ?? null,
   };
+}
+
+async function stockRow(ctx: QueryCtx, sku: Doc<"skus">) {
+  return stockRowOf(sku, await mainLevel(ctx, sku._id));
+}
+
+async function levelRows(ctx: QueryCtx, levels: Doc<"inventoryLevels">[]) {
+  const rows = await Promise.all(
+    levels.map(async (level) => {
+      const sku = await ctx.db.get(level.skuId);
+      return sku ? stockRowOf(sku, level) : null;
+    }),
+  );
+  return rows.filter((row) => row !== null);
 }
 
 export const inventoryPage = query({
@@ -355,20 +374,109 @@ export const inventoryPage = query({
   },
 });
 
-export const lowStockPage = query({
-  args: { paginationOpts: paginationOptsValidator },
-  handler: async (ctx, args) => {
-    const page = await ctx.db
+export const stockViewV = v.union(
+  v.literal("in_stock"),
+  v.literal("reserved"),
+  v.literal("low"),
+  v.literal("out"),
+);
+type StockView = Infer<typeof stockViewV>;
+type Levels = OrderedQuery<DataModel["inventoryLevels"]>;
+
+/**
+ * Each view is one index range over warehouse levels, in the order an operator
+ * reads it. A level row is the stock record, so "out" is every product that
+ * has one with nothing on hand.
+ */
+const STOCK_VIEWS: Record<
+  StockView,
+  (ctx: QueryCtx, main: Id<"locations">) => Levels
+> = {
+  in_stock: (ctx, main) =>
+    ctx.db
       .query("inventoryLevels")
-      .withIndex("by_low", (q) => q.eq("low", true))
-      .paginate(args.paginationOpts);
-    const rows = await Promise.all(
-      page.page.map(async (level) => {
-        const sku = await ctx.db.get(level.skuId);
-        return sku ? await stockRow(ctx, sku) : null;
+      .withIndex("by_location_onHand", (q) =>
+        q.eq("locationId", main).gt("onHand", 0),
+      )
+      .order("desc"),
+  reserved: (ctx, main) =>
+    ctx.db
+      .query("inventoryLevels")
+      .withIndex("by_location_reserved", (q) =>
+        q.eq("locationId", main).gt("reserved", 0),
+      )
+      .order("desc"),
+  low: (ctx) =>
+    ctx.db
+      .query("inventoryLevels")
+      .withIndex("by_low", (q) => q.eq("low", true)),
+  out: (ctx, main) =>
+    ctx.db
+      .query("inventoryLevels")
+      .withIndex("by_location_onHand", (q) =>
+        q.eq("locationId", main).lte("onHand", 0),
+      )
+      .order("desc"),
+};
+
+/**
+ * Search and the summary read a whole view, so each stops at this many levels.
+ * Past it, search covers only the first rows in view order and the summary
+ * reports a floor. Stored counters would replace the summary read then.
+ */
+export const VIEW_SCAN_LIMIT = 2000;
+
+export const stockPage = query({
+  args: { view: stockViewV, paginationOpts: paginationOptsValidator },
+  handler: async (ctx, args) => {
+    const levels = STOCK_VIEWS[args.view](ctx, await mainLocationId(ctx));
+    const page = await levels.paginate(args.paginationOpts);
+    return { ...page, page: await levelRows(ctx, page.page) };
+  },
+});
+
+/** Every word must appear in the product name or SKU, in any case. */
+export const stockSearch = query({
+  args: { view: stockViewV, search: v.string() },
+  handler: async (ctx, args) => {
+    const words = args.search.toLowerCase().split(/\s+/).filter(Boolean);
+    const scanned = await STOCK_VIEWS[args.view](
+      ctx,
+      await mainLocationId(ctx),
+    ).take(VIEW_SCAN_LIMIT + 1);
+    const rows = await levelRows(ctx, scanned.slice(0, VIEW_SCAN_LIMIT));
+    return {
+      rows: rows.filter((row) => {
+        const text = `${row.title} ${row.sku}`.toLowerCase();
+        return words.every((word) => text.includes(word));
       }),
-    );
-    return { ...page, page: rows.filter((row) => row !== null) };
+      complete: scanned.length <= VIEW_SCAN_LIMIT,
+    };
+  },
+});
+
+export const stockSummary = query({
+  args: {},
+  handler: async (ctx) => {
+    const main = await mainLocationId(ctx);
+    async function tally(view: StockView, units: (level: Level) => number) {
+      const levels = await STOCK_VIEWS[view](ctx, main).take(
+        VIEW_SCAN_LIMIT + 1,
+      );
+      const counted = levels.slice(0, VIEW_SCAN_LIMIT);
+      return {
+        products: counted.length,
+        units: counted.reduce((sum, level) => sum + units(level), 0),
+        complete: levels.length <= VIEW_SCAN_LIMIT,
+      };
+    }
+    const [inStock, reserved, low, out] = await Promise.all([
+      tally("in_stock", (level) => level.onHand),
+      tally("reserved", (level) => level.reserved),
+      tally("low", () => 0),
+      tally("out", () => 0),
+    ]);
+    return { inStock, reserved, low, out };
   },
 });
 

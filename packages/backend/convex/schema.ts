@@ -219,7 +219,9 @@ export default defineSchema({
     .index("by_sku", ["skuId"])
     .index("by_low", ["low"])
     .index("by_location", ["locationId"])
-    .index("by_sku_location", ["skuId", "locationId"]),
+    .index("by_sku_location", ["skuId", "locationId"])
+    .index("by_location_onHand", ["locationId", "onHand"])
+    .index("by_location_reserved", ["locationId", "reserved"]),
 
   inventoryMovements: defineTable({
     skuId: v.id("skus"),
