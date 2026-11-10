@@ -1,3 +1,5 @@
+import type { FunctionReturnType } from "convex/server";
+
 import { internal } from "./_generated/api";
 import { httpAction, type ActionCtx } from "./_generated/server";
 import {
@@ -726,6 +728,90 @@ export async function postStockAdjustment(
       if (call.kind === "refused") return { kind: "rejected", fault: `QuickBooks ${call.status}${call.error ? ` ${call.error}` : ""}` };
       return { kind: "ambiguous", message: `QuickBooks did not answer clearly${call.status ? ` (${call.status})` : ""}.` };
     }
+  }
+}
+
+const SYNC_PAGE_BUDGET_MS = 25_000;
+
+/** Where a scheduled item read stands. It names a saved read, the same record the comparison page writes. */
+export type ItemReadCursor = { saveId: FunctionReturnType<typeof internal.qboSaved.begin>; orgId: string; environment: QboEnvironment; realmId: string; page: number; start: number };
+type Failed = { kind: "failed"; message: string };
+
+/** Counts the connected company's items and opens a saved read for a scheduled sync. */
+export async function beginItemRead(
+  ctx: ActionCtx,
+  org: { orgId: string; environment: QboEnvironment; realmId: string; companyName: string | null },
+): Promise<{ kind: "ok"; cursor: ItemReadCursor } | Failed> {
+  const loaded = intuitAppFromEnv(process.env);
+  if (!loaded.ok) return { kind: "failed", message: "The QuickBooks keys or INTUIT_ENVIRONMENT are not set on this Convex deployment." };
+  if (org.environment !== loaded.environment) {
+    return { kind: "failed", message: `The saved connection is ${org.environment}, but this deployment is set to ${loaded.environment}.` };
+  }
+  const counted = await syncCall(ctx, loaded.app, org.orgId, org.environment, (grant) =>
+    countItems(grant, { deadline: Date.now() + SYNC_PAGE_BUDGET_MS }),
+  );
+  if (counted.kind === "failed") return counted;
+  if (counted.value.kind === "malformed") return { kind: "failed", message: "QuickBooks sent an item count this app could not read." };
+  const startedAt = Date.now();
+  const saveId = await ctx.runMutation(internal.qboSaved.begin, {
+    ...org,
+    countAtStart: counted.value.value,
+    startedAt,
+    expiresAt: startedAt + READ_TTL_MS,
+  });
+  return { kind: "ok", cursor: { saveId, orgId: org.orgId, environment: org.environment, realmId: org.realmId, page: 0, start: 1 } };
+}
+
+type SyncPage = { kind: "moved" } | { kind: "malformed" } | { kind: "items"; items: QboItem[]; countAtEnd: number | null };
+
+/** Reads one page of items at the cursor. The last page also carries a fresh count, which the save checks. */
+export async function readItemRange(
+  ctx: ActionCtx,
+  cursor: ItemReadCursor,
+): Promise<{ kind: "ok"; items: QboItem[]; countAtEnd: number | null } | Failed> {
+  const loaded = intuitAppFromEnv(process.env);
+  if (!loaded.ok) return { kind: "failed", message: "The QuickBooks keys or INTUIT_ENVIRONMENT are not set on this Convex deployment." };
+  const read = await syncCall<SyncPage>(ctx, loaded.app, cursor.orgId, cursor.environment, async (grant): Promise<IntuitCall<SyncPage>> => {
+    if (grant.realmId !== cursor.realmId) return { kind: "ok", value: { kind: "moved" } };
+    const deadline = Date.now() + SYNC_PAGE_BUDGET_MS;
+    const page = await readItemPage(grant, cursor.start, { deadline });
+    if (page.kind !== "ok") return page;
+    if (page.value.kind === "malformed") return { kind: "ok", value: { kind: "malformed" } };
+    const items = page.value.value;
+    if (items.length === ITEM_PAGE.size) return { kind: "ok", value: { kind: "items", items, countAtEnd: null } };
+    const counted = await countItems(grant, { deadline });
+    if (counted.kind !== "ok") return counted;
+    if (counted.value.kind === "malformed") return { kind: "ok", value: { kind: "malformed" } };
+    return { kind: "ok", value: { kind: "items", items, countAtEnd: counted.value.value } };
+  });
+  if (read.kind === "failed") return read;
+  if (read.value.kind === "moved") return { kind: "failed", message: "The QuickBooks connection moved to another company during the read." };
+  if (read.value.kind === "malformed") return { kind: "failed", message: `QuickBooks sent page ${cursor.page + 1} in a shape this app could not read.` };
+  return { kind: "ok", items: read.value.items, countAtEnd: read.value.countAtEnd };
+}
+
+async function syncCall<T>(
+  ctx: ActionCtx,
+  app: IntuitApp,
+  orgId: string,
+  environment: QboEnvironment,
+  run: (grant: AccessGrant) => Promise<IntuitCall<T>>,
+): Promise<{ kind: "ok"; value: T } | Failed> {
+  const result = await withAccessToken(ctx, app, orgId, run, { retryRejected: false, environment });
+  switch (result.kind) {
+    case "called":
+      if (result.result.kind === "ok") return { kind: "ok", value: result.result.value };
+      return { kind: "failed", message: `Intuit ${result.result.kind} (HTTP ${result.result.status ?? "none"}).` };
+    case "not_connected":
+      return { kind: "failed", message: "QuickBooks is not connected on this deployment." };
+    case "reconnect_required":
+      return { kind: "failed", message: `QuickBooks needs to be reconnected (${result.reason.replace("_", " ")}).` };
+    case "refresh_failed":
+      return { kind: "failed", message: `Intuit refused the token refresh (HTTP ${result.failure.status ?? "none"}).` };
+    case "busy":
+      return { kind: "failed", message: "Another QuickBooks request held the connection. The next run retries." };
+    case "environment_changed":
+      return { kind: "failed", message: "The QuickBooks connection belongs to another environment." };
   }
 }
 

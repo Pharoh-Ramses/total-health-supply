@@ -17,6 +17,7 @@ import {
   primaryButton,
   secondaryButton,
 } from "@/components/ui";
+import { SyncPanel } from "@/components/sync-panel";
 import { useCommand } from "@/components/use-command";
 
 type View = "active" | "draft" | "archived" | "all";
@@ -51,6 +52,7 @@ export default function ProductsPage() {
       >
         Manage the products and listings on the Total Health Supply website.
       </PageHeader>
+      <SyncPanel source="woo" />
       <NoticeLine notice={command.notice} />
       {creating && (
         <form
@@ -143,7 +145,10 @@ export default function ProductsPage() {
                 <Link className={linkClass} href={`/products/${row._id}`}>
                   {row.title}
                 </Link>
-                <span className="block text-xs text-muted">{row.status}</span>
+                <span className="block text-xs text-muted">
+                  {row.status}
+                  {row.notOnWoo ? " · not on WooCommerce" : ""}
+                </span>
               </td>
               <td className="pr-4">{row.sku}</td>
               <td className="pr-4">{row.published ? "Published" : "Hidden"}</td>

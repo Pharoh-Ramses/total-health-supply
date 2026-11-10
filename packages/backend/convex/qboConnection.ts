@@ -193,3 +193,20 @@ export const snapshot = internalQuery({
     return row ? snapshotOf(row) : null;
   },
 });
+
+/** The one connected company a scheduled read uses. A second org's connection is a setup to resolve by hand. */
+export const connectedOrg = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const rows = await ctx.db.query("qboConnections").take(2);
+    if (rows.length !== 1) return { kind: rows.length === 0 ? ("none" as const) : ("several" as const) };
+    const row = rows[0]!;
+    return {
+      kind: "one" as const,
+      orgId: row.orgId,
+      environment: row.environment,
+      realmId: row.realmId,
+      companyName: row.company?.name ?? null,
+    };
+  },
+});

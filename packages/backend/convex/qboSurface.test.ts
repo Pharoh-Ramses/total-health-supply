@@ -11,6 +11,7 @@ import * as intuit from "./lib/qbo/intuit";
 test("QuickBooks Convex exports stay internal, and Intuit calls stay named", () => {
   expect(Object.keys(connection).sort()).toEqual([
     "acquireAccess",
+    "connectedOrg",
     "consumeAuthorization",
     "openAuthorization",
     "recordCheck",
@@ -28,7 +29,7 @@ test("QuickBooks Convex exports stay internal, and Intuit calls stay named", () 
     expect(isMutation || isQuery).toBe(true);
   }
   expect("isHttp" in bridge.handle && bridge.handle.isHttp).toBe(true);
-  expect(Object.keys(bridge).sort()).toEqual(["handle", "postStockAdjustment", "withAccessToken"]);
+  expect(Object.keys(bridge).sort()).toEqual(["beginItemRead", "handle", "postStockAdjustment", "readItemRange", "withAccessToken"]);
   expect(Object.keys(intuit).sort()).toEqual([
     "INTUIT",
     "ITEM_PAGE",

@@ -13,6 +13,7 @@ import {
   parseRateKey,
 } from "./intakePayload";
 import { QBO_BRIDGE_PATH } from "./lib/qbo/protocol";
+import { wooSignatureMatches } from "./lib/woo";
 import { handle } from "./qboBridge";
 
 const http = httpRouter();
@@ -74,6 +75,31 @@ http.route({
     });
     if (!receipt) return json({ receipt: null }, 404);
     return json({ receipt }, 200);
+  }),
+});
+
+const WOO_WEBHOOK_BODY_LIMIT = 4 * 1024 * 1024;
+
+/**
+ * WooCommerce product webhooks. Woo pings this URL unsigned when a webhook is
+ * saved, so a ping answers 200 and changes nothing. Every other delivery must
+ * carry a valid signature. The work is scheduled so Woo gets its answer at once,
+ * because Woo turns a webhook off after repeated failed deliveries.
+ */
+http.route({
+  path: "/woo/webhook",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const read = await readText(request, WOO_WEBHOOK_BODY_LIMIT);
+    if (read.ok === false) return json({ outcome: "too_large" }, 413);
+    const topic = request.headers.get("x-wc-webhook-topic");
+    if (topic === null && /^webhook_id=\d+$/.test(read.value.trim())) return json({ outcome: "pong" }, 200);
+    const secret = process.env.WOO_WEBHOOK_SECRET?.trim() ?? "";
+    const signature = request.headers.get("x-wc-webhook-signature") ?? "";
+    if (!secret || !(await wooSignatureMatches(secret, read.value, signature))) return json({ outcome: "unauthorized" }, 401);
+    if (topic === null || !topic.startsWith("product.")) return json({ outcome: "ignored" }, 200);
+    await ctx.scheduler.runAfter(0, internal.wooSync.handleEvent, { topic, body: read.value });
+    return json({ outcome: "accepted" }, 200);
   }),
 });
 
@@ -163,14 +189,11 @@ function positiveInt(raw: string | undefined, fallback: number): number {
   return Number.isSafeInteger(value) ? value : fallback;
 }
 
-async function readJson(
-  request: Request,
-  limit: number,
-): Promise<{ ok: true; value: unknown } | { ok: false }> {
+async function readText(request: Request, limit: number): Promise<{ ok: true; value: string } | { ok: false }> {
   const declared = request.headers.get("content-length");
   if (declared && Number(declared) > limit) return { ok: false };
   const reader = request.body?.getReader();
-  if (!reader) return { ok: false };
+  if (!reader) return { ok: true, value: "" };
   const chunks: Uint8Array[] = [];
   let total = 0;
   while (true) {
@@ -189,8 +212,17 @@ async function readJson(
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
+  return { ok: true, value: new TextDecoder().decode(bytes) };
+}
+
+async function readJson(
+  request: Request,
+  limit: number,
+): Promise<{ ok: true; value: unknown } | { ok: false }> {
+  const read = await readText(request, limit);
+  if (read.ok === false || read.value === "") return { ok: false };
   try {
-    return { ok: true, value: JSON.parse(new TextDecoder().decode(bytes)) };
+    return { ok: true, value: JSON.parse(read.value) };
   } catch {
     return { ok: false };
   }

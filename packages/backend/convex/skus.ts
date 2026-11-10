@@ -50,7 +50,7 @@ export type PublishBlock =
   | "distribution_class"
   | "no_storefront";
 
-async function ths(ctx: QueryCtx | MutationCtx) {
+export async function ths(ctx: QueryCtx | MutationCtx) {
   const storefront = await ctx.db
     .query("storefronts")
     .withIndex("by_slug", (q) => q.eq("slug", THS))
@@ -107,7 +107,7 @@ export function publishBlocks(input: {
   return blocks;
 }
 
-async function uniqueSlug(ctx: MutationCtx, base: string): Promise<string> {
+export async function uniqueSlug(ctx: MutationCtx, base: string): Promise<string> {
   const root = base || "product";
   for (let suffix = 1; suffix < 1000; suffix += 1) {
     const candidate = suffix === 1 ? root : `${root.slice(0, 74)}-${suffix}`;
@@ -345,7 +345,7 @@ export const editProduct = internalMutation({
   },
 });
 
-async function setCategories(
+export async function setCategories(
   ctx: MutationCtx,
   skuId: Id<"skus">,
   slugs: string[],
@@ -648,6 +648,7 @@ async function productRow(
     imageUrl: sku.photo?.url ?? sku.imageUrl ?? null,
     published: listing?.active ?? false,
     retailPrice: listing?.retailPrice ?? null,
+    notOnWoo: sku.wooListed === false,
     onHand: level.onHand,
     available: available(level),
   };

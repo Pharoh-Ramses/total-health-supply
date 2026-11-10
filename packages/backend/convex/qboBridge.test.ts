@@ -1,7 +1,7 @@
 import { convexTest, type TestConvex } from "convex-test";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { collectInventory, type Collected } from "./lib/qbo/collect";
 import { buildCatalog, compareInventory } from "./lib/qbo/comparison";
@@ -1521,3 +1521,90 @@ async function seedCatalog(t: Tester) {
     await ctx.db.insert("inventoryLevels", { skuId: mirrored, locationId: qbo, onHand: 99, reserved: 0 });
   });
 }
+
+test("a scheduled read saves every item as the current read without a browser", async () => {
+  vi.useFakeTimers();
+  try {
+    const t = convexTest(schema, modules);
+    tokenQueue.push(() => grantResponse());
+    companyQueue.push(() => companyResponse());
+    await connect(t);
+    itemServer = serveItems(Array.from({ length: 2000 }, (_, index) => inventoryItem(String(index + 1))));
+
+    expect(await t.mutation(internal.syncs.requestQbo, { actor: ACTOR })).toEqual({ kind: "started", mode: "full" });
+    expect(await t.mutation(internal.syncs.requestQbo, { actor: ACTOR })).toEqual({ kind: "running", mode: "full" });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    expect(await saveCounts(t)).toMatchObject({ open: 0, current: 1, failed: 0, items: 2000 });
+    const status = await t.query(api.syncs.status, {});
+    expect(status.qbo.run).toBeNull();
+    expect(status.qbo.last).toMatchObject({ outcome: "ok", processed: 2000, pages: 3 });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a scheduled read that loses an item fails and keeps no partial read as current", async () => {
+  vi.useFakeTimers();
+  try {
+    const t = convexTest(schema, modules);
+    tokenQueue.push(() => grantResponse());
+    companyQueue.push(() => companyResponse());
+    await connect(t);
+    const items = Array.from({ length: 1500 }, (_, index) => inventoryItem(String(index + 1)));
+    const serve = serveItems(items);
+    itemServer = (url) => {
+      const statement = url.searchParams.get("query") ?? "";
+      return statement.startsWith("SELECT COUNT(*)") && calls.length > 4 ? countResponse(1501) : serve(url);
+    };
+
+    await t.mutation(internal.syncs.requestQbo, { actor: ACTOR });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    expect(await saveCounts(t)).toMatchObject({ open: 0, current: 0 });
+    const status = await t.query(api.syncs.status, {});
+    expect(status.qbo.last).toMatchObject({ outcome: "failed", message: "QuickBooks read stopped: count mismatch." });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a scheduled read without a connection fails with a reason and frees the next run", async () => {
+  vi.useFakeTimers();
+  try {
+    const t = convexTest(schema, modules);
+    await t.mutation(internal.syncs.requestQbo, { actor: ACTOR });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const status = await t.query(api.syncs.status, {});
+    expect(status.qbo).toMatchObject({ run: null, last: { outcome: "failed", message: "QuickBooks is not connected on this deployment." } });
+    expect(await t.mutation(internal.syncs.requestQbo, { actor: ACTOR })).toEqual({ kind: "started", mode: "full" });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a slow scheduled read hands off to a fresh action and still saves every item once", async () => {
+  vi.useFakeTimers();
+  try {
+    const t = convexTest(schema, modules);
+    tokenQueue.push(() => grantResponse());
+    companyQueue.push(() => companyResponse());
+    await connect(t);
+    const serve = serveItems(Array.from({ length: 3000 }, (_, index) => inventoryItem(String(index + 1))));
+    itemServer = (url) => {
+      vi.setSystemTime(Date.now() + 150_000);
+      return serve(url);
+    };
+
+    await t.mutation(internal.syncs.requestQbo, { actor: ACTOR });
+    for (let step = 0; step < 10 && (await t.query(api.syncs.status, {})).qbo.run !== null; step += 1) {
+      vi.advanceTimersByTime(1);
+      await t.finishInProgressScheduledFunctions();
+    }
+
+    expect(await saveCounts(t)).toMatchObject({ open: 0, current: 1, items: 3000 });
+    expect((await t.query(api.syncs.status, {})).qbo.last).toMatchObject({ outcome: "ok", processed: 3000, pages: 4 });
+  } finally {
+    vi.useRealTimers();
+  }
+});
