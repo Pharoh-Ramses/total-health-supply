@@ -380,7 +380,7 @@ function StockPanel({ skuId }: { skuId: Id<"skus"> }) {
                       Units
                     </th>
                     <th scope="col" className={`${head} text-right`}>
-                      On hand
+                      On-hand change
                     </th>
                     <th
                       scope="col"
