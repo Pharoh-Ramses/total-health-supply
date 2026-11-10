@@ -131,7 +131,9 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 export function money(amount: number | null | undefined): string {
-  return typeof amount === "number" ? `$${amount.toFixed(2)}` : "—";
+  return typeof amount === "number"
+    ? amount.toLocaleString("en-US", { style: "currency", currency: "USD" })
+    : "—";
 }
 
 export function when(at: number): string {

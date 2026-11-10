@@ -43,3 +43,20 @@ export function StockMeter({ level }: { level: StockLevel }) {
     </span>
   );
 }
+
+export const MOVEMENT_TYPE = {
+  receive: { label: "Received", tone: "positive" },
+  reserve: { label: "Reserved", tone: "info" },
+  release: { label: "Released", tone: "neutral" },
+  ship: { label: "Shipped", tone: "neutral" },
+  adjust: { label: "Manual change", tone: "caution" },
+} as const;
+
+export type MovementType = keyof typeof MOVEMENT_TYPE;
+
+/** A signed change with a true minus sign, so +3 and −3 align in a column. */
+export function signed(delta: number): string {
+  if (delta > 0) return `+${delta.toLocaleString()}`;
+  if (delta < 0) return `\u2212${Math.abs(delta).toLocaleString()}`;
+  return "0";
+}

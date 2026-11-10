@@ -104,13 +104,17 @@ export function ChipSelect<T extends string>({
   );
 }
 
+/** Without `filter.searchBy` it is a plain search box named by `label`, with no name or SKU switch. */
 export function SearchBox({
   filter,
   onChange,
+  label = "Search",
 }: {
-  filter: SearchState;
+  filter: { search: string; searchBy?: SearchBy };
   onChange: (change: Partial<SearchState>) => void;
+  label?: string;
 }) {
+  const by = filter.searchBy;
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -156,9 +160,11 @@ export function SearchBox({
           ref={input}
           type="search"
           aria-label={
-            filter.searchBy === "sku"
+            by === "sku"
               ? "Search by SKU prefix"
-              : "Search by product name"
+              : by === "name"
+                ? "Search by product name"
+                : label
           }
           className={`${inputClass} pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden`}
           value={filter.search}
@@ -167,9 +173,11 @@ export function SearchBox({
             if (event.key === "Escape") onChange({ search: "" });
           }}
           placeholder={
-            filter.searchBy === "sku"
+            by === "sku"
               ? "SKU starts with…"
-              : "Search product names"
+              : by === "name"
+                ? "Search product names"
+                : label
           }
         />
         {filter.search === "" ? (
@@ -197,31 +205,33 @@ export function SearchBox({
           </button>
         )}
       </div>
-      <div
-        role="group"
-        aria-label="Search by"
-        className="inline-flex shrink-0 rounded-md border border-border p-0.5"
-      >
-        {(["name", "sku"] as const).map((by) => (
-          <button
-            key={by}
-            type="button"
-            aria-pressed={filter.searchBy === by}
-            onClick={() => {
-              onChange({ searchBy: by });
-              input.current?.focus();
-            }}
-            className={[
-              "rounded-sm px-2.5 font-display text-sm font-medium",
-              filter.searchBy === by
-                ? "bg-surface-raised text-ink"
-                : "text-muted hover:text-ink",
-            ].join(" ")}
-          >
-            {by === "name" ? "Name" : "SKU"}
-          </button>
-        ))}
-      </div>
+      {by === undefined ? null : (
+        <div
+          role="group"
+          aria-label="Search by"
+          className="inline-flex shrink-0 rounded-md border border-border p-0.5"
+        >
+          {(["name", "sku"] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={by === option}
+              onClick={() => {
+                onChange({ searchBy: option });
+                input.current?.focus();
+              }}
+              className={[
+                "rounded-sm px-2.5 font-display text-sm font-medium",
+                by === option
+                  ? "bg-surface-raised text-ink"
+                  : "text-muted hover:text-ink",
+              ].join(" ")}
+            >
+              {option === "name" ? "Name" : "SKU"}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
