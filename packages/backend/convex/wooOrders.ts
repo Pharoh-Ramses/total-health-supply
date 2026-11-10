@@ -1,15 +1,17 @@
+import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalAction, internalMutation, type MutationCtx } from "./_generated/server";
+import { internalAction, internalMutation, query, type MutationCtx } from "./_generated/server";
 import { matchSku, writeOrderLines } from "./lib/orderLines";
-import { countsAsSale } from "./lib/orderStatus";
+import { countsAsSale, describeOrderStatus, KNOWN_ORDER_STATUSES } from "./lib/orderStatus";
 import { fetchOrder, fetchOrderPage, wooConfigFromEnv, wooOrderV, type WooOrder } from "./lib/woo";
 import { ths } from "./skus";
 import { recordPage } from "./syncs";
 
 const SOURCE = "woocommerce";
+const STATUS_ORDER = new Map<string, number>(KNOWN_ORDER_STATUSES.map((status, index) => [status, index]));
 const statusV = v.union(v.literal("any"), v.literal("trash"));
 
 /**
@@ -323,3 +325,162 @@ function sameValue(a: unknown, b: unknown): boolean {
   for (const key of keys) if (!sameValue(left[key], right[key])) return false;
   return true;
 }
+
+/** Where a storefront order came from. Square checkout rows predate the `source` field. */
+export function orderSource(order: Doc<"storefrontOrders">): string {
+  return order.source ?? (order.squarePaymentId ? "square" : "storefront");
+}
+
+export function customerName(order: Doc<"storefrontOrders">): string {
+  const name = `${order.billing.firstName} ${order.billing.lastName}`.trim();
+  return name || order.billing.company || order.email;
+}
+
+function orderRow(order: Doc<"storefrontOrders">) {
+  return {
+    _id: order._id,
+    wooCommerceId: order.wooCommerceId ?? null,
+    number: order.orderNumber,
+    createdAt: order.createdAt,
+    customerName: customerName(order),
+    email: order.email,
+    lineCount: order.lineItems.length,
+    units: order.lineItems.reduce((sum, line) => sum + line.quantity, 0),
+    total: order.total,
+    currency: order.currency,
+    status: describeOrderStatus(order.status),
+  };
+}
+export type WooOrderRow = ReturnType<typeof orderRow>;
+
+/**
+ * WooCommerce orders, newest first. A search matches order number, email,
+ * and customer name, and returns the best matches first instead.
+ */
+export const page = query({
+  args: {
+    status: v.optional(v.string()),
+    search: v.optional(v.string()),
+    paginationOpts: paginationOptsValidator,
+  },
+  handler: async (ctx, args) => {
+    const search = args.search?.trim() ?? "";
+    const status = args.status;
+    const orders = ctx.db.query("storefrontOrders");
+    const result =
+      search !== ""
+        ? await orders
+            .withSearchIndex("search_orders", (q) => {
+              const matched = q.search("searchText", search).eq("source", SOURCE);
+              return status === undefined ? matched : matched.eq("status", status);
+            })
+            .paginate(args.paginationOpts)
+        : status === undefined
+          ? await orders
+              .withIndex("by_source_created", (q) => q.eq("source", SOURCE))
+              .order("desc")
+              .paginate(args.paginationOpts)
+          : await orders
+              .withIndex("by_source_status_created", (q) => q.eq("source", SOURCE).eq("status", status))
+              .order("desc")
+              .paginate(args.paginationOpts);
+    return { ...result, page: result.page.map(orderRow) };
+  },
+});
+
+/** Order count per status for the filter tabs, known statuses in display order, then any others. */
+export const statusCounts = query({
+  args: {},
+  handler: async (ctx) => {
+    const counts = new Map<string, number>();
+    let total = 0;
+    for await (const order of ctx.db.query("storefrontOrders").withIndex("by_source_created", (q) => q.eq("source", SOURCE))) {
+      counts.set(order.status, (counts.get(order.status) ?? 0) + 1);
+      total += 1;
+    }
+    const statuses = [...counts]
+      .map(([status, count]) => ({ ...describeOrderStatus(status), count }))
+      .sort(
+        (a, b) =>
+          (STATUS_ORDER.get(a.value) ?? STATUS_ORDER.size) - (STATUS_ORDER.get(b.value) ?? STATUS_ORDER.size) ||
+          a.value.localeCompare(b.value),
+      );
+    return { total, statuses };
+  },
+});
+
+/** One storefront order with its lines, customer, totals, and a WooCommerce admin link when it came from Woo. */
+export const detail = query({
+  args: { orderId: v.id("storefrontOrders") },
+  handler: async (ctx, args) => {
+    const order = await ctx.db.get(args.orderId);
+    if (!order) return null;
+    const [rows, customer] = await Promise.all([
+      ctx.db
+        .query("storefrontOrderLines")
+        .withIndex("by_order", (q) => q.eq("orderId", order._id))
+        .collect(),
+      ctx.db.get(order.customerId),
+    ]);
+    rows.sort((a, b) => a.position - b.position);
+    const lines = await Promise.all(
+      rows.map(async (line) => {
+        const sku = line.skuId ? await ctx.db.get(line.skuId) : null;
+        return {
+          _id: line._id,
+          skuId: sku?._id ?? null,
+          sku: line.sku,
+          title: line.title,
+          productSlug: sku?.slug ?? null,
+          quantity: line.quantity,
+          unitPrice: line.unitPrice,
+          lineTotal: line.lineTotal,
+        };
+      }),
+    );
+    const store = process.env.WOO_STORE_URL?.trim().replace(/\/+$/, "");
+    return {
+      _id: order._id,
+      source: orderSource(order),
+      wooCommerceId: order.wooCommerceId ?? null,
+      number: order.orderNumber,
+      createdAt: order.createdAt,
+      modifiedAt: order.woo?.modifiedAt ?? null,
+      completedAt: order.woo?.completedAt ?? null,
+      status: describeOrderStatus(order.status),
+      email: order.email,
+      customerName: customerName(order),
+      customer: customer
+        ? {
+            _id: customer._id,
+            name: `${customer.firstName ?? ""} ${customer.lastName ?? ""}`.trim() || customer.email,
+            email: customer.email,
+            ordersCount: customer.ordersCount,
+            totalSpent: customer.totalSpent,
+            wooCommerceId: customer.wooCommerceId ?? null,
+          }
+        : null,
+      billing: order.billing,
+      shipping: order.shipping,
+      lines,
+      totals: {
+        currency: order.currency,
+        lines: Math.round(lines.reduce((sum, line) => sum + line.lineTotal, 0) * 100) / 100,
+        discount: order.woo?.discountTotal ?? 0,
+        shipping: order.woo?.shippingTotal ?? 0,
+        tax: order.woo?.taxTotal ?? 0,
+        refunded: order.woo?.refundTotal ?? 0,
+        total: order.total,
+      },
+      payment: {
+        methodTitle: order.paymentMethodTitle ?? (order.squarePaymentId ? "Square" : null),
+        paidAt: order.woo?.paidAt ?? null,
+      },
+      customerNote: order.woo?.customerNote ?? null,
+      adminUrl:
+        order.wooCommerceId !== undefined && store
+          ? `${store}/wp-admin/post.php?post=${order.wooCommerceId}&action=edit`
+          : null,
+    };
+  },
+});

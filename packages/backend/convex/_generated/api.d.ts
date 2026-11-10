@@ -59,6 +59,7 @@ import type * as qboStock from "../qboStock.js";
 import type * as qboSync from "../qboSync.js";
 import type * as seed from "../seed.js";
 import type * as shipstation from "../shipstation.js";
+import type * as skuHistory from "../skuHistory.js";
 import type * as skus from "../skus.js";
 import type * as storefronts from "../storefronts.js";
 import type * as syncs from "../syncs.js";
@@ -123,6 +124,7 @@ declare const fullApi: ApiFromModules<{
   qboSync: typeof qboSync;
   seed: typeof seed;
   shipstation: typeof shipstation;
+  skuHistory: typeof skuHistory;
   skus: typeof skus;
   storefronts: typeof storefronts;
   syncs: typeof syncs;
