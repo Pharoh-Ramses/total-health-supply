@@ -35,6 +35,7 @@ const staffReads = [
   ["fulfillment.heldCheckoutsPage", (t: TestConvex<typeof schema>) => t.query(api.fulfillment.heldCheckoutsPage, firstPage)],
   ["wooOrders.page", (t: TestConvex<typeof schema>) => t.query(api.wooOrders.page, firstPage)],
   ["clients.list", (t: TestConvex<typeof schema>) => t.query(api.clients.list, {})],
+  ["clients.directory", (t: TestConvex<typeof schema>) => t.query(api.clients.directory, {})],
   [
     "clients.detail",
     async (t: TestConvex<typeof schema>) =>

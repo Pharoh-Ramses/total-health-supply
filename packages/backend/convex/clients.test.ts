@@ -80,7 +80,7 @@ async function sync(t: Tester, orders: Array<[id: number, sale: Sale]>) {
 }
 
 async function clientNamed(t: Tester, name: string) {
-  const row = (await t.query(api.clients.list, {})).find((client) => client.name === name);
+  const row = (await t.query(api.clients.directory, {})).find((client) => client.name === name);
   return row ? await t.query(api.clients.detail, { clientId: row._id }) : null;
 }
 
@@ -116,7 +116,7 @@ test("orders group by billing company, and a staff login ordering for two compan
   expect(bright.company?.email).toBeUndefined();
   expect(bright.contacts).toEqual([expect.objectContaining({ name: "jeremy.janke Buyer", email: null, phone: "555-0100" })]);
 
-  const members = (await t.query(api.clients.list, {})).filter((client) => client.membership !== null);
+  const members = (await t.query(api.clients.directory, {})).filter((client) => client.membership !== null);
   expect(members.map((client) => client.name).sort()).toEqual(["Acme Clinic, LLC", "Bright Health"]);
   const customers = await t.run((ctx) => ctx.db.query("storefrontCustomers").collect());
   expect(customers.find((row) => row.email === "jeremy.janke@totalhealth.supply")?.clientId).toBeUndefined();
@@ -206,7 +206,7 @@ test("a non-sale order joins an existing client but never creates one", async ()
 });
 
 async function derived(t: Tester) {
-  const rows = await t.query(api.clients.list, {});
+  const rows = await t.query(api.clients.directory, {});
   return await Promise.all(
     rows.map(async (row) => {
       const detail = (await t.query(api.clients.detail, { clientId: row._id }))!;
