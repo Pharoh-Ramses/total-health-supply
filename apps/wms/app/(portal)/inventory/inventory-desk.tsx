@@ -27,6 +27,7 @@ import {
   type LevelView,
   type StockView,
 } from "./inventory-filter";
+import { AddStock } from "./add-stock";
 
 type Row = FunctionReturnType<
   typeof api.inventory.inventoryPage
@@ -77,6 +78,7 @@ export function InventoryDesk() {
   const search = useDeferredValue(filter.search);
   const live = useRows(filter, search);
   const summary = useQuery(api.inventory.stockSummary, {});
+  const [adding, setAdding] = useState(false);
   const loading = live.status === "LoadingFirstPage";
   const [held, setHeld] = useState<{ view: StockView; rows: Row[] } | null>(
     null,
@@ -101,14 +103,26 @@ export function InventoryDesk() {
       <PageHeader
         title="Inventory"
         actions={
-          <Link className={primaryButton} href="/receiving">
-            Receive a delivery
-          </Link>
+          <>
+            <Link className={secondaryButton} href="/receiving">
+              Receive a delivery
+            </Link>
+            <button
+              type="button"
+              className={primaryButton}
+              aria-expanded={adding}
+              onClick={() => setAdding(!adding)}
+            >
+              {adding ? "Close" : "Add stock"}
+            </button>
+          </>
         }
       >
         What is on the shelves in the warehouse. Free is what is left after
         orders reserve their units.
       </PageHeader>
+
+      {adding ? <AddStock /> : null}
 
       <StockSummary summary={summary} />
 
