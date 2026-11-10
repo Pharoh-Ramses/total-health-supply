@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 
-import { mutation, query, type MutationCtx } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
+import { shopperMutation, shopperQuery } from "./lib/access";
 import type { Doc } from "./_generated/dataModel";
 import { storefrontAddress, storefrontOrderLine } from "./schema";
 
@@ -93,10 +94,10 @@ function publicOrder(doc: Doc<"storefrontOrders">) {
   };
 }
 
-export const getCustomerByClerkUserId = query({
-  args: { clerkUserId: v.string() },
+export const getCustomer = shopperQuery({
+  args: {},
   returns: v.union(customerValidator, v.null()),
-  handler: async (ctx, args) => {
+  handler: async (ctx) => {
     const storefront = await ctx.db
       .query("storefronts")
       .withIndex("by_slug", (q) => q.eq("slug", THS_STOREFRONT_SLUG))
@@ -106,16 +107,15 @@ export const getCustomerByClerkUserId = query({
     const customer = await ctx.db
       .query("storefrontCustomers")
       .withIndex("by_storefront_clerk", (q) =>
-        q.eq("storefrontId", storefront._id).eq("clerkUserId", args.clerkUserId),
+        q.eq("storefrontId", storefront._id).eq("clerkUserId", ctx.shopper.clerkUserId),
       )
       .unique();
     return customer ? publicCustomer(customer) : null;
   },
 });
 
-export const ensureCustomer = mutation({
+export const ensureCustomer = shopperMutation({
   args: {
-    clerkUserId: v.string(),
     email: v.string(),
     firstName: v.optional(v.string()),
     lastName: v.optional(v.string()),
@@ -123,9 +123,8 @@ export const ensureCustomer = mutation({
   returns: customerValidator,
   handler: async (ctx, args) => {
     const storefront = await requireThsStorefront(ctx);
-    const clerkUserId = args.clerkUserId.trim();
+    const clerkUserId = ctx.shopper.clerkUserId;
     const email = args.email.trim().toLowerCase();
-    if (!clerkUserId) throw new Error("Sign in is required.");
     if (!email) throw new Error("Email is required.");
 
     const existing = await ctx.db
@@ -161,9 +160,8 @@ export const ensureCustomer = mutation({
   },
 });
 
-export const saveAddresses = mutation({
+export const saveAddresses = shopperMutation({
   args: {
-    clerkUserId: v.string(),
     billing: v.optional(storefrontAddress),
     shipping: v.optional(storefrontAddress),
   },
@@ -175,7 +173,7 @@ export const saveAddresses = mutation({
       .withIndex("by_storefront_clerk", (q) =>
         q
           .eq("storefrontId", storefront._id)
-          .eq("clerkUserId", args.clerkUserId),
+          .eq("clerkUserId", ctx.shopper.clerkUserId),
       )
       .unique();
     if (!customer) throw new Error("Customer not found.");
@@ -188,16 +186,15 @@ export const saveAddresses = mutation({
   },
 });
 
-export const listOrdersForClerkUser = query({
+export const listOrders = shopperQuery({
   args: {
-    clerkUserId: v.string(),
     limit: v.optional(v.number()),
   },
   returns: v.array(orderValidator),
   handler: async (ctx, args) => {
     const orders = await ctx.db
       .query("storefrontOrders")
-      .withIndex("by_clerk", (q) => q.eq("clerkUserId", args.clerkUserId))
+      .withIndex("by_clerk", (q) => q.eq("clerkUserId", ctx.shopper.clerkUserId))
       .collect();
     const sorted = orders.sort((a, b) => b.createdAt - a.createdAt);
     const limit = args.limit ?? sorted.length;
@@ -205,15 +202,14 @@ export const listOrdersForClerkUser = query({
   },
 });
 
-export const getOrderForClerkUser = query({
+export const getOrder = shopperQuery({
   args: {
-    clerkUserId: v.string(),
     orderId: v.id("storefrontOrders"),
   },
   returns: v.union(orderValidator, v.null()),
   handler: async (ctx, args) => {
     const order = await ctx.db.get(args.orderId);
-    if (!order || order.clerkUserId !== args.clerkUserId) {
+    if (!order || order.clerkUserId !== ctx.shopper.clerkUserId) {
       return null;
     }
     return publicOrder(order);

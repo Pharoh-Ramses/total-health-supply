@@ -30,8 +30,8 @@ export default async function AccountPatternsPage() {
   }
 
   const [patterns, insights] = await Promise.all([
-    getPurchasePatternsForCustomer(session.clerkUserId, session.email),
-    getAccountInsightsForCustomer(session.clerkUserId, session.email),
+    getPurchasePatternsForCustomer(),
+    getAccountInsightsForCustomer(),
   ]);
 
   const restocks = insights.suggestedRestocks;

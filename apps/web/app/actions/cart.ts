@@ -102,11 +102,7 @@ export async function reorderPurchaseAction(
     return { ok: false, error: "We could not match your account to order history." };
   }
 
-  const purchase = await getPurchaseForCustomer(
-    purchaseId,
-    session.clerkUserId,
-    session.email,
-  );
+  const purchase = await getPurchaseForCustomer(purchaseId);
 
   if (!purchase) {
     return { ok: false, error: "Purchase not found." };
@@ -131,11 +127,7 @@ export async function reorderOrderAction(
     return { ok: false, error: "We could not match your account to order history." };
   }
 
-  const order = await getOrderDetailForReorder(
-    orderId,
-    session.clerkUserId,
-    session.email,
-  );
+  const order = await getOrderDetailForReorder(orderId);
 
   if (!order) {
     return { ok: false, error: "Order not found." };

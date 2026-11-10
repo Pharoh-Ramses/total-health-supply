@@ -24,11 +24,7 @@ export default async function BuyAgainPage() {
     );
   }
 
-  const patterns = await getBuyAgainPatternsForCustomer(
-    session.clerkUserId,
-    session.email,
-    { limit: 48 },
-  );
+  const patterns = await getBuyAgainPatternsForCustomer({ limit: 48 });
 
   return (
     <AccountShell

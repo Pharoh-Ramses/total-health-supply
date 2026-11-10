@@ -1,3 +1,4 @@
+import { auth } from "@clerk/nextjs/server";
 import { ConvexHttpClient } from "convex/browser";
 
 export function getConvexHttpClient() {
@@ -6,10 +7,12 @@ export function getConvexHttpClient() {
   return new ConvexHttpClient(url);
 }
 
-export function requireConvexHttpClient() {
+/** A client that calls Convex as the signed-in shopper, or null when no one is signed in. */
+export async function getShopperConvexClient() {
   const client = getConvexHttpClient();
-  if (!client) {
-    throw new Error("NEXT_PUBLIC_CONVEX_URL is not configured.");
-  }
+  if (!client) return null;
+  const token = await (await auth()).getToken({ template: "convex" });
+  if (!token) return null;
+  client.setAuth(token);
   return client;
 }

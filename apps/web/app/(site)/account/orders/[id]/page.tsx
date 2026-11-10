@@ -39,11 +39,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
     notFound();
   }
 
-  const order = await getOrderForCustomer(
-    id,
-    session.clerkUserId,
-    session.email,
-  );
+  const order = await getOrderForCustomer(id);
 
   if (!order) {
     notFound();
