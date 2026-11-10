@@ -89,10 +89,7 @@ export function DeliveryBuilder() {
   );
 
   function remember(sku: string, match: Match | null) {
-    setLookup((current) => {
-      if (current.has(sku)) return current;
-      return new Map(current).set(sku, match);
-    });
+    setLookup((current) => new Map(current).set(sku, match));
   }
 
   function add(row: SkuRow) {
@@ -118,6 +115,7 @@ export function DeliveryBuilder() {
     setSupplier("");
     setNote("");
     setLines([]);
+    setLookup(new Map());
     setTried(false);
     setPhase({ kind: "editing" });
     command.setNotice(null);

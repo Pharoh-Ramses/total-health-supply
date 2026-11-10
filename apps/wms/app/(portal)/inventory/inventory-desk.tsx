@@ -57,9 +57,12 @@ export function InventoryDesk() {
     totals?.totals.kind === "counted" ? totals.totals.counts.stock.low : null;
   const live = low ? lows : all;
   const loading = live.status === "LoadingFirstPage";
-  const [held, setHeld] = useState<Row[] | null>(null);
-  if (!loading && live.results !== held) setHeld(live.results);
-  const rows = loading ? held : live.results;
+  const [held, setHeld] = useState<{ low: boolean; rows: Row[] } | null>(
+    null,
+  );
+  if (!loading && (held?.rows !== live.results || held.low !== low))
+    setHeld({ low, rows: live.results });
+  const rows = loading ? (held?.low === low ? held.rows : null) : live.results;
 
   function update(change: Partial<InventoryFilter>) {
     const next = { ...filter, ...change };
