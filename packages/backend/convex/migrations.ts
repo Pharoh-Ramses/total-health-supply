@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 
 import { internalMutation } from "./_generated/server";
+import { linesFromItems, writeOrderLines } from "./lib/orderLines";
 import { loadOrderFacts } from "./lib/orderFlow";
 import { markInitialized, moveCounted } from "./lib/queues";
 
@@ -131,5 +132,32 @@ export const finishBackfill = internalMutation({
       };
     await markInitialized(ctx);
     return { initialized: true, dryRun: false };
+  },
+});
+
+/**
+ * Writes line rows for storefront orders recorded before the lines table.
+ * WooCommerce orders get theirs from the order sync. Dry run by default. A
+ * repeat finds nothing to write. Follow `continueCursor` until `isDone`.
+ */
+export const backfillOrderLines = internalMutation({
+  args: {
+    dryRun: v.optional(v.boolean()),
+    cursor: v.optional(v.union(v.string(), v.null())),
+  },
+  handler: async (ctx, args) => {
+    const dryRun = args.dryRun ?? true;
+    const page = await ctx.db
+      .query("storefrontOrders")
+      .paginate({ numItems: PAGE, cursor: args.cursor ?? null });
+    let orders = 0;
+    let written = 0;
+    for (const order of page.page) {
+      if (order.wooCommerceId !== undefined) continue;
+      orders += 1;
+      if (dryRun) continue;
+      if (await writeOrderLines(ctx, order, await linesFromItems(ctx, order))) written += 1;
+    }
+    return { dryRun, orders, written, continueCursor: page.continueCursor, isDone: page.isDone };
   },
 });
