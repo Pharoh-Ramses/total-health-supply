@@ -725,8 +725,13 @@ export const categoryOptions = query({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("categories").take(1000);
+    const titles = new Map(rows.map((row) => [row._id, row.title]));
     return rows
-      .map((row) => ({ slug: row.slug, title: row.title, isRoot: row.isRoot }))
+      .map((row) => ({
+        slug: row.slug,
+        title: row.title,
+        parent: row.parentId ? (titles.get(row.parentId) ?? null) : null,
+      }))
       .sort((a, b) => a.title.localeCompare(b.title));
   },
 });
