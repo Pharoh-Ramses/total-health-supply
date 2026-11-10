@@ -79,9 +79,10 @@ http.route({
 });
 
 const WOO_WEBHOOK_BODY_LIMIT = 4 * 1024 * 1024;
+const ORDER_TOPICS = new Set(["order.created", "order.updated", "order.deleted", "order.restored"]);
 
 /**
- * WooCommerce product webhooks. Woo pings this URL unsigned when a webhook is
+ * WooCommerce product and order webhooks. Woo pings this URL unsigned when a webhook is
  * saved, so a ping answers 200 and changes nothing. Every other delivery must
  * carry a valid signature. The work is scheduled so Woo gets its answer at once,
  * because Woo turns a webhook off after repeated failed deliveries.
@@ -97,9 +98,15 @@ http.route({
     const secret = process.env.WOO_WEBHOOK_SECRET?.trim() ?? "";
     const signature = request.headers.get("x-wc-webhook-signature") ?? "";
     if (!secret || !(await wooSignatureMatches(secret, read.value, signature))) return json({ outcome: "unauthorized" }, 401);
-    if (topic === null || !topic.startsWith("product.")) return json({ outcome: "ignored" }, 200);
-    await ctx.scheduler.runAfter(0, internal.wooSync.handleEvent, { topic, body: read.value });
-    return json({ outcome: "accepted" }, 200);
+    if (topic !== null && topic.startsWith("product.")) {
+      await ctx.scheduler.runAfter(0, internal.wooSync.handleEvent, { topic, body: read.value });
+      return json({ outcome: "accepted" }, 200);
+    }
+    if (topic !== null && ORDER_TOPICS.has(topic)) {
+      await ctx.scheduler.runAfter(0, internal.wooOrders.handleEvent, { topic, body: read.value });
+      return json({ outcome: "accepted" }, 200);
+    }
+    return json({ outcome: "ignored" }, 200);
   }),
 });
 

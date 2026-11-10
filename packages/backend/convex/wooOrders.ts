@@ -5,7 +5,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, type MutationCtx } from "./_generated/server";
 import { matchSku, writeOrderLines } from "./lib/orderLines";
 import { countsAsSale } from "./lib/orderStatus";
-import { fetchOrderPage, wooConfigFromEnv, wooOrderV, type WooOrder } from "./lib/woo";
+import { fetchOrder, fetchOrderPage, wooConfigFromEnv, wooOrderV, type WooOrder } from "./lib/woo";
 import { ths } from "./skus";
 import { recordPage } from "./syncs";
 
@@ -69,6 +69,48 @@ export const applyPage = internalMutation({
       .unique();
     if (row?.run?.id !== args.runId) return false;
     return await recordPage(ctx, "wooOrders", args.runId, await applyOrders(ctx, args.orders));
+  },
+});
+
+/** Applies one webhook's order outside any run, and records when it arrived. */
+export const applyEvent = internalMutation({
+  args: { orders: v.array(wooOrderV), trashed: v.array(v.number()) },
+  handler: async (ctx, args) => {
+    await applyOrders(ctx, args.orders);
+    for (const wooId of args.trashed) await trash(ctx, wooId);
+    const row = await ctx.db
+      .query("integrationSyncs")
+      .withIndex("by_source", (q) => q.eq("source", "wooOrders"))
+      .unique();
+    if (row) await ctx.db.patch(row._id, { lastEventAt: Date.now() });
+    else await ctx.db.insert("integrationSyncs", { source: "wooOrders", run: null, lastEventAt: Date.now() });
+    return null;
+  },
+});
+
+/**
+ * One verified order webhook delivery. Deleting an order in WooCommerce marks
+ * it trash here and keeps its rows. Every other topic re-reads the order. A
+ * failure here waits for the next scheduled run.
+ */
+export const handleEvent = internalAction({
+  args: { topic: v.string(), body: v.string() },
+  handler: async (ctx, args) => {
+    try {
+      const raw: unknown = JSON.parse(args.body);
+      if (typeof raw !== "object" || raw === null || !("id" in raw) || typeof raw.id !== "number") return;
+      if (args.topic === "order.deleted") {
+        await ctx.runMutation(internal.wooOrders.applyEvent, { orders: [], trashed: [raw.id] });
+        return;
+      }
+      const config = wooConfigFromEnv(process.env);
+      if (config === null) throw new Error("WooCommerce keys are not set.");
+      const order = await fetchOrder(config, raw.id);
+      if (order === null) throw new Error(`WooCommerce sent order ${raw.id} in a shape this app could not read.`);
+      await ctx.runMutation(internal.wooOrders.applyEvent, { orders: [order], trashed: [] });
+    } catch (error) {
+      console.error(`[woo orders] webhook ${args.topic} failed: ${error instanceof Error ? error.message : "unknown error"}`);
+    }
   },
 });
 
@@ -251,6 +293,21 @@ async function refreshCustomer(ctx: MutationCtx, customerId: Id<"storefrontCusto
     if (!sameValue(customer[key as keyof Doc<"storefrontCustomers">], value)) patch[key] = value;
   }
   if (Object.keys(patch).length > 0) await ctx.db.patch(customerId, patch);
+}
+
+async function trash(ctx: MutationCtx, wooId: number) {
+  const order = await ctx.db
+    .query("storefrontOrders")
+    .withIndex("by_woo_commerce_id", (q) => q.eq("wooCommerceId", wooId))
+    .first();
+  if (!order || order.status === "trash") return;
+  await ctx.db.patch(order._id, { status: "trash" });
+  const lines = await ctx.db
+    .query("storefrontOrderLines")
+    .withIndex("by_order", (q) => q.eq("orderId", order._id))
+    .collect();
+  for (const line of lines) await ctx.db.patch(line._id, { status: "trash" });
+  await refreshCustomer(ctx, order.customerId);
 }
 
 /** Deep equality where an absent field and an undefined one are the same. */
