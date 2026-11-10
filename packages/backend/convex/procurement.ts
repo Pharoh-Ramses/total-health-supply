@@ -1,13 +1,14 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 
-import { internalMutation, query } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
+import { staffQuery } from "./lib/access";
 import { actorV, refuse } from "./lib/command";
 import { setTaskStatus } from "./lib/orderFlow";
 import { procurementStatus } from "./schema";
 
 /** Open demand by purchasing status. A task leaves "open" or "ordered" only when a delivery covers it or its order is cancelled. */
-export const tasksPage = query({
+export const tasksPage = staffQuery({
   args: { status: procurementStatus, paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
     const page = await ctx.db

@@ -5,10 +5,10 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalMutation,
-  query,
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
+import { staffQuery } from "./lib/access";
 import { refreshOrder } from "./lib/orderFlow";
 import { actorV, refuse } from "./lib/command";
 import { canListDistributionClass } from "./lib/domain";
@@ -633,7 +633,7 @@ export const importRows = internalMutation({
   },
 });
 
-export const productsPage = query({
+export const productsPage = staffQuery({
   args: {
     view: v.optional(productViewV),
     search: v.optional(v.string()),
@@ -660,7 +660,7 @@ export const productsPage = query({
   },
 });
 
-export const productDetail = query({
+export const productDetail = staffQuery({
   args: { skuId: v.id("skus") },
   handler: async (ctx, args) => {
     const sku = await ctx.db.get(args.skuId);
@@ -701,7 +701,7 @@ export const productDetail = query({
   },
 });
 
-export const categoryOptions = query({
+export const categoryOptions = staffQuery({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("categories").take(1000);

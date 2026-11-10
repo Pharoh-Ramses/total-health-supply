@@ -3,11 +3,12 @@ import { expect, test } from "vitest";
 
 import { api } from "./_generated/api";
 import schema from "./schema";
+import { STAFF } from "../testing";
 
 const modules = import.meta.glob("./**/!(*.*.*)*.*s");
 
 test("category options name the parent so same-titled categories stay distinguishable", async () => {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   await t.run(async (ctx) => {
     const wound = await ctx.db.insert("categories", {
       slug: "wound-care",

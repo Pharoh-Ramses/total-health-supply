@@ -3,7 +3,8 @@ import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalAction, internalMutation, query, type MutationCtx } from "./_generated/server";
+import { internalAction, internalMutation, type MutationCtx } from "./_generated/server";
+import { staffQuery } from "./lib/access";
 import { matchSku, writeOrderLines } from "./lib/orderLines";
 import { countsAsSale, describeOrderStatus, KNOWN_ORDER_STATUSES } from "./lib/orderStatus";
 import { fetchOrder, fetchOrderPage, wooConfigFromEnv, wooOrderV, type WooOrder } from "./lib/woo";
@@ -357,7 +358,7 @@ export type WooOrderRow = ReturnType<typeof orderRow>;
  * WooCommerce orders, newest first. A search matches order number, email,
  * and customer name, and returns the best matches first instead.
  */
-export const page = query({
+export const page = staffQuery({
   args: {
     status: v.optional(v.string()),
     search: v.optional(v.string()),
@@ -389,7 +390,7 @@ export const page = query({
 });
 
 /** Order count per status for the filter tabs, known statuses in display order, then any others. */
-export const statusCounts = query({
+export const statusCounts = staffQuery({
   args: {},
   handler: async (ctx) => {
     const counts = new Map<string, number>();
@@ -410,7 +411,7 @@ export const statusCounts = query({
 });
 
 /** One storefront order with its lines, customer, totals, and a WooCommerce admin link when it came from Woo. */
-export const detail = query({
+export const detail = staffQuery({
   args: { orderId: v.id("storefrontOrders") },
   handler: async (ctx, args) => {
     const order = await ctx.db.get(args.orderId);

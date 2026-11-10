@@ -7,6 +7,7 @@ import { IntuitApp } from "./lib/qbo/intuit";
 import type { RealmId } from "./lib/qbo/protocol";
 import { vaultFor } from "./lib/qbo/vault";
 import schema from "./schema";
+import { STAFF } from "../testing";
 
 const modules = import.meta.glob("./**/!(*.*.*)*.*s");
 const actor = { userId: "user_staff", orgId: "org_admin" };
@@ -61,7 +62,7 @@ async function connect(t: Tester, realmId = REALM) {
 }
 
 async function seeded(): Promise<Tester> {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   await t.mutation(internal.seed.demo, {});
   await t.mutation(internal.migrations.finishBackfill, { dryRun: false });
   return t;

@@ -6,9 +6,9 @@ import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalAction,
   internalMutation,
-  query,
   type MutationCtx,
 } from "./_generated/server";
+import { staffQuery } from "./lib/access";
 import { actorV, refuse, requireNote } from "./lib/command";
 import { postingPolicy, setStockJobState, targetOf } from "./lib/qboJobs";
 import type { ConnectionSnapshot } from "./lib/qbo/model";
@@ -464,7 +464,7 @@ export const resolveJob = internalMutation({
   },
 });
 
-export const jobsPage = query({
+export const jobsPage = staffQuery({
   args: {
     state: v.optional(
       v.union(
@@ -520,7 +520,7 @@ export const jobsPage = query({
   },
 });
 
-export const policy = query({
+export const policy = staffQuery({
   args: {},
   handler: async (ctx) => {
     const row = await postingPolicy(ctx);

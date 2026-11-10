@@ -1,7 +1,7 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 
-import { query } from "./_generated/server";
+import { staffQuery } from "./lib/access";
 import { countsAsSale, describeOrderStatus } from "./lib/orderStatus";
 import { mainLevel, mainLocationId } from "./lib/stock";
 import { customerName, orderSource } from "./wooOrders";
@@ -24,7 +24,7 @@ function monthKey(at: number): string {
  * are sales. Months are UTC calendar months, oldest first, the current month
  * last, with zero months included.
  */
-export const sales = query({
+export const sales = staffQuery({
   args: { skuId: v.id("skus") },
   handler: async (ctx, args) => {
     const lines = await ctx.db
@@ -71,7 +71,7 @@ export const sales = query({
 });
 
 /** Every storefront order line that carried this SKU, newest first, with its order. Any status. */
-export const ordersPage = query({
+export const ordersPage = staffQuery({
   args: { skuId: v.id("skus"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
     const result = await ctx.db
@@ -106,7 +106,7 @@ export const ordersPage = query({
  * movement recorded before changes were signed, because that row cannot say
  * how on-hand moved.
  */
-export const stockTimeline = query({
+export const stockTimeline = staffQuery({
   args: { skuId: v.id("skus") },
   handler: async (ctx, args) => {
     const [level, locationId] = await Promise.all([mainLevel(ctx, args.skuId), mainLocationId(ctx)]);

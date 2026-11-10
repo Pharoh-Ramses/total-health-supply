@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
+import { STAFF } from "../testing";
 
 const modules = import.meta.glob("./**/!(*.*.*)*.*s");
 const actor = { userId: "user_staff", orgId: "org_admin" };
@@ -18,7 +19,7 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 async function order(items: Array<{ sku: string; quantity: number; sellUnitPrice?: number }>) {
-  const t = convexTest(schema, modules);
+  const t = convexTest(schema, modules).withIdentity(STAFF);
   await t.mutation(internal.seed.demo, {});
   const created = await t.mutation(internal.fulfillment.createManual, { actor, storefrontSlug: "northside", externalOrderId: "NS-INV", ...shipTo, items });
   return { t, orderId: created.orderId };

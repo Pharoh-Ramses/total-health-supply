@@ -2,7 +2,8 @@ import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { internalMutation, internalQuery, query, type MutationCtx } from "./_generated/server";
+import { internalMutation, internalQuery, type MutationCtx } from "./_generated/server";
+import { staffQuery } from "./lib/access";
 import { actorV } from "./lib/command";
 import {
   advance,
@@ -56,7 +57,7 @@ async function start(ctx: MutationCtx, source: SyncSource, mode: SyncMode) {
   return { kind: "started" as const, mode: run.mode };
 }
 
-export const status = query({
+export const status = staffQuery({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("integrationSyncs").take(4);
