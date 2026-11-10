@@ -1608,3 +1608,74 @@ test("a slow scheduled read hands off to a fresh action and still saves every it
     vi.useRealTimers();
   }
 });
+
+test("opening on-hand comes from the saved read for exact single matches, links the item, and queues nothing for QuickBooks", async () => {
+  vi.useFakeTimers();
+  try {
+    const t = convexTest(schema, modules);
+    tokenQueue.push(() => grantResponse());
+    companyQueue.push(() => companyResponse());
+    await connect(t);
+    const item = (id: string, sku: string, qty: number): QboItemJson => ({ ...inventoryItem(id), Sku: sku, QtyOnHand: qty });
+    itemServer = serveItems([
+      item("1", "GLV-1", 12),
+      item("2", "MASK-2", 0),
+      item("3", "gau-3", 5),
+      item("4", "NEG-4", -2),
+      item("5", "HALF-5", 1.5),
+      item("6", "COUNTED-6", 40),
+      item("7", "LINKED-7", 3),
+      item("8", "DUP-8", 4),
+      item("9", "DUP-8", 4),
+      item("10", "QBO-ONLY", 1),
+    ]);
+    const ids = await t.run(async (ctx) => {
+      const main = await ctx.db.insert("locations", { code: "MAIN", name: "Main", kind: "warehouse", isDefault: true });
+      const sku = (code: string, extra: { qboItemId?: string } = {}) =>
+        ctx.db.insert("skus", { sku: code, title: code, slug: code.toLowerCase(), distributionClass: "otc", status: "active", ...extra });
+      const glove = await sku("GLV-1");
+      const mask = await sku("MASK-2");
+      for (const code of ["GAU-3", "NEG-4", "HALF-5", "DUP-8", "WMS-ONLY"]) await sku(code);
+      await sku("LINKED-7", { qboItemId: "99" });
+      const counted = await sku("COUNTED-6");
+      await ctx.db.insert("inventoryLevels", { skuId: counted, locationId: main, onHand: 7, reserved: 0 });
+      return { glove, mask, counted };
+    });
+    await t.mutation(internal.syncs.requestQbo, { actor: ACTOR });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const dry = await t.action(internal.openingStock.run, { dryRun: true });
+    expect(dry).toMatchObject({
+      eligible: 2,
+      eligibleWithStock: 1,
+      eligibleUnits: 12,
+      skipped: { skuTextDiffers: 1, linkedElsewhere: 1, unknownLocation: 0, negative: 1, fractional: 1 },
+      applied: null,
+    });
+    expect(await t.run(async (ctx) => (await ctx.db.query("inventoryLevels").collect()).length)).toBe(1);
+
+    const first = await t.action(internal.openingStock.run, { dryRun: false });
+    expect(first.applied).toEqual({ set: 2, withStock: 1, units: 12, linked: 2, alreadyCounted: 0 });
+    const after = await t.run(async (ctx) => {
+      const level = async (skuId: Id<"skus">) =>
+        (await ctx.db.query("inventoryLevels").withIndex("by_sku", (q) => q.eq("skuId", skuId)).unique())?.onHand ?? null;
+      const glove = await ctx.db.get(ids.glove);
+      return {
+        glove: await level(ids.glove),
+        mask: await level(ids.mask),
+        counted: await level(ids.counted),
+        link: { id: glove?.qboItemId, realm: glove?.qboItemCompany?.realmId, staffEdited: glove?.updatedAt !== undefined },
+        notes: (await ctx.db.query("inventoryMovements").collect()).map((movement) => movement.note ?? ""),
+        jobs: (await ctx.db.query("qboStockJobs").collect()).length,
+      };
+    });
+    expect(after).toMatchObject({ glove: 12, mask: 0, counted: 7, link: { id: "1", realm: REALM, staffEdited: false }, jobs: 0 });
+    expect(after.notes).toHaveLength(2);
+    expect(after.notes.every((note) => note.startsWith("Opening on-hand from QuickBooks item"))).toBe(true);
+
+    const again = await t.action(internal.openingStock.run, { dryRun: false });
+    expect(again).toMatchObject({ eligible: 0, applied: { set: 0, linked: 0 } });
+  } finally {
+    vi.useRealTimers();
+  }
+});
