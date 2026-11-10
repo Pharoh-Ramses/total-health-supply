@@ -1,139 +1,375 @@
 "use client";
+
 import { useQuery } from "convex/react";
-import { useParams } from "next/navigation";
+import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useState } from "react";
 import { api } from "@ths/backend/api";
 import type { Id } from "@ths/backend/dataModel";
 import {
+  BackLink,
+  Card,
+  CardNotice,
+  PageSkeleton,
+  Panel,
+  Stat,
+} from "@/components/panels";
+import {
   Empty,
   Field,
-  NoticeLine,
-  PageHeader,
-  Section,
-  Table,
   inputClass,
   linkClass,
+  money,
   primaryButton,
   when,
 } from "@/components/ui";
 import { useCommand } from "@/components/use-command";
+
+type Detail = NonNullable<
+  FunctionReturnType<typeof api.inventory.receiptDetail>
+>;
+
+const cell = "py-2.5 pr-4";
+const head = "py-2 pr-4 font-medium";
+
 export default function ReceiptDetail() {
   const { id } = useParams<{ id: Id<"receipts"> }>();
   const data = useQuery(api.inventory.receiptDetail, { receiptId: id });
-  const command = useCommand();
-  if (data === undefined) return <Empty>Loading receipt…</Empty>;
-  if (!data) return <Empty>Receipt not found.</Empty>;
+  if (data === undefined) return <PageSkeleton label="Loading receipt" />;
+  if (!data)
+    return (
+      <div className="space-y-3">
+        <Empty>This receipt does not exist.</Empty>
+        <Link href="/receiving" className={linkClass}>
+          Back to receiving
+        </Link>
+      </div>
+    );
+  const { receipt } = data;
+  const costed = data.lines.filter((line) => line.unitCost !== undefined);
+  const cost = costed.reduce(
+    (sum, line) => sum + line.quantity * (line.unitCost ?? 0),
+    0,
+  );
   return (
     <div className="space-y-6">
-      <PageHeader title={data.receipt.reference}>
-        {data.receipt.supplier} · {when(data.receipt.postedAt)} ·{" "}
-        {data.receipt.units} originally received
-      </PageHeader>
-      <NoticeLine notice={command.notice} />
-      <Table head={["Product", "Received", "Unit cost USD"]}>
-        {data.lines.map((l) => (
-          <tr key={l._id} className="border-b border-border">
-            <td className="py-3 pr-4">
-              <Link className={linkClass} href={`/inventory/${l.skuId}`}>
-                {l.sku}
-              </Link>{" "}
-              · {l.title}
-            </td>
-            <td className="pr-4">{l.quantity}</td>
-            <td>
-              {l.unitCost === undefined ? "Unknown" : l.unitCost.toFixed(2)}
-            </td>
-          </tr>
-        ))}
-      </Table>
-      <Section title="Allocated to orders">
-        {data.allocations.length === 0 ? (
-          <Empty>No waiting paid orders needed this receipt.</Empty>
-        ) : (
-          <ul>
-            {data.allocations.map((a, i) => (
-              <li key={i}>
-                <Link className={linkClass} href={`/orders/${a.orderId}`}>
-                  {a.externalOrderId}
-                </Link>{" "}
-                · {a.sku} · {a.quantity} units
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-      <Section title="Correct this delivery">
-        <p className="text-sm text-ink-secondary">
-          The original receipt stays unchanged. A signed correction adds or
-          removes stock and records the reason. Reserved stock is protected.
+      <header>
+        <BackLink href="/receiving">Receiving</BackLink>
+        <h1 className="mt-2 max-w-[40ch] break-words font-display text-3xl font-semibold tracking-tight">
+          {receipt.reference}
+        </h1>
+        <p className="mt-3 flex flex-wrap items-center gap-2 font-display text-sm text-ink-secondary">
+          <span>{receipt.supplier ?? "No supplier given"}</span>
+          <span className="text-border-strong" aria-hidden="true">
+            ·
+          </span>
+          <span className="tabular-nums">{when(receipt.postedAt)}</span>
         </p>
-        <form
-          className="grid gap-3 sm:grid-cols-2"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const form = e.currentTarget;
-            const f = new FormData(form);
-            const skuId = data.lines.find((l) => l.sku === f.get("sku"))?.skuId;
-            if (!skuId) return;
-            const result = await command.run(
-              "stock.correctReceipt",
-              {
-                correctionId: String(f.get("correctionId")),
-                receiptId: id,
-                skuId,
-                delta: Number(f.get("delta")),
-                reason: String(f.get("reason")),
-              },
-              () =>
-                "Correction recorded. See the product's movement history for the stock change.",
-            );
-            if (result.ok) form.reset();
-          }}
-        >
-          <Field
-            label="Unique correction reference"
-            hint="Reuse this reference after an interrupted request to avoid posting twice."
+      </header>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-6">
+          <Panel
+            title="Received lines"
+            description="The receipt stays as it was recorded. A correction changes stock without editing these lines."
           >
-            <input
-              name="correctionId"
-              className={inputClass}
-              required
-              maxLength={100}
-            />
-          </Field>
-          <Field label="Product">
-            <select name="sku" className={inputClass}>
-              {[...new Set(data.lines.map((l) => l.sku))].map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Quantity change, positive or negative">
-            <input
-              name="delta"
-              type="number"
-              step="1"
-              className={inputClass}
-              required
-            />
-          </Field>
-          <Field label="Reason">
-            <input name="reason" className={inputClass} required />
-          </Field>
-          <button className={primaryButton} disabled={command.busy}>
-            Record correction
-          </button>
-        </form>
-      </Section>
-      <p>
-        <Link className={linkClass} href="/settings/quickbooks-posting">
-          QuickBooks delivery status
-        </Link>{" "}
-        ·{" "}
-        <Link className={linkClass} href="/receiving">
-          All receipts
-        </Link>
-      </p>
+            <div className="overflow-x-auto px-5 pb-5">
+              <table className="w-full text-left font-display text-sm">
+                <caption className="sr-only">Received lines</caption>
+                <thead className="border-b border-border text-xs text-muted">
+                  <tr>
+                    <th scope="col" className={head}>
+                      Product
+                    </th>
+                    <th scope="col" className={`${head} text-right`}>
+                      Received
+                    </th>
+                    <th
+                      scope="col"
+                      className={`${head} hidden text-right sm:table-cell`}
+                    >
+                      Unit cost
+                    </th>
+                    <th scope="col" className="py-2 text-right font-medium">
+                      Line cost
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.lines.map((line) => (
+                    <tr
+                      key={line._id}
+                      className="relative border-b border-border hover:bg-surface"
+                    >
+                      <td className={cell}>
+                        <Link
+                          href={`/inventory/${line.skuId}`}
+                          className="line-clamp-2 text-ink after:absolute after:inset-0 hover:text-primary"
+                        >
+                          {line.title}
+                        </Link>
+                        <span className="text-xs tabular-nums text-muted">
+                          {line.sku}
+                        </span>
+                      </td>
+                      <td
+                        className={`${cell} text-right font-semibold tabular-nums text-ink`}
+                      >
+                        {line.quantity.toLocaleString()}
+                      </td>
+                      <td
+                        className={`${cell} hidden text-right tabular-nums text-ink-secondary sm:table-cell`}
+                      >
+                        {line.unitCost === undefined ? (
+                          <span className="text-muted">Unknown</span>
+                        ) : (
+                          money(line.unitCost)
+                        )}
+                      </td>
+                      <td className="py-2.5 text-right tabular-nums text-ink-secondary">
+                        {line.unitCost === undefined ? (
+                          <span className="text-muted">—</span>
+                        ) : (
+                          money(line.quantity * line.unitCost)
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+
+          <Panel
+            title="Reserved for orders"
+            description="Units this delivery reserved for paid orders that were waiting on stock when it was posted."
+          >
+            <div className="px-5 pb-5">
+              {data.allocations.length === 0 ? (
+                <p className="rounded-md border border-dashed border-border px-4 py-6 text-center font-display text-sm text-ink-secondary">
+                  No waiting paid order needed this delivery. Every unit became
+                  free stock.
+                </p>
+              ) : (
+                <table className="w-full text-left font-display text-sm">
+                  <caption className="sr-only">Reserved for orders</caption>
+                  <thead className="border-b border-border text-xs text-muted">
+                    <tr>
+                      <th scope="col" className={head}>
+                        Order
+                      </th>
+                      <th scope="col" className={head}>
+                        SKU
+                      </th>
+                      <th scope="col" className="py-2 text-right font-medium">
+                        Units
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.allocations.map((allocation) => (
+                      <tr
+                        key={`${allocation.orderId}-${allocation.skuId}`}
+                        className="border-b border-border"
+                      >
+                        <td className={cell}>
+                          <Link
+                            className={linkClass}
+                            href={`/orders/${allocation.orderId}`}
+                          >
+                            {allocation.externalOrderId}
+                          </Link>
+                        </td>
+                        <td
+                          className={`${cell} tabular-nums text-ink-secondary`}
+                        >
+                          {allocation.sku}
+                        </td>
+                        <td className="py-2.5 text-right font-medium tabular-nums text-ink">
+                          {allocation.quantity.toLocaleString()}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </Panel>
+        </div>
+
+        <aside className="space-y-6" aria-label="Receipt summary">
+          <Card
+            title="Delivery"
+            action={
+              <Link
+                href="/settings/quickbooks-posting"
+                className={`${linkClass} font-display text-sm`}
+              >
+                QuickBooks status
+              </Link>
+            }
+          >
+            <dl className="grid grid-cols-3 gap-3 font-display text-sm">
+              <Stat label="Units" value={receipt.units.toLocaleString()} />
+              <Stat label="Lines" value={receipt.lineCount.toLocaleString()} />
+              <Stat
+                label="Cost"
+                value={costed.length === 0 ? "—" : money(cost)}
+              />
+            </dl>
+            {costed.length > 0 && costed.length < data.lines.length ? (
+              <p className="mt-3 font-display text-xs text-muted">
+                Lines without a unit cost are left out of the cost.
+              </p>
+            ) : null}
+            {receipt.note ? (
+              <p className="mt-4 rounded-md bg-surface px-3 py-2 font-display text-sm text-ink-secondary">
+                {receipt.note}
+              </p>
+            ) : null}
+          </Card>
+          <CorrectionCard receiptId={id} data={data} />
+        </aside>
+      </div>
     </div>
+  );
+}
+
+function newCorrectionId(reference: string): string {
+  return `${reference}-fix-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function CorrectionCard({
+  receiptId,
+  data,
+}: {
+  receiptId: Id<"receipts">;
+  data: Detail;
+}) {
+  const command = useCommand();
+  const products = [
+    ...new Map(data.lines.map((line) => [line.skuId, line])).values(),
+  ];
+  const [skuId, setSkuId] = useState<Id<"skus"> | undefined>(
+    products[0]?.skuId,
+  );
+  const [delta, setDelta] = useState("");
+  const [reason, setReason] = useState("");
+  const [correctionId, setCorrectionId] = useState(() =>
+    newCorrectionId(data.receipt.reference),
+  );
+  const amount = Number(delta);
+  const valid =
+    delta.trim() !== "" && Number.isSafeInteger(amount) && amount !== 0;
+  const chosen = products.find((line) => line.skuId === skuId);
+
+  return (
+    <Card title="Correct a line">
+      <p className="mb-4 font-display text-sm text-ink-secondary">
+        For a miscount on this delivery. The receipt stays as recorded, and
+        reserved stock is protected. Past corrections show in each
+        product&rsquo;s stock history.
+      </p>
+      <form
+        className="space-y-4"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          if (!skuId || !valid) return;
+          const result = await command.run(
+            "stock.correctReceipt",
+            {
+              correctionId: correctionId.trim(),
+              receiptId,
+              skuId,
+              delta: amount,
+              reason,
+            },
+            () =>
+              "Correction recorded. See the product's movement history for the stock change.",
+          );
+          if (result.ok) {
+            setDelta("");
+            setReason("");
+            setCorrectionId(newCorrectionId(data.receipt.reference));
+          }
+        }}
+      >
+        <Field label="Product">
+          <select
+            className={inputClass}
+            value={skuId ?? ""}
+            onChange={(event) =>
+              setSkuId(
+                products.find((line) => line.skuId === event.target.value)
+                  ?.skuId,
+              )
+            }
+          >
+            {products.map((line) => (
+              <option key={line.skuId} value={line.skuId}>
+                {line.sku} · {line.title}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field
+          label="Change to on hand"
+          hint={
+            delta.trim() === ""
+              ? "Positive adds units, negative removes them."
+              : !valid
+                ? "Enter a whole number other than zero."
+                : `${amount > 0 ? "Adds" : "Removes"} ${Math.abs(amount).toLocaleString()} ${Math.abs(amount) === 1 ? "unit" : "units"} ${amount > 0 ? "to" : "from"} ${chosen?.sku ?? "this product"}.`
+          }
+        >
+          <input
+            className={`${inputClass} tabular-nums aria-[invalid=true]:border-danger`}
+            inputMode="numeric"
+            value={delta}
+            onChange={(event) => setDelta(event.target.value)}
+            aria-invalid={delta.trim() !== "" && !valid}
+            placeholder="-2 or 3"
+            required
+          />
+        </Field>
+        <Field label="Reason">
+          <input
+            className={inputClass}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            placeholder="Two cases were short on the pallet"
+            required
+          />
+        </Field>
+        <Field
+          label="Correction reference"
+          hint="Keep it if a request is interrupted, so a retry cannot post twice."
+        >
+          <input
+            className={`${inputClass} tabular-nums`}
+            value={correctionId}
+            onChange={(event) => setCorrectionId(event.target.value)}
+            maxLength={100}
+            required
+          />
+        </Field>
+        <button
+          className={`${primaryButton} w-full justify-center`}
+          disabled={command.busy || !valid}
+        >
+          {command.busy ? "Recording…" : "Record correction"}
+        </button>
+      </form>
+      <CardNotice notice={command.notice} />
+      {command.notice?.tone === "ok" && chosen ? (
+        <Link
+          href={`/inventory/${chosen.skuId}`}
+          className={`${linkClass} mt-1 inline-block font-display text-sm`}
+        >
+          Open {chosen.sku} stock history
+        </Link>
+      ) : null}
+    </Card>
   );
 }
