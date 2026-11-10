@@ -136,6 +136,19 @@ export const storefrontOrderLine = v.object({
   ),
 });
 
+/** What WooCommerce knows about an imported order beyond the shared storefront order fields. */
+export const wooOrderFacts = v.object({
+  modifiedAt: v.number(),
+  paidAt: v.optional(v.number()),
+  completedAt: v.optional(v.number()),
+  customerWooId: v.optional(v.number()),
+  discountTotal: v.number(),
+  shippingTotal: v.number(),
+  taxTotal: v.number(),
+  refundTotal: v.number(),
+  customerNote: v.optional(v.string()),
+});
+
 export default defineSchema({
   locations: defineTable({
     code: v.string(),
@@ -538,7 +551,8 @@ export default defineSchema({
   })
     .index("by_storefront_clerk", ["storefrontId", "clerkUserId"])
     .index("by_clerk", ["clerkUserId"])
-    .index("by_email", ["email"]),
+    .index("by_email", ["email"])
+    .index("by_storefront_woo", ["storefrontId", "wooCommerceId"]),
 
   storefrontOrders: defineTable({
     storefrontId: v.id("storefronts"),
@@ -565,12 +579,40 @@ export default defineSchema({
       v.object({ reason: v.string(), detail: v.string(), at: v.number() }),
     ),
     queue: v.optional(v.union(v.literal("held"), v.literal("accepted"))),
+    woo: v.optional(wooOrderFacts),
+    /** Order number, email, and customer name, for staff search. */
+    searchText: v.optional(v.string()),
   })
     .index("by_queue", ["queue"])
     .index("by_storefront", ["storefrontId"])
     .index("by_customer", ["customerId"])
     .index("by_clerk", ["clerkUserId"])
-    .index("by_square_payment", ["squarePaymentId"]),
+    .index("by_square_payment", ["squarePaymentId"])
+    .index("by_woo_commerce_id", ["wooCommerceId"])
+    .index("by_source_created", ["source", "createdAt"])
+    .index("by_source_status_created", ["source", "status", "createdAt"])
+    .searchIndex("search_orders", {
+      searchField: "searchText",
+      filterFields: ["source", "status"],
+    }),
+
+  /** One row per line of a storefront order, so a SKU's sales read by SKU and date. */
+  storefrontOrderLines: defineTable({
+    orderId: v.id("storefrontOrders"),
+    storefrontId: v.id("storefronts"),
+    position: v.number(),
+    /** Absent when no SKU matched the line. */
+    skuId: v.optional(v.id("skus")),
+    sku: v.string(),
+    title: v.string(),
+    quantity: v.number(),
+    unitPrice: v.number(),
+    lineTotal: v.number(),
+    orderedAt: v.number(),
+    status: v.string(),
+  })
+    .index("by_order", ["orderId"])
+    .index("by_sku_ordered", ["skuId", "orderedAt"]),
 
   shipstationJobs: defineTable({
     orderId: v.id("fulfillmentOrders"),

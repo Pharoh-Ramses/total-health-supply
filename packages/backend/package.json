@@ -25,6 +25,10 @@
       "types": "./convex/lib/qbo/collect.ts",
       "default": "./convex/lib/qbo/collect.ts"
     },
+    "./order-status": {
+      "types": "./convex/lib/orderStatus.ts",
+      "default": "./convex/lib/orderStatus.ts"
+    },
     "./intake": {
       "types": "./convex/intakePayload.ts",
       "default": "./convex/intakePayload.ts"

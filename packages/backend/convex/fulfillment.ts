@@ -11,6 +11,7 @@ import {
   refreshOrder,
   setTaskStatus,
 } from "./lib/orderFlow";
+import { linesFromItems, writeOrderLines } from "./lib/orderLines";
 import { lineQuantities, orderQueueV } from "./lib/orders";
 import { enqueueStockJob } from "./lib/qboJobs";
 import { moveCounted } from "./lib/queues";
@@ -421,6 +422,7 @@ export const acceptCheckout = internalMutation({
     });
     const recorded = await ctx.db.get(storefrontOrderId);
     if (!recorded) throw new Error("Storefront order vanished.");
+    await writeOrderLines(ctx, recorded, await linesFromItems(ctx, recorded));
     await fulfillCheckout(ctx, recorded);
     const final = await ctx.db.get(storefrontOrderId);
     if (!final) throw new Error("Storefront order vanished.");
@@ -433,6 +435,8 @@ export const retryHeldCheckout = internalMutation({
   handler: async (ctx, args) => {
     const order = await ctx.db.get(args.storefrontOrderId);
     if (!order) refuse("not_found", "Storefront order not found.");
+    if (order.wooCommerceId !== undefined)
+      refuse("imported", "WooCommerce orders were fulfilled outside the warehouse.");
     if (order.fulfillmentOrderId) return checkoutResult(order);
     await fulfillCheckout(ctx, order, args.actor.userId);
     const final = await ctx.db.get(order._id);

@@ -1,3 +1,5 @@
+import { v, type Infer } from "convex/values";
+
 import type { WooExportProduct, WooExportVariation } from "../../scripts/woo-transform";
 
 export const WOO_PAGE_SIZE = 100;
@@ -21,6 +23,27 @@ const PRODUCT_FIELDS = [
   "variations",
 ].join(",");
 const VARIATION_FIELDS = "id,sku,name,price,regular_price,image";
+const ORDER_FIELDS = [
+  "id",
+  "number",
+  "status",
+  "currency",
+  "date_created_gmt",
+  "date_modified_gmt",
+  "date_paid_gmt",
+  "date_completed_gmt",
+  "total",
+  "discount_total",
+  "shipping_total",
+  "total_tax",
+  "customer_id",
+  "customer_note",
+  "billing",
+  "shipping",
+  "payment_method_title",
+  "refunds",
+  "line_items",
+].join(",");
 
 export type WooConfig = { baseUrl: string; authorization: string };
 export type WooStatus = "any" | "trash";
@@ -69,6 +92,172 @@ export async function fetchProductPage(
     }
   }
   return { products, variationsOf, malformed, totalPages: Number.isSafeInteger(totalPages) ? totalPages : 0 };
+}
+
+const wooAddressV = v.object({
+  firstName: v.string(),
+  lastName: v.string(),
+  company: v.optional(v.string()),
+  address1: v.string(),
+  address2: v.optional(v.string()),
+  city: v.string(),
+  state: v.string(),
+  postcode: v.string(),
+  country: v.string(),
+  email: v.optional(v.string()),
+  phone: v.optional(v.string()),
+});
+
+export const wooOrderV = v.object({
+  wooCommerceId: v.number(),
+  number: v.string(),
+  status: v.string(),
+  currency: v.string(),
+  createdAt: v.number(),
+  modifiedAt: v.number(),
+  paidAt: v.union(v.number(), v.null()),
+  completedAt: v.union(v.number(), v.null()),
+  total: v.number(),
+  discountTotal: v.number(),
+  shippingTotal: v.number(),
+  taxTotal: v.number(),
+  refundTotal: v.number(),
+  /** Zero for a guest checkout. */
+  customerWooId: v.number(),
+  email: v.string(),
+  billing: wooAddressV,
+  shipping: wooAddressV,
+  paymentMethodTitle: v.union(v.string(), v.null()),
+  customerNote: v.union(v.string(), v.null()),
+  lines: v.array(
+    v.object({
+      productId: v.number(),
+      variationId: v.number(),
+      sku: v.string(),
+      title: v.string(),
+      quantity: v.number(),
+      unitPrice: v.number(),
+      lineTotal: v.number(),
+    }),
+  ),
+});
+export type WooOrder = Infer<typeof wooOrderV>;
+
+export type OrderPage = { orders: WooOrder[]; malformed: number; totalPages: number };
+
+export async function fetchOrderPage(
+  config: WooConfig,
+  input: { status: WooStatus; page: number; modifiedAfter: number | null },
+): Promise<OrderPage> {
+  const params = new URLSearchParams({
+    per_page: String(WOO_PAGE_SIZE),
+    page: String(input.page),
+    orderby: "id",
+    order: "asc",
+    status: input.status,
+    _fields: ORDER_FIELDS,
+  });
+  if (input.modifiedAfter !== null) {
+    params.set("modified_after", new Date(input.modifiedAfter).toISOString().slice(0, 19));
+    params.set("dates_are_gmt", "true");
+  }
+  const { body, headers } = await getJson(config, `/orders?${params}`);
+  if (!Array.isArray(body)) throw new Error("WooCommerce returned an order page that is not a list.");
+  const totalPages = Number(headers.get("x-wp-totalpages") ?? "0");
+  const orders: WooOrder[] = [];
+  let malformed = 0;
+  for (const raw of body) {
+    const order = parseOrder(raw);
+    if (order === null) malformed += 1;
+    else orders.push(order);
+  }
+  return { orders, malformed, totalPages: Number.isSafeInteger(totalPages) ? totalPages : 0 };
+}
+
+export async function fetchOrder(config: WooConfig, orderId: number): Promise<WooOrder | null> {
+  const { body } = await getJson(config, `/orders/${orderId}?${new URLSearchParams({ _fields: ORDER_FIELDS })}`);
+  return parseOrder(body);
+}
+
+export function parseOrder(raw: unknown): WooOrder | null {
+  if (!isRecord(raw) || !isWooId(raw.id)) return null;
+  const createdAt = gmt(raw.date_created_gmt);
+  if (createdAt === null || !Array.isArray(raw.line_items)) return null;
+  const billing = address(raw.billing);
+  const refunds = Array.isArray(raw.refunds) ? raw.refunds.filter(isRecord) : [];
+  return {
+    wooCommerceId: raw.id,
+    number: text(raw.number)?.trim() || String(raw.id),
+    status: text(raw.status) ?? "unknown",
+    currency: text(raw.currency) ?? "USD",
+    createdAt,
+    modifiedAt: gmt(raw.date_modified_gmt) ?? createdAt,
+    paidAt: gmt(raw.date_paid_gmt),
+    completedAt: gmt(raw.date_completed_gmt),
+    total: money(raw.total),
+    discountTotal: money(raw.discount_total),
+    shippingTotal: money(raw.shipping_total),
+    taxTotal: money(raw.total_tax),
+    refundTotal: cents(refunds.reduce((sum, refund) => sum + Math.abs(signedMoney(refund.total)), 0)),
+    customerWooId: isWooId(raw.customer_id) ? raw.customer_id : 0,
+    email: (billing.email ?? "").trim().toLowerCase(),
+    billing,
+    shipping: address(raw.shipping),
+    paymentMethodTitle: text(raw.payment_method_title)?.trim() || null,
+    customerNote: text(raw.customer_note)?.trim() || null,
+    lines: raw.line_items.filter(isRecord).map((line) => {
+      const quantity = typeof line.quantity === "number" && Number.isFinite(line.quantity) ? line.quantity : 0;
+      const lineTotal = money(line.total);
+      return {
+        productId: isWooId(line.product_id) ? line.product_id : 0,
+        variationId: isWooId(line.variation_id) ? line.variation_id : 0,
+        sku: (text(line.sku) ?? "").trim(),
+        title: text(line.name) ?? "",
+        quantity,
+        unitPrice: cents(price(line.price) ?? (quantity > 0 ? lineTotal / quantity : 0)),
+        lineTotal,
+      };
+    }),
+  };
+}
+
+/** Woo sends GMT dates without a zone, and null when unset. */
+function gmt(raw: unknown): number | null {
+  if (typeof raw !== "string" || raw.trim() === "") return null;
+  const at = Date.parse(/(?:[zZ]|[+-]\d\d:?\d\d)$/.test(raw) ? raw : `${raw}Z`);
+  return Number.isFinite(at) ? at : null;
+}
+
+function signedMoney(raw: unknown): number {
+  const value = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;
+  return Number.isFinite(value) ? value : 0;
+}
+
+function money(raw: unknown): number {
+  return cents(Math.max(0, signedMoney(raw)));
+}
+
+function cents(amount: number): number {
+  return Math.round(amount * 100) / 100;
+}
+
+function address(raw: unknown): Infer<typeof wooAddressV> {
+  const record = isRecord(raw) ? raw : {};
+  const field = (name: string) => (text(record[name]) ?? "").trim();
+  const optional = (name: string) => field(name) || undefined;
+  return {
+    firstName: field("first_name"),
+    lastName: field("last_name"),
+    company: optional("company"),
+    address1: field("address_1"),
+    address2: optional("address_2"),
+    city: field("city"),
+    state: field("state"),
+    postcode: field("postcode"),
+    country: field("country"),
+    email: optional("email"),
+    phone: optional("phone"),
+  };
 }
 
 export async function fetchVariations(config: WooConfig, productId: number): Promise<WooExportVariation[]> {

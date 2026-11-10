@@ -8,12 +8,18 @@ import { api } from "@ths/backend/api";
 import { NoticeLine, secondaryButton, when } from "@/components/ui";
 import { useCommand } from "@/components/use-command";
 
-type Source = "woo" | "qbo";
+type Source = "woo" | "wooOrders" | "qbo";
 
 const COPY: Record<Source, { name: string; unit: string }> = {
   woo: { name: "WooCommerce catalog", unit: "products" },
+  wooOrders: { name: "WooCommerce orders", unit: "orders" },
   qbo: { name: "QuickBooks items", unit: "items" },
 };
+
+const WOO_SYNC = {
+  woo: { command: "sync.woo", event: "product" },
+  wooOrders: { command: "sync.wooOrders", event: "order" },
+} as const;
 
 /** Where the last sync stands, and the buttons that start one. Runs also start on a schedule. */
 export function SyncPanel({ source }: { source: Source }) {
@@ -22,6 +28,7 @@ export function SyncPanel({ source }: { source: Source }) {
   const state = status?.[source];
   const running = Boolean(state?.run) && !state?.stale;
   const copy = COPY[source];
+  const woo = source === "qbo" ? null : WOO_SYNC[source];
 
   function started(result: { kind: "started" | "running"; mode: "full" | "changes" }) {
     return result.kind === "running"
@@ -37,7 +44,7 @@ export function SyncPanel({ source }: { source: Source }) {
   } else if (state?.last?.outcome === "ok") {
     const { finishedAt, mode, processed, created, updated } = state.last;
     line =
-      source === "woo"
+      woo
         ? `Last ${mode === "full" ? "full" : "changes-only"} sync ${when(finishedAt)}. ${processed.toLocaleString()} read, ${created.toLocaleString()} new, ${updated.toLocaleString()} changed.`
         : `Last read ${when(finishedAt)}. ${processed.toLocaleString()} items saved.`;
   } else if (state?.last) {
@@ -54,24 +61,24 @@ export function SyncPanel({ source }: { source: Source }) {
           <p className="font-display text-sm text-ink-secondary" aria-live="polite">
             {line}
           </p>
-          {source === "woo" && state?.lastEventAt ? (
-            <p className="font-display text-xs text-muted">Last product change from WooCommerce {when(state.lastEventAt)}.</p>
+          {woo && state?.lastEventAt ? (
+            <p className="font-display text-xs text-muted">Last {woo.event} change from WooCommerce {when(state.lastEventAt)}.</p>
           ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
-          {source === "woo" ? (
+          {woo ? (
             <>
               <button
                 className={secondaryButton}
                 disabled={running || command.busy}
-                onClick={() => command.run("sync.woo", { mode: "changes" }, started)}
+                onClick={() => command.run(woo.command, { mode: "changes" }, started)}
               >
                 Sync changes
               </button>
               <button
                 className={secondaryButton}
                 disabled={running || command.busy}
-                onClick={() => command.run("sync.woo", { mode: "full" }, started)}
+                onClick={() => command.run(woo.command, { mode: "full" }, started)}
               >
                 Full sync
               </button>

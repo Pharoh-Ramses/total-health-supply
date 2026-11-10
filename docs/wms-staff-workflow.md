@@ -28,7 +28,7 @@ The new write paths fail closed if their server-only bearer is absent or wrong. 
 - Retain the QuickBooks client credentials and environment on the WMS server and Convex. Existing saved reads stay comparison evidence. They never overwrite warehouse stock.
 - Set `SHIPSTATION_API_KEY` and `SHIPSTATION_WAREHOUSE_ID` on Convex. `SHIPSTATION_STORE_ID` is optional. Retain the authenticated ShipStation webhook setup on the website.
 - Set `WOO_STORE_URL`, `WOO_CONSUMER_KEY`, and `WOO_CONSUMER_SECRET` on Convex. A read-only WooCommerce REST key is enough.
-- Set `WOO_WEBHOOK_SECRET` on Convex to the secret of the WooCommerce product webhooks.
+- Set `WOO_WEBHOOK_SECRET` on Convex to the secret of the WooCommerce product and order webhooks.
 - Set `SCHEDULED_SYNC=on` on exactly one Convex deployment, the one staff use. Only that deployment syncs WooCommerce and reads QuickBooks on a schedule. A second deployment that shares the QuickBooks connection would rotate its tokens.
 
 Provision secrets through the deployment's secret settings. Do not put values in this document or commit them. No deployment or production configuration was changed during implementation.
@@ -42,11 +42,13 @@ Products shows the WooCommerce catalog sync. WooCommerce webhooks apply a produc
 - A product that WooCommerce hides, unpublishes, trashes, or leaves without a price shows "not on WooCommerce" in Products. It is not archived or unpublished automatically. A product deleted permanently in WooCommerce is never seen again, so it keeps its last state.
 - A product under an existing SKU string merges into it when the titles match. Otherwise it gets its own `SKU__id`, as the catalog import did.
 
+Every WooCommerce order is copied into the WMS as a storefront order with its lines, so a product's page can show what it sold. Order changes sync every hour and every order syncs daily at 10:30 UTC. An order webhook applies a change within seconds, and an order deleted in WooCommerce stays here as Deleted. Imported orders never reserve or move stock, never become fulfillment orders, and never send to ShipStation or QuickBooks. Completed, Processing, and On hold orders count as sales. Failed, Cancelled, Refunded, Pending payment, and Deleted orders do not.
+
 Inventory shows the QuickBooks read. It runs every hour, and **Read QuickBooks now** starts one. A complete read becomes the saved read that **Compare with warehouse stock** uses. A read that stops part way leaves the previous saved read in place.
 
 ### Connect the WooCommerce webhooks
 
-In WooCommerce, open **Settings > Advanced > Webhooks** and add one webhook for each topic: **Product created**, **Product updated**, **Product deleted**, and **Product restored**. Give each one these settings:
+In WooCommerce, open **Settings > Advanced > Webhooks** and add one webhook for each topic: **Product created**, **Product updated**, **Product deleted**, **Product restored**, **Order created**, **Order updated**, **Order deleted**, and **Order restored**. Give each one these settings:
 
 - **Status**: Active.
 - **Delivery URL**: `https://<deployment>.convex.site/woo/webhook`, with the `.convex.site` host of the Convex deployment staff use.
@@ -78,7 +80,9 @@ Use the internal `migrations.backfillQueues` mutation in a safe environment firs
 
 After approving the report for the target deployment, repeat each phase with `dryRun: false`. Then run `migrations.finishBackfill` with `dryRun: false`. Do not run this production data change as part of a routine code deployment.
 
-Existing warehouse levels remain the operational baseline. Existing `qbOnHand` values are legacy evidence and no longer allocate orders. Missing fulfillment links on paid checkouts can be recovered from Overview. Recovery attaches an existing matching fulfillment instead of reserving twice.
+Existing warehouse levels remain the operational baseline. Existing `qbOnHand` values are legacy evidence and no longer allocate orders. Run `migrations.backfillOrderLines` the same way, dry run first, to give Square checkouts recorded before order lines existed their lines. WooCommerce orders get theirs from the order sync.
+
+Missing fulfillment links on paid checkouts can be recovered from Overview. Recovery attaches an existing matching fulfillment instead of reserving twice.
 
 ## Verify locally
 
