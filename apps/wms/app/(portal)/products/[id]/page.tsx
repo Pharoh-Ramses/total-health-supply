@@ -23,7 +23,8 @@ import {
 } from "@/components/ui";
 import { useCommand } from "@/components/use-command";
 
-import { CategoryPicker, type CategoryOption } from "./category-picker";
+import { type CategoryOption } from "@/components/category-search";
+import { CategoryPicker } from "./category-picker";
 
 type Detail = NonNullable<FunctionReturnType<typeof api.skus.productDetail>>;
 type Product = Detail["product"];

@@ -1,16 +1,19 @@
 "use client";
 
-import { usePaginatedQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { api } from "@ths/backend/api";
 import {
+  CategorySearch,
+  type CategoryOption,
+} from "@/components/category-search";
+import {
   Badge,
   Field,
-  LoadMore,
   PageHeader,
   ProductStatusBadge,
   inputClass,
@@ -23,13 +26,19 @@ import { useCommand } from "@/components/use-command";
 
 import {
   CATALOG_VIEWS,
+  FACETS,
+  FACET_KEYS,
+  PAGE_SIZES,
   catalogHref,
+  cleared,
+  hasRefinements,
+  parseCatalogFilter,
   type CatalogFilter,
+  type FacetKey,
 } from "./catalog-filter";
 
-type Row = FunctionReturnType<typeof api.skus.productsPage>["page"][number];
-
-const PAGE = 50;
+type Result = FunctionReturnType<typeof api.skus.productsPage>;
+type Row = Result["page"][number];
 
 const DISTRIBUTION: Record<Row["distributionClass"], string> = {
   otc: "OTC",
@@ -37,22 +46,93 @@ const DISTRIBUTION: Record<Row["distributionClass"], string> = {
   unclassified: "Unclassified",
 };
 
-export function ProductCatalog({ initial }: { initial: CatalogFilter }) {
-  const [filter, setFilter] = useState(initial);
+const PAGES_KEY = "wms-products-pages";
+
+type Pages = { key: string; cursors: Array<string | null> };
+
+function restorePages(key: string): Pages {
+  try {
+    const saved: unknown = JSON.parse(
+      window.sessionStorage.getItem(PAGES_KEY) ?? "null",
+    );
+    if (
+      typeof saved === "object" &&
+      saved !== null &&
+      "key" in saved &&
+      saved.key === key &&
+      "cursors" in saved &&
+      Array.isArray(saved.cursors) &&
+      saved.cursors.length > 0 &&
+      saved.cursors.every((c) => c === null || typeof c === "string")
+    ) {
+      return { key, cursors: saved.cursors };
+    }
+  } catch {}
+  return { key, cursors: [null] };
+}
+
+function usePages(key: string) {
+  const [pages, setPages] = useState<Pages>(() =>
+    typeof window === "undefined"
+      ? { key, cursors: [null] }
+      : restorePages(key),
+  );
+  const current = pages.key === key ? pages : { key, cursors: [null] };
+  if (current !== pages) setPages(current);
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(PAGES_KEY, JSON.stringify(pages));
+    } catch {}
+  }, [pages]);
+  return {
+    page: current.cursors.length,
+    cursor: current.cursors[current.cursors.length - 1],
+    next: (cursor: string) =>
+      setPages({ key, cursors: [...current.cursors, cursor] }),
+    previous: () => setPages({ key, cursors: current.cursors.slice(0, -1) }),
+  };
+}
+
+export function ProductCatalog() {
+  const params = useSearchParams();
+  const [filter, setFilter] = useState(() =>
+    parseCatalogFilter(Object.fromEntries(params)),
+  );
   const [creating, setCreating] = useState(false);
   const search = useDeferredValue(filter.search);
-  const { results, status, loadMore } = usePaginatedQuery(
-    api.skus.productsPage,
-    { search, searchBy: filter.searchBy, view: filter.view },
-    { initialNumItems: PAGE },
-  );
-  const stale = search !== filter.search;
+  const queried = { ...filter, search };
+  const pages = usePages(catalogHref(queried));
+  const categories = useQuery(api.skus.categoryOptions, {});
+  const result = useQuery(api.skus.productsPage, {
+    view: queried.view,
+    search: queried.search,
+    searchBy: queried.searchBy,
+    website: queried.website ?? undefined,
+    stock: queried.stock ?? undefined,
+    distribution: queried.distribution ?? undefined,
+    photo: queried.photo ?? undefined,
+    category: queried.category ?? undefined,
+    paginationOpts: { numItems: queried.size, cursor: pages.cursor },
+  });
+  const [held, setHeld] = useState<Result | undefined>(result);
+  if (result !== undefined && result !== held) setHeld(result);
+  const shown = result ?? held;
+  const loading = result === undefined;
+  const top = useRef<HTMLDivElement>(null);
 
   function update(change: Partial<CatalogFilter>) {
     const next = { ...filter, ...change };
     setFilter(next);
     window.history.replaceState(null, "", catalogHref(next));
   }
+
+  function turn(go: () => void) {
+    go();
+    const box = top.current?.getBoundingClientRect();
+    if (box && box.top < 0) top.current?.scrollIntoView({ block: "start" });
+  }
+
+  const rows = shown?.page ?? [];
 
   return (
     <div className="space-y-6">
@@ -79,14 +159,18 @@ export function ProductCatalog({ initial }: { initial: CatalogFilter }) {
       <SyncPanel source="woo" />
       {creating ? <NewProduct onClose={() => setCreating(false)} /> : null}
 
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <ViewTabs view={filter.view} onChange={(view) => update({ view })} />
-        <SearchBox filter={filter} onChange={update} />
+      <div ref={top} className="scroll-mt-6 space-y-3">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <ViewTabs view={filter.view} onChange={(view) => update({ view })} />
+          <SearchBox filter={filter} onChange={update} />
+        </div>
+        <FilterBar filter={filter} categories={categories} onChange={update} />
       </div>
 
-      {status === "LoadingFirstPage" || results.length > 0 ? (
+      {shown === undefined || rows.length > 0 ? (
         <div
-          className={`overflow-x-auto transition-opacity duration-150 ${stale ? "opacity-60" : ""}`}
+          aria-busy={loading}
+          className={`overflow-x-auto transition-opacity duration-150 ${loading && shown ? "opacity-60" : ""}`}
         >
           <table className="w-full text-left font-display text-sm">
             <caption className="sr-only">Products</caption>
@@ -119,10 +203,10 @@ export function ProductCatalog({ initial }: { initial: CatalogFilter }) {
               </tr>
             </thead>
             <tbody>
-              {status === "LoadingFirstPage" ? (
+              {shown === undefined ? (
                 <SkeletonRows />
               ) : (
-                results.map((row) => (
+                rows.map((row) => (
                   <ProductRow
                     key={row._id}
                     row={row}
@@ -133,23 +217,258 @@ export function ProductCatalog({ initial }: { initial: CatalogFilter }) {
             </tbody>
           </table>
         </div>
-      ) : null}
-
-      {status !== "LoadingFirstPage" && results.length === 0 ? (
+      ) : shown.isDone && pages.page === 1 ? (
         <EmptyResult filter={filter} onChange={update} />
-      ) : null}
+      ) : (
+        <p className="rounded-lg border border-dashed border-border px-6 py-10 text-center font-display text-sm text-ink-secondary">
+          {shown.isDone
+            ? "No more products."
+            : "Nothing on this page matched the filters. Next keeps looking further into the catalog."}
+        </p>
+      )}
 
-      {results.length > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 font-display text-sm text-muted">
-          <p aria-live="polite">
-            {status === "Exhausted"
-              ? `${results.length.toLocaleString()} ${results.length === 1 ? "product" : "products"}`
-              : `Showing the first ${results.length.toLocaleString()}`}
-          </p>
-          <LoadMore status={status} onMore={() => loadMore(PAGE)} />
-        </div>
+      {shown !== undefined &&
+      !(shown.isDone && pages.page === 1 && rows.length === 0) ? (
+        <Pager
+          page={pages.page}
+          count={rows.length}
+          size={filter.size}
+          busy={loading}
+          canNext={!shown.isDone}
+          onSize={(size) => update({ size })}
+          onPrevious={() => turn(pages.previous)}
+          onNext={() => turn(() => pages.next(shown.continueCursor))}
+        />
       ) : null}
     </div>
+  );
+}
+
+function FilterBar({
+  filter,
+  categories,
+  onChange,
+}: {
+  filter: CatalogFilter;
+  categories: CategoryOption[] | undefined;
+  onChange: (change: Partial<CatalogFilter>) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Filters"
+      className="flex flex-wrap items-center gap-2"
+    >
+      {FACET_KEYS.map((key) => (
+        <FacetSelect
+          key={key}
+          facet={key}
+          value={filter[key]}
+          onChange={(value) => onChange({ [key]: value })}
+        />
+      ))}
+      <CategoryFilter
+        value={filter.category}
+        options={categories}
+        onChange={(category) => onChange({ category })}
+      />
+      {hasRefinements(filter) ? (
+        <button
+          type="button"
+          onClick={() => onChange(cleared(filter))}
+          className="h-9 rounded-md px-2.5 font-display text-sm font-medium text-primary hover:bg-primary-subtle"
+        >
+          Clear filters
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+const chip =
+  "relative inline-flex h-9 items-center gap-1.5 rounded-md border font-display text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary";
+
+function FacetSelect({
+  facet,
+  value,
+  onChange,
+}: {
+  facet: FacetKey;
+  value: string | null;
+  onChange: (value: string | null) => void;
+}) {
+  const { label, options } = FACETS[facet];
+  return (
+    <label
+      className={`${chip} pl-3 pr-2 ${value ? "border-primary/40 bg-primary-subtle" : "border-border hover:border-border-strong"}`}
+    >
+      <span className="text-muted">{label}</span>
+      <select
+        value={value ?? ""}
+        onChange={(event) => onChange(event.target.value || null)}
+        className="cursor-pointer appearance-none bg-transparent pr-5 font-medium text-ink outline-none [field-sizing:content]"
+      >
+        <option value="">Any</option>
+        {options.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      <svg
+        viewBox="0 0 16 16"
+        className="pointer-events-none absolute right-2 size-3.5 text-muted"
+        aria-hidden="true"
+      >
+        <path
+          d="M4.5 6.5L8 10l3.5-3.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </label>
+  );
+}
+
+function CategoryFilter({
+  value,
+  options,
+  onChange,
+}: {
+  value: string | null;
+  options: CategoryOption[] | undefined;
+  onChange: (value: string | null) => void;
+}) {
+  if (value === null) {
+    return (
+      <CategorySearch
+        options={options}
+        ariaLabel="Filter by category"
+        placeholder="Category"
+        onPick={(option) => onChange(option.slug)}
+        className="h-9 w-44 rounded-md border border-border bg-bg px-3 hover:border-border-strong"
+      />
+    );
+  }
+  const option = options?.find((entry) => entry.slug === value);
+  return (
+    <span className={`${chip} border-primary/40 bg-primary-subtle pl-3 pr-1`}>
+      <span className="text-muted">Category</span>
+      <span className="font-medium text-ink">{option?.title ?? value}</span>
+      {option?.parent ? (
+        <span className="text-xs text-muted">in {option.parent}</span>
+      ) : null}
+      <button
+        type="button"
+        onClick={() => onChange(null)}
+        aria-label="Remove category filter"
+        className="grid size-7 place-items-center rounded-sm text-muted hover:bg-bg hover:text-ink"
+      >
+        <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
+          <path
+            d="M4 4l8 8M12 4l-8 8"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      </button>
+    </span>
+  );
+}
+
+function Pager({
+  page,
+  count,
+  size,
+  busy,
+  canNext,
+  onSize,
+  onPrevious,
+  onNext,
+}: {
+  page: number;
+  count: number;
+  size: CatalogFilter["size"];
+  busy: boolean;
+  canNext: boolean;
+  onSize: (size: CatalogFilter["size"]) => void;
+  onPrevious: () => void;
+  onNext: () => void;
+}) {
+  return (
+    <nav
+      aria-label="Pages"
+      className="flex flex-wrap items-center justify-between gap-3 font-display text-sm"
+    >
+      <label className="flex items-center gap-2 text-muted">
+        Rows per page
+        <select
+          value={size}
+          onChange={(event) => {
+            const next = PAGE_SIZES.find(
+              (entry) => String(entry) === event.target.value,
+            );
+            if (next) onSize(next);
+          }}
+          className="h-9 rounded-md border border-border bg-bg px-2 text-ink"
+        >
+          {PAGE_SIZES.map((entry) => (
+            <option key={entry} value={entry}>
+              {entry}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="flex items-center gap-2">
+        <p className="mr-2 tabular-nums text-ink-secondary" aria-live="polite">
+          Page {page}
+          <span className="text-muted">
+            {" "}
+            · {count} {count === 1 ? "product" : "products"}
+          </span>
+        </p>
+        <button
+          type="button"
+          className={`${secondaryButton} gap-1 px-3`}
+          disabled={page === 1 || busy}
+          onClick={onPrevious}
+        >
+          <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
+            <path
+              d="M10 3.5L5.5 8l4.5 4.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          Previous
+        </button>
+        <button
+          type="button"
+          className={`${secondaryButton} gap-1 px-3`}
+          disabled={!canNext || busy}
+          onClick={onNext}
+        >
+          Next
+          <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
+            <path
+              d="M6 3.5L10.5 8 6 12.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+      </div>
+    </nav>
   );
 }
 
@@ -434,43 +753,45 @@ function EmptyResult({
 }) {
   const view = CATALOG_VIEWS.find((entry) => entry.id === filter.view);
   const query = filter.search.trim();
+  const refined = hasRefinements(filter);
   const other = filter.searchBy === "name" ? "sku" : "name";
+  const scope = filter.view === "all" ? "" : `${view?.label.toLowerCase()} `;
   return (
     <div className="rounded-lg border border-dashed border-border px-6 py-10 text-center font-display text-sm">
-      {query === "" ? (
-        <p className="text-ink-secondary">
-          {filter.view === "all"
-            ? "No products yet."
-            : `No ${view?.label.toLowerCase()} products.`}
-        </p>
-      ) : (
-        <>
-          <p className="text-ink">
-            No {filter.view === "all" ? "" : `${view?.label.toLowerCase()} `}
-            products{" "}
-            {filter.searchBy === "sku" ? "have a SKU starting with" : "match"} “
-            {query}”.
-          </p>
-          <div className="mt-3 flex flex-wrap justify-center gap-2">
-            <button
-              type="button"
-              className={secondaryButton}
-              onClick={() => onChange({ searchBy: other })}
-            >
-              Search by {other === "sku" ? "SKU" : "name"} instead
-            </button>
-            {filter.view !== "all" ? (
-              <button
-                type="button"
-                className={secondaryButton}
-                onClick={() => onChange({ view: "all" })}
-              >
-                Search all statuses
-              </button>
-            ) : null}
-          </div>
-        </>
-      )}
+      <p className="text-ink">
+        {query === ""
+          ? `No ${scope}products${refined ? " match these filters" : ""}.`
+          : `No ${scope}products ${filter.searchBy === "sku" ? "have a SKU starting with" : "match"} “${query}”${refined ? " with these filters" : ""}.`}
+      </p>
+      <div className="mt-3 flex flex-wrap justify-center gap-2">
+        {refined ? (
+          <button
+            type="button"
+            className={secondaryButton}
+            onClick={() => onChange(cleared(filter))}
+          >
+            Clear filters
+          </button>
+        ) : null}
+        {query !== "" ? (
+          <button
+            type="button"
+            className={secondaryButton}
+            onClick={() => onChange({ searchBy: other })}
+          >
+            Search by {other === "sku" ? "SKU" : "name"} instead
+          </button>
+        ) : null}
+        {filter.view !== "all" && (query !== "" || refined) ? (
+          <button
+            type="button"
+            className={secondaryButton}
+            onClick={() => onChange({ view: "all" })}
+          >
+            Include all statuses
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
