@@ -32,6 +32,31 @@ The new write paths fail closed if their server-only bearer is absent or wrong. 
 - Set `CONVEX_DEPLOY_KEY` on the WMS Vercel project for Production only, to a deploy key for the production Convex deployment. A production WMS build runs `apps/wms/scripts/vercel-build.sh`, which deploys the Convex backend and builds the WMS in one step, so new screens never go live before the functions they call. A production build without the key fails. Preview builds only build the WMS and never deploy Convex.
 - Set `SCHEDULED_SYNC=on` on exactly one Convex deployment, the one staff use. Only that deployment syncs WooCommerce and reads QuickBooks on a schedule. A second deployment that shares the QuickBooks connection would rotate its tokens.
 
+## Who can read Convex
+
+Every public Convex function belongs to one access class in `packages/backend/access.ts`, and its builder in `convex/lib/access.ts` enforces it. `convex/access.test.ts` fails when a public function is missing from that list or built with a bare `query` or `mutation`.
+
+- **public**: the storefront catalog, categories, and promotions. Anyone can call them.
+- **shopper**: a customer's own record and orders. The shopper is the Clerk token's subject, never an argument.
+- **staff**: everything else, including the merchandising writes behind `/manage` on the website. The Clerk token's `org_slug` must equal `WMS_ADMIN_ORG_SLUG` on that Convex deployment.
+
+Convex trusts one Clerk instance per deployment. Production Convex (`resolute-impala-418`) trusts the live instance and dev Convex (`cheerful-crow-480`) trusts the test instance. Never point production at the test instance, because anyone can create an `admin` organization there.
+
+| Convex env var | Production `resolute-impala-418` | Dev `cheerful-crow-480` |
+| --- | --- | --- |
+| `CLERK_JWT_ISSUER_DOMAIN` | `https://clerk.totalhealth.supply` | `https://hopeful-gelding-3668.clerk.accounts.dev` |
+| `WMS_ADMIN_ORG_SLUG` | `admin` | `admin` |
+
+Each Clerk instance needs a JWT template named `convex` with audience `convex` and the active organization's `org_id`, `org_slug`, and `org_role`. Create or update it with that instance's secret key. The script is idempotent.
+
+```sh
+CLERK_SECRET_KEY=sk_... bun packages/backend/scripts/clerk-convex-template.ts
+```
+
+The WMS and the website `/manage` screens send that token through `ConvexProviderWithClerk`. The website's account pages send it from the server. Without the template, the WMS shows "Convex did not accept this sign-in" and shoppers see no orders.
+
+A Next app must use a Clerk instance and a Convex deployment that trust each other. Local development uses the test Clerk keys, so local `.env.local` files must point `NEXT_PUBLIC_CONVEX_URL` at `https://cheerful-crow-480.convex.cloud` and `NEXT_PUBLIC_CONVEX_SITE_URL` at `https://cheerful-crow-480.convex.site`. Test Clerk keys against production Convex cannot read anything.
+
 Provision secrets through the deployment's secret settings. Do not put values in this document or commit them. No deployment or production configuration was changed during implementation.
 
 ## Keep the catalog and QuickBooks read current
@@ -104,4 +129,4 @@ bun run --cwd apps/web test
 
 The source-mutation proof temporarily changes the stock and fulfillment handlers and restores their exact bytes. Run it alone, without another source editor or backend test process. See the project verification skill for bounds and exclusions.
 
-The implementation keeps existing public read APIs and unrelated storefront account/merchandising write APIs. Hardening those existing endpoints is separate work. A successful local build does not verify deployed authentication, live accounting, ShipStation configuration, or staff browser behavior.
+A successful local build does not verify deployed authentication, live accounting, ShipStation configuration, or staff browser behavior.

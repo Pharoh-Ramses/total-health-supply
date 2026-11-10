@@ -71,3 +71,11 @@ _Avoid_: purchase order, ship quantity
 **Purchase order**:
 A document an admin generates for the procurement tasks of one fulfillment order. It does not receive stock.
 _Avoid_: procurement task
+
+**Staff**:
+A signed-in member of the WMS admin organization. Only staff read warehouse data, orders, and accounting state, and only staff change merchandising.
+_Avoid_: admin user, signed-in user
+
+**Shopper**:
+A signed-in customer of a storefront. A shopper reads only their own customer record and storefront orders.
+_Avoid_: customer account, user
