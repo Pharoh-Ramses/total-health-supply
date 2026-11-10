@@ -1,6 +1,6 @@
 # Total Health Supply
 
-The warehouse sells medical supplies to client storefronts and fulfills their orders. The THS storefront is one of those clients.
+The warehouse sells medical supplies to clients. Most clients buy on the THS storefront. Some run their own storefront, and the THS storefront is one of those.
 
 ## Language
 
@@ -79,3 +79,22 @@ _Avoid_: admin user, signed-in user
 **Shopper**:
 A signed-in customer of a storefront. A shopper reads only their own customer record and storefront orders.
 _Avoid_: customer account, user
+
+**Client**:
+A business Total Health Supply sells to. A client buys on the THS storefront under a membership, runs its own storefront, or both.
+_Avoid_: customer, account, practice
+
+**Membership**:
+A client's free, staff-approved standing to buy on the THS storefront at its negotiated prices. A client found in WooCommerce order history starts approved.
+_Avoid_: plan, subscription
+
+**Client user**:
+A storefront customer who orders for a client. Staff who place an order for a client are not its users.
+_Avoid_: contact, member
+
+**Negotiated price**:
+The unit price a client pays for one SKU. From order history, it is the client's latest paid price when that price is below the current THS retail price. A staff-set price replaces it, and order history never overwrites a staff-set price.
+_Avoid_: wholesale price, discount
+
+**Wholesale price**:
+What the warehouse bills a client that runs its own storefront for one SKU. It is never shown to shoppers.
