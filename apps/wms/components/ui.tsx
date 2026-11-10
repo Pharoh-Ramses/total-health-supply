@@ -191,6 +191,7 @@ const BADGE_TONE = {
   neutral: "bg-surface-raised text-ink-secondary",
   caution: "bg-warning-bg text-warning-ink",
   info: "bg-primary-subtle text-primary",
+  critical: "bg-danger-subtle text-danger",
 } as const;
 
 export function Badge({

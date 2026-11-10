@@ -1,196 +1,157 @@
 "use client";
+
 import { usePaginatedQuery } from "convex/react";
 import Link from "next/link";
-import { useState } from "react";
 import { api } from "@ths/backend/api";
-import {
-  Empty,
-  Field,
-  LoadMore,
-  NoticeLine,
-  PageHeader,
-  Section,
-  Table,
-  inputClass,
-  linkClass,
-  primaryButton,
-  secondaryButton,
-  when,
-} from "@/components/ui";
-import { useCommand } from "@/components/use-command";
+import { LoadMore, PageHeader, secondaryButton } from "@/components/ui";
 
-type Line = { sku: string; quantity: number; unitCost?: number };
-function readLines(text: string): Line[] {
-  const lines = text.trim().split(/\r?\n/).filter(Boolean);
-  if (lines.length === 0 || lines.length > 200)
-    throw new Error("Enter between 1 and 200 lines.");
-  return lines.map((line, index) => {
-    const [sku, raw, cost, extra] = line.split(",").map((s) => s.trim());
-    const quantity = Number(raw);
-    const unitCost = cost ? Number(cost) : undefined;
-    if (
-      !sku ||
-      !raw ||
-      !Number.isSafeInteger(quantity) ||
-      quantity <= 0 ||
-      extra !== undefined ||
-      (unitCost !== undefined && (!Number.isFinite(unitCost) || unitCost < 0))
-    )
-      throw new Error(
-        `Line ${index + 1} needs SKU, a positive whole quantity, and an optional USD unit cost.`,
-      );
-    return { sku, quantity, ...(unitCost === undefined ? {} : { unitCost }) };
-  });
+import { DeliveryBuilder } from "./delivery-builder";
+
+function day(at: number): string {
+  return new Date(at).toLocaleDateString("en-US", { dateStyle: "medium" });
 }
+
+function time(at: number): string {
+  return new Date(at).toLocaleTimeString("en-US", { timeStyle: "short" });
+}
+
 export default function ReceivingPage() {
-  const command = useCommand();
+  return (
+    <div className="space-y-10">
+      <div className="space-y-6">
+        <PageHeader
+          title="Receiving"
+          actions={
+            <Link className={secondaryButton} href="/receiving/purchasing">
+              Purchasing
+            </Link>
+          }
+        >
+          Record goods when they arrive. Stock and waiting orders update
+          together when you confirm.
+        </PageHeader>
+        <DeliveryBuilder />
+      </div>
+      <DeliveryHistory />
+    </div>
+  );
+}
+
+function DeliveryHistory() {
   const receipts = usePaginatedQuery(
     api.inventory.receiptsPage,
     {},
     { initialNumItems: 25 },
   );
-  const [draft, setDraft] = useState<{
-    reference: string;
-    supplier: string;
-    note: string;
-    lines: Line[];
-  } | null>(null);
+  const loading = receipts.status === "LoadingFirstPage";
   return (
-    <div className="space-y-8">
-      <PageHeader
-        title="Receiving"
-        actions={
-          <Link className={secondaryButton} href="/receiving/purchasing">
-            Purchasing and expected deliveries
-          </Link>
-        }
-      >
-        Record goods when they arrive. Each delivery reference posts once and
-        has its own history.
-      </PageHeader>
-      <NoticeLine notice={command.notice} />
-      <Section title="New delivery">
-        <form
-          className="space-y-4"
-          onChange={() => setDraft(null)}
-          onSubmit={(e) => {
-            e.preventDefault();
-            const f = new FormData(e.currentTarget);
-            try {
-              setDraft({
-                reference: String(f.get("reference")).trim(),
-                supplier: String(f.get("supplier")).trim(),
-                note: String(f.get("note")).trim(),
-                lines: readLines(String(f.get("lines"))),
-              });
-              command.setNotice(null);
-            } catch (error) {
-              command.setNotice({
-                tone: "error",
-                text:
-                  error instanceof Error ? error.message : "Check the lines.",
-              });
-            }
-          }}
-        >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field
-              label="Unique delivery reference"
-              hint="Use the supplier's delivery reference. Reusing it with different contents is rejected."
-            >
-              <input
-                name="reference"
-                className={inputClass}
-                required
-                maxLength={80}
-              />
-            </Field>
-            <Field label="Supplier">
-              <input name="supplier" className={inputClass} />
-            </Field>
-          </div>
-          <Field
-            label="Received lines"
-            hint="One line per product. SKU,quantity,optional unit cost in USD. No header row."
-          >
-            <textarea
-              name="lines"
-              className="min-h-32 w-full rounded-md border border-border bg-bg p-3 font-mono text-sm"
-              placeholder="SKU-123,10,4.25"
-              required
-            />
-          </Field>
-          <Field label="Note">
-            <input name="note" className={inputClass} />
-          </Field>
-          <button className={secondaryButton} disabled={command.busy}>
-            Preview delivery
-          </button>
-        </form>
-        {draft && (
-          <div className="space-y-4 rounded-lg border border-border bg-surface p-5">
-            <p className="font-semibold">
-              {draft.reference} ·{" "}
-              {draft.lines.reduce((sum, l) => sum + l.quantity, 0)} units will
-              be added
-            </p>
-            <Table head={["SKU", "Quantity", "Unit cost USD"]}>
-              {draft.lines.map((l, i) => (
-                <tr key={i}>
-                  <td className="py-2 pr-4">{l.sku}</td>
-                  <td className="pr-4">+{l.quantity}</td>
-                  <td>{l.unitCost ?? "Unknown"}</td>
-                </tr>
-              ))}
-            </Table>
-            <p className="text-sm">
-              All products must exist. Stock will be allocated to waiting paid
-              orders. QuickBooks changes remain visible if setup or delivery is
-              blocked.
-            </p>
-            <button
-              className={primaryButton}
-              disabled={command.busy}
-              onClick={async () => {
-                const done = await command.run("stock.receive", draft, (r) =>
-                  r.kind === "conflict"
-                    ? "This reference has different saved contents. Open the existing receipt before changing anything."
-                    : `${r.kind === "replayed" ? "Already recorded" : "Received"}: ${r.units} units.`,
-                );
-                if (done.ok && done.result.kind !== "conflict") setDraft(null);
-              }}
-            >
-              Confirm receipt
-            </button>
-          </div>
-        )}
-      </Section>
-      <Section title="Delivery history">
-        {receipts.status === "LoadingFirstPage" ? (
-          <Empty>Loading receipts…</Empty>
-        ) : receipts.results.length === 0 ? (
-          <Empty>No deliveries recorded yet.</Empty>
-        ) : (
-          <Table head={["Reference", "Supplier", "Units", "Received"]}>
-            {receipts.results.map((r) => (
-              <tr key={r._id} className="border-b border-border">
-                <td className="py-3 pr-4">
-                  <Link className={linkClass} href={`/receiving/${r._id}`}>
-                    {r.reference}
-                  </Link>
-                </td>
-                <td className="pr-4">{r.supplier ?? "—"}</td>
-                <td className="pr-4">{r.units}</td>
-                <td>{when(r.postedAt)}</td>
+    <section className="space-y-3" aria-labelledby="history-title">
+      <h2 id="history-title" className="font-display text-xl font-semibold">
+        Delivery history
+      </h2>
+      {!loading && receipts.results.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-border px-6 py-10 text-center font-display text-sm text-ink-secondary">
+          No deliveries recorded yet. Each delivery you confirm appears here
+          with its own receipt.
+        </p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left font-display text-sm">
+            <caption className="sr-only">Delivery history</caption>
+            <thead className="border-b border-border text-xs text-muted">
+              <tr>
+                <th scope="col" className="py-2.5 pr-4 font-medium">
+                  Reference
+                </th>
+                <th
+                  scope="col"
+                  className="hidden py-2.5 pr-4 font-medium sm:table-cell"
+                >
+                  Supplier
+                </th>
+                <th
+                  scope="col"
+                  className="hidden py-2.5 pr-4 text-right font-medium sm:table-cell"
+                >
+                  Lines
+                </th>
+                <th scope="col" className="py-2.5 pr-4 text-right font-medium">
+                  Units
+                </th>
+                <th scope="col" className="py-2.5 text-right font-medium">
+                  Received
+                </th>
               </tr>
-            ))}
-          </Table>
-        )}
-        <LoadMore
-          status={receipts.status}
-          onMore={() => receipts.loadMore(25)}
-        />
-      </Section>
-    </div>
+            </thead>
+            <tbody>
+              {loading ? (
+                <SkeletonRows />
+              ) : (
+                receipts.results.map((receipt) => (
+                  <tr
+                    key={receipt._id}
+                    className="relative border-b border-border hover:bg-surface"
+                  >
+                    <td className="py-2.5 pr-4">
+                      <Link
+                        href={`/receiving/${receipt._id}`}
+                        className="font-medium text-ink after:absolute after:inset-0 hover:text-primary"
+                      >
+                        {receipt.reference}
+                      </Link>
+                      <p className="mt-0.5 text-xs text-muted sm:hidden">
+                        {receipt.supplier ?? "No supplier"} ·{" "}
+                        {receipt.lineCount}{" "}
+                        {receipt.lineCount === 1 ? "line" : "lines"}
+                      </p>
+                    </td>
+                    <td
+                      className={`hidden pr-4 sm:table-cell ${receipt.supplier ? "text-ink-secondary" : "text-muted"}`}
+                    >
+                      {receipt.supplier ?? "Not given"}
+                    </td>
+                    <td className="hidden pr-4 text-right tabular-nums text-ink-secondary sm:table-cell">
+                      {receipt.lineCount.toLocaleString()}
+                    </td>
+                    <td className="pr-4 text-right font-medium tabular-nums text-ink">
+                      {receipt.units.toLocaleString()}
+                    </td>
+                    <td className="whitespace-nowrap text-right tabular-nums text-ink-secondary">
+                      {day(receipt.postedAt)}
+                      <span className="block text-xs text-muted">
+                        {time(receipt.postedAt)}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <LoadMore status={receipts.status} onMore={() => receipts.loadMore(25)} />
+    </section>
   );
+}
+
+function SkeletonRows() {
+  return Array.from({ length: 5 }, (_, index) => (
+    <tr key={index} className="border-b border-border" aria-hidden="true">
+      <td className="py-3 pr-4">
+        <div className="h-3.5 w-32 animate-pulse rounded-sm bg-surface-raised" />
+      </td>
+      <td className="hidden pr-4 sm:table-cell">
+        <div className="h-3.5 w-24 animate-pulse rounded-sm bg-surface" />
+      </td>
+      <td className="hidden pr-4 sm:table-cell">
+        <div className="ml-auto h-3.5 w-6 animate-pulse rounded-sm bg-surface" />
+      </td>
+      <td className="pr-4">
+        <div className="ml-auto h-3.5 w-8 animate-pulse rounded-sm bg-surface-raised" />
+      </td>
+      <td>
+        <div className="ml-auto h-3.5 w-20 animate-pulse rounded-sm bg-surface" />
+      </td>
+    </tr>
+  ));
 }
