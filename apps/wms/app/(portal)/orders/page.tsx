@@ -3,6 +3,7 @@ import { usePaginatedQuery } from "convex/react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { api } from "@ths/backend/api";
+import { OrdersSwitch } from "@/components/orders-switch";
 import {
   Empty,
   LoadMore,
@@ -47,6 +48,7 @@ export default function OrdersPage() {
         Website orders and warehouse progress. Print labels in ShipStation and
         record dispatch when goods leave.
       </PageHeader>
+      <OrdersSwitch current="fulfillment" />
       <Tabs
         label="Order queues"
         items={[
