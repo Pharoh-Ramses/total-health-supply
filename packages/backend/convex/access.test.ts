@@ -70,6 +70,18 @@ test("the storefront catalog answers anonymous callers", async () => {
   expect(page.products.length).toBeGreaterThan(0);
 });
 
+test("only staff read wholesale cost through the catalog", async () => {
+  const t = await seeded();
+  const args = { storefrontSlug: "ths", now: Date.now() };
+  const open = await t.query(api.storefronts.catalogPage, args);
+  expect(open.products.every((product) => product.wholesalePrice === null)).toBe(true);
+  await expect(t.query(api.storefronts.catalogPage, { ...args, includeWholesale: true } as never)).rejects.toThrow();
+  await expect(t.query(api.storefronts.manageCatalogPage, args)).rejects.toThrow(/unauthenticated/);
+  await expect(t.withIdentity(OTHER_ORG).query(api.storefronts.manageCatalogPage, args)).rejects.toThrow(/forbidden/);
+  const staff = await t.withIdentity(STAFF).query(api.storefronts.manageCatalogPage, args);
+  expect(staff.products.some((product) => product.wholesalePrice !== null)).toBe(true);
+});
+
 async function orderFor(t: TestConvex<typeof schema>, clerkUserId: string, squarePaymentId: string): Promise<Id<"storefrontOrders">> {
   const address = { firstName: "Ada", lastName: "Buyer", address1: "1 Main St", city: "Irvine", state: "CA", postcode: "92618", country: "US" };
   const result = await t.mutation(internal.fulfillment.acceptCheckout, {

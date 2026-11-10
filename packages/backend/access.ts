@@ -57,6 +57,7 @@ export const ACCESS = {
   "skus:productsPage": "staff",
   "storefronts:getBySlug": "staff",
   "storefronts:list": "staff",
+  "storefronts:manageCatalogPage": "staff",
   "storefronts:upsert": "staff",
   "storefronts:upsertListing": "staff",
   "syncs:status": "staff",

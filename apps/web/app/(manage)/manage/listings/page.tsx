@@ -8,13 +8,12 @@ import { api } from "@ths/backend/api";
 export default function ListingsPage() {
   const [now] = useState(() => Date.now());
   const [page, setPage] = useState(1);
-  const catalog = useQuery(api.storefronts.catalogPage, {
+  const catalog = useQuery(api.storefronts.manageCatalogPage, {
     storefrontSlug: "ths",
     now,
     page,
     pageSize: 48,
     sort: "title-asc",
-    includeWholesale: true,
   });
   const upsert = useMutation(api.storefronts.upsertListing);
   const [status, setStatus] = useState<string | null>(null);

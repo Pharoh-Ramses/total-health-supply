@@ -172,7 +172,6 @@ export const catalogPage = publicQuery({
     brandSlug: v.optional(v.string()),
     stock: v.optional(stockFilterValidator),
     cursor: v.optional(v.union(v.string(), v.null())),
-    includeWholesale: v.optional(v.boolean()),
   },
   returns: catalogPageValidator,
   handler: async (ctx, args) => {
@@ -186,7 +185,37 @@ export const catalogPage = publicQuery({
       brandSlug: args.brandSlug,
       stock: args.stock,
       cursor: args.cursor,
-      includeWholesale: args.includeWholesale,
+      includeWholesale: false,
+    });
+  },
+});
+
+/** The storefront catalog with each listing's wholesale cost, for merchandisers on /manage. */
+export const manageCatalogPage = staffQuery({
+  args: {
+    storefrontSlug: v.string(),
+    now: v.number(),
+    page: v.optional(v.number()),
+    pageSize: v.optional(v.number()),
+    sort: v.optional(catalogSortValidator),
+    categorySlug: v.optional(v.string()),
+    brandSlug: v.optional(v.string()),
+    stock: v.optional(stockFilterValidator),
+    cursor: v.optional(v.union(v.string(), v.null())),
+  },
+  returns: catalogPageValidator,
+  handler: async (ctx, args) => {
+    return await loadCatalogPage(ctx, {
+      storefrontSlug: args.storefrontSlug,
+      now: args.now,
+      page: args.page ?? 1,
+      pageSize: args.pageSize ?? 48,
+      sort: args.sort ?? "title-asc",
+      categorySlug: args.categorySlug,
+      brandSlug: args.brandSlug,
+      stock: args.stock,
+      cursor: args.cursor,
+      includeWholesale: true,
     });
   },
 });
