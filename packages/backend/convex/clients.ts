@@ -321,14 +321,6 @@ function place(client: Doc<"clients">): string | null {
   return [address.city, address.state].filter((part) => part.trim() !== "").join(", ") || null;
 }
 
-export const list = staffQuery({
-  args: {},
-  handler: async (ctx) => {
-    const clients = await ctx.db.query("clients").collect();
-    return clients.sort((a, b) => a.name.localeCompare(b.name));
-  },
-});
-
 export const directory = staffQuery({
   args: {},
   handler: async (ctx) => {
