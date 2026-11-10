@@ -3,7 +3,7 @@ import { v, type Infer } from "convex/values";
 /** A run whose heartbeat is older than this is treated as dead, so a new run may take its place. */
 export const SYNC_STALE_MS = 15 * 60_000;
 
-export const syncSourceV = v.union(v.literal("woo"), v.literal("qbo"));
+export const syncSourceV = v.union(v.literal("woo"), v.literal("wooOrders"), v.literal("qbo"));
 export type SyncSource = Infer<typeof syncSourceV>;
 
 export const syncModeV = v.union(v.literal("full"), v.literal("changes"));
@@ -42,9 +42,9 @@ export const integrationSyncFields = {
   source: syncSourceV,
   run: v.union(v.null(), syncRunV),
   last: v.optional(syncLastV),
-  /** Start of the last successful run. The next changes-only run asks for products modified after it. */
+  /** Start of the last successful run. The next changes-only run asks for records modified after it. */
   okSince: v.optional(v.number()),
-  /** When a WooCommerce webhook last changed or confirmed a product. */
+  /** When a WooCommerce webhook last changed or confirmed a product or order. */
   lastEventAt: v.optional(v.number()),
 };
 
@@ -54,7 +54,7 @@ export type StartDecision =
   | { kind: "running"; run: SyncRun }
   | { kind: "start"; run: SyncRun; abandoned: SyncRun | null };
 
-/** Woo stamps a product's modified time when a save starts, so a run re-reads this much before the last success. */
+/** Woo stamps a record's modified time when a save starts, so a run re-reads this much before the last success. */
 export const CHANGES_OVERLAP_MS = 10 * 60_000;
 
 export function isStale(run: SyncRun, now: number): boolean {

@@ -36,15 +36,22 @@ async function start(ctx: MutationCtx, source: SyncSource, mode: SyncMode) {
   } else if (row) await ctx.db.patch(row._id, { run: decision.run });
   else await ctx.db.insert("integrationSyncs", { source, run: decision.run });
   const run = decision.run;
-  if (source === "woo") {
-    await ctx.scheduler.runAfter(0, internal.wooSync.step, {
-      runId: run.id,
-      status: "any",
-      page: 1,
-      modifiedAfter: run.mode === "changes" && row?.okSince !== undefined ? row.okSince - CHANGES_OVERLAP_MS : null,
-    });
-  } else {
-    await ctx.scheduler.runAfter(0, internal.qboSync.step, { runId: run.id, cursor: null });
+  const wooStep = {
+    runId: run.id,
+    status: "any" as const,
+    page: 1,
+    modifiedAfter: run.mode === "changes" && row?.okSince !== undefined ? row.okSince - CHANGES_OVERLAP_MS : null,
+  };
+  switch (source) {
+    case "woo":
+      await ctx.scheduler.runAfter(0, internal.wooSync.step, wooStep);
+      break;
+    case "wooOrders":
+      await ctx.scheduler.runAfter(0, internal.wooOrders.step, wooStep);
+      break;
+    case "qbo":
+      await ctx.scheduler.runAfter(0, internal.qboSync.step, { runId: run.id, cursor: null });
+      break;
   }
   return { kind: "started" as const, mode: run.mode };
 }
@@ -59,13 +66,18 @@ export const status = query({
       const run = row?.run ?? null;
       return { run, stale: run !== null && isStale(run, now), last: row?.last ?? null, lastEventAt: row?.lastEventAt ?? null };
     };
-    return { woo: pick("woo"), qbo: pick("qbo") };
+    return { woo: pick("woo"), wooOrders: pick("wooOrders"), qbo: pick("qbo") };
   },
 });
 
 export const requestWoo = internalMutation({
   args: { actor: actorV, mode: syncModeV },
   handler: async (ctx, args) => await start(ctx, "woo", args.mode),
+});
+
+export const requestWooOrders = internalMutation({
+  args: { actor: actorV, mode: syncModeV },
+  handler: async (ctx, args) => await start(ctx, "wooOrders", args.mode),
 });
 
 export const requestQbo = internalMutation({

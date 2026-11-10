@@ -39,6 +39,7 @@ export const WMS_COMMANDS = {
   "qbo.releaseBlocked": internal.qboStock.releaseBlocked,
   "qbo.resolveJob": internal.qboStock.resolveJob,
   "sync.woo": internal.syncs.requestWoo,
+  "sync.wooOrders": internal.syncs.requestWooOrders,
   "sync.qbo": internal.syncs.requestQbo,
 } as const satisfies Record<string, FunctionReference<"mutation", "internal">>;
 

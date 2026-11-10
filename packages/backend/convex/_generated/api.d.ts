@@ -62,6 +62,7 @@ import type * as shipstation from "../shipstation.js";
 import type * as skus from "../skus.js";
 import type * as storefronts from "../storefronts.js";
 import type * as syncs from "../syncs.js";
+import type * as wooOrders from "../wooOrders.js";
 import type * as wooSync from "../wooSync.js";
 
 import type {
@@ -125,6 +126,7 @@ declare const fullApi: ApiFromModules<{
   skus: typeof skus;
   storefronts: typeof storefronts;
   syncs: typeof syncs;
+  wooOrders: typeof wooOrders;
   wooSync: typeof wooSync;
 }>;
 
