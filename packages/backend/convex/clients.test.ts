@@ -198,3 +198,71 @@ test("a non-sale order joins an existing client but never creates one", async ()
   expect(prices(acme)).toEqual([{ sku: "GAU-4X4-100", unitPrice: 5, kind: "order_history" }]);
   expect((await clientNamed(t, "Newco"))!.orders.map((order) => order.number)).toEqual(["5", "4"]);
 });
+
+async function derived(t: Tester) {
+  const rows = await t.query(api.clients.list, {});
+  return await Promise.all(
+    rows.map(async (row) => {
+      const detail = (await t.query(api.clients.detail, { clientId: row._id }))!;
+      return {
+        name: detail.name,
+        companyNames: detail.companyNames,
+        orderStats: detail.orderStats,
+        company: detail.company,
+        users: detail.users.map((user) => user.email),
+        orders: detail.orders.map((order) => order.number),
+        prices: detail.prices.map(({ sku, unitPrice, orderNumber }) => ({ sku, unitPrice, orderNumber })),
+      };
+    }),
+  );
+}
+
+async function runBackfill(t: Tester, dryRun: boolean) {
+  const tallies = [];
+  for (const phase of ["sales", "orders", "clients"] as const) {
+    let cursor: string | null = null;
+    for (;;) {
+      const result: { tally: Record<string, number>; continueCursor: string; isDone: boolean } = await t.mutation(
+        internal.migrations.backfillClients,
+        { phase, dryRun, cursor },
+      );
+      tallies.push({ phase, ...result.tally });
+      if (result.isDone) break;
+      cursor = result.continueCursor;
+    }
+  }
+  return tallies;
+}
+
+test("the backfill derives the clients the sync derives, writes nothing on a dry run, and nothing on a rerun", async () => {
+  const t = await seeded();
+  await sync(t, [
+    [1, { company: "Newco", email: "new@newco.example", status: "failed", lines: [["LIDO-2-50", 1, 20]] }],
+    [2, { company: "Acme", email: "ada@acme.example", customer: 6, day: 2, lines: [["LIDO-2-50", 1, 20]] }],
+    [3, { company: "Newco", email: "new@newco.example", day: 3, lines: [["GAU-4X4-100", 1, 5]] }],
+    [4, { company: "Acme Inc", email: "jeremy.janke@totalhealth.supply", day: 4, lines: [["GAU-4X4-100", 3, 6]] }],
+  ]);
+  const fromSync = await derived(t);
+
+  await t.run(async (ctx) => {
+    for (const table of ["clientPrices", "clientCompanyNames"] as const) {
+      for (const row of await ctx.db.query(table).collect()) await ctx.db.delete(row._id);
+    }
+    for (const client of await ctx.db.query("clients").collect()) if (client.membership) await ctx.db.delete(client._id);
+    for (const order of await ctx.db.query("storefrontOrders").collect()) await ctx.db.patch(order._id, { clientId: undefined });
+    for (const customer of await ctx.db.query("storefrontCustomers").collect()) await ctx.db.patch(customer._id, { clientId: undefined });
+  });
+  const cleared = await derived(t);
+
+  await runBackfill(t, true);
+  expect(await derived(t)).toEqual(cleared);
+
+  await runBackfill(t, false);
+  expect(await derived(t)).toEqual(fromSync);
+
+  const rerun = await runBackfill(t, false);
+  expect(rerun.filter((row) => row.phase === "clients")).toEqual([
+    expect.objectContaining({ client: 0, users: 0, prices: 0 }),
+  ]);
+  expect(await derived(t)).toEqual(fromSync);
+});

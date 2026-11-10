@@ -1,8 +1,10 @@
 import { v } from "convex/values";
 
 import { internalMutation } from "./_generated/server";
+import { assignOrderClient, refreshClient } from "./clients";
 import { linesFromItems, writeOrderLines } from "./lib/orderLines";
 import { loadOrderFacts } from "./lib/orderFlow";
+import { countsAsSale } from "./lib/orderStatus";
 import { markInitialized, moveCounted } from "./lib/queues";
 
 const phaseV = v.union(
@@ -159,5 +161,53 @@ export const backfillOrderLines = internalMutation({
       if (await writeOrderLines(ctx, order, await linesFromItems(ctx, order))) written += 1;
     }
     return { dryRun, orders, written, continueCursor: page.continueCursor, isDone: page.isDone };
+  },
+});
+
+const CLIENT_PAGE = 10;
+
+/**
+ * Derives clients from the WooCommerce orders already synced. Run phase
+ * sales, then orders, then clients, each by following `continueCursor` until
+ * `isDone`. Sales create and join clients, orders joins every other order to
+ * a client that exists, and clients refreshes each client. Dry run by
+ * default: it reports what it would do and writes nothing, so a dry sales
+ * phase counts every order of a new company as a create. A repeat finds
+ * nothing to write. Running it on production needs approval.
+ */
+export const backfillClients = internalMutation({
+  args: {
+    phase: v.union(v.literal("sales"), v.literal("orders"), v.literal("clients")),
+    dryRun: v.optional(v.boolean()),
+    cursor: v.optional(v.union(v.string(), v.null())),
+  },
+  handler: async (ctx, args) => {
+    const dryRun = args.dryRun ?? true;
+    const cursor = args.cursor ?? null;
+    if (args.phase === "clients") {
+      const page = await ctx.db.query("clients").paginate({ numItems: CLIENT_PAGE, cursor });
+      const tally = { clients: 0, client: 0, users: 0, prices: 0 };
+      for (const client of page.page) {
+        const changed = await refreshClient(ctx, client._id, !dryRun);
+        tally.clients += 1;
+        tally.client += changed.client;
+        tally.users += changed.users;
+        tally.prices += changed.prices;
+      }
+      return { phase: args.phase, dryRun, tally, continueCursor: page.continueCursor, isDone: page.isDone };
+    }
+    const page = await ctx.db
+      .query("storefrontOrders")
+      .withIndex("by_source_created", (q) => q.eq("source", "woocommerce"))
+      .paginate({ numItems: PAGE, cursor });
+    const tally = { none: 0, join: 0, create: 0, skipped: 0 };
+    for (const order of page.page) {
+      if (args.phase === "sales" && !countsAsSale(order.status)) {
+        tally.skipped += 1;
+        continue;
+      }
+      tally[(await assignOrderClient(ctx, order, !dryRun)).choice.kind] += 1;
+    }
+    return { phase: args.phase, dryRun, tally, continueCursor: page.continueCursor, isDone: page.isDone };
   },
 });
