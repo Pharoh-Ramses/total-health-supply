@@ -11,6 +11,6 @@
     "isolatedModules": true,
     "noEmit": true
   },
-  "include": ["convex/**/*.ts", "commands.ts"],
+  "include": ["convex/**/*.ts", "commands.ts", "access.ts"],
   "exclude": ["convex/**/*.test.ts", "convex/_generated"]
 }
