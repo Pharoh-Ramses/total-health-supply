@@ -30,6 +30,7 @@ import {
 import { useCommand } from "@/components/use-command";
 import { standing } from "@/lib/client-standing";
 import { inviteClientUser } from "@/lib/invite-actions";
+import { JoinedPanel, PriceRequestsPanel, SavedPanel } from "./member-panels";
 import { PricesTab } from "./prices-grid";
 import {
   PAGE,
@@ -137,11 +138,18 @@ export default function ClientDetail() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
+          {data.signup ? (
+            <JoinedPanel data={data} signup={data.signup} />
+          ) : null}
+          {data.priceRequests.length > 0 ? (
+            <PriceRequestsPanel data={data} />
+          ) : null}
+          {data.saved.length > 0 ? <SavedPanel data={data} /> : null}
           {data.storefront ? <WholesalePanel slug={data.slug} /> : null}
           <HistoryPanel data={data} />
         </div>
         <aside className="min-w-0 space-y-6" aria-label="Client details">
-          {data.membership ? (
+          {data.membership && (data.company || !data.signup) ? (
             <CompanyCard
               data={data}
               shipsHere={shipTo.length === 0 && data.shipTo.length > 0}
@@ -228,6 +236,7 @@ function HistoryPanel({ data }: { data: Detail }) {
   return (
     <section
       ref={top}
+      id="client-history"
       aria-label="Client history"
       className="scroll-mt-4 rounded-lg border border-border bg-bg"
     >
@@ -251,7 +260,7 @@ function HistoryPanel({ data }: { data: Detail }) {
           {description}
         </p>
       </div>
-      <Body data={data} top={top} />
+      <Body key={params.get("edit") ?? ""} data={data} top={top} />
     </section>
   );
 }
@@ -442,6 +451,24 @@ function CompanyCard({
       </div>
     </Card>
   );
+}
+
+type LinkVia = NonNullable<Detail["users"][number]["link"]>["via"];
+
+/** "Invited" sits with the account badge, since it gives way once the person signs up. */
+const LINKED_BY: Record<
+  LinkVia,
+  { label: string; tone: "positive" | "neutral" } | null
+> = {
+  invite: null,
+  request: { label: "Approved", tone: "positive" },
+  staff: { label: "Linked by staff", tone: "neutral" },
+  signup: { label: "Joined on the shop", tone: "neutral" },
+};
+
+function LinkBadge({ via }: { via: LinkVia }) {
+  const badge = LINKED_BY[via];
+  return badge ? <Badge tone={badge.tone}>{badge.label}</Badge> : null;
 }
 
 type Person = {
@@ -669,11 +696,7 @@ function PeopleCard({ data, people }: { data: Detail; people: Person[] }) {
                     ) : user?.link?.via === "invite" ? (
                       <Badge tone="neutral">Invited</Badge>
                     ) : null}
-                    {user?.link?.via === "request" ? (
-                      <Badge tone="positive">Approved</Badge>
-                    ) : user?.link?.via === "staff" ? (
-                      <Badge tone="neutral">Linked by staff</Badge>
-                    ) : null}
+                    {user?.link ? <LinkBadge via={user.link.via} /> : null}
                   </p>
                   {emails.map((email) => (
                     <a

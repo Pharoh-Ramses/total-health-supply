@@ -27,6 +27,11 @@ export default function SettingsPage() {
       <Section title="Administration">
         <ul className="space-y-3">
           <li>
+            <Link className={linkClass} href="/settings/salespeople">
+              Salespeople the shop offers when a practice joins
+            </Link>
+          </li>
+          <li>
             <Link className={linkClass} href="/intake">
               Website contact and quote requests
             </Link>

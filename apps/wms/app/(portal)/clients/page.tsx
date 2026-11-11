@@ -8,7 +8,13 @@ import { useRef } from "react";
 import { api } from "@ths/backend/api";
 import { SearchBox } from "@/components/list-controls";
 import { Pager, usePagedRows, useUrlDraft } from "@/components/paging";
-import { Badge, PageHeader, money, secondaryButton } from "@/components/ui";
+import {
+  Badge,
+  PageHeader,
+  Tabs,
+  money,
+  secondaryButton,
+} from "@/components/ui";
 import { standing } from "@/lib/client-standing";
 
 type Row = FunctionReturnType<typeof api.clients.directory>[number];
@@ -20,6 +26,30 @@ function day(at: number): string {
   return new Date(at).toLocaleDateString("en-US", { dateStyle: "medium" });
 }
 
+/** A new member waiting on a decision, or a client waiting on prices. */
+function needsAttention(row: Row): boolean {
+  return row.membership?.status === "pending" || row.openPriceRequest;
+}
+
+const SHOWS = {
+  all: { label: "All clients", keep: () => true },
+  attention: { label: "Needs attention", keep: needsAttention },
+} satisfies Record<string, { label: string; keep: (row: Row) => boolean }>;
+
+type Show = keyof typeof SHOWS;
+
+function showOf(raw: string | null): Show {
+  return raw === "attention" ? raw : "all";
+}
+
+function hrefFor(show: Show, q: string): string {
+  const params = new URLSearchParams();
+  if (show !== "all") params.set("show", show);
+  if (q.trim() !== "") params.set("q", q);
+  const query = params.toString();
+  return query === "" ? BASE : `${BASE}?${query}`;
+}
+
 function matches(row: Row, words: string[]): boolean {
   const text = [row.name, row.slug, row.place ?? "", ...row.companyNames]
     .join(" ")
@@ -29,22 +59,19 @@ function matches(row: Row, words: string[]): boolean {
 
 export default function ClientsPage() {
   const params = useSearchParams();
+  const show = showOf(params.get("show"));
   const query = params.get("q") ?? "";
   const [search, setSearch] = useUrlDraft("q");
   const clients = useQuery(api.clients.directory, {});
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const rows = clients?.filter((row) => matches(row, words));
+  const shown = clients?.filter(SHOWS[show].keep);
+  const rows = shown?.filter((row) => matches(row, words));
   const list = usePagedRows(rows, { size: PAGE });
   const top = useRef<HTMLDivElement>(null);
 
   function onSearch(next: string) {
     setSearch(next);
-    const trimmed = next.trim();
-    window.history.replaceState(
-      null,
-      "",
-      trimmed === "" ? BASE : `${BASE}?q=${encodeURIComponent(next)}`,
-    );
+    window.history.replaceState(null, "", hrefFor(show, next));
   }
 
   return (
@@ -54,6 +81,16 @@ export default function ClientsPage() {
         order history, and every client that runs its own storefront.
       </PageHeader>
 
+      <Tabs
+        label="Show"
+        items={(Object.keys(SHOWS) as Show[]).map((id) => ({
+          href: hrefFor(id, query),
+          label: SHOWS[id].label,
+          active: id === show,
+          count: clients?.filter(SHOWS[id].keep).length ?? null,
+        }))}
+      />
+
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p
           className="font-display text-sm tabular-nums text-muted"
@@ -62,7 +99,7 @@ export default function ClientsPage() {
           {rows === undefined
             ? "Loading clients…"
             : words.length > 0
-              ? `${rows.length.toLocaleString()} of ${clients!.length.toLocaleString()} clients`
+              ? `${rows.length.toLocaleString()} of ${shown!.length.toLocaleString()} clients`
               : `${rows.length.toLocaleString()} ${rows.length === 1 ? "client" : "clients"}`}
         </p>
         <SearchBox
@@ -129,7 +166,10 @@ export default function ClientsPage() {
         <div className="rounded-lg border border-dashed border-border px-6 py-10 text-center font-display text-sm">
           {words.length > 0 ? (
             <>
-              <p className="text-ink">No clients match “{query.trim()}”.</p>
+              <p className="text-ink">
+                No clients{show === "attention" ? " that need attention" : ""}{" "}
+                match “{query.trim()}”.
+              </p>
               <p className="mt-1 text-ink-secondary">
                 Search finds a client name, a company name from its orders, or a
                 city.
@@ -142,6 +182,10 @@ export default function ClientsPage() {
                 Clear search
               </button>
             </>
+          ) : show === "attention" ? (
+            <p className="text-ink">
+              No client is waiting on a membership decision or prices.
+            </p>
           ) : (
             <>
               <p className="text-ink">No clients yet.</p>
@@ -185,6 +229,9 @@ function ClientRow({ row }: { row: Row }) {
       <td className="py-2.5 pr-4">
         <span className="flex flex-wrap gap-1">
           <Badge tone={tone}>{label}</Badge>
+          {row.openPriceRequest ? (
+            <Badge tone="info">Price request</Badge>
+          ) : null}
           {row.requests > 0 ? (
             <Badge tone="caution">
               {row.requests} {row.requests === 1 ? "request" : "requests"}
