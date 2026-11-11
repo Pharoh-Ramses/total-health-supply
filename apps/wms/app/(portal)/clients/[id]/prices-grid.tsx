@@ -5,6 +5,7 @@ import {
   useEffect,
   useId,
   useReducer,
+  useRef,
   useState,
   type KeyboardEvent,
   type ReactNode,
@@ -12,6 +13,7 @@ import {
 import { flushSync } from "react-dom";
 import type { Id } from "@ths/backend/dataModel";
 import { usePagedRows } from "@/components/paging";
+import { SkuPicker, type SkuRow } from "@/components/sku-picker";
 import {
   Badge,
   inputClass,
@@ -163,8 +165,16 @@ function PriceEditor({ data }: { data: Detail }) {
     setSeen(data.prices);
     dispatch({ type: "sync", saved: savedOf(data.prices) });
   }
+  const picker = useRef<HTMLInputElement>(null);
   const saved = savedOf(data.prices);
-  const keys: Id<"skus">[] = data.prices.map((price) => price.skuId);
+  const drafts = grid.drafts.map((draft) => ({
+    ...draft,
+    key: draft.key as Id<"skus">,
+  }));
+  const keys = [
+    ...data.prices.map((price) => price.skuId),
+    ...drafts.map((draft) => draft.key),
+  ];
   const inputId = (key: string, field: Field) => cellId(base, key, field);
 
   useEffect(() => {
@@ -213,6 +223,15 @@ function PriceEditor({ data }: { data: Detail }) {
       const next = document.getElementById(inputId(keys[at], field));
       if (next) return next.focus();
     }
+    if (step === 1) picker.current?.focus();
+  }
+
+  function onPick(row: SkuRow) {
+    dispatch({
+      type: "pick",
+      row: { key: row.skuId, sku: row.sku, title: row.title },
+      exists: saved[row.skuId] !== undefined,
+    });
   }
 
   function onKeyDown(
@@ -223,63 +242,101 @@ function PriceEditor({ data }: { data: Detail }) {
     if (event.key === "Escape") {
       event.preventDefault();
       flushSync(() => dispatch({ type: "revert", key, field }));
+      if (!document.getElementById(inputId(key, field)))
+        picker.current?.focus();
     } else if (event.key === "Enter") {
       event.preventDefault();
       if (commit(key, field)) move(key, field, event.shiftKey ? -1 : 1);
     }
   }
 
-  function amountInput(price: Price, field: Field, label: string) {
-    const server = field === "price" ? price.unitPrice : price.cost;
-    const view = cellView(grid, price.skuId, field, amountText(server));
+  function amountInput(
+    key: Id<"skus">,
+    field: Field,
+    label: string,
+    server: number | null,
+    { provisional = false, placeholder = "—" } = {},
+  ) {
+    const view = cellView(grid, key, field, amountText(server));
     return (
       <AmountInput
-        id={inputId(price.skuId, field)}
+        id={inputId(key, field)}
         label={label}
         view={view}
-        provisional={
-          field === "price" &&
-          price.terms.kind === "order_history" &&
-          view.status === "idle"
-        }
-        placeholder={
-          field === "price" && price.terms.kind === "retail" ? "Retail" : "—"
-        }
-        onChange={(text) =>
-          dispatch({ type: "edit", key: price.skuId, field, text })
-        }
-        onBlur={() => commit(price.skuId, field)}
-        onKeyDown={(event) => onKeyDown(event, price.skuId, field)}
+        provisional={provisional && view.status === "idle"}
+        placeholder={placeholder}
+        onChange={(text) => dispatch({ type: "edit", key, field, text })}
+        onBlur={() => commit(key, field)}
+        onKeyDown={(event) => onKeyDown(event, key, field)}
       />
     );
   }
 
   return (
-    <Table caption="Negotiated prices" head={EDIT_COLUMNS}>
-      {data.prices.map((price) => (
-        <tr key={price._id} className="border-b border-border align-top">
-          <ProductCell
-            skuId={price.skuId}
-            sku={price.sku}
-            title={price.title}
-          />
-          <td className={right}>
-            {amountInput(price, "price", `Price for ${price.title}`)}
-            <InferredHint price={price} />
-          </td>
-          <RetailCells price={price} />
-          <td className={right}>
-            {amountInput(
-              price,
-              "cost",
-              `Cost of ${price.title}, for every client`,
-            )}
-          </td>
-          <ProfitCell price={price} />
-          <SourceCell price={price} />
-        </tr>
-      ))}
-    </Table>
+    <>
+      <Table caption="Negotiated prices" head={EDIT_COLUMNS}>
+        {data.prices.map((price) => (
+          <tr key={price._id} className="border-b border-border align-top">
+            <ProductCell
+              skuId={price.skuId}
+              sku={price.sku}
+              title={price.title}
+            />
+            <td className={right}>
+              {amountInput(
+                price.skuId,
+                "price",
+                `Price for ${price.title}`,
+                price.unitPrice,
+                {
+                  provisional: price.terms.kind === "order_history",
+                  placeholder: price.terms.kind === "retail" ? "Retail" : "—",
+                },
+              )}
+              <InferredHint price={price} />
+            </td>
+            <RetailCells price={price} />
+            <td className={right}>
+              {amountInput(
+                price.skuId,
+                "cost",
+                `Cost of ${price.title}, for every client`,
+                price.cost,
+              )}
+            </td>
+            <ProfitCell price={price} />
+            <SourceCell price={price} />
+          </tr>
+        ))}
+        {drafts.map((draft) => (
+          <tr key={draft.key} className="border-b border-border align-top">
+            <ProductCell
+              skuId={draft.key}
+              sku={draft.sku}
+              title={draft.title}
+            />
+            <td className={right}>
+              {amountInput(
+                draft.key,
+                "price",
+                `Price for ${draft.title}`,
+                null,
+              )}
+            </td>
+            <td className={`${right} hidden text-muted sm:table-cell`}>—</td>
+            <td className={`${right} hidden text-muted md:table-cell`}>—</td>
+            <td className={`${right} text-muted`}>—</td>
+            <td className={`${right} text-muted`}>—</td>
+            <td className="hidden py-2.5 pr-4 text-muted md:table-cell">
+              New price
+            </td>
+          </tr>
+        ))}
+      </Table>
+      <div className="px-5 pb-5 pt-2">
+        <SkuPicker ref={picker} onPick={onPick} />
+      </div>
+    </>
   );
 }
 
