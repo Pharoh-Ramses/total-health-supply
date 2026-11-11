@@ -106,26 +106,6 @@ export function Tabs({
   );
 }
 
-export function LoadMore({
-  status,
-  onMore,
-}: {
-  status: "LoadingFirstPage" | "CanLoadMore" | "LoadingMore" | "Exhausted";
-  onMore: () => void;
-}) {
-  if (status === "Exhausted" || status === "LoadingFirstPage") return null;
-  return (
-    <button
-      type="button"
-      className={secondaryButton}
-      disabled={status === "LoadingMore"}
-      onClick={onMore}
-    >
-      {status === "LoadingMore" ? "Loading…" : "Load more"}
-    </button>
-  );
-}
-
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="font-display text-sm text-ink-secondary">{children}</p>;
 }

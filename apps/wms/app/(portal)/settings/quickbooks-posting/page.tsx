@@ -1,12 +1,13 @@
 "use client";
-import { usePaginatedQuery, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { useRef } from "react";
 import { api } from "@ths/backend/api";
+import { Pager, usePagedQuery } from "@/components/paging";
 import {
   Empty,
   Field,
-  LoadMore,
   NoticeLine,
   PageHeader,
   Section,
@@ -32,11 +33,12 @@ export default function QboPosting() {
   const params = useSearchParams();
   const state = states.find((s) => s === params.get("state"));
   const policy = useQuery(api.qboStock.policy, {});
-  const jobs = usePaginatedQuery(
+  const jobs = usePagedQuery(
     api.qboStock.jobsPage,
     { ...(state ? { state } : {}) },
-    { initialNumItems: 25 },
+    { size: 25 },
   );
+  const top = useRef<HTMLDivElement>(null);
   const command = useCommand();
   return (
     <div className="space-y-8">
@@ -143,13 +145,21 @@ export default function QboPosting() {
             })),
           ]}
         />
-        {jobs.status === "LoadingFirstPage" ? (
+        {jobs.rows === undefined ? (
           <Empty>Loading jobs…</Empty>
-        ) : jobs.results.length === 0 ? (
-          <Empty>No delivery jobs in this view.</Empty>
+        ) : jobs.rows.length === 0 ? (
+          <Empty>
+            {jobs.number === 1
+              ? "No delivery jobs in this view."
+              : "No more delivery jobs."}
+          </Empty>
         ) : (
-          <div className="space-y-5">
-            {jobs.results.map((job) => (
+          <div
+            ref={top}
+            aria-busy={jobs.status === "loading"}
+            className={`space-y-5 transition-opacity duration-150 ${jobs.status === "loading" ? "opacity-60" : ""}`}
+          >
+            {jobs.rows.map((job) => (
               <article
                 className="space-y-3 rounded-lg border border-border p-4"
                 key={job._id}
@@ -272,7 +282,7 @@ export default function QboPosting() {
             ))}
           </div>
         )}
-        <LoadMore status={jobs.status} onMore={() => jobs.loadMore(25)} />
+        <Pager list={jobs} noun={["job", "jobs"]} top={top} />
       </Section>
       <Link href="/quickbooks/inventory" className={linkClass}>
         Saved QuickBooks inventory comparison

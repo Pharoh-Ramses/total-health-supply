@@ -2,11 +2,12 @@
 
 import { usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { api } from "@ths/backend/api";
 import type { Id } from "@ths/backend/dataModel";
 
+import { Pager, usePagedQuery } from "@/components/paging";
 import {
   Empty,
   Field,
@@ -217,11 +218,12 @@ function SetupLine({
 }
 
 function HeldCheckouts({ held }: { held: number | null }) {
-  const { results, status, loadMore } = usePaginatedQuery(
+  const checkouts = usePagedQuery(
     api.fulfillment.heldCheckoutsPage,
     {},
-    { initialNumItems: 10 },
+    { size: 10, key: "held" },
   );
+  const top = useRef<HTMLUListElement>(null);
   const command = useCommand();
   const [dismissing, setDismissing] = useState<Id<"storefrontOrders"> | null>(
     null,
@@ -236,13 +238,21 @@ function HeldCheckouts({ held }: { held: number | null }) {
         price), then retry.
       </p>
       <NoticeLine notice={command.notice} />
-      {status === "LoadingFirstPage" ? (
+      {checkouts.rows === undefined ? (
         <Empty>Loading…</Empty>
-      ) : results.length === 0 ? (
-        <Empty>No held checkouts.</Empty>
+      ) : checkouts.rows.length === 0 ? (
+        <Empty>
+          {checkouts.number === 1
+            ? "No held checkouts."
+            : "No more held checkouts."}
+        </Empty>
       ) : (
-        <ul className="divide-y divide-border border-y border-border">
-          {results.map((row) => (
+        <ul
+          ref={top}
+          aria-busy={checkouts.status === "loading"}
+          className={`divide-y divide-border border-y border-border transition-opacity duration-150 ${checkouts.status === "loading" ? "opacity-60" : ""}`}
+        >
+          {checkouts.rows.map((row) => (
             <li key={row._id} className="space-y-2 py-3">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
                 <span className="font-display font-semibold">
@@ -318,15 +328,7 @@ function HeldCheckouts({ held }: { held: number | null }) {
           ))}
         </ul>
       )}
-      {status === "CanLoadMore" ? (
-        <button
-          type="button"
-          className={secondaryButton}
-          onClick={() => loadMore(10)}
-        >
-          Load more
-        </button>
-      ) : null}
+      <Pager list={checkouts} noun={["checkout", "checkouts"]} top={top} />
     </Section>
   );
 }
