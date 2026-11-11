@@ -3,6 +3,7 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 const isProtectedRoute = createRouteMatcher([
   "/account(.*)",
   "/member(.*)",
+  "/welcome(.*)",
   "/checkout(.*)",
   "/api/checkout(.*)",
   "/manage(.*)",
@@ -18,6 +19,7 @@ export const config = {
   matcher: [
     "/account(.*)",
     "/member(.*)",
+    "/welcome(.*)",
     "/checkout(.*)",
     "/api/checkout(.*)",
     "/manage(.*)",

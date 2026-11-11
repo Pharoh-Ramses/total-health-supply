@@ -13,7 +13,7 @@ export const metadata: Metadata = buildPageMetadata({
 export default function SignUpPage() {
   return (
     <div className="flex flex-1 items-center justify-center px-6 py-16">
-      <SignUp />
+      <SignUp forceRedirectUrl="/welcome" />
     </div>
   );
 }

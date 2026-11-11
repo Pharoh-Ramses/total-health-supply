@@ -31,6 +31,7 @@ const shopPagePrefixes = [
   "/checkout",
   "/account",
   "/member",
+  "/welcome",
   "/sign-in",
   "/sign-up",
   "/manage",
