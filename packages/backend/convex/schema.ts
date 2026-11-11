@@ -1,7 +1,8 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
-import { clientCompanyV, clientPriceV, clientUserLinkStatusV, membershipV, orderStatsV } from "./lib/clients";
+import { clientCompanyV, clientPriceV, clientSignupV, clientUserLinkStatusV, membershipV, orderStatsV } from "./lib/clients";
+import { priceRequestStatusV } from "./lib/members";
 import { orderQueueV, storedExceptionV } from "./lib/orders";
 import { qboAuthorizationFields, qboConnectionFields } from "./lib/qbo/model";
 import { qboEnvironmentV } from "./lib/qbo/protocol";
@@ -297,7 +298,39 @@ export default defineSchema({
     membership: v.optional(membershipV),
     company: v.optional(clientCompanyV),
     orderStats: v.optional(orderStatsV),
-  }).index("by_slug", ["slug"]),
+    signup: v.optional(clientSignupV),
+  })
+    .index("by_slug", ["slug"])
+    .index("by_salesperson", ["signup.salespersonId"]),
+
+  /** Archived rather than deleted, so a client's attribution survives. */
+  salespeople: defineTable({
+    name: v.string(),
+    email: v.optional(v.string()),
+    active: v.boolean(),
+  }),
+
+  savedProducts: defineTable({
+    clientId: v.id("clients"),
+    skuId: v.id("skus"),
+    savedAt: v.number(),
+    /** Email of the client user who saved it. */
+    savedBy: v.string(),
+  })
+    .index("by_client", ["clientId"])
+    .index("by_client_sku", ["clientId", "skuId"]),
+
+  /** At most one open request per client. */
+  priceRequests: defineTable({
+    clientId: v.id("clients"),
+    requestedBy: v.string(),
+    requestedAt: v.number(),
+    /** The client's saved products when it asked. */
+    skuIds: v.array(v.id("skus")),
+    status: priceRequestStatusV,
+  })
+    .index("by_client", ["clientId"])
+    .index("by_status", ["status.kind", "requestedAt"]),
 
   /** Several company strings can share one key, and so one client. */
   clientCompanyNames: defineTable({
