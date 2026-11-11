@@ -134,7 +134,8 @@ export function JoinedPanel({
 function MembershipBar({ data }: { data: Detail }) {
   const command = useCommand();
   const { label, tone } = standing(data);
-  const pending = data.membership?.status === "pending";
+  const status = data.membership?.status;
+  const pending = status === "pending";
   const clientId = data._id;
   return (
     <div className="space-y-2 rounded-b-lg border-t border-border bg-surface px-5 py-3 font-display text-sm">
@@ -143,22 +144,24 @@ function MembershipBar({ data }: { data: Detail }) {
           <span>Membership</span>
           <Badge tone={tone}>{label}</Badge>
         </p>
-        {pending ? (
+        {pending || status === "declined" ? (
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className={secondaryButton}
-              disabled={command.busy}
-              onClick={() =>
-                command.run(
-                  "client.decideMembership",
-                  { clientId, decision: "decline" },
-                  () => `Declined ${data.name}.`,
-                )
-              }
-            >
-              Decline
-            </button>
+            {pending ? (
+              <button
+                type="button"
+                className={secondaryButton}
+                disabled={command.busy}
+                onClick={() =>
+                  command.run(
+                    "client.decideMembership",
+                    { clientId, decision: "decline" },
+                    () => `Declined ${data.name}.`,
+                  )
+                }
+              >
+                Decline
+              </button>
+            ) : null}
             <button
               type="button"
               className={primaryButton}
