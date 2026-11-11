@@ -63,6 +63,8 @@ export const ACCESS = {
   "storefronts:upsert": "staff",
   "storefronts:upsertListing": "staff",
   "syncs:status": "staff",
+  "users:detail": "staff",
+  "users:directory": "staff",
   "wooOrders:detail": "staff",
   "wooOrders:page": "staff",
   "wooOrders:statusCounts": "staff",
