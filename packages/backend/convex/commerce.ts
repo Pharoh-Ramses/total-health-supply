@@ -4,7 +4,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { shopperMutation, shopperQuery, type Shopper } from "./lib/access";
 import type { Doc, Id } from "./_generated/dataModel";
 import { clientUsers } from "./clients";
-import { emailDomain, isStaffEmail, shopperPrice, termsOf } from "./lib/clients";
+import { emailDomain, shopperPrice, termsOf } from "./lib/clients";
 import { storefrontAddress, storefrontOrderLine } from "./schema";
 
 const THS_STOREFRONT_SLUG = "ths";
@@ -139,9 +139,8 @@ export async function shopperClientId(
  * whatever the caller sent, so it is not proof of the address.
  */
 async function requestDomainLink(ctx: MutationCtx, verifiedEmail: string | null, customer: Doc<"storefrontCustomers">) {
-  if (!verifiedEmail || isStaffEmail(verifiedEmail)) return;
-  const domain = emailDomain(verifiedEmail);
-  if (!domain || customer.clientId !== undefined) return;
+  const domain = verifiedEmail ? emailDomain(verifiedEmail) : null;
+  if (!verifiedEmail || !domain || customer.clientId !== undefined) return;
   const existing = await ctx.db
     .query("clientUserLinks")
     .withIndex("by_email", (q) => q.eq("email", verifiedEmail))
