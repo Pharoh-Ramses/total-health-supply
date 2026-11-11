@@ -4,9 +4,11 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, type MutationCtx } from "./_generated/server";
+import { syncOrderClients } from "./clients";
 import { staffQuery } from "./lib/access";
 import { matchSku, writeOrderLines } from "./lib/orderLines";
 import { countsAsSale, describeOrderStatus, KNOWN_ORDER_STATUSES } from "./lib/orderStatus";
+import { sameValue } from "./lib/sameValue";
 import { fetchOrder, fetchOrderPage, wooConfigFromEnv, wooOrderV, type WooOrder } from "./lib/woo";
 import { ths } from "./skus";
 import { recordPage } from "./syncs";
@@ -119,8 +121,8 @@ export const handleEvent = internalAction({
 
 /**
  * Upserts each order by its Woo id and replaces its lines, then recomputes
- * every customer the page touched. Imported orders never reach fulfillment,
- * stock, or the staff queues.
+ * every customer and client the page touched. Imported orders never reach
+ * fulfillment, stock, or the staff queues.
  */
 async function applyOrders(ctx: MutationCtx, orders: WooOrder[]) {
   const tally = { processed: orders.length, created: 0, updated: 0 };
@@ -128,12 +130,15 @@ async function applyOrders(ctx: MutationCtx, orders: WooOrder[]) {
   const site = await ths(ctx);
   if (!site) throw new Error("The THS storefront is not configured.");
   const touched = new Set<Id<"storefrontCustomers">>();
+  const saved: Id<"storefrontOrders">[] = [];
   for (const order of orders) {
     const result = await upsertOrder(ctx, site.storefront._id, order);
     if (result.outcome !== "unchanged") tally[result.outcome] += 1;
     for (const customerId of result.customers) touched.add(customerId);
+    saved.push(result.orderId);
   }
   for (const customerId of touched) await refreshCustomer(ctx, customerId);
+  await syncOrderClients(ctx, saved);
   return tally;
 }
 
@@ -217,7 +222,7 @@ async function upsertOrder(ctx: MutationCtx, storefrontId: Id<"storefronts">, or
   );
   if (linesChanged && outcome === "unchanged") outcome = "updated";
   const customers = existing && existing.customerId !== customerId ? [existing.customerId, customerId] : [customerId];
-  return { outcome, customers };
+  return { outcome, customers, orderId };
 }
 
 /**
@@ -311,20 +316,7 @@ async function trash(ctx: MutationCtx, wooId: number) {
     .collect();
   for (const line of lines) await ctx.db.patch(line._id, { status: "trash" });
   await refreshCustomer(ctx, order.customerId);
-}
-
-/** Deep equality where an absent field and an undefined one are the same. */
-function sameValue(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (Array.isArray(a) || Array.isArray(b)) {
-    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item, index) => sameValue(item, b[index]));
-  }
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
-  const left = a as Record<string, unknown>;
-  const right = b as Record<string, unknown>;
-  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
-  for (const key of keys) if (!sameValue(left[key], right[key])) return false;
-  return true;
+  await syncOrderClients(ctx, [order._id]);
 }
 
 /** Where a storefront order came from. Square checkout rows predate the `source` field. */

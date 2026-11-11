@@ -1,0 +1,274 @@
+import { convexTest, type TestConvex } from "convex-test";
+import { expect, test, vi } from "vitest";
+
+import { STAFF } from "../testing";
+import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import schema from "./schema";
+
+const modules = import.meta.glob("./**/!(*.*.*)*.*s");
+type Tester = TestConvex<typeof schema>;
+
+async function seeded(): Promise<Tester> {
+  const t = convexTest(schema, modules).withIdentity(STAFF);
+  await t.mutation(internal.seed.demo, {});
+  return t;
+}
+
+type Sale = {
+  company?: string;
+  email: string;
+  customer?: number;
+  status?: string;
+  day?: number;
+  lines: Array<[sku: string, quantity: number, unitPrice: number]>;
+};
+
+function wooOrder(id: number, sale: Sale) {
+  const createdAt = Date.UTC(2026, 9, sale.day ?? 1);
+  const address = {
+    firstName: sale.email.split("@")[0],
+    lastName: "Buyer",
+    ...(sale.company ? { company: sale.company } : {}),
+    address1: "1 Main St",
+    city: "Austin",
+    state: "TX",
+    postcode: "78701",
+    country: "US",
+  };
+  const lines = sale.lines.map(([sku, quantity, unitPrice]) => ({
+    productId: 0,
+    variationId: 0,
+    sku,
+    title: `Item ${sku}`,
+    quantity,
+    unitPrice,
+    lineTotal: quantity * unitPrice,
+  }));
+  return {
+    wooCommerceId: id,
+    number: String(id),
+    status: sale.status ?? "completed",
+    currency: "USD",
+    createdAt,
+    modifiedAt: createdAt,
+    paidAt: createdAt,
+    completedAt: null,
+    total: lines.reduce((sum, line) => sum + line.lineTotal, 0),
+    discountTotal: 0,
+    shippingTotal: 0,
+    taxTotal: 0,
+    refundTotal: 0,
+    customerWooId: sale.customer ?? 0,
+    email: sale.email,
+    billing: { ...address, email: sale.email, phone: "555-0100" },
+    shipping: address,
+    paymentMethodTitle: null,
+    customerNote: null,
+    lines,
+  };
+}
+
+async function sync(t: Tester, orders: Array<[id: number, sale: Sale]>) {
+  vi.useFakeTimers();
+  try {
+    await t.mutation(internal.wooOrders.applyEvent, { orders: orders.map(([id, sale]) => wooOrder(id, sale)), trashed: [] });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+async function clientNamed(t: Tester, name: string) {
+  const row = (await t.query(api.clients.directory, {})).find((client) => client.name === name);
+  return row ? await t.query(api.clients.detail, { clientId: row._id }) : null;
+}
+
+async function skuId(t: Tester, code: string): Promise<Id<"skus">> {
+  return await t.run(async (ctx) => (await ctx.db.query("skus").withIndex("by_sku", (q) => q.eq("sku", code)).unique())!._id);
+}
+
+const prices = (detail: Awaited<ReturnType<typeof clientNamed>>) =>
+  detail!.prices.map((price) => ({ sku: price.sku, unitPrice: price.unitPrice, kind: price.basis.kind }));
+
+test("orders group by billing company, and a staff login ordering for two companies is a user of neither", async () => {
+  const t = await seeded();
+  await sync(t, [
+    [1, { company: "Acme Clinic, LLC", email: "jeremy.janke@totalhealth.supply", customer: 5, lines: [["GLV-NIT-300", 2, 10]] }],
+    [2, { company: "Bright Health", email: "jeremy.janke@totalhealth.supply", customer: 5, day: 2, lines: [["GAU-4X4-100", 1, 5]] }],
+    [3, { company: "ACME Clinic", email: "ada@acme.example", customer: 6, day: 3, lines: [["GLV-NIT-300", 1, 10]] }],
+    [4, { email: "solo@example.com", day: 4, lines: [["GLV-NIT-300", 1, 10]] }],
+  ]);
+
+  const acme = await clientNamed(t, "Acme Clinic, LLC");
+  expect(acme).toMatchObject({
+    membership: { status: "approved", basis: "order_history" },
+    companyNames: ["ACME Clinic", "Acme Clinic, LLC"],
+    orderStats: { orderCount: 2, totalSpent: 30 },
+    users: [{ email: "ada@acme.example" }],
+  });
+  expect(acme!.orders.map((order) => order.number)).toEqual(["3", "1"]);
+  expect(acme!.contacts.map((contact) => contact.email)).toEqual(["ada@acme.example", null]);
+  expect(acme!.company?.email).toBe("ada@acme.example");
+
+  const bright = (await clientNamed(t, "Bright Health"))!;
+  expect(bright).toMatchObject({ users: [], orderStats: { orderCount: 1 }, company: { phone: "555-0100" } });
+  expect(bright.company?.email).toBeUndefined();
+  expect(bright.contacts).toEqual([expect.objectContaining({ name: "jeremy.janke Buyer", email: null, phone: "555-0100" })]);
+
+  const members = (await t.query(api.clients.directory, {})).filter((client) => client.membership !== null);
+  expect(members.map((client) => client.name).sort()).toEqual(["Acme Clinic, LLC", "Bright Health"]);
+  const customers = await t.run((ctx) => ctx.db.query("storefrontCustomers").collect());
+  expect(customers.find((row) => row.email === "jeremy.janke@totalhealth.supply")?.clientId).toBeUndefined();
+});
+
+test("a zero-price line and an at-retail line create no negotiated price, and a later price at retail removes one", async () => {
+  const t = await seeded();
+  await sync(t, [
+    [1, { company: "Acme", email: "ada@acme.example", lines: [["GLV-NIT-300", 1, 0], ["GAU-4X4-100", 2, 6.5], ["LIDO-2-50", 1, 20]] }],
+  ]);
+  expect(prices(await clientNamed(t, "Acme"))).toEqual([{ sku: "LIDO-2-50", unitPrice: 20, kind: "order_history" }]);
+  expect((await clientNamed(t, "Acme"))!.prices[0]).toMatchObject({ retailPrice: 29, orderNumber: "1", basis: { retailPrice: 29 } });
+
+  await sync(t, [[2, { company: "Acme", email: "ada@acme.example", day: 2, lines: [["LIDO-2-50", 1, 0]] }]]);
+  expect(prices(await clientNamed(t, "Acme"))).toEqual([{ sku: "LIDO-2-50", unitPrice: 20, kind: "order_history" }]);
+
+  await sync(t, [[3, { company: "Acme", email: "ada@acme.example", day: 3, lines: [["LIDO-2-50", 1, 29]] }]]);
+  expect(prices(await clientNamed(t, "Acme"))).toEqual([]);
+});
+
+test("a staff price survives refresh and order history never shadows it", async () => {
+  const t = await seeded();
+  await sync(t, [[1, { company: "Acme", email: "ada@acme.example", lines: [["LIDO-2-50", 1, 20]] }]]);
+  const acme = (await clientNamed(t, "Acme"))!;
+  const lido = await skuId(t, "LIDO-2-50");
+  const gloves = await skuId(t, "GLV-NIT-300");
+  await t.run(async (ctx) => {
+    const held = await ctx.db
+      .query("clientPrices")
+      .withIndex("by_client_sku", (q) => q.eq("clientId", acme._id).eq("skuId", lido))
+      .unique();
+    await ctx.db.replace(held!._id, { clientId: acme._id, skuId: lido, unitPrice: 15, basis: { kind: "staff", setAt: 1 } });
+    await ctx.db.insert("clientPrices", { clientId: acme._id, skuId: gloves, unitPrice: 9, basis: { kind: "staff", setAt: 1 } });
+  });
+
+  await sync(t, [[2, { company: "Acme", email: "ada@acme.example", day: 2, lines: [["LIDO-2-50", 1, 18], ["GAU-4X4-100", 1, 5]] }]]);
+  await t.mutation(internal.clients.refresh, { clientId: acme._id });
+
+  expect(prices(await clientNamed(t, "Acme"))).toEqual([
+    { sku: "GAU-4X4-100", unitPrice: 5, kind: "order_history" },
+    { sku: "LIDO-2-50", unitPrice: 15, kind: "staff" },
+    { sku: "GLV-NIT-300", unitPrice: 9, kind: "staff" },
+  ]);
+});
+
+test("a refresh converges, and a second refresh writes nothing", async () => {
+  const t = await seeded();
+  await sync(t, [
+    [1, { company: "Acme", email: "ada@acme.example", customer: 6, lines: [["LIDO-2-50", 1, 20], ["GAU-4X4-100", 1, 5]] }],
+  ]);
+  const acme = (await clientNamed(t, "Acme"))!;
+  await t.run(async (ctx) => {
+    await ctx.db.patch(acme._id, { orderStats: undefined, company: undefined });
+    const [first] = await ctx.db.query("clientPrices").collect();
+    await ctx.db.delete(first._id);
+    const ada = await ctx.db.query("storefrontCustomers").withIndex("by_email", (q) => q.eq("email", "ada@acme.example")).unique();
+    await ctx.db.patch(ada!._id, { clientId: undefined });
+  });
+
+  expect(await t.mutation(internal.clients.refresh, { clientId: acme._id })).toEqual({ client: 1, users: 1, prices: 1 });
+  const once = await clientNamed(t, "Acme");
+  expect(await t.mutation(internal.clients.refresh, { clientId: acme._id })).toEqual({ client: 0, users: 0, prices: 0 });
+  expect(await clientNamed(t, "Acme")).toEqual(once);
+  expect(once).toMatchObject({ orderStats: { orderCount: 1, totalSpent: 25 }, users: [{ email: "ada@acme.example" }] });
+  expect(once!.prices).toHaveLength(2);
+});
+
+test("a non-sale order joins an existing client but never creates one", async () => {
+  const t = await seeded();
+  await sync(t, [
+    [1, { company: "Lone Co", email: "lone@example.com", status: "failed", lines: [["LIDO-2-50", 1, 20]] }],
+    [2, { company: "Acme", email: "ada@acme.example", lines: [["GAU-4X4-100", 1, 5]] }],
+    [3, { company: "Acme", email: "ada@acme.example", status: "cancelled", day: 2, lines: [["LIDO-2-50", 1, 20]] }],
+    [4, { company: "Newco", email: "new@newco.example", status: "failed", day: 3, lines: [["LIDO-2-50", 1, 20]] }],
+    [5, { company: "Newco", email: "new@newco.example", day: 4, lines: [["GAU-4X4-100", 1, 5]] }],
+  ]);
+
+  expect(await clientNamed(t, "Lone Co")).toBeNull();
+  const acme = (await clientNamed(t, "Acme"))!;
+  expect(acme.orders.map((order) => [order.number, order.status.value])).toEqual([
+    ["3", "cancelled"],
+    ["2", "completed"],
+  ]);
+  expect(acme.orderStats).toMatchObject({ orderCount: 1, totalSpent: 5 });
+  expect(prices(acme)).toEqual([{ sku: "GAU-4X4-100", unitPrice: 5, kind: "order_history" }]);
+  expect((await clientNamed(t, "Newco"))!.orders.map((order) => order.number)).toEqual(["5", "4"]);
+});
+
+async function derived(t: Tester) {
+  const rows = await t.query(api.clients.directory, {});
+  return await Promise.all(
+    rows.map(async (row) => {
+      const detail = (await t.query(api.clients.detail, { clientId: row._id }))!;
+      return {
+        name: detail.name,
+        companyNames: detail.companyNames,
+        orderStats: detail.orderStats,
+        company: detail.company,
+        users: detail.users.map((user) => user.email),
+        orders: detail.orders.map((order) => order.number),
+        prices: detail.prices.map(({ sku, unitPrice, orderNumber }) => ({ sku, unitPrice, orderNumber })),
+      };
+    }),
+  );
+}
+
+async function runBackfill(t: Tester, dryRun: boolean) {
+  const tallies = [];
+  for (const phase of ["sales", "orders", "clients"] as const) {
+    let cursor: string | null = null;
+    for (;;) {
+      const result: { tally: Record<string, number>; continueCursor: string; isDone: boolean } = await t.mutation(
+        internal.migrations.backfillClients,
+        { phase, dryRun, cursor },
+      );
+      tallies.push({ phase, ...result.tally });
+      if (result.isDone) break;
+      cursor = result.continueCursor;
+    }
+  }
+  return tallies;
+}
+
+test("the backfill derives the clients the sync derives, writes nothing on a dry run, and nothing on a rerun", async () => {
+  const t = await seeded();
+  await sync(t, [
+    [1, { company: "Newco", email: "new@newco.example", status: "failed", lines: [["LIDO-2-50", 1, 20]] }],
+    [2, { company: "Acme", email: "ada@acme.example", customer: 6, day: 2, lines: [["LIDO-2-50", 1, 20]] }],
+    [3, { company: "Newco", email: "new@newco.example", day: 3, lines: [["GAU-4X4-100", 1, 5]] }],
+    [4, { company: "Acme Inc", email: "jeremy.janke@totalhealth.supply", day: 4, lines: [["GAU-4X4-100", 3, 6]] }],
+  ]);
+  const fromSync = await derived(t);
+
+  await t.run(async (ctx) => {
+    for (const table of ["clientPrices", "clientCompanyNames"] as const) {
+      for (const row of await ctx.db.query(table).collect()) await ctx.db.delete(row._id);
+    }
+    for (const client of await ctx.db.query("clients").collect()) if (client.membership) await ctx.db.delete(client._id);
+    for (const order of await ctx.db.query("storefrontOrders").collect()) await ctx.db.patch(order._id, { clientId: undefined });
+    for (const customer of await ctx.db.query("storefrontCustomers").collect()) await ctx.db.patch(customer._id, { clientId: undefined });
+  });
+  const cleared = await derived(t);
+
+  await runBackfill(t, true);
+  expect(await derived(t)).toEqual(cleared);
+
+  await runBackfill(t, false);
+  expect(await derived(t)).toEqual(fromSync);
+
+  const rerun = await runBackfill(t, false);
+  expect(rerun.filter((row) => row.phase === "clients")).toEqual([
+    expect.objectContaining({ client: 0, users: 0, prices: 0 }),
+  ]);
+  expect(await derived(t)).toEqual(fromSync);
+});

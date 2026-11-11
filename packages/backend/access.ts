@@ -27,7 +27,8 @@ export const ACCESS = {
 
   "channels:eligibleSkus": "staff",
   "channels:listPolicies": "staff",
-  "clients:list": "staff",
+  "clients:detail": "staff",
+  "clients:directory": "staff",
   "clients:pricesForClient": "staff",
   "fulfillment:heldCheckoutsPage": "staff",
   "fulfillment:orderDetail": "staff",

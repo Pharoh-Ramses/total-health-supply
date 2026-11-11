@@ -1,0 +1,224 @@
+import { v, type Infer } from "convex/values";
+
+import type { Id } from "../_generated/dataModel";
+import { countsAsSale } from "./orderStatus";
+import { sameValue } from "./sameValue";
+
+export const membershipV = v.union(
+  v.object({
+    status: v.literal("approved"),
+    approvedAt: v.number(),
+    basis: v.union(v.literal("order_history"), v.literal("staff")),
+  }),
+  v.object({ status: v.literal("pending"), requestedAt: v.number() }),
+  v.object({ status: v.literal("declined"), declinedAt: v.number() }),
+);
+export type Membership = Infer<typeof membershipV>;
+
+export const companyAddressV = v.object({
+  address1: v.string(),
+  address2: v.optional(v.string()),
+  city: v.string(),
+  state: v.string(),
+  postcode: v.string(),
+  country: v.string(),
+});
+
+export const clientCompanyV = v.object({
+  phone: v.optional(v.string()),
+  email: v.optional(v.string()),
+  address: v.optional(companyAddressV),
+});
+export type ClientCompany = Infer<typeof clientCompanyV>;
+
+export const orderStatsV = v.object({
+  orderCount: v.number(),
+  totalSpent: v.number(),
+  firstOrderAt: v.number(),
+  lastOrderAt: v.number(),
+});
+export type OrderStats = Infer<typeof orderStatsV>;
+
+export const clientPriceBasisV = v.union(
+  v.object({
+    kind: v.literal("order_history"),
+    orderId: v.id("storefrontOrders"),
+    orderedAt: v.number(),
+    retailPrice: v.number(),
+  }),
+  v.object({ kind: v.literal("staff"), setAt: v.number() }),
+);
+export type ClientPriceBasis = Infer<typeof clientPriceBasisV>;
+
+export type CompanyKey = string & { readonly __brand: "CompanyKey" };
+
+const LEGAL_SUFFIXES = new Set(["llc", "inc", "pllc", "pc", "ltd", "corp"]);
+
+export function companyKey(name: string | undefined): CompanyKey | null {
+  const words = (name ?? "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  if (words.length > 0 && LEGAL_SUFFIXES.has(words[words.length - 1])) words.pop();
+  const key = words.join("");
+  return key === "" ? null : (key as CompanyKey);
+}
+
+export function isStaffEmail(email: string | undefined): boolean {
+  return (email ?? "").trim().toLowerCase().endsWith("@totalhealth.supply");
+}
+
+export type ClientChoice<C> =
+  | { kind: "none" }
+  | { kind: "join"; clientId: C; key: CompanyKey; name: string }
+  | { kind: "create"; key: CompanyKey; name: string };
+
+/** Which client an order belongs to. Only a sale creates a client; any order joins one. */
+export function chooseClient<C>(
+  order: { status: string; company: string | undefined },
+  clientForKey: (key: CompanyKey) => C | undefined,
+): ClientChoice<C> {
+  const key = companyKey(order.company);
+  if (key === null) return { kind: "none" };
+  const name = (order.company ?? "").trim();
+  const clientId = clientForKey(key);
+  if (clientId !== undefined) return { kind: "join", clientId, key, name };
+  return countsAsSale(order.status) ? { kind: "create", key, name } : { kind: "none" };
+}
+
+export function clientOfCustomer<C>(
+  email: string,
+  orders: ReadonlyArray<{ clientId?: C; createdAt: number }>,
+): C | undefined {
+  if (isStaffEmail(email)) return undefined;
+  let latest: { clientId?: C; createdAt: number } | undefined;
+  for (const order of orders) {
+    if (order.clientId !== undefined && (latest === undefined || order.createdAt > latest.createdAt)) latest = order;
+  }
+  return latest?.clientId;
+}
+
+type SummaryOrder = {
+  status: string;
+  total: number;
+  refundTotal: number;
+  createdAt: number;
+  billing: { email?: string; phone?: string; address1: string; address2?: string; city: string; state: string; postcode: string; country: string };
+};
+
+const cents = (amount: number) => Math.round(amount * 100);
+
+/**
+ * Company details from the latest sale order, and sale totals net of refunds.
+ * Staff who order for a client type their own billing email, so the email
+ * comes from the latest sale billed to anyone else. A client with no sale has
+ * neither.
+ */
+export function clientSummary(orders: ReadonlyArray<SummaryOrder>): { company?: ClientCompany; orderStats?: OrderStats } {
+  const sales = orders.filter((order) => countsAsSale(order.status)).sort((a, b) => b.createdAt - a.createdAt);
+  if (sales.length === 0) return {};
+  const [latest] = sales;
+  const { billing } = latest;
+  const email = sales.map((order) => order.billing.email).find((candidate) => candidate && !isStaffEmail(candidate));
+  const company: ClientCompany = {
+    ...(billing.phone ? { phone: billing.phone } : {}),
+    ...(email ? { email } : {}),
+    ...(billing.address1.trim() !== ""
+      ? {
+          address: {
+            address1: billing.address1,
+            ...(billing.address2 ? { address2: billing.address2 } : {}),
+            city: billing.city,
+            state: billing.state,
+            postcode: billing.postcode,
+            country: billing.country,
+          },
+        }
+      : {}),
+  };
+  return {
+    company,
+    orderStats: {
+      orderCount: sales.length,
+      totalSpent: sales.reduce((sum, order) => sum + cents(order.total - order.refundTotal), 0) / 100,
+      firstOrderAt: Math.min(...sales.map((order) => order.createdAt)),
+      lastOrderAt: latest.createdAt,
+    },
+  };
+}
+
+export type HistoryLine = {
+  skuId?: Id<"skus">;
+  orderId: Id<"storefrontOrders">;
+  status: string;
+  orderedAt: number;
+  position: number;
+  unitPrice: number;
+};
+
+export type HistoryPrice = Extract<ClientPriceBasis, { kind: "order_history" }> & { unitPrice: number };
+
+function later(a: HistoryLine, b: HistoryLine): boolean {
+  if (a.orderedAt !== b.orderedAt) return a.orderedAt > b.orderedAt;
+  if (a.orderId !== b.orderId) return a.orderId > b.orderId;
+  return a.position > b.position;
+}
+
+/** Zero-price lines are free goods, not prices. */
+export function latestPaidLines(lines: ReadonlyArray<HistoryLine>): Map<Id<"skus">, HistoryLine> {
+  const latest = new Map<Id<"skus">, HistoryLine>();
+  for (const line of lines) {
+    if (line.skuId === undefined || !(line.unitPrice > 0) || !countsAsSale(line.status)) continue;
+    const held = latest.get(line.skuId);
+    if (held === undefined || later(line, held)) latest.set(line.skuId, line);
+  }
+  return latest;
+}
+
+/** No retail history exists, so a price below today's retail may be a negotiated price or a retail increase since. */
+export function historyPrices(
+  lines: ReadonlyArray<HistoryLine>,
+  retail: ReadonlyMap<Id<"skus">, number>,
+): Map<Id<"skus">, HistoryPrice> {
+  const prices = new Map<Id<"skus">, HistoryPrice>();
+  for (const [skuId, line] of latestPaidLines(lines)) {
+    const retailPrice = retail.get(skuId);
+    if (retailPrice === undefined || cents(line.unitPrice) >= cents(retailPrice)) continue;
+    prices.set(skuId, {
+      kind: "order_history",
+      unitPrice: cents(line.unitPrice) / 100,
+      orderId: line.orderId,
+      orderedAt: line.orderedAt,
+      retailPrice,
+    });
+  }
+  return prices;
+}
+
+export type StoredPrice = { _id: Id<"clientPrices">; skuId: Id<"skus">; unitPrice: number; basis: ClientPriceBasis };
+type PriceFields = { unitPrice: number; basis: ClientPriceBasis };
+
+export type PricePlan = {
+  insert: Array<PriceFields & { skuId: Id<"skus"> }>;
+  replace: Array<PriceFields & { _id: Id<"clientPrices"> }>;
+  remove: Id<"clientPrices">[];
+};
+
+function split({ unitPrice, ...basis }: HistoryPrice): PriceFields {
+  return { unitPrice, basis };
+}
+
+/** The writes that make a client's order-history prices match `wanted`. A staff price is never touched or shadowed. */
+export function planPrices(stored: ReadonlyArray<StoredPrice>, wanted: ReadonlyMap<Id<"skus">, HistoryPrice>): PricePlan {
+  const plan: PricePlan = { insert: [], replace: [], remove: [] };
+  const bySku = new Map(stored.map((price) => [price.skuId, price]));
+  for (const price of stored) {
+    if (price.basis.kind === "order_history" && !wanted.has(price.skuId)) plan.remove.push(price._id);
+  }
+  for (const [skuId, price] of wanted) {
+    const held = bySku.get(skuId);
+    const fields = split(price);
+    if (held === undefined) plan.insert.push({ skuId, ...fields });
+    else if (held.basis.kind === "order_history" && !sameValue({ unitPrice: held.unitPrice, basis: held.basis }, fields)) {
+      plan.replace.push({ _id: held._id, ...fields });
+    }
+  }
+  return plan;
+}

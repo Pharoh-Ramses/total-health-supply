@@ -1,6 +1,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+import { clientCompanyV, clientPriceBasisV, membershipV, orderStatsV } from "./lib/clients";
 import { orderQueueV, storedExceptionV } from "./lib/orders";
 import { qboAuthorizationFields, qboConnectionFields } from "./lib/qbo/model";
 import { qboEnvironmentV } from "./lib/qbo/protocol";
@@ -290,7 +291,29 @@ export default defineSchema({
     listsProviderOnly: v.boolean(),
     packingSlipName: v.optional(v.string()),
     hideSupplierIdentity: v.boolean(),
+    /** Absent on a client that only runs a storefront. */
+    membership: v.optional(membershipV),
+    company: v.optional(clientCompanyV),
+    orderStats: v.optional(orderStatsV),
   }).index("by_slug", ["slug"]),
+
+  /** Several company strings can share one key, and so one client. */
+  clientCompanyNames: defineTable({
+    key: v.string(),
+    name: v.string(),
+    clientId: v.id("clients"),
+  })
+    .index("by_key", ["key"])
+    .index("by_client", ["clientId"]),
+
+  clientPrices: defineTable({
+    clientId: v.id("clients"),
+    skuId: v.id("skus"),
+    unitPrice: v.number(),
+    basis: clientPriceBasisV,
+  })
+    .index("by_client", ["clientId"])
+    .index("by_client_sku", ["clientId", "skuId"]),
 
   storefronts: defineTable({
     slug: v.string(),
@@ -550,7 +573,9 @@ export default defineSchema({
     ordersCount: v.number(),
     totalSpent: v.number(),
     wooCommerceId: v.optional(v.number()),
+    clientId: v.optional(v.id("clients")),
   })
+    .index("by_client", ["clientId"])
     .index("by_storefront_clerk", ["storefrontId", "clerkUserId"])
     .index("by_clerk", ["clerkUserId"])
     .index("by_email", ["email"])
@@ -584,7 +609,9 @@ export default defineSchema({
     woo: v.optional(wooOrderFacts),
     /** Order number, email, and customer name, for staff search. */
     searchText: v.optional(v.string()),
+    clientId: v.optional(v.id("clients")),
   })
+    .index("by_client_created", ["clientId", "createdAt"])
     .index("by_queue", ["queue"])
     .index("by_storefront", ["storefrontId"])
     .index("by_customer", ["customerId"])
