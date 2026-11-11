@@ -47,8 +47,7 @@ export default async function CategoriesPage() {
       />
 
       <PageHeader
-        eyebrow="Departments"
-        title="Categories"
+        title="Departments"
         description={`${categories.length} departments across our wholesale medical catalog.`}
       />
 
