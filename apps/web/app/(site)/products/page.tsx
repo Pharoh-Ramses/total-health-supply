@@ -7,20 +7,20 @@ import { CatalogPagination } from "@/components/catalog/catalog-pagination";
 import { CatalogProductResults } from "@/components/catalog/catalog-product-results";
 import { CatalogSortSelect } from "@/components/catalog/catalog-sort-select";
 import { CatalogViewToggle } from "@/components/catalog/catalog-view-toggle";
-import { Breadcrumbs } from "@/components/breadcrumbs";
 import { JsonLdScript } from "@/components/json-ld";
-import { PageHeader } from "@/components/page-header";
 import { ProductSearch } from "@/components/product-search";
 import {
   CATALOG_PAGE_SIZE,
   hasActiveCatalogFilters,
   parseCatalogParams,
+  type CatalogParams,
 } from "@/lib/catalog-params";
 import { getCatalogPageData } from "@/lib/catalog/get-catalog-page";
 import {
   getBrandsWithProductCounts,
   getCategoriesWithProductCounts,
 } from "@/lib/catalog/queries";
+import type { BrandItem, CategoryItem } from "@/lib/catalog/types";
 import { collectionPageJsonLd } from "@/lib/seo/json-ld";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
@@ -75,7 +75,7 @@ export default async function ProductsPage({ searchParams }: PageProps) {
     !params.cursor;
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-6 py-10 lg:py-12">
+    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
       {isDefaultCatalog ? (
         <JsonLdScript
           data={collectionPageJsonLd({
@@ -91,55 +91,54 @@ export default async function ProductsPage({ searchParams }: PageProps) {
         />
       ) : null}
 
-      <Breadcrumbs items={[{ name: "Home", href: "/" }, { name: "Catalog" }]} />
-
-      <PageHeader
-        eyebrow="Catalog"
-        title="Product catalog"
-        description={`${total.toLocaleString()} products across medical supply departments. Search by name or SKU, or browse by department and brand.`}
-      >
-        <ProductSearch variant="header" />
-      </PageHeader>
-
-      <div className="mt-8 flex flex-col gap-8 lg:flex-row lg:items-start">
-        <aside className="hidden w-64 shrink-0 lg:block">
-          <div className="sticky top-24 rounded-xl border border-border bg-bg p-5 shadow-[var(--shadow-dropdown)]/40">
-            <CatalogFilters
-              params={params}
-              categories={categories}
-              brands={brands}
-            />
-          </div>
+      <div className="lg:flex lg:items-start lg:gap-10">
+        <aside
+          aria-label="Filters"
+          className="hidden w-60 shrink-0 lg:sticky lg:top-36 lg:block lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto lg:overscroll-contain lg:pb-6 lg:[scrollbar-width:thin]"
+        >
+          <CatalogFilters
+            params={params}
+            categories={categories}
+            brands={brands}
+          />
         </aside>
 
         <div className="min-w-0 flex-1">
-          <div className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-3">
-              <p className="font-display text-sm text-ink-secondary">
+          <div className="lg:hidden">
+            <ProductSearch />
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 lg:mt-0">
+            <div className="min-w-0">
+              <h1 className="font-display text-2xl font-semibold leading-tight tracking-[-0.02em] text-ink sm:text-3xl">
+                {scopeTitle(params, categories, brands)}
+              </h1>
+              <p className="mt-1 font-display text-sm tabular-nums text-ink-secondary">
                 {total === 0
                   ? "No matching products"
-                  : `Showing ${showingFrom.toLocaleString()}–${showingTo.toLocaleString()} of ${total.toLocaleString()}`}
+                  : `${showingFrom.toLocaleString()}–${showingTo.toLocaleString()} of ${total.toLocaleString()} products`}
               </p>
-              <CatalogActiveFilters
-                params={params}
-                categories={categories}
-                brands={brands}
-              />
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
               <CatalogMobileFilters
                 params={params}
                 categories={categories}
                 brands={brands}
                 activeFilterCount={activeFilterCount}
               />
-              <CatalogViewToggle params={params} />
               <CatalogSortSelect params={params} />
+              <CatalogViewToggle params={params} />
             </div>
           </div>
 
-          <section aria-label="Product results" className="mt-6">
+          <CatalogActiveFilters
+            params={params}
+            categories={categories}
+            brands={brands}
+          />
+
+          <section aria-label="Product results" className="mt-4">
             <CatalogProductResults products={products} view={params.view} />
           </section>
 
@@ -169,4 +168,21 @@ export default async function ProductsPage({ searchParams }: PageProps) {
       </div>
     </div>
   );
+}
+
+function scopeTitle(
+  params: CatalogParams,
+  categories: CategoryItem[],
+  brands: BrandItem[],
+): string {
+  const [categorySlug] = params.categories;
+  const [brandSlug] = params.brands;
+  const category = categorySlug
+    ? (categories.find((item) => item.slug === categorySlug)?.title ?? categorySlug)
+    : null;
+  const brand = brandSlug
+    ? (brands.find((item) => item.slug === brandSlug)?.title ?? brandSlug)
+    : null;
+  if (category && brand) return `${brand} in ${category}`;
+  return category ?? brand ?? "All products";
 }

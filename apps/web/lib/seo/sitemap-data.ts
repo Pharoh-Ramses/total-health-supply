@@ -30,8 +30,7 @@ function entry(
 
 export function getStaticSitemapEntries(): SitemapEntry[] {
   return [
-    entry("/", { changeFrequency: "daily", priority: 1 }),
-    entry("/products", { changeFrequency: "daily", priority: 0.9 }),
+    entry("/products", { changeFrequency: "daily", priority: 1 }),
     entry("/categories", { changeFrequency: "weekly", priority: 0.8 }),
   ];
 }
@@ -163,10 +162,9 @@ export async function getIndexSitemapEntries(): Promise<SitemapEntry[]> {
   const categories = await getCategorySitemapEntries();
 
   const staticCore = [
-    entry("/", { changeFrequency: "daily", priority: 1, lastModified: now }),
     entry("/products", {
       changeFrequency: "daily",
-      priority: 0.9,
+      priority: 1,
       lastModified: now,
     }),
     entry("/categories", {

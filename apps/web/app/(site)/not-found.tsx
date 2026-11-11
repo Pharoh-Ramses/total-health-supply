@@ -20,12 +20,6 @@ export default function NotFound() {
         >
           Browse catalog
         </Link>
-        <Link
-          href="/"
-          className="inline-flex h-11 items-center justify-center rounded-md border border-border bg-bg px-5 font-display text-sm font-medium text-ink transition-colors hover:bg-surface"
-        >
-          Back to home
-        </Link>
       </div>
     </div>
   );

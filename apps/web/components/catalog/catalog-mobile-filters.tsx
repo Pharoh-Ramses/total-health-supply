@@ -51,7 +51,7 @@ export function CatalogMobileFilters({
         type="button"
         variant="secondary"
         size="sm"
-        className="lg:hidden"
+        className="h-10 lg:hidden"
         onClick={openDialog}
         aria-haspopup="dialog"
       >

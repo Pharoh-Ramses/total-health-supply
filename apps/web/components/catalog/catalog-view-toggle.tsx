@@ -52,7 +52,7 @@ function ViewButton({
     <Link
       href={href}
       className={cn(
-        "inline-flex min-h-9 min-w-9 items-center justify-center rounded-[5px] transition-colors",
+        "inline-flex size-[34px] items-center justify-center rounded-[5px] transition-colors",
         active
           ? "bg-primary text-bg"
           : "text-ink-secondary hover:bg-surface hover:text-ink",

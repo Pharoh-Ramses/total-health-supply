@@ -30,29 +30,22 @@ export function ProductCard({
     return (
       <Link
         href={href}
-        className="group grid grid-cols-[72px_1fr_auto] items-center gap-4 border-b border-border py-4 transition-colors hover:bg-surface/60 sm:grid-cols-[88px_1fr_auto_auto] sm:gap-6"
+        className="group grid grid-cols-[56px_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 py-3.5 transition-colors hover:bg-surface/60 sm:grid-cols-[72px_minmax(0,1fr)_minmax(7rem,auto)] sm:gap-x-6"
       >
         <ProductImage
           src={product.imageUrl}
           alt={product.imageAlt ?? product.title}
-          size={88}
+          size={72}
           priority={priority}
+          className="row-span-2 sm:row-span-1"
         />
         <div className="min-w-0">
-          <TitleTag className="font-display text-sm font-semibold leading-snug text-ink group-hover:text-primary sm:text-base">
+          <TitleTag className="font-display text-sm font-semibold leading-snug text-ink group-hover:text-primary sm:text-[0.9375rem]">
             {product.title}
           </TitleTag>
-          {product.sku && !isVariableProduct(product) && (
-            <p className="mt-0.5 font-display text-xs text-muted">
-              SKU {product.sku}
-            </p>
-          )}
-          <ProductVariantHint product={product} className="mt-0.5" />
+          <ProductMeta product={product} className="mt-1" />
         </div>
-        <div className="hidden sm:block">
-          <StockBadge status={product.stockStatus} />
-        </div>
-        <ProductPrice product={product} />
+        <ProductPrice product={product} className="sm:text-right" />
       </Link>
     );
   }
@@ -81,47 +74,61 @@ export function ProductCard({
         <TitleTag className="line-clamp-2 font-display text-sm font-semibold leading-snug text-ink group-hover:text-primary">
           {product.title}
         </TitleTag>
-        {product.sku && !isVariableProduct(product) && (
-          <p className="font-display text-xs text-muted">SKU {product.sku}</p>
-        )}
-        <ProductVariantHint product={product} />
-        <div className="mt-auto flex items-end justify-between gap-2 pt-1">
-          <ProductPrice product={product} compact />
-          <StockBadge status={product.stockStatus} />
-        </div>
+        <ProductMeta product={product} />
+        <ProductPrice product={product} className="mt-auto pt-1" />
       </div>
     </Link>
   );
 }
 
-function ProductPrice({
+function ProductMeta({
   product,
-  compact = false,
+  className = "",
 }: {
   product: ProductListItem;
-  compact?: boolean;
+  className?: string;
 }) {
+  const facts = [
+    product.sku && !isVariableProduct(product) ? `SKU ${product.sku}` : null,
+    product.packaging ?? null,
+  ].filter((fact): fact is string => fact != null);
+
   return (
-    <div className={compact ? "" : "text-right"}>
-      <p
-        className={[
-          "font-display font-semibold text-ink",
-          compact ? "text-sm" : "text-base",
-        ].join(" ")}
-      >
-        {formatListPrice(product)}
-      </p>
-      <p className="mt-1 max-w-48 font-display text-xs text-muted">
-        {product.packaging
-          ? `Packaging: ${product.packaging}`
-          : "Selling unit unconfirmed"}
-      </p>
-      {product.onSale && product.regularPrice != null && (
-        <p className="font-display text-xs text-muted line-through">
-          {formatPrice(product.regularPrice)}
+    <div className={["space-y-1", className].join(" ")}>
+      {facts.length > 0 && (
+        <p className="font-display text-xs leading-relaxed text-muted">
+          {facts.join(" · ")}
         </p>
       )}
+      <ProductVariantHint product={product} />
+      {product.stockStatus !== "instock" && (
+        <StockBadge status={product.stockStatus} />
+      )}
     </div>
+  );
+}
+
+function ProductPrice({
+  product,
+  className = "",
+}: {
+  product: ProductListItem;
+  className?: string;
+}) {
+  return (
+    <p
+      className={[
+        "col-start-2 font-display tabular-nums sm:col-start-auto",
+        className,
+      ].join(" ")}
+    >
+      <span className="font-semibold text-ink">{formatListPrice(product)}</span>
+      {product.onSale && product.regularPrice != null && (
+        <span className="ml-2 text-xs text-muted line-through">
+          {formatPrice(product.regularPrice)}
+        </span>
+      )}
+    </p>
   );
 }
 
@@ -147,7 +154,7 @@ function ProductImage({
           "flex items-center justify-center bg-surface font-display text-xs text-muted",
           fill
             ? "absolute inset-0"
-            : "size-[72px] shrink-0 rounded-md sm:size-[88px]",
+            : "size-14 shrink-0 rounded-md sm:size-[72px]",
           className,
         ].join(" ")}
         aria-hidden
@@ -179,7 +186,7 @@ function ProductImage({
       sizes={`${size}px`}
       priority={priority}
       className={[
-        "size-[72px] shrink-0 rounded-md bg-surface object-contain p-1 sm:size-[88px]",
+        "size-14 shrink-0 rounded-md bg-surface object-contain p-1 sm:size-[72px]",
         className,
       ].join(" ")}
     />
