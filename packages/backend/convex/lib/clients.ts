@@ -1,6 +1,6 @@
 import { v, type Infer } from "convex/values";
 
-import type { Id } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import { countsAsSale } from "./orderStatus";
 import { sameValue } from "./sameValue";
 
@@ -49,6 +49,22 @@ export const clientPriceBasisV = v.union(
   v.object({ kind: v.literal("staff"), setAt: v.number() }),
 );
 export type ClientPriceBasis = Infer<typeof clientPriceBasisV>;
+
+export const clientPriceV = v.union(
+  v.object({ clientId: v.id("clients"), skuId: v.id("skus"), unitPrice: v.number(), basis: clientPriceBasisV }),
+  v.object({ clientId: v.id("clients"), skuId: v.id("skus"), basis: v.object({ kind: v.literal("retail"), setAt: v.number() }) }),
+);
+
+/** What a client pays for one SKU. A `retail` row is staff deciding the client pays retail, so history never re-adds a price. */
+export type ClientPriceTerms =
+  | (Extract<ClientPriceBasis, { kind: "order_history" }> & { unitPrice: number })
+  | { kind: "staff"; unitPrice: number; setAt: number }
+  | { kind: "retail"; setAt: number };
+
+export function termsOf(row: Doc<"clientPrices">): ClientPriceTerms {
+  if (!("unitPrice" in row)) return { kind: "retail", setAt: row.basis.setAt };
+  return { ...row.basis, unitPrice: row.unitPrice };
+}
 
 export type CompanyKey = string & { readonly __brand: "CompanyKey" };
 
@@ -153,7 +169,7 @@ export type HistoryLine = {
   unitPrice: number;
 };
 
-export type HistoryPrice = Extract<ClientPriceBasis, { kind: "order_history" }> & { unitPrice: number };
+export type HistoryPrice = Extract<ClientPriceTerms, { kind: "order_history" }>;
 
 function later(a: HistoryLine, b: HistoryLine): boolean {
   if (a.orderedAt !== b.orderedAt) return a.orderedAt > b.orderedAt;
@@ -192,7 +208,6 @@ export function historyPrices(
   return prices;
 }
 
-export type StoredPrice = { _id: Id<"clientPrices">; skuId: Id<"skus">; unitPrice: number; basis: ClientPriceBasis };
 type PriceFields = { unitPrice: number; basis: ClientPriceBasis };
 
 export type PricePlan = {
@@ -205,19 +220,19 @@ function split({ unitPrice, ...basis }: HistoryPrice): PriceFields {
   return { unitPrice, basis };
 }
 
-/** The writes that make a client's order-history prices match `wanted`. A staff price is never touched or shadowed. */
-export function planPrices(stored: ReadonlyArray<StoredPrice>, wanted: ReadonlyMap<Id<"skus">, HistoryPrice>): PricePlan {
+/** The writes that make a client's order-history prices match `wanted`. A staff price or a retail pin is never touched or shadowed. */
+export function planPrices(stored: ReadonlyArray<Doc<"clientPrices">>, wanted: ReadonlyMap<Id<"skus">, HistoryPrice>): PricePlan {
   const plan: PricePlan = { insert: [], replace: [], remove: [] };
-  const bySku = new Map(stored.map((price) => [price.skuId, price]));
-  for (const price of stored) {
-    if (price.basis.kind === "order_history" && !wanted.has(price.skuId)) plan.remove.push(price._id);
+  const bySku = new Map(stored.map((row) => [row.skuId, row]));
+  for (const row of stored) {
+    if (termsOf(row).kind === "order_history" && !wanted.has(row.skuId)) plan.remove.push(row._id);
   }
   for (const [skuId, price] of wanted) {
     const held = bySku.get(skuId);
-    const fields = split(price);
-    if (held === undefined) plan.insert.push({ skuId, ...fields });
-    else if (held.basis.kind === "order_history" && !sameValue({ unitPrice: held.unitPrice, basis: held.basis }, fields)) {
-      plan.replace.push({ _id: held._id, ...fields });
+    if (held === undefined) plan.insert.push({ skuId, ...split(price) });
+    else {
+      const terms = termsOf(held);
+      if (terms.kind === "order_history" && !sameValue(terms, price)) plan.replace.push({ _id: held._id, ...split(price) });
     }
   }
   return plan;

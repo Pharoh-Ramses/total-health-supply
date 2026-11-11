@@ -13,6 +13,7 @@ import {
   isStaffEmail,
   latestPaidLines,
   planPrices,
+  termsOf,
   type ClientChoice,
   type CompanyKey,
 } from "./lib/clients";
@@ -357,7 +358,7 @@ export const directory = staffQuery({
           orderCount: client.orderStats?.orderCount ?? 0,
           totalSpent: client.orderStats?.totalSpent ?? 0,
           lastOrderAt: client.orderStats?.lastOrderAt ?? null,
-          negotiatedPrices: prices.length,
+          negotiatedPrices: prices.filter((row) => termsOf(row).kind !== "retail").length,
         };
       }),
     );
@@ -398,19 +399,21 @@ export const detail = staffQuery({
 
     const numbers = new Map(orders.map((order) => [order._id, order.orderNumber]));
     const prices = await Promise.all(
-      stored.map(async (price) => {
-        const sku = skus.get(price.skuId);
-        const retail = await retailPrice(ctx, site?.storefront._id, price.skuId);
+      stored.map(async (row) => {
+        const sku = skus.get(row.skuId);
+        const retail = await retailPrice(ctx, site?.storefront._id, row.skuId);
+        const terms = termsOf(row);
+        const unitPrice = terms.kind === "retail" ? null : terms.unitPrice;
         return {
-          _id: price._id,
-          skuId: price.skuId,
+          _id: row._id,
+          skuId: row.skuId,
           sku: sku?.sku ?? "unknown",
           title: sku?.title ?? "Unknown SKU",
-          unitPrice: price.unitPrice,
+          terms,
+          unitPrice,
           retailPrice: retail ?? null,
-          percentBelowRetail: retail ? Math.round(((retail - price.unitPrice) / retail) * 1000) / 10 : null,
-          basis: price.basis,
-          orderNumber: price.basis.kind === "order_history" ? (numbers.get(price.basis.orderId) ?? null) : null,
+          percentBelowRetail: retail && unitPrice !== null ? Math.round(((retail - unitPrice) / retail) * 1000) / 10 : null,
+          orderNumber: terms.kind === "order_history" ? (numbers.get(terms.orderId) ?? null) : null,
         };
       }),
     );

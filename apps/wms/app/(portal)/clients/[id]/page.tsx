@@ -371,18 +371,20 @@ function PricesTab({ data, top }: TabProps) {
                 : `${price.percentBelowRetail.toFixed(1)}%`}
             </td>
             <td className="hidden py-2.5 text-ink-secondary md:table-cell">
-              {price.basis.kind === "staff" ? (
+              {price.terms.kind === "staff" ? (
                 <Badge tone="info">Set by staff</Badge>
+              ) : price.terms.kind === "retail" ? (
+                <Badge tone="info">Retail</Badge>
               ) : (
                 <span className="whitespace-nowrap tabular-nums">
                   <Link
-                    href={`/orders/woocommerce/${price.basis.orderId}`}
+                    href={`/orders/woocommerce/${price.terms.orderId}`}
                     className={linkClass}
                   >
                     #{price.orderNumber ?? "order"}
                   </Link>{" "}
                   <span className="text-muted">
-                    {day(price.basis.orderedAt)}
+                    {day(price.terms.orderedAt)}
                   </span>
                 </span>
               )}

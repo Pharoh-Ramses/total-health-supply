@@ -1,7 +1,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
-import { clientCompanyV, clientPriceBasisV, membershipV, orderStatsV } from "./lib/clients";
+import { clientCompanyV, clientPriceV, membershipV, orderStatsV } from "./lib/clients";
 import { orderQueueV, storedExceptionV } from "./lib/orders";
 import { qboAuthorizationFields, qboConnectionFields } from "./lib/qbo/model";
 import { qboEnvironmentV } from "./lib/qbo/protocol";
@@ -306,12 +306,7 @@ export default defineSchema({
     .index("by_key", ["key"])
     .index("by_client", ["clientId"]),
 
-  clientPrices: defineTable({
-    clientId: v.id("clients"),
-    skuId: v.id("skus"),
-    unitPrice: v.number(),
-    basis: clientPriceBasisV,
-  })
+  clientPrices: defineTable(clientPriceV)
     .index("by_client", ["clientId"])
     .index("by_client_sku", ["clientId", "skuId"]),
 

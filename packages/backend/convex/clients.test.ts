@@ -89,7 +89,7 @@ async function skuId(t: Tester, code: string): Promise<Id<"skus">> {
 }
 
 const prices = (detail: Awaited<ReturnType<typeof clientNamed>>) =>
-  detail!.prices.map((price) => ({ sku: price.sku, unitPrice: price.unitPrice, kind: price.basis.kind }));
+  detail!.prices.map((price) => ({ sku: price.sku, unitPrice: price.unitPrice, kind: price.terms.kind }));
 
 test("orders group by billing company, and a staff login ordering for two companies is a user of neither", async () => {
   const t = await seeded();
@@ -128,7 +128,7 @@ test("a zero-price line and an at-retail line create no negotiated price, and a 
     [1, { company: "Acme", email: "ada@acme.example", lines: [["GLV-NIT-300", 1, 0], ["GAU-4X4-100", 2, 6.5], ["LIDO-2-50", 1, 20]] }],
   ]);
   expect(prices(await clientNamed(t, "Acme"))).toEqual([{ sku: "LIDO-2-50", unitPrice: 20, kind: "order_history" }]);
-  expect((await clientNamed(t, "Acme"))!.prices[0]).toMatchObject({ retailPrice: 29, orderNumber: "1", basis: { retailPrice: 29 } });
+  expect((await clientNamed(t, "Acme"))!.prices[0]).toMatchObject({ retailPrice: 29, orderNumber: "1", terms: { retailPrice: 29 } });
 
   await sync(t, [[2, { company: "Acme", email: "ada@acme.example", day: 2, lines: [["LIDO-2-50", 1, 0]] }]]);
   expect(prices(await clientNamed(t, "Acme"))).toEqual([{ sku: "LIDO-2-50", unitPrice: 20, kind: "order_history" }]);
