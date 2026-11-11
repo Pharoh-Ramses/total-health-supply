@@ -89,7 +89,7 @@ export function MobileNav({ items }: { items: NavItem[] }) {
               onClick={() => closeMenu(false)}
               className="inline-flex min-h-11 items-center justify-center rounded-md border border-transparent bg-primary px-3.5 font-display text-sm font-medium text-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
-              Create account
+              Become a member
             </AppAnchor>
           </div>
         </div>

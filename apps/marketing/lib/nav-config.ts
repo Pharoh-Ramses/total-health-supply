@@ -15,7 +15,7 @@ export type NavItem =
 
 export const primaryNav: NavItem[] = [
   { type: "link", label: "Shop supplies", href: "/products" },
-  { type: "link", label: "Request pricing", href: "/request-a-quote" },
+  { type: "link", label: "Become a member", href: "/sign-up" },
   { type: "link", label: "How ordering works", href: "/how-ordering-works" },
   {
     type: "dropdown",

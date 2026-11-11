@@ -257,8 +257,8 @@ export function planContentImport(input: {
           eyebrow: SITE_NAME,
           heading: input.homepage.heroHeadline,
           summary: input.homepage.heroDescription,
-          primary: linkFromHref("Browse catalog", "/products", homeIssues, "home.hero.primary", targets),
-          secondary: linkFromHref("Contact", "/contact", homeIssues, "home.hero.secondary", targets),
+          primary: linkFromHref("Become a member", "/sign-up", homeIssues, "home.hero.primary", targets),
+          secondary: linkFromHref("Browse catalog", "/products", homeIssues, "home.hero.secondary", targets),
         }),
         {
           _type: "practiceDirectory",
@@ -803,7 +803,7 @@ function linkFromHref(
   if (href === "/contact") {
     return { _type: "link", _key: key, label, destination: "contact" };
   }
-  if (href.startsWith("/products") || href.startsWith("/categories") || href.startsWith("/search") || href.startsWith("/cart")) {
+  if (href.startsWith("/products") || href.startsWith("/categories") || href.startsWith("/search") || href.startsWith("/cart") || href === "/sign-up") {
     return { _type: "link", _key: key, label, destination: "shop", shopPath: href };
   }
   if (href.startsWith("https://")) {
