@@ -14,12 +14,7 @@ import {
   type ReactNode,
 } from "react";
 
-import {
-  resolveSavedProductsStore,
-  saveProductAction,
-  unsaveProductAction,
-  type SavedProductsStore,
-} from "@/app/actions/members";
+import type { MemberResult, SavedProductsStore } from "@/lib/members/shopper";
 import {
   getBrowserSavedProducts,
   getServerBrowserSavedProducts,
@@ -59,6 +54,32 @@ function markHintSeen() {
   } catch {}
 }
 
+const STORE_URL = "/member/saved-products";
+
+async function fetchStore(): Promise<SavedProductsStore> {
+  try {
+    const response = await fetch(STORE_URL, { cache: "no-store" });
+    const body = (await response.json()) as SavedProductsStore;
+    return body.kind === "member" && Array.isArray(body.saved) ? body : { kind: "browser" };
+  } catch {
+    return { kind: "browser" };
+  }
+}
+
+async function postSaved(skuId: string, saved: boolean): Promise<boolean> {
+  try {
+    const response = await fetch(STORE_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ skuId, saved }),
+    });
+    const body = (await response.json()) as MemberResult<null>;
+    return body.ok === true;
+  } catch {
+    return false;
+  }
+}
+
 function memberStore(result: SavedProductsStore): Store {
   return result.kind === "member"
     ? { kind: "member", saved: new Set(result.saved) }
@@ -84,7 +105,7 @@ export function SavedProductsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId) return;
     let live = true;
-    void resolveSavedProductsStore().then((result) => {
+    void fetchStore().then((result) => {
       if (live) setResolved({ userId, store: memberStore(result) });
     });
     return () => {
@@ -136,8 +157,7 @@ export function SavedProductsProvider({ children }: { children: ReactNode }) {
         );
 
       setSaved(adding);
-      const result = await (adding ? saveProductAction(skuId) : unsaveProductAction(skuId));
-      if (!result.ok) setSaved(!adding);
+      if (!(await postSaved(skuId, adding))) setSaved(!adding);
     },
     [store, browserSaved],
   );
