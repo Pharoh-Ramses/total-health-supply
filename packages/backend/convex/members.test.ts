@@ -139,7 +139,6 @@ test("joining creates a pending client with the signup, links the person, and sa
   expect(await ada.query(api.members.status, {})).toMatchObject({
     kind: "member",
     client: { name: "Bright Smiles Dental", membership: "pending" },
-    canEditProfile: true,
     priceRequest: null,
   });
   const status = await ada.query(api.members.status, {});
@@ -191,7 +190,7 @@ test("joining refuses a person who already orders for a client they did not crea
   const { staff, ada } = await setup();
   const acme = await existingClient(staff, "Acme Clinic", "acmeclinic");
   await staff.mutation(internal.clients.inviteUser, { actor, clientId: acme, email: "ada@bright.example" });
-  expect(await ada.query(api.members.status, {})).toMatchObject({ kind: "member", canEditProfile: false, signup: null });
+  expect(await ada.query(api.members.status, {})).toMatchObject({ kind: "member", signup: null });
   const before = await dump(staff);
   expect(await refusal(() => ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [] }))).toMatchObject({ code: "already_member" });
   expect((await dump(staff)).clients).toEqual(before.clients);

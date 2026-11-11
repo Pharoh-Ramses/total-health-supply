@@ -60,7 +60,7 @@ export const salespeople = shopperQuery({
   },
 });
 
-/** The answers a practice gave when it joined, in the shape `join` takes, so the shop can pre-fill an edit. */
+/** The answers a practice gave when it joined, in the shape `join` takes. Present only to a person whose signup created the client, who alone may edit them. */
 const signupAnswersV = v.object({
   name: v.string(),
   licenseNumber: v.string(),
@@ -76,7 +76,6 @@ const statusV = v.union(
   v.object({
     kind: v.literal("member"),
     client: v.object({ name: v.string(), membership: v.union(v.literal("pending"), v.literal("approved"), v.literal("declined")) }),
-    canEditProfile: v.boolean(),
     signup: v.union(v.null(), signupAnswersV),
     saved: v.array(v.object({ skuId: v.id("skus"), savedAt: v.number() })),
     priceRequest: v.union(
@@ -122,7 +121,6 @@ export const status = shopperQuery({
     return {
       kind: "member" as const,
       client: { name: client.name, membership: client.membership.status },
-      canEditProfile: member.via === "signup",
       signup: member.via === "signup" && client.signup ? signupAnswers(client.name, client.signup) : null,
       saved: saved.sort((a, b) => b.savedAt - a.savedAt).map((row) => ({ skuId: row.skuId, savedAt: row.savedAt })),
       priceRequest: latest
