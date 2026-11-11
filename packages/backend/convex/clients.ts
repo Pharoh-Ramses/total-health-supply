@@ -13,13 +13,16 @@ import {
   historyPrices,
   isStaffEmail,
   latestPaidLines,
+  membershipsOf,
   planPrices,
   profitOf,
   termsOf,
   type ClientChoice,
+  type ClientUserLinkStatus,
   type CompanyKey,
+  type LinkVia,
 } from "./lib/clients";
-import { actorV, refuse, requireMoney } from "./lib/command";
+import { actorV, refuse, requireMoney, type Actor } from "./lib/command";
 import { countsAsSale, describeOrderStatus } from "./lib/orderStatus";
 import { sameValue } from "./lib/sameValue";
 import { ths } from "./skus";
@@ -375,46 +378,49 @@ function mailbox(email: string): string {
   return normalized;
 }
 
-async function linksFor(ctx: MutationCtx, email: string) {
+export async function linksFor(ctx: QueryCtx | MutationCtx, email: string) {
   return await ctx.db
     .query("clientUserLinks")
     .withIndex("by_email", (q) => q.eq("email", email))
     .collect();
 }
 
-async function deleteRequested(ctx: MutationCtx, rows: Doc<"clientUserLinks">[], keep?: Id<"clientUserLinks">) {
-  for (const row of rows) {
-    if (row.status.kind === "requested" && row._id !== keep) await ctx.db.delete(row._id);
-  }
+async function decide(ctx: MutationCtx, rows: Doc<"clientUserLinks">[], email: string, clientId: Id<"clients">, status: ClientUserLinkStatus) {
+  const here = rows.find((row) => row.clientId === clientId);
+  if (here) await ctx.db.patch(here._id, { status });
+  else await ctx.db.insert("clientUserLinks", { email, clientId, status });
 }
 
-async function refuseIfLinkedElsewhere(ctx: MutationCtx, email: string, rows: Doc<"clientUserLinks">[], clientId: Id<"clients">) {
-  const other = rows.find((row) => row.status.kind === "linked" && row.clientId !== clientId);
-  if (!other) return;
-  const client = await ctx.db.get(other.clientId);
-  refuse("linked_elsewhere", `${email} is linked to ${client?.name ?? "another client"}.`);
+export async function linkEmail(ctx: MutationCtx, actor: Actor, clientId: Id<"clients">, email: string, via: "invite" | "staff") {
+  if (isStaffEmail(email)) refuse("staff_email", "A staff email cannot be linked to a client.");
+  const client = await ctx.db.get(clientId);
+  if (!client) refuse("not_found", "Client not found.");
+  if (client.membership?.status !== "approved") refuse("no_membership", `${client.name} has no approved membership.`);
+  const rows = await linksFor(ctx, email);
+  if (rows.some((row) => row.clientId === clientId && row.status.kind === "linked")) return;
+  await decide(ctx, rows, email, clientId, { kind: "linked", at: Date.now(), by: actor.userId, via });
+}
+
+/** Writes `removed` rather than deleting the row, so order history never adds the person back. */
+export async function unlinkEmail(
+  ctx: MutationCtx,
+  actor: Actor,
+  clientId: Id<"clients">,
+  email: string,
+  historyClientId: Id<"clients"> | undefined,
+) {
+  const rows = await linksFor(ctx, email);
+  if (!membershipsOf({ email, historyClientId }, rows).some((member) => member.clientId === clientId)) {
+    refuse("not_found", "This person is not a user of the client.");
+  }
+  await decide(ctx, rows, email, clientId, { kind: "removed", at: Date.now(), by: actor.userId });
 }
 
 export const inviteUser = internalMutation({
   args: { actor: actorV, clientId: v.id("clients"), email: v.string() },
   handler: async (ctx, { actor, clientId, email: raw }) => {
     const email = mailbox(raw);
-    if (isStaffEmail(email)) refuse("staff_email", "A staff email cannot be linked to a client.");
-    const client = await ctx.db.get(clientId);
-    if (!client) refuse("not_found", "Client not found.");
-    if (client.membership?.status !== "approved") refuse("no_membership", `${client.name} has no approved membership.`);
-
-    const rows = await linksFor(ctx, email);
-    await refuseIfLinkedElsewhere(ctx, email, rows, clientId);
-    const here = rows.find((row) => row.clientId === clientId);
-    if (here?.status.kind === "linked") {
-      await deleteRequested(ctx, rows, here._id);
-      return { email };
-    }
-    const status = { kind: "linked" as const, at: Date.now(), by: actor.userId, via: "invite" as const };
-    if (here) await ctx.db.patch(here._id, { status });
-    else await ctx.db.insert("clientUserLinks", { email, clientId, status });
-    await deleteRequested(ctx, rows, here?._id);
+    await linkEmail(ctx, actor, clientId, email, "invite");
     return { email };
   },
 });
@@ -423,15 +429,12 @@ export const approveUser = internalMutation({
   args: { actor: actorV, clientId: v.id("clients"), email: v.string() },
   handler: async (ctx, { actor, clientId, email: raw }) => {
     const email = raw.trim().toLowerCase();
-    const rows = await linksFor(ctx, email);
-    const here = rows.find((row) => row.clientId === clientId);
+    const here = (await linksFor(ctx, email)).find((row) => row.clientId === clientId);
     if (here?.status.kind !== "requested") refuse("not_found", "No request from this email.");
     const client = await ctx.db.get(clientId);
     if (!client) refuse("not_found", "Client not found.");
     if (client.membership?.status !== "approved") refuse("no_membership", `${client.name} has no approved membership.`);
-    await refuseIfLinkedElsewhere(ctx, email, rows, clientId);
     await ctx.db.patch(here._id, { status: { kind: "linked", at: Date.now(), by: actor.userId, via: "request" } });
-    await deleteRequested(ctx, rows, here._id);
     return null;
   },
 });
@@ -449,33 +452,33 @@ export const declineUser = internalMutation({
 
 export const removeUser = internalMutation({
   args: { actor: actorV, clientId: v.id("clients"), email: v.string() },
-  handler: async (ctx, { clientId, email: raw }) => {
+  handler: async (ctx, { actor, clientId, email: raw }) => {
     const email = raw.trim().toLowerCase();
-    const here = (await linksFor(ctx, email)).find((row) => row.clientId === clientId);
-    if (here?.status.kind !== "linked") refuse("not_found", "This email is not linked to the client.");
-    await ctx.db.delete(here._id);
+    const customer = await thsCustomerByEmail(ctx, email);
+    await unlinkEmail(ctx, actor, clientId, email, customer?.clientId);
     return null;
   },
 });
 
 export type ClientUser = {
   _id: string;
+  customerId: Id<"storefrontCustomers"> | null;
   name: string;
   email: string;
   ordersCount: number;
   totalSpent: number;
   signedIn: boolean;
-  link: { via: "invite" | "request"; at: number } | null;
+  link: { via: LinkVia; at: number } | null;
 };
 
 export type ClientRequest = { email: string; name: string | null; requestedAt: number };
 
-function customerName(customer: { firstName?: string; lastName?: string }): string {
+export function customerName(customer: { firstName?: string; lastName?: string }): string {
   return `${customer.firstName ?? ""} ${customer.lastName ?? ""}`.trim();
 }
 
 /** The signed-in THS customer when there is one, so a link shows that account rather than an older import. */
-async function thsCustomerByEmail(ctx: QueryCtx | MutationCtx, email: string): Promise<Doc<"storefrontCustomers"> | null> {
+export async function thsCustomerByEmail(ctx: QueryCtx | MutationCtx, email: string): Promise<Doc<"storefrontCustomers"> | null> {
   const site = await ths(ctx);
   if (!site) return null;
   const rows = await ctx.db
@@ -490,6 +493,7 @@ function userFromCustomer(customer: Doc<"storefrontCustomers">, link: ClientUser
   const email = customer.email.trim().toLowerCase();
   return {
     _id: customer._id,
+    customerId: customer._id,
     name: customerName(customer) || email,
     email,
     ordersCount: customer.ordersCount,
@@ -499,6 +503,7 @@ function userFromCustomer(customer: Doc<"storefrontCustomers">, link: ClientUser
   };
 }
 
+/** Everyone `membershipsOf` counts as a user of this client: its order-history customers and its staff links. */
 export async function clientUsers(ctx: QueryCtx | MutationCtx, clientId: Id<"clients">): Promise<ClientUser[]> {
   const history = await ctx.db
     .query("storefrontCustomers")
@@ -510,32 +515,28 @@ export async function clientUsers(ctx: QueryCtx | MutationCtx, clientId: Id<"cli
     .collect();
   const byEmail = new Map<string, ClientUser>();
 
+  const membership = (email: string, historyClientId: Id<"clients"> | undefined) =>
+    membershipsOf(
+      { email, historyClientId },
+      links.filter((link) => link.email === email),
+    ).find((member) => member.clientId === clientId);
+
   for (const customer of history) {
     const email = customer.email.trim().toLowerCase();
     if (email === "") continue;
-    const linked = await ctx.db
-      .query("clientUserLinks")
-      .withIndex("by_email", (q) => q.eq("email", email))
-      .collect();
-    const elsewhere = linked.find((row) => row.status.kind === "linked" && row.clientId !== clientId);
-    if (elsewhere) continue;
-    byEmail.set(email, userFromCustomer(customer, null));
+    const member = membership(email, customer.clientId);
+    if (member) byEmail.set(email, userFromCustomer(customer, member.at === null ? null : { via: member.via, at: member.at }));
   }
 
   for (const link of links) {
-    if (link.status.kind !== "linked") continue;
+    if (byEmail.has(link.email) || link.status.kind !== "linked") continue;
     const info = { via: link.status.via, at: link.status.at };
-    const held = byEmail.get(link.email);
-    if (held) {
-      byEmail.set(link.email, { ...held, link: info });
-      continue;
-    }
     const customer = await thsCustomerByEmail(ctx, link.email);
     byEmail.set(
       link.email,
       customer
         ? userFromCustomer(customer, info)
-        : { _id: link._id, name: link.email, email: link.email, ordersCount: 0, totalSpent: 0, signedIn: false, link: info },
+        : { _id: link._id, customerId: null, name: link.email, email: link.email, ordersCount: 0, totalSpent: 0, signedIn: false, link: info },
     );
   }
 

@@ -15,17 +15,46 @@ export const membershipV = v.union(
 );
 export type Membership = Infer<typeof membershipV>;
 
+/** One staff decision per (email, client). `removed` outranks order history, so history never re-adds a removed person. */
 export const clientUserLinkStatusV = v.union(
   v.object({ kind: v.literal("requested"), at: v.number() }),
   v.object({
     kind: v.literal("linked"),
     at: v.number(),
     by: v.string(),
-    via: v.union(v.literal("invite"), v.literal("request")),
+    via: v.union(v.literal("invite"), v.literal("request"), v.literal("staff")),
   }),
   v.object({ kind: v.literal("declined"), at: v.number(), by: v.string() }),
+  v.object({ kind: v.literal("removed"), at: v.number(), by: v.string() }),
 );
 export type ClientUserLinkStatus = Infer<typeof clientUserLinkStatusV>;
+export type LinkVia = Extract<ClientUserLinkStatus, { kind: "linked" }>["via"];
+
+export type ClientMembership<C> = { clientId: C } & (
+  | { via: LinkVia; at: number }
+  | { via: "order_history"; at: null }
+);
+
+/**
+ * The clients a person orders for, most recently linked first, then their
+ * order-history client unless staff removed them from it. `links` are the
+ * person's own link rows. Staff are never client users.
+ */
+export function membershipsOf<C>(
+  person: { email: string; historyClientId: C | undefined },
+  links: ReadonlyArray<{ clientId: C; status: ClientUserLinkStatus }>,
+): ClientMembership<C>[] {
+  if (isStaffEmail(person.email)) return [];
+  const linked: ClientMembership<C>[] = links
+    .flatMap((row) => (row.status.kind === "linked" ? [{ clientId: row.clientId, via: row.status.via, at: row.status.at }] : []))
+    .sort((a, b) => b.at - a.at);
+  const history = person.historyClientId;
+  const decided = links.some(
+    (row) => row.clientId === history && (row.status.kind === "linked" || row.status.kind === "removed"),
+  );
+  if (history === undefined || decided) return linked;
+  return [...linked, { clientId: history, via: "order_history", at: null }];
+}
 
 export const companyAddressV = v.object({
   address1: v.string(),

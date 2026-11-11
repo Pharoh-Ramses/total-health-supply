@@ -89,8 +89,12 @@ A client's free, staff-approved standing to buy on the THS storefront at its neg
 _Avoid_: plan, subscription
 
 **Client user**:
-A storefront customer who orders for a client. Staff can also link one, by invite or by approving a request from a shopper whose email domain matches the client. A staff link outranks order history. Staff who place an order for a client are not its users.
+A storefront customer who orders for a client. A person can order for several clients. Staff link one by invite or by approving a request from a shopper whose email domain matches the client, and staff can remove one. A staff decision outranks order history. Staff who place an order for a client are not its users.
 _Avoid_: contact, member
+
+**User**:
+A person with a customer record on the THS storefront. A user may have signed in to the shop, bought, both, or neither. A user can be a client user of several clients.
+_Avoid_: account, member
 
 **Negotiated price**:
 The unit price a client pays for one SKU. From order history, it is the client's latest paid price when that price is below the current THS retail price. A staff-set price replaces it, and order history never overwrites a staff-set price. Staff can also send a SKU back to retail for a client. Order history does not bring the old price back until staff restore it.

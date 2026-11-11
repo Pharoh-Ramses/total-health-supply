@@ -3,8 +3,8 @@ import { v } from "convex/values";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { shopperMutation, shopperQuery, type Shopper } from "./lib/access";
 import type { Doc, Id } from "./_generated/dataModel";
-import { clientUsers } from "./clients";
-import { emailDomain, shopperPrice, termsOf } from "./lib/clients";
+import { clientUsers, linksFor } from "./clients";
+import { emailDomain, membershipsOf, shopperPrice, termsOf } from "./lib/clients";
 import { storefrontAddress, storefrontOrderLine } from "./schema";
 
 const THS_STOREFRONT_SLUG = "ths";
@@ -115,23 +115,20 @@ async function thsAccount(ctx: QueryCtx & { shopper: Shopper }) {
   return { storefront, customer };
 }
 
-/** A staff link for the verified email outranks order history. A requested or declined row does not link the shopper. */
+/**
+ * The shopper's client until the shop asks which one they order for: the most
+ * recently linked client, then the order-history client. Only a verified email
+ * proves a link; an unverified one can still be removed from its history client.
+ */
 export async function shopperClientId(
   ctx: QueryCtx | MutationCtx,
   shopper: Shopper,
   customer: Doc<"storefrontCustomers"> | null,
 ): Promise<Id<"clients"> | null> {
-  const email = shopper.verifiedEmail;
-  if (email) {
-    const linked = (
-      await ctx.db
-        .query("clientUserLinks")
-        .withIndex("by_email", (q) => q.eq("email", email))
-        .collect()
-    ).find((row) => row.status.kind === "linked");
-    if (linked) return linked.clientId;
-  }
-  return customer?.clientId ?? null;
+  const email = shopper.verifiedEmail ?? customer?.email.trim().toLowerCase() ?? "";
+  const rows = email === "" ? [] : await linksFor(ctx, email);
+  const links = shopper.verifiedEmail ? rows : rows.filter((row) => row.status.kind !== "linked");
+  return membershipsOf({ email, historyClientId: customer?.clientId }, links)[0]?.clientId ?? null;
 }
 
 /**
