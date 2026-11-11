@@ -1,7 +1,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
-import { clientCompanyV, clientPriceV, membershipV, orderStatsV } from "./lib/clients";
+import { clientCompanyV, clientPriceV, clientUserLinkStatusV, membershipV, orderStatsV } from "./lib/clients";
 import { orderQueueV, storedExceptionV } from "./lib/orders";
 import { qboAuthorizationFields, qboConnectionFields } from "./lib/qbo/model";
 import { qboEnvironmentV } from "./lib/qbo/protocol";
@@ -311,6 +311,15 @@ export default defineSchema({
   clientPrices: defineTable(clientPriceV)
     .index("by_client", ["clientId"])
     .index("by_client_sku", ["clientId", "skuId"]),
+
+  /** Staff decisions and pending requests, keyed by email. Order history stays on the customer. */
+  clientUserLinks: defineTable({
+    email: v.string(),
+    clientId: v.id("clients"),
+    status: clientUserLinkStatusV,
+  })
+    .index("by_email", ["email"])
+    .index("by_client", ["clientId"]),
 
   storefronts: defineTable({
     slug: v.string(),

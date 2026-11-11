@@ -47,7 +47,7 @@ Convex trusts one Clerk instance per deployment. Production Convex (`resolute-im
 | `CLERK_JWT_ISSUER_DOMAIN` | `https://clerk.totalhealth.supply` | `https://hopeful-gelding-3668.clerk.accounts.dev` |
 | `WMS_ADMIN_ORG_SLUG` | `admin` | `admin` |
 
-Each Clerk instance needs a JWT template named `convex` with audience `convex` and the active organization's `org_id`, `org_slug`, and `org_role`. Create or update it with that instance's secret key. The script is idempotent.
+Each Clerk instance needs a JWT template named `convex` with audience `convex`, the active organization's `org_id`, `org_slug`, and `org_role`, and the user's `email` and `email_verified`. A shopper's first sign-in claims the imported WooCommerce customer with that email only when `email_verified` is true, so a returning Woo buyer keeps their client's prices and nobody takes over a customer with an email they do not own. Create or update it with that instance's secret key. The script is idempotent.
 
 ```sh
 CLERK_SECRET_KEY=sk_... bun packages/backend/scripts/clerk-convex-template.ts

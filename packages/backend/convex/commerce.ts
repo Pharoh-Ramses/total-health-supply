@@ -2,8 +2,9 @@ import { v } from "convex/values";
 
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { shopperMutation, shopperQuery, type Shopper } from "./lib/access";
-import type { Doc } from "./_generated/dataModel";
-import { shopperPrice, termsOf } from "./lib/clients";
+import type { Doc, Id } from "./_generated/dataModel";
+import { clientUsers } from "./clients";
+import { emailDomain, shopperPrice, termsOf } from "./lib/clients";
 import { storefrontAddress, storefrontOrderLine } from "./schema";
 
 const THS_STOREFRONT_SLUG = "ths";
@@ -95,28 +96,76 @@ function publicOrder(doc: Doc<"storefrontOrders">) {
   };
 }
 
-async function thsCustomer(ctx: QueryCtx & { shopper: Shopper }) {
-  const storefront = await ctx.db
+async function thsStorefront(ctx: QueryCtx | MutationCtx) {
+  return await ctx.db
     .query("storefronts")
     .withIndex("by_slug", (q) => q.eq("slug", THS_STOREFRONT_SLUG))
     .unique();
-  if (!storefront) return null;
+}
 
+async function thsAccount(ctx: QueryCtx & { shopper: Shopper }) {
+  const storefront = await thsStorefront(ctx);
+  if (!storefront) return null;
   const customer = await ctx.db
     .query("storefrontCustomers")
     .withIndex("by_storefront_clerk", (q) =>
       q.eq("storefrontId", storefront._id).eq("clerkUserId", ctx.shopper.clerkUserId),
     )
     .unique();
-  return customer ? { storefront, customer } : null;
+  return { storefront, customer };
+}
+
+/** A staff link for the verified email outranks order history. A requested or declined row does not link the shopper. */
+export async function shopperClientId(
+  ctx: QueryCtx | MutationCtx,
+  shopper: Shopper,
+  customer: Doc<"storefrontCustomers"> | null,
+): Promise<Id<"clients"> | null> {
+  const email = shopper.verifiedEmail;
+  if (email) {
+    const linked = (
+      await ctx.db
+        .query("clientUserLinks")
+        .withIndex("by_email", (q) => q.eq("email", email))
+        .collect()
+    ).find((row) => row.status.kind === "linked");
+    if (linked) return linked.clientId;
+  }
+  return customer?.clientId ?? null;
+}
+
+/**
+ * A pending request is for the verified email only. The customer row's email is
+ * whatever the caller sent, so it is not proof of the address.
+ */
+async function requestDomainLink(ctx: MutationCtx, verifiedEmail: string | null, customer: Doc<"storefrontCustomers">) {
+  const domain = verifiedEmail ? emailDomain(verifiedEmail) : null;
+  if (!verifiedEmail || !domain || customer.clientId !== undefined) return;
+  const existing = await ctx.db
+    .query("clientUserLinks")
+    .withIndex("by_email", (q) => q.eq("email", verifiedEmail))
+    .first();
+  if (existing) return;
+
+  const at = Date.now();
+  for (const client of await ctx.db.query("clients").collect()) {
+    if (client.membership?.status !== "approved") continue;
+    const users = await clientUsers(ctx, client._id);
+    if (!users.some((user) => emailDomain(user.email) === domain)) continue;
+    await ctx.db.insert("clientUserLinks", {
+      email: verifiedEmail,
+      clientId: client._id,
+      status: { kind: "requested", at },
+    });
+  }
 }
 
 export const getCustomer = shopperQuery({
   args: {},
   returns: v.union(customerValidator, v.null()),
   handler: async (ctx) => {
-    const found = await thsCustomer(ctx);
-    return found ? publicCustomer(found.customer) : null;
+    const found = await thsAccount(ctx);
+    return found?.customer ? publicCustomer(found.customer) : null;
   },
 });
 
@@ -131,9 +180,11 @@ export const negotiatedPrices = shopperQuery({
     }),
   ),
   handler: async (ctx) => {
-    const found = await thsCustomer(ctx);
-    const client = found?.customer.clientId ? await ctx.db.get(found.customer.clientId) : null;
-    if (!found || !client || client.membership?.status !== "approved") return null;
+    const found = await thsAccount(ctx);
+    if (!found) return null;
+    const clientId = await shopperClientId(ctx, ctx.shopper, found.customer);
+    const client = clientId ? await ctx.db.get(clientId) : null;
+    if (!client || client.membership?.status !== "approved") return null;
 
     const rows = await ctx.db
       .query("clientPrices")
@@ -165,12 +216,22 @@ export const ensureCustomer = shopperMutation({
     const email = args.email.trim().toLowerCase();
     if (!email) throw new Error("Email is required.");
 
-    const existing = await ctx.db
-      .query("storefrontCustomers")
-      .withIndex("by_storefront_clerk", (q) =>
-        q.eq("storefrontId", storefront._id).eq("clerkUserId", clerkUserId),
-      )
-      .unique();
+    const verifiedEmail = ctx.shopper.verifiedEmail;
+    const existing =
+      (await ctx.db
+        .query("storefrontCustomers")
+        .withIndex("by_storefront_clerk", (q) =>
+          q.eq("storefrontId", storefront._id).eq("clerkUserId", clerkUserId),
+        )
+        .unique()) ??
+      (verifiedEmail === null
+        ? undefined
+        : (
+            await ctx.db
+              .query("storefrontCustomers")
+              .withIndex("by_email", (q) => q.eq("email", verifiedEmail))
+              .collect()
+          ).find((row) => row.storefrontId === storefront._id && row.clerkUserId === undefined));
 
     const fields = {
       email,
@@ -178,23 +239,26 @@ export const ensureCustomer = shopperMutation({
       lastName: args.lastName?.trim() || undefined,
     };
 
+    let saved: Doc<"storefrontCustomers">;
     if (existing) {
-      await ctx.db.patch(existing._id, fields);
+      await ctx.db.patch(existing._id, { clerkUserId, ...fields });
       const updated = await ctx.db.get(existing._id);
       if (!updated) throw new Error("Customer not found.");
-      return publicCustomer(updated);
+      saved = updated;
+    } else {
+      const id = await ctx.db.insert("storefrontCustomers", {
+        storefrontId: storefront._id,
+        clerkUserId,
+        ordersCount: 0,
+        totalSpent: 0,
+        ...fields,
+      });
+      const created = await ctx.db.get(id);
+      if (!created) throw new Error("Unable to create customer.");
+      saved = created;
     }
-
-    const id = await ctx.db.insert("storefrontCustomers", {
-      storefrontId: storefront._id,
-      clerkUserId,
-      ordersCount: 0,
-      totalSpent: 0,
-      ...fields,
-    });
-    const created = await ctx.db.get(id);
-    if (!created) throw new Error("Unable to create customer.");
-    return publicCustomer(created);
+    await requestDomainLink(ctx, verifiedEmail, saved);
+    return publicCustomer(saved);
   },
 });
 

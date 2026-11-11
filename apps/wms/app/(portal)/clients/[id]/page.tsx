@@ -3,7 +3,7 @@
 import { useQuery } from "convex/react";
 import Link from "next/link";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
-import { useRef, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "@ths/backend/api";
 import type { Id } from "@ths/backend/dataModel";
 import { usePagedRows } from "@/components/paging";
@@ -19,14 +19,17 @@ import {
   Badge,
   Empty,
   Field,
+  NoticeLine,
   Tabs,
   inputClass,
   linkClass,
   money,
   primaryButton,
+  secondaryButton,
 } from "@/components/ui";
 import { useCommand } from "@/components/use-command";
 import { standing } from "@/lib/client-standing";
+import { inviteClientUser } from "@/lib/invite-actions";
 import { PricesTab } from "./prices-grid";
 import {
   PAGE,
@@ -145,7 +148,7 @@ export default function ClientDetail() {
             />
           ) : null}
           {data.membership || people.length > 0 ? (
-            <PeopleCard people={people} />
+            <PeopleCard data={data} people={people} />
           ) : null}
           {shipTo.length > 0 ? (
             <ShipToCard
@@ -502,62 +505,230 @@ function peopleOf(data: Detail): Person[] {
   return people;
 }
 
-function PeopleCard({ people }: { people: Person[] }) {
+function PeopleCard({ data, people }: { data: Detail; people: Person[] }) {
+  const command = useCommand();
+  const [inviting, setInviting] = useState(false);
+  const busy = command.busy || inviting;
+  const approved = data.membership?.status === "approved";
+  const clientId = data._id;
+
+  async function onInvite(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const element = event.currentTarget;
+    const email = String(new FormData(element).get("email") ?? "").trim();
+    setInviting(true);
+    command.setNotice(null);
+    try {
+      const outcome = await inviteClientUser(clientId, email);
+      if (!outcome.ok) {
+        command.setNotice({ tone: "error", text: outcome.message });
+        return;
+      }
+      command.setNotice({
+        tone: "ok",
+        text: outcome.emailed
+          ? `Invite sent to ${email}.`
+          : `${email} already has an account and is now linked.`,
+      });
+      element.reset();
+    } catch {
+      command.setNotice({
+        tone: "error",
+        text: "The invite did not finish. Check the people list before trying again.",
+      });
+    } finally {
+      setInviting(false);
+    }
+  }
+
   return (
     <Card title="People">
-      {people.length === 0 ? (
-        <p className="font-display text-sm text-ink-secondary">
-          No storefront customer orders for this client. Staff who order for a
-          client are never its users.
-        </p>
-      ) : (
-        <>
-          <ul className="space-y-3 font-display text-sm">
-            {people.map(({ key, name, emails, phones, user }) => (
-              <li key={key}>
-                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-ink">
-                  {name}
-                  {user?.signedIn ? (
-                    <Badge tone="info">Has an account</Badge>
-                  ) : null}
-                </p>
-                {emails.map((email) => (
-                  <a
-                    key={email}
-                    className={`${linkClass} block break-all`}
-                    href={`mailto:${email}`}
-                  >
-                    {email}
-                  </a>
-                ))}
-                {phones.map((phone) => (
-                  <a
-                    key={phone}
-                    className={`${linkClass} block tabular-nums`}
-                    href={`tel:${phone}`}
-                  >
-                    {phone}
-                  </a>
-                ))}
-                {user ? (
-                  <p className="text-xs tabular-nums text-muted">
-                    {user.ordersCount.toLocaleString()}{" "}
-                    {user.ordersCount === 1 ? "sale order" : "sale orders"},{" "}
-                    {money(user.totalSpent)}
+      <div className="space-y-4 font-display text-sm">
+        {data.requests.length > 0 ? (
+          <section
+            aria-labelledby="client-requests"
+            className="border-b border-border pb-4"
+          >
+            <h3 id="client-requests" className="font-medium text-ink">
+              Requests to join
+            </h3>
+            <p className="mt-0.5 text-xs text-muted">
+              They signed up on the shop with an email at this client&apos;s
+              domain.
+            </p>
+            <ul className="mt-3 space-y-3">
+              {data.requests.map(({ email, name, requestedAt }) => (
+                <li key={email}>
+                  <p className="break-words font-medium text-ink">
+                    {name ?? email}
                   </p>
+                  {name ? (
+                    <a
+                      className={`${linkClass} block break-all`}
+                      href={`mailto:${email}`}
+                    >
+                      {email}
+                    </a>
+                  ) : null}
+                  <p className="text-xs tabular-nums text-muted">
+                    Requested {day(requestedAt)}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className={primaryButton}
+                      disabled={busy}
+                      aria-label={`Approve ${email}`}
+                      onClick={() =>
+                        command.run(
+                          "client.approveUser",
+                          { clientId, email },
+                          () =>
+                            `${name ?? email} now buys at this client's prices.`,
+                        )
+                      }
+                    >
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      className={secondaryButton}
+                      disabled={busy}
+                      aria-label={`Decline ${email}`}
+                      onClick={() =>
+                        command.run(
+                          "client.declineUser",
+                          { clientId, email },
+                          () => `Declined ${email}.`,
+                        )
+                      }
+                    >
+                      Decline
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {approved ? (
+          <form onSubmit={onInvite} className="space-y-1.5">
+            <div className="flex items-end gap-2">
+              <div className="min-w-0 flex-1">
+                <Field label="Invite by email">
+                  <input
+                    name="email"
+                    type="email"
+                    required
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="name@company.com"
+                    className={inputClass}
+                  />
+                </Field>
+              </div>
+              <button className={primaryButton} disabled={busy}>
+                {inviting ? "Inviting…" : "Invite"}
+              </button>
+            </div>
+            <p className="text-xs text-muted">
+              They get an email to create a shop account and buy at this
+              client&apos;s prices.
+            </p>
+          </form>
+        ) : null}
+
+        <NoticeLine notice={command.notice} />
+
+        {people.length === 0 ? (
+          <p className="text-ink-secondary">
+            {approved
+              ? "No one is linked to this client yet. Invite the people who order for it."
+              : "No storefront customer orders for this client. Invites open once its membership is approved."}{" "}
+            Staff who order for a client are never its users.
+          </p>
+        ) : (
+          <ul className="space-y-3">
+            {people.map(({ key, name, emails, phones, user }) => (
+              <li key={key} className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-ink">
+                    <span className="min-w-0 break-words">{name}</span>
+                    {user?.signedIn ? (
+                      <Badge tone="info">Has an account</Badge>
+                    ) : user?.link?.via === "invite" ? (
+                      <Badge tone="neutral">Invited</Badge>
+                    ) : null}
+                    {user?.link?.via === "request" ? (
+                      <Badge tone="positive">Approved</Badge>
+                    ) : null}
+                  </p>
+                  {emails.map((email) => (
+                    <a
+                      key={email}
+                      className={`${linkClass} block break-all`}
+                      href={`mailto:${email}`}
+                    >
+                      {email}
+                    </a>
+                  ))}
+                  {phones.map((phone) => (
+                    <a
+                      key={phone}
+                      className={`${linkClass} block tabular-nums`}
+                      href={`tel:${phone}`}
+                    >
+                      {phone}
+                    </a>
+                  ))}
+                  {user ? <UserTotals user={user} /> : null}
+                </div>
+                {user?.link ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-label={`Remove ${user.email} from this client`}
+                    className="-mr-2 -mt-1 h-8 shrink-0 rounded-md px-2 text-xs font-medium text-muted hover:bg-surface hover:text-danger disabled:opacity-60"
+                    onClick={() =>
+                      command.run(
+                        "client.removeUser",
+                        { clientId, email: user.email },
+                        () => `Removed ${user.email} from this client.`,
+                      )
+                    }
+                  >
+                    Remove
+                  </button>
                 ) : null}
               </li>
             ))}
           </ul>
-          {people.some((person) => person.user === null) ? (
-            <p className="mt-3 font-display text-xs text-muted">
-              People without order totals are billing names on this
-              client&apos;s orders.
-            </p>
-          ) : null}
-        </>
-      )}
+        )}
+        {people.some((person) => person.user === null) ? (
+          <p className="text-xs text-muted">
+            People without order totals are billing names on this client&apos;s
+            orders.
+          </p>
+        ) : null}
+      </div>
     </Card>
+  );
+}
+
+function UserTotals({ user }: { user: Detail["users"][number] }) {
+  if (user.link && user.ordersCount === 0)
+    return (
+      <p className="text-xs tabular-nums text-muted">
+        Linked {day(user.link.at)}, no orders yet
+      </p>
+    );
+  return (
+    <p className="text-xs tabular-nums text-muted">
+      {user.ordersCount.toLocaleString()}{" "}
+      {user.ordersCount === 1 ? "sale order" : "sale orders"},{" "}
+      {money(user.totalSpent)}
+    </p>
   );
 }
 
