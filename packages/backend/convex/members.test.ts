@@ -142,6 +142,13 @@ test("joining creates a pending client with the signup, links the person, and sa
     canEditProfile: true,
     priceRequest: null,
   });
+  const status = await ada.query(api.members.status, {});
+  if (status.kind !== "member" || status.signup === null) throw new Error("A signup member gets their answers back.");
+  const { salespersonId: answeredSalesperson, ...answers } = status.signup;
+  expect(answeredSalesperson).toBe(maria);
+  const beforeEdit = await dump(staff);
+  await ada.mutation(api.members.join, { signup: answers, salespersonId: answeredSalesperson, savedSkuIds: [] });
+  expect(await dump(staff)).toEqual(beforeEdit);
   const detail = await staff.query(api.clients.detail, { clientId: joined.clientId });
   expect(detail).toMatchObject({
     membership: { status: "pending" },
@@ -184,6 +191,7 @@ test("joining refuses a person who already orders for a client they did not crea
   const { staff, ada } = await setup();
   const acme = await existingClient(staff, "Acme Clinic", "acmeclinic");
   await staff.mutation(internal.clients.inviteUser, { actor, clientId: acme, email: "ada@bright.example" });
+  expect(await ada.query(api.members.status, {})).toMatchObject({ kind: "member", canEditProfile: false, signup: null });
   const before = await dump(staff);
   expect(await refusal(() => ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [] }))).toMatchObject({ code: "already_member" });
   expect((await dump(staff)).clients).toEqual(before.clients);

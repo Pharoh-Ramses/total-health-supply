@@ -60,12 +60,24 @@ export const salespeople = shopperQuery({
   },
 });
 
+/** The answers a practice gave when it joined, in the shape `join` takes, so the shop can pre-fill an edit. */
+const signupAnswersV = v.object({
+  name: v.string(),
+  licenseNumber: v.string(),
+  licenseState: v.string(),
+  phone: v.string(),
+  address: signupInputV.fields.address,
+  referral: signupInputV.fields.referral,
+  salespersonId: v.optional(v.id("salespeople")),
+});
+
 const statusV = v.union(
   v.object({ kind: v.literal("none") }),
   v.object({
     kind: v.literal("member"),
     client: v.object({ name: v.string(), membership: v.union(v.literal("pending"), v.literal("approved"), v.literal("declined")) }),
     canEditProfile: v.boolean(),
+    signup: v.union(v.null(), signupAnswersV),
     saved: v.array(v.object({ skuId: v.id("skus"), savedAt: v.number() })),
     priceRequest: v.union(
       v.null(),
@@ -73,6 +85,19 @@ const statusV = v.union(
     ),
   }),
 );
+
+function signupAnswers(name: string, signup: ClientSignup) {
+  const { address1, address2, city, state, postcode } = signup.address;
+  return {
+    name,
+    licenseNumber: signup.licenseNumber,
+    licenseState: signup.licenseState,
+    phone: signup.phone,
+    address: { address1, ...(address2 ? { address2 } : {}), city, state, postcode },
+    referral: signup.referral,
+    ...(signup.salespersonId ? { salespersonId: signup.salespersonId } : {}),
+  };
+}
 
 /** Where the shopper stands in onboarding. The shop derives each onboarding step from this, not from stored flags. */
 export const status = shopperQuery({
@@ -98,6 +123,7 @@ export const status = shopperQuery({
       kind: "member" as const,
       client: { name: client.name, membership: client.membership.status },
       canEditProfile: member.via === "signup",
+      signup: member.via === "signup" && client.signup ? signupAnswers(client.name, client.signup) : null,
       saved: saved.sort((a, b) => b.savedAt - a.savedAt).map((row) => ({ skuId: row.skuId, savedAt: row.savedAt })),
       priceRequest: latest
         ? { requestedAt: latest.requestedAt, skuCount: latest.skuIds.length, status: latest.status.kind }
