@@ -15,7 +15,7 @@ export function navFromIndex(index: PublishedIndex): NavItem[] {
   const practices = publicIndexEntries(index).filter((entry) => entry.kind === "practice");
   const items: NavItem[] = [
     { type: "link", label: "Shop supplies", href: "/products" },
-    { type: "link", label: "Request pricing", href: "/request-a-quote" },
+    { type: "link", label: "Become a member", href: "/sign-up" },
   ];
   if (practices.length > 0) {
     items.push({
