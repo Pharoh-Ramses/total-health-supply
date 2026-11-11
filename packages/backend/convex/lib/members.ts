@@ -1,0 +1,110 @@
+import { v, type Infer } from "convex/values";
+
+import { companyKey, referralSourceV, type ClientMembership, type ClientSignup, type CompanyKey } from "./clients";
+
+export const priceRequestStatusV = v.union(
+  v.object({ kind: v.literal("open") }),
+  v.object({ kind: v.literal("closed"), at: v.number(), by: v.string() }),
+);
+export type PriceRequestStatus = Infer<typeof priceRequestStatusV>;
+
+/** The onboarding form as the shop sends it. `parseSignup` turns it into a trusted signup. */
+export const signupInputV = v.object({
+  name: v.string(),
+  licenseNumber: v.string(),
+  licenseState: v.string(),
+  phone: v.string(),
+  address: v.object({
+    address1: v.string(),
+    address2: v.optional(v.string()),
+    city: v.string(),
+    state: v.string(),
+    postcode: v.string(),
+  }),
+  referral: v.object({ source: referralSourceV, detail: v.optional(v.string()) }),
+});
+export type SignupInput = Infer<typeof signupInputV>;
+
+export type Signup = { name: string; key: CompanyKey } & Pick<ClientSignup, "licenseNumber" | "licenseState" | "phone" | "address" | "referral">;
+
+export type SignupField =
+  | "name"
+  | "licenseNumber"
+  | "licenseState"
+  | "phone"
+  | "address.address1"
+  | "address.city"
+  | "address.state"
+  | "address.postcode"
+  | "referral.detail";
+
+export type SignupRefusal = { field: SignupField; message: string };
+
+export const REFERRAL_DETAIL_MAX = 200;
+
+const US_STATES = new Set(
+  (
+    "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY " +
+    "AS GU MP PR VI"
+  ).split(" "),
+);
+
+const US_ZIP = /^\d{5}(-\d{4})?$/;
+
+export function parseSignup(input: SignupInput): { ok: true; signup: Signup } | ({ ok: false } & SignupRefusal) {
+  const refuse = (field: SignupField, message: string) => ({ ok: false as const, field, message });
+  const name = input.name.trim();
+  const licenseNumber = input.licenseNumber.trim();
+  const licenseState = input.licenseState.trim().toUpperCase();
+  const phone = input.phone.trim();
+  const address1 = input.address.address1.trim();
+  const address2 = input.address.address2?.trim() ?? "";
+  const city = input.address.city.trim();
+  const state = input.address.state.trim().toUpperCase();
+  const postcode = input.address.postcode.trim();
+  const detail = input.referral.detail?.trim() ?? "";
+  const keepsDetail = input.referral.source === "other" || input.referral.source === "event";
+
+  const key = companyKey(name);
+  if (key === null) return refuse("name", "Enter the practice name.");
+  if (licenseNumber === "") return refuse("licenseNumber", "Enter the practice's license number.");
+  if (!US_STATES.has(licenseState)) return refuse("licenseState", "Choose the state that issued the license.");
+  if (phone === "") return refuse("phone", "Enter a phone number.");
+  if (address1 === "") return refuse("address.address1", "Enter the street address.");
+  if (city === "") return refuse("address.city", "Enter the city.");
+  if (!US_STATES.has(state)) return refuse("address.state", "Choose a US state.");
+  if (!US_ZIP.test(postcode)) return refuse("address.postcode", "Enter a 5-digit ZIP code.");
+  if (keepsDetail && detail.length > REFERRAL_DETAIL_MAX) {
+    return refuse("referral.detail", `Keep this under ${REFERRAL_DETAIL_MAX} characters.`);
+  }
+
+  return {
+    ok: true,
+    signup: {
+      name,
+      key,
+      licenseNumber,
+      licenseState,
+      phone,
+      address: { address1, ...(address2 ? { address2 } : {}), city, state, postcode, country: "US" },
+      referral: { source: input.referral.source, ...(keepsDetail && detail ? { detail } : {}) },
+    },
+  };
+}
+
+export type JoinPlan<C> = { kind: "create" } | { kind: "update"; clientId: C } | { kind: "refuse" };
+
+/**
+ * A person updates the client their own signup created. Any other client
+ * refuses, because joining never hands a person a client they did not create.
+ */
+export function joinPlan<C>(memberships: ReadonlyArray<ClientMembership<C>>): JoinPlan<C> {
+  const own = memberships.find((member) => member.via === "signup");
+  if (own) return { kind: "update", clientId: own.clientId };
+  return memberships.length > 0 ? { kind: "refuse" } : { kind: "create" };
+}
+
+export function sameSkuSet<S extends string>(a: ReadonlyArray<S>, b: ReadonlyArray<S>): boolean {
+  const held = new Set(a);
+  return held.size === new Set(b).size && b.every((id) => held.has(id));
+}

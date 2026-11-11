@@ -4,7 +4,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { shopperMutation, shopperQuery, type Shopper } from "./lib/access";
 import type { Doc, Id } from "./_generated/dataModel";
 import { clientUsers, linksFor } from "./clients";
-import { emailDomain, membershipsOf, shopperPrice, termsOf } from "./lib/clients";
+import { emailDomain, membershipsOf, shopperPrice, termsOf, type ClientMembership } from "./lib/clients";
 import { storefrontAddress, storefrontOrderLine } from "./schema";
 
 const THS_STOREFRONT_SLUG = "ths";
@@ -103,7 +103,7 @@ async function thsStorefront(ctx: QueryCtx | MutationCtx) {
     .unique();
 }
 
-async function thsAccount(ctx: QueryCtx & { shopper: Shopper }) {
+export async function thsAccount(ctx: QueryCtx & { shopper: Shopper }) {
   const storefront = await thsStorefront(ctx);
   if (!storefront) return null;
   const customer = await ctx.db
@@ -116,19 +116,28 @@ async function thsAccount(ctx: QueryCtx & { shopper: Shopper }) {
 }
 
 /**
- * The shopper's client until the shop asks which one they order for: the most
- * recently linked client, then the order-history client. Only a verified email
- * proves a link; an unverified one can still be removed from its history client.
+ * The clients the shopper orders for, most recently linked first, then the
+ * order-history client. Only a verified email proves a link; an unverified
+ * one can still be removed from its history client.
  */
+export async function shopperMemberships(
+  ctx: QueryCtx | MutationCtx,
+  shopper: Shopper,
+  customer: Doc<"storefrontCustomers"> | null,
+): Promise<ClientMembership<Id<"clients">>[]> {
+  const email = shopper.verifiedEmail ?? customer?.email.trim().toLowerCase() ?? "";
+  const rows = email === "" ? [] : await linksFor(ctx, email);
+  const links = shopper.verifiedEmail ? rows : rows.filter((row) => row.status.kind !== "linked");
+  return membershipsOf({ email, historyClientId: customer?.clientId }, links);
+}
+
+/** The shopper's client until the shop asks which one they order for. */
 export async function shopperClientId(
   ctx: QueryCtx | MutationCtx,
   shopper: Shopper,
   customer: Doc<"storefrontCustomers"> | null,
 ): Promise<Id<"clients"> | null> {
-  const email = shopper.verifiedEmail ?? customer?.email.trim().toLowerCase() ?? "";
-  const rows = email === "" ? [] : await linksFor(ctx, email);
-  const links = shopper.verifiedEmail ? rows : rows.filter((row) => row.status.kind !== "linked");
-  return membershipsOf({ email, historyClientId: customer?.clientId }, links)[0]?.clientId ?? null;
+  return (await shopperMemberships(ctx, shopper, customer))[0]?.clientId ?? null;
 }
 
 /**
@@ -200,6 +209,58 @@ export const negotiatedPrices = shopperQuery({
   },
 });
 
+type CustomerFields = { email: string; firstName?: string; lastName?: string };
+
+/**
+ * The shopper's THS customer row, created or claimed. A returning Woo buyer's
+ * row is claimed by verified email when no sign-in holds it yet. A key absent
+ * from `fields` keeps the stored value; a key set to undefined clears it.
+ */
+export async function ensureThsCustomer(
+  ctx: MutationCtx,
+  shopper: Shopper,
+  fields: CustomerFields,
+): Promise<Doc<"storefrontCustomers">> {
+  const storefront = await requireThsStorefront(ctx);
+  const { clerkUserId, verifiedEmail } = shopper;
+  const existing =
+    (await ctx.db
+      .query("storefrontCustomers")
+      .withIndex("by_storefront_clerk", (q) =>
+        q.eq("storefrontId", storefront._id).eq("clerkUserId", clerkUserId),
+      )
+      .unique()) ??
+    (verifiedEmail === null
+      ? undefined
+      : (
+          await ctx.db
+            .query("storefrontCustomers")
+            .withIndex("by_email", (q) => q.eq("email", verifiedEmail))
+            .collect()
+        ).find((row) => row.storefrontId === storefront._id && row.clerkUserId === undefined));
+
+  let saved: Doc<"storefrontCustomers">;
+  if (existing) {
+    await ctx.db.patch(existing._id, { clerkUserId, ...fields });
+    const updated = await ctx.db.get(existing._id);
+    if (!updated) throw new Error("Customer not found.");
+    saved = updated;
+  } else {
+    const id = await ctx.db.insert("storefrontCustomers", {
+      storefrontId: storefront._id,
+      clerkUserId,
+      ordersCount: 0,
+      totalSpent: 0,
+      ...fields,
+    });
+    const created = await ctx.db.get(id);
+    if (!created) throw new Error("Unable to create customer.");
+    saved = created;
+  }
+  await requestDomainLink(ctx, verifiedEmail, saved);
+  return saved;
+}
+
 export const ensureCustomer = shopperMutation({
   args: {
     email: v.string(),
@@ -208,53 +269,13 @@ export const ensureCustomer = shopperMutation({
   },
   returns: customerValidator,
   handler: async (ctx, args) => {
-    const storefront = await requireThsStorefront(ctx);
-    const clerkUserId = ctx.shopper.clerkUserId;
     const email = args.email.trim().toLowerCase();
     if (!email) throw new Error("Email is required.");
-
-    const verifiedEmail = ctx.shopper.verifiedEmail;
-    const existing =
-      (await ctx.db
-        .query("storefrontCustomers")
-        .withIndex("by_storefront_clerk", (q) =>
-          q.eq("storefrontId", storefront._id).eq("clerkUserId", clerkUserId),
-        )
-        .unique()) ??
-      (verifiedEmail === null
-        ? undefined
-        : (
-            await ctx.db
-              .query("storefrontCustomers")
-              .withIndex("by_email", (q) => q.eq("email", verifiedEmail))
-              .collect()
-          ).find((row) => row.storefrontId === storefront._id && row.clerkUserId === undefined));
-
-    const fields = {
+    const saved = await ensureThsCustomer(ctx, ctx.shopper, {
       email,
       firstName: args.firstName?.trim() || undefined,
       lastName: args.lastName?.trim() || undefined,
-    };
-
-    let saved: Doc<"storefrontCustomers">;
-    if (existing) {
-      await ctx.db.patch(existing._id, { clerkUserId, ...fields });
-      const updated = await ctx.db.get(existing._id);
-      if (!updated) throw new Error("Customer not found.");
-      saved = updated;
-    } else {
-      const id = await ctx.db.insert("storefrontCustomers", {
-        storefrontId: storefront._id,
-        clerkUserId,
-        ordersCount: 0,
-        totalSpent: 0,
-        ...fields,
-      });
-      const created = await ctx.db.get(id);
-      if (!created) throw new Error("Unable to create customer.");
-      saved = created;
-    }
-    await requestDomainLink(ctx, verifiedEmail, saved);
+    });
     return publicCustomer(saved);
   },
 });

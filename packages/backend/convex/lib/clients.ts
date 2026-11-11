@@ -22,7 +22,7 @@ export const clientUserLinkStatusV = v.union(
     kind: v.literal("linked"),
     at: v.number(),
     by: v.string(),
-    via: v.union(v.literal("invite"), v.literal("request"), v.literal("staff")),
+    via: v.union(v.literal("invite"), v.literal("request"), v.literal("staff"), v.literal("signup")),
   }),
   v.object({ kind: v.literal("declined"), at: v.number(), by: v.string() }),
   v.object({ kind: v.literal("removed"), at: v.number(), by: v.string() }),
@@ -71,6 +71,31 @@ export const clientCompanyV = v.object({
   address: v.optional(companyAddressV),
 });
 export type ClientCompany = Infer<typeof clientCompanyV>;
+
+export const referralSourceV = v.union(
+  v.literal("search"),
+  v.literal("social"),
+  v.literal("colleague"),
+  v.literal("salesperson"),
+  v.literal("event"),
+  v.literal("other"),
+);
+export type ReferralSource = Infer<typeof referralSourceV>;
+
+/** What the practice told us when it joined. Order history never rewrites it. */
+export const clientSignupV = v.object({
+  at: v.number(),
+  /** The joining person's verified email. */
+  email: v.string(),
+  licenseNumber: v.string(),
+  /** Two-letter US state code. */
+  licenseState: v.string(),
+  phone: v.string(),
+  address: companyAddressV,
+  referral: v.object({ source: referralSourceV, detail: v.optional(v.string()) }),
+  salespersonId: v.optional(v.id("salespeople")),
+});
+export type ClientSignup = Infer<typeof clientSignupV>;
 
 export const orderStatsV = v.object({
   orderCount: v.number(),
