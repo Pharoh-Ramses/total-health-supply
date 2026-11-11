@@ -344,13 +344,13 @@ function PriceEditor({ data }: { data: Detail }) {
                   <button
                     type="button"
                     disabled={act.busy}
-                    aria-label={`Restore inferred price for ${price.title}`}
+                    aria-label={`${price.inferred ? "Restore inferred price" : "Remove price"} for ${price.title}`}
                     onClick={() =>
                       setTerms(price.skuId, { kind: "order_history" })
                     }
                     className={actionButton}
                   >
-                    Restore inferred
+                    {price.inferred ? "Restore inferred" : "Remove price"}
                   </button>
                 ) : null}
               </span>
