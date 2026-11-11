@@ -11,9 +11,11 @@ type SaveButtonProps = {
   /** `icon` names the product for screen readers, since a card shows only the bookmark. */
   variant: "icon" | "labeled";
   className?: string;
+  /** Runs once the save or removal has settled. */
+  onToggled?: () => void;
 };
 
-export function SaveButton({ product, variant, className }: SaveButtonProps) {
+export function SaveButton({ product, variant, className, onToggled }: SaveButtonProps) {
   const { ready, isSaved, toggle } = useSavedProducts();
   const [busy, setBusy] = useState(false);
   const saved = isSaved(product._id);
@@ -23,6 +25,7 @@ export function SaveButton({ product, variant, className }: SaveButtonProps) {
     setBusy(true);
     try {
       await toggle(product);
+      onToggled?.();
     } finally {
       setBusy(false);
     }

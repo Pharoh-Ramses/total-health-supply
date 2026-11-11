@@ -1,0 +1,328 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+
+import { joinAction } from "@/app/actions/members";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { US_STATES } from "@/lib/checkout/address";
+import {
+  REFERRAL_SOURCES,
+  isReferralSource,
+  referralKeepsDetail,
+  type Refusal,
+  type ReferralSource,
+} from "@/lib/members/onboarding";
+import {
+  clearBrowserSavedProducts,
+  getBrowserSavedProducts,
+  getServerBrowserSavedProducts,
+  subscribeBrowserSavedProducts,
+} from "@/lib/saved-products/browser-store";
+import { cn } from "@/lib/utils";
+
+type PracticeFormProps = {
+  salespeople: ReadonlyArray<{ _id: string; name: string }>;
+  /** Set when a member reopens the form to edit the practice their signup created. */
+  editing: { name: string } | null;
+};
+
+const fieldId = (field: string) => `practice-${field.replace(".", "-")}`;
+
+export function PracticeForm({ salespeople, editing }: PracticeFormProps) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const [source, setSource] = useState<ReferralSource | "">("");
+  const browserSaved = useSyncExternalStore(
+    subscribeBrowserSavedProducts,
+    getBrowserSavedProducts,
+    getServerBrowserSavedProducts,
+  );
+
+  useEffect(() => {
+    if (refusal?.field) document.getElementById(fieldId(refusal.field))?.focus();
+  }, [refusal]);
+
+  const errorFor = (field: string) => (refusal?.field === field ? refusal.message : undefined);
+
+  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const text = (field: string) => String(data.get(field) ?? "");
+    const referralSource = text("referral.source");
+    if (!isReferralSource(referralSource)) {
+      setRefusal({ code: "invalid_signup", field: "referral.source", message: "Choose where you heard about us." });
+      return;
+    }
+    const address2 = text("address.address2");
+    const detail = text("referral.detail");
+    const savedSkuIds = browserSaved.map((item) => item.skuId);
+
+    setRefusal(null);
+    startTransition(async () => {
+      const result = await joinAction({
+        signup: {
+          name: text("name"),
+          licenseNumber: text("licenseNumber"),
+          licenseState: text("licenseState"),
+          phone: text("phone"),
+          address: {
+            address1: text("address.address1"),
+            ...(address2.trim() ? { address2 } : {}),
+            city: text("address.city"),
+            state: text("address.state"),
+            postcode: text("address.postcode"),
+          },
+          referral: {
+            source: referralSource,
+            ...(referralKeepsDetail(referralSource) && detail.trim() ? { detail } : {}),
+          },
+        },
+        salespersonId: text("salespersonId") || null,
+        savedSkuIds,
+      });
+
+      if (result.ok) {
+        clearBrowserSavedProducts();
+        if (editing) router.push("/account/practice");
+        else router.push(result.value.saved > 0 ? `/welcome/products?brought=${result.value.saved}` : "/welcome/products");
+        return;
+      }
+      if (result.refusal.code === "already_member") {
+        router.push("/welcome/products");
+        return;
+      }
+      setRefusal(result.refusal);
+    });
+  }
+
+  const formError = refusal && !refusal.field ? refusal.message : null;
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-10">
+      {!editing && browserSaved.length > 0 ? (
+        <p className="rounded-md border border-border bg-surface px-4 py-3 font-display text-sm text-ink-secondary">
+          We&apos;ll bring your {browserSaved.length} saved{" "}
+          {browserSaved.length === 1 ? "product" : "products"}.
+        </p>
+      ) : null}
+
+      <Section title="Practice">
+        <div className="grid gap-4 sm:grid-cols-6">
+          <Field field="name" label="Practice name" error={errorFor("name")} className="sm:col-span-6">
+            <Input
+              {...inputProps("name", errorFor("name"))}
+              defaultValue={editing?.name}
+              autoComplete="organization"
+              required
+            />
+          </Field>
+          <Field
+            field="licenseNumber"
+            label="License number"
+            error={errorFor("licenseNumber")}
+            className="sm:col-span-3"
+          >
+            <Input {...inputProps("licenseNumber", errorFor("licenseNumber"))} autoComplete="off" required />
+          </Field>
+          <Field
+            field="licenseState"
+            label="License state"
+            error={errorFor("licenseState")}
+            className="sm:col-span-3"
+          >
+            <StateSelect {...inputProps("licenseState", errorFor("licenseState"))} />
+          </Field>
+          <Field field="phone" label="Phone" error={errorFor("phone")} className="sm:col-span-3">
+            <Input {...inputProps("phone", errorFor("phone"))} type="tel" autoComplete="tel" required />
+          </Field>
+        </div>
+      </Section>
+
+      <Section title="Address">
+        <div className="grid gap-4 sm:grid-cols-6">
+          <Field
+            field="address.address1"
+            label="Street address"
+            error={errorFor("address.address1")}
+            className="sm:col-span-6"
+          >
+            <Input
+              {...inputProps("address.address1", errorFor("address.address1"))}
+              autoComplete="address-line1"
+              required
+            />
+          </Field>
+          <Field field="address.address2" label="Suite or floor" optional className="sm:col-span-6">
+            <Input {...inputProps("address.address2")} autoComplete="address-line2" />
+          </Field>
+          <Field
+            field="address.city"
+            label="City"
+            error={errorFor("address.city")}
+            className="sm:col-span-6 md:col-span-2"
+          >
+            <Input {...inputProps("address.city", errorFor("address.city"))} autoComplete="address-level2" required />
+          </Field>
+          <Field
+            field="address.state"
+            label="State"
+            error={errorFor("address.state")}
+            className="sm:col-span-3 md:col-span-2"
+          >
+            <StateSelect {...inputProps("address.state", errorFor("address.state"))} autoComplete="address-level1" />
+          </Field>
+          <Field
+            field="address.postcode"
+            label="ZIP code"
+            error={errorFor("address.postcode")}
+            className="sm:col-span-3 md:col-span-2"
+          >
+            <Input
+              {...inputProps("address.postcode", errorFor("address.postcode"))}
+              autoComplete="postal-code"
+              inputMode="numeric"
+              required
+            />
+          </Field>
+        </div>
+      </Section>
+
+      <Section title="How you found us">
+        <div className="grid gap-4 sm:grid-cols-6">
+          <Field
+            field="referral.source"
+            label="Where did you hear about Total Health Supply?"
+            error={errorFor("referral.source")}
+            className="sm:col-span-6"
+          >
+            <Select
+              {...inputProps("referral.source", errorFor("referral.source"))}
+              value={source}
+              onChange={(event) => setSource(isReferralSource(event.target.value) ? event.target.value : "")}
+              required
+            >
+              <option value="">Choose one</option>
+              {REFERRAL_SOURCES.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {referralKeepsDetail(source) ? (
+            <Field
+              field="referral.detail"
+              label={source === "event" ? "Which event?" : "Where was that?"}
+              optional
+              error={errorFor("referral.detail")}
+              className="sm:col-span-6"
+            >
+              <Input {...inputProps("referral.detail", errorFor("referral.detail"))} maxLength={200} />
+            </Field>
+          ) : null}
+          <Field
+            field="salespersonId"
+            label="Who on our sales team have you talked with?"
+            className="sm:col-span-6"
+          >
+            <Select {...inputProps("salespersonId")} defaultValue="">
+              <option value="">No one yet</option>
+              {salespeople.map((person) => (
+                <option key={person._id} value={person._id}>
+                  {person.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+      </Section>
+
+      {formError ? (
+        <p role="alert" className="font-display text-sm text-danger">
+          {formError}
+        </p>
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-6">
+        <Button type="submit" size="lg" disabled={pending}>
+          {pending ? "Saving…" : editing ? "Save practice details" : "Continue"}
+        </Button>
+        {!editing ? (
+          <p className="font-display text-xs text-muted">Membership is free. Our team reviews each practice.</p>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+function inputProps(field: string, error?: string) {
+  const id = fieldId(field);
+  return {
+    id,
+    name: field,
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": error ? `${id}-error` : undefined,
+    className: cn(error && "border-danger focus:border-danger focus:ring-danger/20"),
+  };
+}
+
+function StateSelect(props: React.ComponentProps<typeof Select>) {
+  return (
+    <Select {...props} defaultValue="" required>
+      <option value="">Select</option>
+      {US_STATES.map((state) => (
+        <option key={state.code} value={state.code}>
+          {state.name}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset>
+      <legend className="font-display text-base font-semibold text-ink">{title}</legend>
+      <div className="mt-4">{children}</div>
+    </fieldset>
+  );
+}
+
+function Field({
+  field,
+  label,
+  error,
+  optional,
+  className,
+  children,
+}: {
+  field: string;
+  label: string;
+  error?: string;
+  optional?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const id = fieldId(field);
+  return (
+    <div className={className}>
+      <label
+        htmlFor={id}
+        className="mb-1.5 flex items-baseline justify-between gap-3 font-display text-sm font-medium text-ink"
+      >
+        <span>{label}</span>
+        {optional ? <span className="font-normal text-muted">Optional</span> : null}
+      </label>
+      {children}
+      {error ? (
+        <p id={`${id}-error`} className="mt-1.5 font-display text-xs text-danger">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
