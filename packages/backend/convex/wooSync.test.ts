@@ -151,6 +151,19 @@ test("a full run creates new products, follows Woo on untouched ones, keeps staf
   expect(again.status.last).toMatchObject({ outcome: "ok", created: 0, updated: 0 });
 });
 
+test("a full run keeps the cost staff set, and setting a cost leaves the product following Woo", async () => {
+  const t = await seeded();
+  catalog();
+  for (const code of ["A-1", "B-1"]) {
+    await t.mutation(internal.skus.setCost, { actor, skuId: (await sku(t, code))!._id, cost: 2.5 });
+  }
+
+  await run(t, "full");
+
+  expect(await sku(t, "A-1")).toMatchObject({ title: "New title", wooRetailPrice: 12.5, cost: 2.5 });
+  expect(await sku(t, "B-1")).toMatchObject({ title: "Staff title", wooRetailPrice: 9, cost: 2.5 });
+});
+
 test("a changes run asks Woo only for products modified since the last success", async () => {
   const t = await seeded();
   catalog();

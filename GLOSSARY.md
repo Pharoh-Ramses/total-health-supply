@@ -77,7 +77,7 @@ A signed-in member of the WMS admin organization. Only staff read warehouse data
 _Avoid_: admin user, signed-in user
 
 **Shopper**:
-A signed-in customer of a storefront. A shopper reads only their own customer record and storefront orders.
+A signed-in customer of a storefront. A shopper reads only their own customer record, their storefront orders, and their client's negotiated prices.
 _Avoid_: customer account, user
 
 **Client**:
@@ -93,8 +93,16 @@ A storefront customer who orders for a client. Staff who place an order for a cl
 _Avoid_: contact, member
 
 **Negotiated price**:
-The unit price a client pays for one SKU. From order history, it is the client's latest paid price when that price is below the current THS retail price. A staff-set price replaces it, and order history never overwrites a staff-set price.
+The unit price a client pays for one SKU. From order history, it is the client's latest paid price when that price is below the current THS retail price. A staff-set price replaces it, and order history never overwrites a staff-set price. Staff can also send a SKU back to retail for a client. Order history does not bring the old price back until staff restore it.
 _Avoid_: wholesale price, discount
+
+**Cost**:
+What THS pays for one unit of a SKU, as staff last set it. A receipt line records the cost of one delivery instead.
+_Avoid_: wholesale price, unit cost (alone)
+
+**Profit**:
+A negotiated price minus the cost.
+_Avoid_: margin (use "margin" only for profit as a percent of the price)
 
 **Wholesale price**:
 What the warehouse bills a client that runs its own storefront for one SKU. It is never shown to shoppers.

@@ -10,7 +10,7 @@ import {
 } from "./_generated/server";
 import { staffQuery } from "./lib/access";
 import { refreshOrder } from "./lib/orderFlow";
-import { actorV, refuse } from "./lib/command";
+import { actorV, refuse, requireMoney } from "./lib/command";
 import { canListDistributionClass } from "./lib/domain";
 import {
   MAX_LISTING_CATEGORIES,
@@ -485,6 +485,18 @@ export const restore = internalMutation({
     await ctx.db.patch(sku._id, { status: "active", updatedAt: Date.now() });
     await syncListingsForSku(ctx, sku._id);
     return { kind: "restored" as const };
+  },
+});
+
+/** Leaves `updatedAt` alone, since cost is not a Woo field and setting it must not stop the product following Woo. */
+export const setCost = internalMutation({
+  args: { actor: actorV, skuId: v.id("skus"), cost: v.union(v.number(), v.null()) },
+  handler: async (ctx, args) => {
+    const sku = await ctx.db.get(args.skuId);
+    if (!sku) refuse("not_found", "Product not found.");
+    const cost = args.cost === null ? undefined : requireMoney(args.cost, "Cost");
+    if (sku.cost !== cost) await ctx.db.patch(sku._id, { cost });
+    return null;
   },
 });
 

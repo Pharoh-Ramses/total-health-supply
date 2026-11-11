@@ -1,3 +1,4 @@
+import type { WithoutSystemFields } from "convex/server";
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -13,10 +14,12 @@ import {
   isStaffEmail,
   latestPaidLines,
   planPrices,
+  profitOf,
+  termsOf,
   type ClientChoice,
   type CompanyKey,
 } from "./lib/clients";
-import { actorV } from "./lib/command";
+import { actorV, refuse, requireMoney } from "./lib/command";
 import { countsAsSale, describeOrderStatus } from "./lib/orderStatus";
 import { sameValue } from "./lib/sameValue";
 import { ths } from "./skus";
@@ -198,6 +201,15 @@ async function retailPrice(ctx: QueryCtx, storefrontId: Id<"storefronts"> | unde
   return (await ctx.db.get(skuId))?.wooRetailPrice;
 }
 
+async function retailPrices(ctx: QueryCtx, storefrontId: Id<"storefronts"> | undefined, skuIds: Iterable<Id<"skus">>) {
+  const retail = new Map<Id<"skus">, number>();
+  for (const skuId of skuIds) {
+    const price = await retailPrice(ctx, storefrontId, skuId);
+    if (price !== undefined) retail.set(skuId, price);
+  }
+  return retail;
+}
+
 async function clientOrders(ctx: QueryCtx, clientId: Id<"clients">) {
   return await ctx.db
     .query("storefrontOrders")
@@ -265,12 +277,7 @@ export async function refreshClient(ctx: MutationCtx, clientId: Id<"clients">, a
   }
 
   const lines = await saleLines(ctx, orders);
-  const storefrontId = (await ths(ctx))?.storefront._id;
-  const retail = new Map<Id<"skus">, number>();
-  for (const skuId of latestPaidLines(lines).keys()) {
-    const price = await retailPrice(ctx, storefrontId, skuId);
-    if (price !== undefined) retail.set(skuId, price);
-  }
+  const retail = await retailPrices(ctx, (await ths(ctx))?.storefront._id, latestPaidLines(lines).keys());
   const stored = await ctx.db
     .query("clientPrices")
     .withIndex("by_client", (q) => q.eq("clientId", clientId))
@@ -309,6 +316,55 @@ export async function syncOrderClients(ctx: MutationCtx, orderIds: Id<"storefron
 export const refresh = internalMutation({
   args: { clientId: v.id("clients") },
   handler: async (ctx, args) => await refreshClient(ctx, args.clientId),
+});
+
+/**
+ * Sets what one client pays for one SKU. `staff` and `retail` are staff
+ * decisions that order history never touches; `order_history` drops the
+ * decision and re-derives the inferred price in the same transaction.
+ */
+export const setPrice = internalMutation({
+  args: {
+    actor: actorV,
+    clientId: v.id("clients"),
+    skuId: v.id("skus"),
+    price: v.union(
+      v.object({ kind: v.literal("staff"), unitPrice: v.number() }),
+      v.object({ kind: v.literal("retail") }),
+      v.object({ kind: v.literal("order_history") }),
+    ),
+  },
+  handler: async (ctx, { clientId, skuId, price }) => {
+    const client = await ctx.db.get(clientId);
+    if (!client) refuse("not_found", "Client not found.");
+    if (!client.membership) refuse("no_membership", `${client.name} has no membership.`);
+    if (!(await ctx.db.get(skuId))) refuse("not_found", "Product not found.");
+    const held = await ctx.db
+      .query("clientPrices")
+      .withIndex("by_client_sku", (q) => q.eq("clientId", clientId).eq("skuId", skuId))
+      .unique();
+    const terms = held ? termsOf(held) : null;
+
+    if (price.kind === "order_history") {
+      if (held && terms?.kind !== "order_history") await ctx.db.delete(held._id);
+      await refreshClient(ctx, clientId);
+      return null;
+    }
+
+    const setAt = Date.now();
+    let row: WithoutSystemFields<Doc<"clientPrices">>;
+    if (price.kind === "retail") {
+      if (terms?.kind === "retail") return null;
+      row = { clientId, skuId, basis: { kind: "retail", setAt } };
+    } else {
+      const unitPrice = requireMoney(price.unitPrice, "A price");
+      if (terms?.kind === "staff" && terms.unitPrice === unitPrice) return null;
+      row = { clientId, skuId, unitPrice, basis: { kind: "staff", setAt } };
+    }
+    if (held) await ctx.db.replace(held._id, row);
+    else await ctx.db.insert("clientPrices", row);
+    return null;
+  },
 });
 
 function personName(address: { firstName: string; lastName: string }): string {
@@ -357,7 +413,7 @@ export const directory = staffQuery({
           orderCount: client.orderStats?.orderCount ?? 0,
           totalSpent: client.orderStats?.totalSpent ?? 0,
           lastOrderAt: client.orderStats?.lastOrderAt ?? null,
-          negotiatedPrices: prices.length,
+          negotiatedPrices: prices.filter((row) => termsOf(row).kind !== "retail").length,
         };
       }),
     );
@@ -397,23 +453,31 @@ export const detail = staffQuery({
     }
 
     const numbers = new Map(orders.map((order) => [order._id, order.orderNumber]));
-    const prices = await Promise.all(
-      stored.map(async (price) => {
-        const sku = skus.get(price.skuId);
-        const retail = await retailPrice(ctx, site?.storefront._id, price.skuId);
-        return {
-          _id: price._id,
-          skuId: price.skuId,
-          sku: sku?.sku ?? "unknown",
-          title: sku?.title ?? "Unknown SKU",
-          unitPrice: price.unitPrice,
-          retailPrice: retail ?? null,
-          percentBelowRetail: retail ? Math.round(((retail - price.unitPrice) / retail) * 1000) / 10 : null,
-          basis: price.basis,
-          orderNumber: price.basis.kind === "order_history" ? (numbers.get(price.basis.orderId) ?? null) : null,
-        };
-      }),
-    );
+    const retail = await retailPrices(ctx, site?.storefront._id, skus.keys());
+    const inferred = historyPrices(lines, retail);
+    const prices = stored.map((row) => {
+      const sku = skus.get(row.skuId);
+      const retailPrice = retail.get(row.skuId) ?? null;
+      const terms = termsOf(row);
+      const unitPrice = terms.kind === "retail" ? null : terms.unitPrice;
+      const history = inferred.get(row.skuId);
+      return {
+        _id: row._id,
+        skuId: row.skuId,
+        sku: sku?.sku ?? "unknown",
+        title: sku?.title ?? "Unknown SKU",
+        terms,
+        unitPrice,
+        retailPrice,
+        percentBelowRetail: retailPrice && unitPrice !== null ? Math.round(((retailPrice - unitPrice) / retailPrice) * 1000) / 10 : null,
+        cost: sku?.cost ?? null,
+        ...profitOf(unitPrice ?? retailPrice, sku?.cost ?? null),
+        inferred: history
+          ? { unitPrice: history.unitPrice, orderId: history.orderId, orderNumber: numbers.get(history.orderId) ?? null, orderedAt: history.orderedAt }
+          : null,
+        orderNumber: terms.kind === "order_history" ? (numbers.get(terms.orderId) ?? null) : null,
+      };
+    });
     prices.sort((a, b) => a.title.localeCompare(b.title));
 
     const products = new Map<

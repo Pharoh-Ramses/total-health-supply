@@ -1,8 +1,9 @@
 import { v } from "convex/values";
 
-import type { MutationCtx } from "./_generated/server";
-import { shopperMutation, shopperQuery } from "./lib/access";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { shopperMutation, shopperQuery, type Shopper } from "./lib/access";
 import type { Doc } from "./_generated/dataModel";
+import { shopperPrice, termsOf } from "./lib/clients";
 import { storefrontAddress, storefrontOrderLine } from "./schema";
 
 const THS_STOREFRONT_SLUG = "ths";
@@ -94,23 +95,60 @@ function publicOrder(doc: Doc<"storefrontOrders">) {
   };
 }
 
+async function thsCustomer(ctx: QueryCtx & { shopper: Shopper }) {
+  const storefront = await ctx.db
+    .query("storefronts")
+    .withIndex("by_slug", (q) => q.eq("slug", THS_STOREFRONT_SLUG))
+    .unique();
+  if (!storefront) return null;
+
+  const customer = await ctx.db
+    .query("storefrontCustomers")
+    .withIndex("by_storefront_clerk", (q) =>
+      q.eq("storefrontId", storefront._id).eq("clerkUserId", ctx.shopper.clerkUserId),
+    )
+    .unique();
+  return customer ? { storefront, customer } : null;
+}
+
 export const getCustomer = shopperQuery({
   args: {},
   returns: v.union(customerValidator, v.null()),
   handler: async (ctx) => {
-    const storefront = await ctx.db
-      .query("storefronts")
-      .withIndex("by_slug", (q) => q.eq("slug", THS_STOREFRONT_SLUG))
-      .unique();
-    if (!storefront) return null;
+    const found = await thsCustomer(ctx);
+    return found ? publicCustomer(found.customer) : null;
+  },
+});
 
-    const customer = await ctx.db
-      .query("storefrontCustomers")
-      .withIndex("by_storefront_clerk", (q) =>
-        q.eq("storefrontId", storefront._id).eq("clerkUserId", ctx.shopper.clerkUserId),
-      )
-      .unique();
-    return customer ? publicCustomer(customer) : null;
+/** The signed-in shopper's client and the prices it pays below THS retail. Null unless the client holds an approved membership. */
+export const negotiatedPrices = shopperQuery({
+  args: {},
+  returns: v.union(
+    v.null(),
+    v.object({
+      client: v.object({ name: v.string() }),
+      prices: v.array(v.object({ skuId: v.id("skus"), unitPrice: v.number(), retailPrice: v.number() })),
+    }),
+  ),
+  handler: async (ctx) => {
+    const found = await thsCustomer(ctx);
+    const client = found?.customer.clientId ? await ctx.db.get(found.customer.clientId) : null;
+    if (!found || !client || client.membership?.status !== "approved") return null;
+
+    const rows = await ctx.db
+      .query("clientPrices")
+      .withIndex("by_client", (q) => q.eq("clientId", client._id))
+      .collect();
+    const prices = [];
+    for (const row of rows) {
+      const listing = await ctx.db
+        .query("storefrontListings")
+        .withIndex("by_storefront_sku", (q) => q.eq("storefrontId", found.storefront._id).eq("skuId", row.skuId))
+        .unique();
+      const price = shopperPrice(termsOf(row), listing);
+      if (price) prices.push({ skuId: row.skuId, ...price });
+    }
+    return { client: { name: client.name }, prices };
   },
 });
 
