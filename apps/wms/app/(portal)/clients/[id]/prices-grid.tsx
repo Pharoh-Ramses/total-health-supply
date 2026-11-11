@@ -1,8 +1,35 @@
 "use client";
 
 import Link from "next/link";
+import {
+  useEffect,
+  useId,
+  useReducer,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import { flushSync } from "react-dom";
+import type { Id } from "@ths/backend/dataModel";
 import { usePagedRows } from "@/components/paging";
-import { Badge, linkClass, money } from "@/components/ui";
+import {
+  Badge,
+  inputClass,
+  linkClass,
+  money,
+  primaryButton,
+  secondaryButton,
+} from "@/components/ui";
+import { useCommand } from "@/components/use-command";
+import {
+  cellAt,
+  cellView,
+  emptyGrid,
+  priceGrid,
+  type CellView,
+  type Field,
+  type Saved,
+} from "@/lib/price-grid";
 import {
   PAGE,
   ProductCell,
@@ -30,6 +57,33 @@ const COLUMNS: Array<[label: string, className?: string]> = [
 ];
 
 export function PricesTab({ data, top }: TabProps) {
+  const [editing, setEditing] = useState(false);
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-3">
+        <p className="font-display text-xs text-muted">
+          {editing
+            ? "Enter saves and moves down. Tab moves right. Esc undoes the cell."
+            : null}
+        </p>
+        <button
+          type="button"
+          onClick={() => setEditing(!editing)}
+          className={editing ? primaryButton : secondaryButton}
+        >
+          {editing ? "Done" : "Edit prices"}
+        </button>
+      </div>
+      {editing ? (
+        <PriceEditor data={data} />
+      ) : (
+        <PriceList data={data} top={top} />
+      )}
+    </>
+  );
+}
+
+function PriceList({ data, top }: TabProps) {
   const list = usePagedRows(data.prices, { size: PAGE });
   if (data.prices.length === 0)
     return (
@@ -61,6 +115,242 @@ export function PricesTab({ data, top }: TabProps) {
       </Table>
       <TabPager list={list} noun={["price", "prices"]} top={top} />
     </>
+  );
+}
+
+const EDIT_COLUMNS: Array<[label: ReactNode, className?: string]> = [
+  ["Product"],
+  ["Price", "text-right"],
+  ["Retail", "hidden text-right sm:table-cell"],
+  ["Below retail", "hidden text-right md:table-cell"],
+  [
+    <>
+      Cost
+      <span className="block font-normal">for every client</span>
+    </>,
+    "text-right",
+  ],
+  ["Profit", "text-right"],
+  ["Source", "hidden md:table-cell"],
+];
+
+function savedOf(prices: Price[]): Saved {
+  return Object.fromEntries(
+    prices.map((price) => [
+      price.skuId,
+      {
+        price: price.terms.kind === "staff" ? price.terms.unitPrice : null,
+        cost: price.cost,
+      },
+    ]),
+  );
+}
+
+function cellId(base: string, key: string, field: Field): string {
+  return `${base}-${field}-${key}`;
+}
+
+function amountText(amount: number | null): string {
+  return amount === null ? "" : amount.toFixed(2);
+}
+
+function PriceEditor({ data }: { data: Detail }) {
+  const base = useId();
+  const [grid, dispatch] = useReducer(priceGrid, emptyGrid);
+  const save = useCommand();
+  const [seen, setSeen] = useState(data.prices);
+  if (seen !== data.prices) {
+    setSeen(data.prices);
+    dispatch({ type: "sync", saved: savedOf(data.prices) });
+  }
+  const saved = savedOf(data.prices);
+  const keys: Id<"skus">[] = data.prices.map((price) => price.skuId);
+  const inputId = (key: string, field: Field) => cellId(base, key, field);
+
+  useEffect(() => {
+    if (grid.focus)
+      document
+        .getElementById(cellId(base, grid.focus.key, grid.focus.field))
+        ?.focus();
+  }, [base, grid.focus]);
+
+  function commit(key: Id<"skus">, field: Field): boolean {
+    const action = {
+      type: "commit",
+      key,
+      field,
+      saved: saved[key]?.[field] ?? null,
+    } as const;
+    const before = cellAt(grid, key, field);
+    const after = cellAt(priceGrid(grid, action), key, field);
+    // Enter commits and then moves focus, so the blur that follows must see this commit or it sends twice.
+    flushSync(() => dispatch(action));
+    if (after?.status === "saving" && before?.status !== "saving")
+      void send(key, field, after.sent);
+    return after?.status !== "error";
+  }
+
+  async function send(key: Id<"skus">, field: Field, sent: number | null) {
+    let outcome;
+    if (field === "cost")
+      outcome = await save.run("product.setCost", { skuId: key, cost: sent });
+    else if (sent !== null)
+      outcome = await save.run("client.setPrice", {
+        clientId: data._id,
+        skuId: key,
+        price: { kind: "staff", unitPrice: sent },
+      });
+    if (outcome && !outcome.ok)
+      dispatch({ type: "failed", key, field, message: outcome.message });
+  }
+
+  function move(key: Id<"skus">, field: Field, step: 1 | -1) {
+    for (
+      let at = keys.indexOf(key) + step;
+      at >= 0 && at < keys.length;
+      at += step
+    ) {
+      const next = document.getElementById(inputId(keys[at], field));
+      if (next) return next.focus();
+    }
+  }
+
+  function onKeyDown(
+    event: KeyboardEvent<HTMLInputElement>,
+    key: Id<"skus">,
+    field: Field,
+  ) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      flushSync(() => dispatch({ type: "revert", key, field }));
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (commit(key, field)) move(key, field, event.shiftKey ? -1 : 1);
+    }
+  }
+
+  function amountInput(price: Price, field: Field, label: string) {
+    const server = field === "price" ? price.unitPrice : price.cost;
+    const view = cellView(grid, price.skuId, field, amountText(server));
+    return (
+      <AmountInput
+        id={inputId(price.skuId, field)}
+        label={label}
+        view={view}
+        provisional={
+          field === "price" &&
+          price.terms.kind === "order_history" &&
+          view.status === "idle"
+        }
+        placeholder={
+          field === "price" && price.terms.kind === "retail" ? "Retail" : "—"
+        }
+        onChange={(text) =>
+          dispatch({ type: "edit", key: price.skuId, field, text })
+        }
+        onBlur={() => commit(price.skuId, field)}
+        onKeyDown={(event) => onKeyDown(event, price.skuId, field)}
+      />
+    );
+  }
+
+  return (
+    <Table caption="Negotiated prices" head={EDIT_COLUMNS}>
+      {data.prices.map((price) => (
+        <tr key={price._id} className="border-b border-border align-top">
+          <ProductCell
+            skuId={price.skuId}
+            sku={price.sku}
+            title={price.title}
+          />
+          <td className={right}>
+            {amountInput(price, "price", `Price for ${price.title}`)}
+            <InferredHint price={price} />
+          </td>
+          <RetailCells price={price} />
+          <td className={right}>
+            {amountInput(
+              price,
+              "cost",
+              `Cost of ${price.title}, for every client`,
+            )}
+          </td>
+          <ProfitCell price={price} />
+          <SourceCell price={price} />
+        </tr>
+      ))}
+    </Table>
+  );
+}
+
+const STATUS_TEXT = { saving: "Saving…", saved: "Saved" } as const;
+
+function AmountInput({
+  id,
+  label,
+  view,
+  provisional,
+  placeholder,
+  onChange,
+  onBlur,
+  onKeyDown,
+}: {
+  id: string;
+  label: string;
+  view: CellView;
+  provisional: boolean;
+  placeholder: string;
+  onChange: (text: string) => void;
+  onBlur: () => void;
+  onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
+}) {
+  const note = `${id}-note`;
+  return (
+    <div className="ml-auto w-28">
+      <span className="relative block">
+        <span
+          className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-muted"
+          aria-hidden="true"
+        >
+          $
+        </span>
+        <input
+          id={id}
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          aria-label={label}
+          aria-invalid={view.status === "error"}
+          aria-describedby={view.status === "idle" ? undefined : note}
+          readOnly={view.status === "saving"}
+          placeholder={placeholder}
+          value={view.text}
+          onChange={(event) => onChange(event.target.value)}
+          onFocus={(event) => event.currentTarget.select()}
+          onBlur={onBlur}
+          onKeyDown={onKeyDown}
+          className={[
+            inputClass,
+            "pl-6 text-right tabular-nums placeholder:text-muted",
+            provisional ? "italic text-ink-secondary" : "text-ink",
+            view.status === "error" ? "border-danger" : "",
+          ].join(" ")}
+        />
+      </span>
+      {view.status === "error" ? (
+        <span
+          id={note}
+          role="alert"
+          className="mt-1 block text-left text-xs font-medium text-danger"
+        >
+          {view.message}
+        </span>
+      ) : view.status === "saving" || view.status === "saved" ? (
+        <span id={note} className="mt-1 block text-xs text-muted">
+          {STATUS_TEXT[view.status]}
+        </span>
+      ) : null}
+    </div>
   );
 }
 
@@ -127,9 +417,7 @@ export function ProfitCell({ price }: { price: Price }) {
   if (price.profit === null)
     return <td className={`${right} text-muted`}>—</td>;
   return (
-    <td
-      className={`${right} ${price.profit < 0 ? "text-danger" : "text-ink"}`}
-    >
+    <td className={`${right} ${price.profit < 0 ? "text-danger" : "text-ink"}`}>
       {money(price.profit)}
       {price.marginPercent !== null ? (
         <span className="mt-0.5 block text-xs text-muted">

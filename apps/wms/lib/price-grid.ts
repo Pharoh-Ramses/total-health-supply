@@ -119,8 +119,12 @@ export function priceGrid(grid: Grid, action: GridAction): Grid {
 
 export type CellView = { text: string; status: "idle" | Cell["status"]; message: string | null };
 
+export function cellAt(grid: Grid, key: string, field: Field): Cell | undefined {
+  return grid.cells[idOf(key, field)];
+}
+
 export function cellView(grid: Grid, key: string, field: Field, serverText: string): CellView {
-  const cell = grid.cells[idOf(key, field)];
+  const cell = cellAt(grid, key, field);
   if (cell === undefined) return { text: serverText, status: "idle", message: null };
   if (cell.status === "saved") return { text: serverText, status: "saved", message: null };
   return { text: cell.text, status: cell.status, message: cell.status === "error" ? cell.message : null };
