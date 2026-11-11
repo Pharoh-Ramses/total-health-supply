@@ -3,12 +3,14 @@
  * Run once per Clerk instance with that instance's secret key:
  *   CLERK_SECRET_KEY=sk_... bun scripts/clerk-convex-template.ts
  * Staff access reads `org_slug`; shopper access reads the token subject.
+ * Shopper linking reads `email` and `email_verified` to claim an imported Woo customer.
  */
 const NAME = "convex";
 const CLAIMS = {
   aud: "convex",
   name: "{{user.full_name}}",
   email: "{{user.primary_email_address}}",
+  email_verified: "{{user.email_verified}}",
   org_id: "{{org.id}}",
   org_slug: "{{org.slug}}",
   org_role: "{{org.role}}",
