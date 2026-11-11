@@ -24,6 +24,7 @@ export const ACCESS = {
   "commerce:saveAddresses": "shopper",
   "commerce:listOrders": "shopper",
   "commerce:getOrder": "shopper",
+  "commerce:negotiatedPrices": "shopper",
 
   "channels:eligibleSkus": "staff",
   "channels:listPolicies": "staff",

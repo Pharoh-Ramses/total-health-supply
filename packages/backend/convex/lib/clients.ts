@@ -167,6 +167,15 @@ export function profitOf(price: number | null, cost: number | null): { profit: n
   return { profit, marginPercent: price > 0 ? Math.round((profit / price) * 1000) / 10 : null };
 }
 
+/** A shopper pays the lower of the negotiated price and the active THS listing's retail, so only a price below it is offered. */
+export function shopperPrice(
+  terms: ClientPriceTerms,
+  listing: { active: boolean; retailPrice: number } | null,
+): { unitPrice: number; retailPrice: number } | null {
+  if (terms.kind === "retail" || !listing?.active || cents(terms.unitPrice) >= cents(listing.retailPrice)) return null;
+  return { unitPrice: terms.unitPrice, retailPrice: listing.retailPrice };
+}
+
 export type HistoryLine = {
   skuId?: Id<"skus">;
   orderId: Id<"storefrontOrders">;

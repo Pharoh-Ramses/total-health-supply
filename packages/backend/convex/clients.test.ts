@@ -9,8 +9,8 @@ import schema from "./schema";
 const modules = import.meta.glob("./**/!(*.*.*)*.*s");
 type Tester = TestConvex<typeof schema>;
 
-async function seeded(): Promise<Tester> {
-  const t = convexTest(schema, modules).withIdentity(STAFF);
+async function seeded(base: Tester = convexTest(schema, modules)): Promise<Tester> {
+  const t = base.withIdentity(STAFF);
   await t.mutation(internal.seed.demo, {});
   return t;
 }
@@ -273,6 +273,73 @@ test("each price shows its cost, profit, margin, and the price order history wou
 
   await setCost("LIDO-2-50", null);
   expect(await row("LIDO-2-50")).toMatchObject({ cost: null, profit: null, marginPercent: null });
+});
+
+async function signIn(base: Tester, email: string, clerkUserId: string) {
+  await base.run(async (ctx) => {
+    const customer = await ctx.db.query("storefrontCustomers").withIndex("by_email", (q) => q.eq("email", email)).unique();
+    await ctx.db.patch(customer!._id, { clerkUserId });
+  });
+  return base.withIdentity({ subject: clerkUserId });
+}
+
+async function shopperPrices(shopper: Tester) {
+  const read = await shopper.query(api.commerce.negotiatedPrices, {});
+  if (read === null) return null;
+  const codes = new Map((await shopper.run((ctx) => ctx.db.query("skus").collect())).map((sku) => [sku._id, sku.sku]));
+  return {
+    client: read.client,
+    prices: read.prices.map(({ skuId, ...price }) => ({ sku: codes.get(skuId), ...price })).sort((a, b) => a.sku!.localeCompare(b.sku!)),
+  };
+}
+
+test("a shopper reads their client's prices below active THS retail, and nothing once a SKU goes back to retail", async () => {
+  const base = convexTest(schema, modules);
+  const t = await seeded(base);
+  await sync(t, [[1, { company: "Acme", email: "ada@acme.example", lines: [["LIDO-2-50", 1, 20], ["GAU-4X4-100", 1, 5]] }]]);
+  const acme = (await clientNamed(t, "Acme"))!;
+  await setPrice(t, acme._id, "GLV-NIT-300", { kind: "staff", unitPrice: 12.85 });
+  const ada = await signIn(base, "ada@acme.example", "user_ada");
+
+  expect(await shopperPrices(ada)).toEqual({
+    client: { name: "Acme" },
+    prices: [
+      { sku: "GAU-4X4-100", unitPrice: 5, retailPrice: 6.5 },
+      { sku: "LIDO-2-50", unitPrice: 20, retailPrice: 29 },
+    ],
+  });
+
+  await setPrice(t, acme._id, "GLV-NIT-300", { kind: "staff", unitPrice: 11 });
+  await setPrice(t, acme._id, "GAU-4X4-100", { kind: "retail" });
+  const lido = await skuId(t, "LIDO-2-50");
+  await t.run(async (ctx) => {
+    const listing = await ctx.db.query("storefrontListings").withIndex("by_sku", (q) => q.eq("skuId", lido)).first();
+    await ctx.db.patch(listing!._id, { active: false });
+  });
+  await sync(t, [[2, { company: "Acme", email: "ada@acme.example", day: 2, lines: [["GAU-4X4-100", 1, 4]] }]]);
+
+  expect((await shopperPrices(ada))!.prices).toEqual([{ sku: "GLV-NIT-300", unitPrice: 11, retailPrice: 12.85 }]);
+});
+
+test("a shopper with no customer record, no client, or an unapproved membership reads no prices", async () => {
+  const base = convexTest(schema, modules);
+  const t = await seeded(base);
+  await sync(t, [
+    [1, { company: "Acme", email: "ada@acme.example", lines: [["LIDO-2-50", 1, 20]] }],
+    [2, { email: "solo@example.com", lines: [["LIDO-2-50", 1, 20]] }],
+  ]);
+  const acme = (await clientNamed(t, "Acme"))!;
+  const ada = await signIn(base, "ada@acme.example", "user_ada");
+  const solo = await signIn(base, "solo@example.com", "user_solo");
+
+  expect(await base.withIdentity({ subject: "user_nobody" }).query(api.commerce.negotiatedPrices, {})).toBeNull();
+  expect(await solo.query(api.commerce.negotiatedPrices, {})).toBeNull();
+  expect(await ada.query(api.commerce.negotiatedPrices, {})).not.toBeNull();
+  for (const membership of [{ status: "pending", requestedAt: 1 }, { status: "declined", declinedAt: 1 }, undefined] as const) {
+    await t.run((ctx) => ctx.db.patch(acme._id, { membership }));
+    expect(await ada.query(api.commerce.negotiatedPrices, {})).toBeNull();
+  }
+  await expect(base.query(api.commerce.negotiatedPrices, {})).rejects.toThrow(/unauthenticated/);
 });
 
 test("a refresh converges, and a second refresh writes nothing", async () => {

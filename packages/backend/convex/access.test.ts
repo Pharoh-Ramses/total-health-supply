@@ -102,16 +102,62 @@ test("no public storefront read returns wholesale cost", async () => {
     featured: await t.query(api.storefronts.featured, base),
   };
   expect(Object.values(reads).every((read) => JSON.stringify(read) !== "null")).toBe(true);
-  expect(wholesaleLeaks(reads)).toEqual([]);
+  expect(leaks(reads, "wholesalePrice")).toEqual([]);
 });
 
-function wholesaleLeaks(value: unknown, path = "$"): string[] {
-  if (Array.isArray(value)) return value.flatMap((item, index) => wholesaleLeaks(item, `${path}[${index}]`));
+function leaks(value: unknown, field: string, path = "$"): string[] {
+  if (Array.isArray(value)) return value.flatMap((item, index) => leaks(item, field, `${path}[${index}]`));
   if (typeof value !== "object" || value === null) return [];
   return Object.entries(value).flatMap(([key, item]) =>
-    key === "wholesalePrice" && item !== null ? [`${path}.${key}`] : wholesaleLeaks(item, `${path}.${key}`),
+    key === field && item !== null ? [`${path}.${key}`] : leaks(item, field, `${path}.${key}`),
   );
 }
+
+test("no public or shopper read returns a product's cost", async () => {
+  const t = await seeded();
+  const actor = { userId: "user_staff", orgId: "org_admin" };
+  const skus = await t.run((ctx) => ctx.db.query("skus").collect());
+  for (const sku of skus) await t.mutation(internal.skus.setCost, { actor, skuId: sku._id, cost: 1 });
+  const orderId = await orderFor(t, "user_ada", "pay_ada");
+  const clientId = await t.run(async (ctx) => {
+    const clientId = await ctx.db.insert("clients", {
+      slug: "acme",
+      name: "Acme",
+      status: "active",
+      listsOtc: true,
+      listsProviderOnly: false,
+      hideSupplierIdentity: false,
+      membership: { status: "approved", approvedAt: 1, basis: "staff" },
+    });
+    const customer = await ctx.db.query("storefrontCustomers").withIndex("by_email", (q) => q.eq("email", "user_ada@example.com")).unique();
+    await ctx.db.patch(customer!._id, { clientId });
+    return clientId;
+  });
+  for (const sku of skus) {
+    await t.mutation(internal.clients.setPrice, { actor, clientId, skuId: sku._id, price: { kind: "staff", unitPrice: 2 } });
+  }
+
+  const base = { storefrontSlug: "ths", now: Date.now() };
+  const page = await t.query(api.storefronts.catalogPage, base);
+  const first = page.products[0];
+  const query = first.title.split(" ")[0];
+  const ada = t.withIdentity({ subject: "user_ada" });
+  const reads = {
+    catalogPage: page,
+    getListingBySlug: await t.query(api.storefronts.getListingBySlug, { ...base, slug: first.slug }),
+    getListingsByIds: await t.query(api.storefronts.getListingsByIds, { ...base, skuIds: page.products.map((p) => p.skuId) }),
+    search: await t.query(api.storefronts.search, { ...base, query, limit: 50 }),
+    searchPage: await t.query(api.storefronts.searchPage, { ...base, query, cursor: null }),
+    featured: await t.query(api.storefronts.featured, base),
+    getCustomer: await ada.query(api.commerce.getCustomer, {}),
+    listOrders: await ada.query(api.commerce.listOrders, {}),
+    getOrder: await ada.query(api.commerce.getOrder, { orderId }),
+    negotiatedPrices: await ada.query(api.commerce.negotiatedPrices, {}),
+  };
+  expect(Object.values(reads).every((read) => JSON.stringify(read) !== "null")).toBe(true);
+  expect(reads.negotiatedPrices?.prices.length).toBeGreaterThan(0);
+  expect(leaks(reads, "cost")).toEqual([]);
+});
 
 async function orderFor(t: TestConvex<typeof schema>, clerkUserId: string, squarePaymentId: string): Promise<Id<"storefrontOrders">> {
   const address = { firstName: "Ada", lastName: "Buyer", address1: "1 Main St", city: "Irvine", state: "CA", postcode: "92618", country: "US" };
