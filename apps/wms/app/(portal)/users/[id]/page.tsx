@@ -43,6 +43,8 @@ function howLinked(member: Membership): string {
       return `Request approved ${day(member.at)}`;
     case "staff":
       return `Linked by staff ${day(member.at)}`;
+    case "signup":
+      return `Joined on the shop ${day(member.at)}`;
     case "order_history":
       return "From order history";
   }
