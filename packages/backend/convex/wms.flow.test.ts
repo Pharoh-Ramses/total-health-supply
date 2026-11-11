@@ -507,6 +507,29 @@ test("catalog import changes only filled columns, creates unpublished listings, 
   ).toBeNull();
 });
 
+test("a product's cost rounds to cents, clears with null, refuses a bad amount, and survives an import", async () => {
+  const t = await seeded();
+  const glovesId = await skuIdOf(t, "GLV-NIT-300");
+  const costOf = async () => (await t.run((ctx) => ctx.db.get(glovesId)))?.cost;
+  const setCost = (cost: number | null) =>
+    t.mutation(internal.skus.setCost, { actor, skuId: glovesId, cost });
+
+  await setCost(4.256);
+  expect(await costOf()).toBe(4.26);
+  await t.mutation(internal.skus.importRows, {
+    actor,
+    rows: [{ line: 2, sku: "GLV-NIT-300", title: "Renamed gloves", brand: "NewBrand" }],
+  });
+  expect(await costOf()).toBe(4.26);
+  expect(await refused(setCost(-1))).toBe("invalid_number");
+  expect(await refused(setCost(Number.NaN))).toBe("invalid_number");
+  expect(await costOf()).toBe(4.26);
+  await setCost(0);
+  expect(await costOf()).toBe(0);
+  await setCost(null);
+  expect(await costOf()).toBeUndefined();
+});
+
 test("an unpaid order reserves its ship quantity but opens no purchasing task and no ShipStation job", async () => {
   const t = await seeded();
   await setStock(t, "GAU-4X4-100", 1);

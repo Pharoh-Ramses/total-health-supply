@@ -18,6 +18,7 @@ export const WMS_COMMANDS = {
   "product.attachPhoto": internal.skus.attachPhoto,
   "product.removePhoto": internal.skus.removePhoto,
   "product.import": internal.skus.importRows,
+  "product.setCost": internal.skus.setCost,
   "stock.receive": internal.inventory.postReceipt,
   "stock.correctReceipt": internal.inventory.correctReceipt,
   "stock.setCount": internal.inventory.setCount,

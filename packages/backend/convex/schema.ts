@@ -180,6 +180,8 @@ export default defineSchema({
     imageUrl: v.optional(v.string()),
     wooCommerceId: v.optional(v.number()),
     wooRetailPrice: v.optional(v.number()),
+    /** What THS pays per unit, as staff last set it. Absent is unknown; zero is a known free unit. No public or shopper read returns it. */
+    cost: v.optional(v.number()),
     wooCategoryIds: v.optional(v.array(v.number())),
     mergedWooCommerceIds: v.optional(v.array(v.number())),
     /** False when the WooCommerce sync last saw this product hidden, unpublished, priceless, or trashed. Absent means listed. */
