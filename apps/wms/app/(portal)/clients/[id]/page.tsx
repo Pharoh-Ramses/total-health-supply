@@ -1,13 +1,12 @@
 "use client";
 
 import { useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
-import { useRef, type FormEvent, type ReactNode, type RefObject } from "react";
+import { useRef, type FormEvent, type ReactNode } from "react";
 import { api } from "@ths/backend/api";
 import type { Id } from "@ths/backend/dataModel";
-import { Pager, usePagedRows, type PagedList } from "@/components/paging";
+import { usePagedRows } from "@/components/paging";
 import {
   BackLink,
   Card,
@@ -28,22 +27,23 @@ import {
 } from "@/components/ui";
 import { useCommand } from "@/components/use-command";
 import { standing } from "@/lib/client-standing";
+import {
+  PAGE,
+  ProductCell,
+  TabPager,
+  Table,
+  cell,
+  day,
+  quiet,
+  type Detail,
+  type TabProps,
+} from "./table";
 
-type Detail = NonNullable<FunctionReturnType<typeof api.clients.detail>>;
 type Membership = NonNullable<Detail["membership"]>;
 type Address = Pick<
   Detail["shipTo"][number]["address"],
   "address1" | "postcode"
 >;
-
-const cell = "py-2.5 pr-4";
-const head = "py-2 pr-4 font-medium";
-const quiet = "px-5 pb-5 font-display text-sm text-ink-secondary";
-const PAGE = 25;
-
-function day(at: number): string {
-  return new Date(at).toLocaleDateString("en-US", { dateStyle: "medium" });
-}
 
 function folded(text: string): string {
   return text.trim().toLowerCase().replace(/\s+/g, " ");
@@ -162,8 +162,6 @@ function Dot() {
   );
 }
 
-type TabProps = { data: Detail; top: RefObject<HTMLElement | null> };
-
 const SECTIONS = {
   orders: {
     label: "Orders",
@@ -247,82 +245,6 @@ function HistoryPanel({ data }: { data: Detail }) {
       </div>
       <Body data={data} top={top} />
     </section>
-  );
-}
-
-function TabPager({
-  list,
-  noun,
-  top,
-}: {
-  list: PagedList<unknown>;
-  noun: readonly [one: string, many: string];
-  top: RefObject<HTMLElement | null>;
-}) {
-  return (
-    <div className="px-5 pb-4 pt-2 empty:hidden">
-      <Pager list={list} noun={noun} top={top} />
-    </div>
-  );
-}
-
-function Table({
-  caption,
-  head: columns,
-  children,
-}: {
-  caption: string;
-  head: Array<[label: string, className?: string]>;
-  children: ReactNode;
-}) {
-  return (
-    <div className="overflow-x-auto px-5 pb-2">
-      <table className="w-full text-left font-display text-sm">
-        <caption className="sr-only">{caption}</caption>
-        <thead className="border-b border-border text-xs text-muted">
-          <tr>
-            {columns.map(([text, className]) => (
-              <th
-                key={text}
-                scope="col"
-                className={`${head} ${className ?? ""}`}
-              >
-                {text}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
-  );
-}
-
-function ProductCell({
-  skuId,
-  sku,
-  title,
-}: {
-  skuId: Id<"skus"> | null;
-  sku: string;
-  title: string;
-}) {
-  return (
-    <td className={cell}>
-      {skuId ? (
-        <Link
-          href={`/inventory/${skuId}`}
-          className="line-clamp-2 text-ink hover:text-primary"
-        >
-          {title}
-        </Link>
-      ) : (
-        <span className="line-clamp-2 text-ink-secondary">{title}</span>
-      )}
-      <span className="mt-0.5 block text-xs tabular-nums text-muted">
-        {sku || "No SKU"}
-      </span>
-    </td>
   );
 }
 
