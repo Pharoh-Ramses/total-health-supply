@@ -19,6 +19,7 @@ type AddToCartButtonProps = {
   subscriptionFrequency?: SubscriptionFrequency | null;
   disabled?: boolean;
   size?: "sm" | "md" | "lg";
+  variant?: "primary" | "secondary";
   className?: string;
   children?: React.ReactNode;
 };
@@ -34,6 +35,7 @@ export function AddToCartButton({
   subscriptionFrequency = null,
   disabled = false,
   size = "md",
+  variant = "primary",
   className,
   children,
 }: AddToCartButtonProps) {
@@ -73,6 +75,7 @@ export function AddToCartButton({
       <Button
         type="button"
         size={size}
+        variant={variant}
         className={cn("cart-add-button w-full", justAdded && "text-bg")}
         data-status={justAdded ? "added" : "idle"}
         disabled={disabled || isPending}
