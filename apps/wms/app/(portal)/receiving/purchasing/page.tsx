@@ -1,16 +1,16 @@
 "use client";
 
-import { usePaginatedQuery, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "@ths/backend/api";
 import { CardNotice } from "@/components/panels";
 import { Segmented } from "@/components/list-controls";
+import { Pager, usePagedQuery } from "@/components/paging";
 import {
   Badge,
-  LoadMore,
   PageHeader,
   inputClass,
   linkClass,
@@ -63,21 +63,21 @@ function since(at: number): string {
 
 export default function PurchasingPage() {
   const params = useSearchParams();
-  const [view, setView] = useState(() => parseView(params.get("status")));
-  const tasks = usePaginatedQuery(
+  const view = parseView(params.get("status"));
+  const tasks = usePagedQuery(
     api.procurement.tasksPage,
     { status: view },
-    { initialNumItems: 50 },
+    { size: 50 },
   );
+  const top = useRef<HTMLDivElement>(null);
   const totals = useQuery(api.overview.totals, {});
   const counts =
     totals?.totals.kind === "counted" ? totals.totals.counts.task : null;
   const command = useCommand();
-  const loading = tasks.status === "LoadingFirstPage";
+  const rows = tasks.rows;
   const current = VIEWS.find((entry) => entry.id === view) ?? VIEWS[0];
 
   function choose(next: View) {
-    setView(next);
     command.setNotice(null);
     window.history.replaceState(
       null,
@@ -119,12 +119,16 @@ export default function PurchasingPage() {
         <CardNotice notice={command.notice} inline />
       </div>
 
-      {!loading && tasks.results.length === 0 ? (
+      {rows?.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border px-6 py-10 text-center font-display text-sm text-ink-secondary">
-          {current.empty}
+          {tasks.number === 1 ? current.empty : "No more purchasing tasks."}
         </p>
       ) : (
-        <div className="overflow-x-auto">
+        <div
+          ref={top}
+          aria-busy={tasks.status === "loading"}
+          className={`overflow-x-auto transition-opacity duration-150 ${tasks.status === "loading" && rows ? "opacity-60" : ""}`}
+        >
           <table className="w-full text-left font-display text-sm">
             <caption className="sr-only">
               {current.label} purchasing tasks
@@ -169,10 +173,10 @@ export default function PurchasingPage() {
               </tr>
             </thead>
             <tbody>
-              {loading ? (
+              {rows === undefined ? (
                 <SkeletonRows />
               ) : (
-                tasks.results.map((task) => (
+                rows.map((task) => (
                   <TaskRow
                     key={task._id}
                     task={task}
@@ -193,7 +197,7 @@ export default function PurchasingPage() {
           </table>
         </div>
       )}
-      <LoadMore status={tasks.status} onMore={() => tasks.loadMore(50)} />
+      <Pager list={tasks} noun={["task", "tasks"]} top={top} />
     </div>
   );
 }

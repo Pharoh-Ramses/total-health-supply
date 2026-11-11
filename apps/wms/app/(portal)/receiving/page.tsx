@@ -1,9 +1,10 @@
 "use client";
 
-import { usePaginatedQuery } from "convex/react";
 import Link from "next/link";
+import { useRef } from "react";
 import { api } from "@ths/backend/api";
-import { LoadMore, PageHeader, secondaryButton } from "@/components/ui";
+import { Pager, usePagedQuery } from "@/components/paging";
+import { PageHeader, secondaryButton } from "@/components/ui";
 
 import { DeliveryBuilder } from "./delivery-builder";
 
@@ -38,24 +39,25 @@ export default function ReceivingPage() {
 }
 
 function DeliveryHistory() {
-  const receipts = usePaginatedQuery(
-    api.inventory.receiptsPage,
-    {},
-    { initialNumItems: 25 },
-  );
-  const loading = receipts.status === "LoadingFirstPage";
+  const receipts = usePagedQuery(api.inventory.receiptsPage, {}, { size: 25 });
+  const top = useRef<HTMLElement>(null);
+  const rows = receipts.rows;
   return (
-    <section className="space-y-3" aria-labelledby="history-title">
+    <section ref={top} className="space-y-3" aria-labelledby="history-title">
       <h2 id="history-title" className="font-display text-xl font-semibold">
         Delivery history
       </h2>
-      {!loading && receipts.results.length === 0 ? (
+      {rows?.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border px-6 py-10 text-center font-display text-sm text-ink-secondary">
-          No deliveries recorded yet. Each delivery you confirm appears here
-          with its own receipt.
+          {receipts.number === 1
+            ? "No deliveries recorded yet. Each delivery you confirm appears here with its own receipt."
+            : "No more deliveries."}
         </p>
       ) : (
-        <div className="overflow-x-auto">
+        <div
+          aria-busy={receipts.status === "loading"}
+          className={`overflow-x-auto transition-opacity duration-150 ${receipts.status === "loading" && rows ? "opacity-60" : ""}`}
+        >
           <table className="w-full text-left font-display text-sm">
             <caption className="sr-only">Delivery history</caption>
             <thead className="border-b border-border text-xs text-muted">
@@ -84,10 +86,10 @@ function DeliveryHistory() {
               </tr>
             </thead>
             <tbody>
-              {loading ? (
+              {rows === undefined ? (
                 <SkeletonRows />
               ) : (
-                receipts.results.map((receipt) => (
+                rows.map((receipt) => (
                   <tr
                     key={receipt._id}
                     className="relative border-b border-border hover:bg-surface"
@@ -129,7 +131,7 @@ function DeliveryHistory() {
           </table>
         </div>
       )}
-      <LoadMore status={receipts.status} onMore={() => receipts.loadMore(25)} />
+      <Pager list={receipts} noun={["delivery", "deliveries"]} top={top} />
     </section>
   );
 }

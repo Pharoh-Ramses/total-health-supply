@@ -1,17 +1,17 @@
 "use client";
 
-import { usePaginatedQuery, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useDeferredValue, useState } from "react";
+import { useRef } from "react";
 import { api } from "@ths/backend/api";
 import { SearchBox } from "@/components/list-controls";
 import { OrdersSwitch } from "@/components/orders-switch";
+import { Pager, usePagedQuery, useUrlDraft } from "@/components/paging";
 import { SyncPanel } from "@/components/sync-panel";
 import {
   Badge,
-  LoadMore,
   PageHeader,
   Tabs,
   money,
@@ -38,21 +38,20 @@ function day(at: number): string {
 export default function WooOrdersPage() {
   const params = useSearchParams();
   const status = params.get("status");
-  const [search, setSearch] = useState(() => params.get("q") ?? "");
-  const query = useDeferredValue(search);
+  const query = params.get("q") ?? "";
+  const [search, setSearch] = useUrlDraft("q");
   const counts = useQuery(api.wooOrders.statusCounts, {});
-  const live = usePaginatedQuery(
+  const live = usePagedQuery(
     api.wooOrders.page,
     {
       ...(status ? { status } : {}),
       ...(query.trim() !== "" ? { search: query } : {}),
     },
-    { initialNumItems: PAGE },
+    { size: PAGE, scope: "orders" },
   );
-  const loading = live.status === "LoadingFirstPage";
-  const [held, setHeld] = useState<Row[] | null>(null);
-  if (!loading && held !== live.results) setHeld(live.results);
-  const rows = loading ? held : live.results;
+  const loading = live.status === "loading";
+  const rows = live.rows;
+  const top = useRef<HTMLDivElement>(null);
 
   function onSearch(next: string) {
     setSearch(next);
@@ -93,8 +92,9 @@ export default function WooOrdersPage() {
         />
       </div>
 
-      {rows === null || rows.length > 0 ? (
+      {rows === undefined || rows.length > 0 ? (
         <div
+          ref={top}
           aria-busy={loading}
           className={`overflow-x-auto transition-opacity duration-150 ${loading && rows ? "opacity-60" : ""}`}
         >
@@ -126,7 +126,7 @@ export default function WooOrdersPage() {
               </tr>
             </thead>
             <tbody>
-              {rows === null ? (
+              {rows === undefined ? (
                 <SkeletonRows />
               ) : (
                 rows.map((row) => <OrderRow key={row._id} row={row} />)
@@ -134,24 +134,19 @@ export default function WooOrdersPage() {
             </tbody>
           </table>
         </div>
-      ) : (
+      ) : live.number === 1 ? (
         <EmptyResult
           search={query}
           filtered={status !== null}
           onClear={() => onSearch("")}
         />
+      ) : (
+        <p className="rounded-lg border border-dashed border-border px-6 py-10 text-center font-display text-sm text-ink-secondary">
+          No more orders.
+        </p>
       )}
 
-      {rows !== null && rows.length > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 font-display text-sm">
-          <p className="tabular-nums text-muted" aria-live="polite">
-            {rows.length.toLocaleString()}{" "}
-            {rows.length === 1 ? "order" : "orders"}
-            {live.status === "Exhausted" ? "" : " so far"}
-          </p>
-          <LoadMore status={live.status} onMore={() => live.loadMore(PAGE)} />
-        </div>
-      ) : null}
+      <Pager list={live} noun={["order", "orders"]} top={top} />
     </div>
   );
 }
