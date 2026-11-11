@@ -27,6 +27,7 @@ import {
 } from "@/components/ui";
 import { useCommand } from "@/components/use-command";
 import { standing } from "@/lib/client-standing";
+import { PricesTab } from "./prices-grid";
 import {
   PAGE,
   ProductCell,
@@ -54,6 +55,10 @@ function sameAddress(a: Address, b: Address): boolean {
     folded(a.address1) === folded(b.address1) &&
     folded(a.postcode) === folded(b.postcode)
   );
+}
+
+function negotiated(data: Detail): number {
+  return data.prices.filter((price) => price.terms.kind !== "retail").length;
 }
 
 function joined(membership: Membership): string {
@@ -122,7 +127,7 @@ export default function ClientDetail() {
           <Stat label="Last order" value={day(stats.lastOrderAt)} />
           <Stat
             label="Negotiated prices"
-            value={data.prices.length.toLocaleString()}
+            value={negotiated(data).toLocaleString()}
           />
         </dl>
       ) : null}
@@ -173,8 +178,8 @@ const SECTIONS = {
   prices: {
     label: "Negotiated prices",
     description:
-      "Latest paid price per SKU when below today's retail. Check the order date, since a retail increase looks the same.",
-    count: (data: Detail) => data.prices.length,
+      "An inferred price is the latest price paid below today's retail, and stays provisional until staff set one. Check the order date, since a retail increase looks the same.",
+    count: negotiated,
     Body: PricesTab,
   },
   products: {
@@ -245,77 +250,6 @@ function HistoryPanel({ data }: { data: Detail }) {
       </div>
       <Body data={data} top={top} />
     </section>
-  );
-}
-
-function PricesTab({ data, top }: TabProps) {
-  const list = usePagedRows(data.prices, { size: PAGE });
-  if (data.prices.length === 0)
-    return (
-      <p className={quiet}>
-        This client has paid retail for everything it bought.
-      </p>
-    );
-  return (
-    <>
-      <Table
-        caption="Negotiated prices"
-        head={[
-          ["Product"],
-          ["Price", "text-right"],
-          ["Retail", "hidden text-right sm:table-cell"],
-          ["Below retail", "text-right"],
-          ["Source", "hidden md:table-cell"],
-        ]}
-      >
-        {list.rows?.map((price) => (
-          <tr key={price._id} className="border-b border-border">
-            <ProductCell
-              skuId={price.skuId}
-              sku={price.sku}
-              title={price.title}
-            />
-            <td
-              className={`${cell} text-right font-semibold tabular-nums text-ink`}
-            >
-              {money(price.unitPrice)}
-            </td>
-            <td
-              className={`${cell} hidden text-right tabular-nums text-ink-secondary sm:table-cell`}
-            >
-              {money(price.retailPrice)}
-            </td>
-            <td
-              className={`${cell} text-right tabular-nums text-ink-secondary`}
-            >
-              {price.percentBelowRetail === null
-                ? "—"
-                : `${price.percentBelowRetail.toFixed(1)}%`}
-            </td>
-            <td className="hidden py-2.5 text-ink-secondary md:table-cell">
-              {price.terms.kind === "staff" ? (
-                <Badge tone="info">Set by staff</Badge>
-              ) : price.terms.kind === "retail" ? (
-                <Badge tone="info">Retail</Badge>
-              ) : (
-                <span className="whitespace-nowrap tabular-nums">
-                  <Link
-                    href={`/orders/woocommerce/${price.terms.orderId}`}
-                    className={linkClass}
-                  >
-                    #{price.orderNumber ?? "order"}
-                  </Link>{" "}
-                  <span className="text-muted">
-                    {day(price.terms.orderedAt)}
-                  </span>
-                </span>
-              )}
-            </td>
-          </tr>
-        ))}
-      </Table>
-      <TabPager list={list} noun={["price", "prices"]} top={top} />
-    </>
   );
 }
 
