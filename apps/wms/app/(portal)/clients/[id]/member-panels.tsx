@@ -73,8 +73,10 @@ export function JoinedPanel({
           >
             {duplicate.name}
           </Link>
-          . Joining never attaches a person to an existing client, so check
-          before approving.
+          . Joining never attaches a person to an existing client.
+          {data.membership?.status === "pending"
+            ? " Check before approving."
+            : null}
         </p>
       ) : null}
       <dl className="grid gap-x-6 gap-y-4 px-5 pb-5 font-display text-sm sm:grid-cols-2">
@@ -251,7 +253,7 @@ function OpenRequest({ data, request }: { data: Detail; request: Request }) {
       </p>
       <Table
         caption="Products in the open price request"
-        head={[["Product"], ["Negotiated price", "text-right"]]}
+        head={[["Product"], ["Negotiated price", "text-right last:pr-0"]]}
       >
         {request.products.map((product) => (
           <tr key={product.skuId} className="border-b border-border">
@@ -307,7 +309,7 @@ export function SavedPanel({ data }: { data: Detail }) {
           head={[
             ["Product"],
             ["Saved", "hidden md:table-cell"],
-            ["Negotiated price", "text-right"],
+            ["Negotiated price", "text-right last:pr-0"],
           ]}
         >
           {list.rows?.map((product) => (

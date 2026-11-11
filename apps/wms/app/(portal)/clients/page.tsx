@@ -166,7 +166,10 @@ export default function ClientsPage() {
         <div className="rounded-lg border border-dashed border-border px-6 py-10 text-center font-display text-sm">
           {words.length > 0 ? (
             <>
-              <p className="text-ink">No clients match “{query.trim()}”.</p>
+              <p className="text-ink">
+                No clients{show === "attention" ? " that need attention" : ""}{" "}
+                match “{query.trim()}”.
+              </p>
               <p className="mt-1 text-ink-secondary">
                 Search finds a client name, a company name from its orders, or a
                 city.
