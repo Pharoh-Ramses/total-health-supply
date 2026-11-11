@@ -137,20 +137,27 @@ test("a zero-price line and an at-retail line create no negotiated price, and a 
   expect(prices(await clientNamed(t, "Acme"))).toEqual([]);
 });
 
+const actor = { userId: "user_staff", orgId: "org_admin" };
+
+async function setPrice(
+  t: Tester,
+  clientId: Id<"clients">,
+  sku: string,
+  price: { kind: "staff"; unitPrice: number } | { kind: "retail" } | { kind: "order_history" },
+) {
+  return await t.mutation(internal.clients.setPrice, { actor, clientId, skuId: await skuId(t, sku), price });
+}
+
+async function priceRows(t: Tester) {
+  return await t.run((ctx) => ctx.db.query("clientPrices").collect());
+}
+
 test("a staff price survives refresh and order history never shadows it", async () => {
   const t = await seeded();
   await sync(t, [[1, { company: "Acme", email: "ada@acme.example", lines: [["LIDO-2-50", 1, 20]] }]]);
   const acme = (await clientNamed(t, "Acme"))!;
-  const lido = await skuId(t, "LIDO-2-50");
-  const gloves = await skuId(t, "GLV-NIT-300");
-  await t.run(async (ctx) => {
-    const held = await ctx.db
-      .query("clientPrices")
-      .withIndex("by_client_sku", (q) => q.eq("clientId", acme._id).eq("skuId", lido))
-      .unique();
-    await ctx.db.replace(held!._id, { clientId: acme._id, skuId: lido, unitPrice: 15, basis: { kind: "staff", setAt: 1 } });
-    await ctx.db.insert("clientPrices", { clientId: acme._id, skuId: gloves, unitPrice: 9, basis: { kind: "staff", setAt: 1 } });
-  });
+  await setPrice(t, acme._id, "LIDO-2-50", { kind: "staff", unitPrice: 15 });
+  await setPrice(t, acme._id, "GLV-NIT-300", { kind: "staff", unitPrice: 9 });
 
   await sync(t, [[2, { company: "Acme", email: "ada@acme.example", day: 2, lines: [["LIDO-2-50", 1, 18], ["GAU-4X4-100", 1, 5]] }]]);
   await t.mutation(internal.clients.refresh, { clientId: acme._id });
@@ -160,6 +167,88 @@ test("a staff price survives refresh and order history never shadows it", async 
     { sku: "LIDO-2-50", unitPrice: 15, kind: "staff" },
     { sku: "GLV-NIT-300", unitPrice: 9, kind: "staff" },
   ]);
+});
+
+test("a SKU sent back to retail stays at retail through later orders and refreshes", async () => {
+  const t = await seeded();
+  await sync(t, [[1, { company: "Acme", email: "ada@acme.example", lines: [["LIDO-2-50", 1, 20]] }]]);
+  const acme = (await clientNamed(t, "Acme"))!;
+  await setPrice(t, acme._id, "LIDO-2-50", { kind: "retail" });
+
+  await sync(t, [[2, { company: "Acme", email: "ada@acme.example", day: 2, lines: [["LIDO-2-50", 1, 18]] }]]);
+  await t.mutation(internal.clients.refresh, { clientId: acme._id });
+
+  const detail = (await clientNamed(t, "Acme"))!;
+  expect(prices(detail)).toEqual([{ sku: "LIDO-2-50", unitPrice: null, kind: "retail" }]);
+  expect(detail.prices[0]).toMatchObject({ retailPrice: 29, percentBelowRetail: null });
+  expect((await t.query(api.clients.directory, {})).find((row) => row.name === "Acme")?.negotiatedPrices).toBe(0);
+});
+
+test("restoring the inferred price drops the staff decision and re-derives the price at once", async () => {
+  const t = await seeded();
+  await sync(t, [[1, { company: "Acme", email: "ada@acme.example", lines: [["LIDO-2-50", 1, 20], ["GAU-4X4-100", 1, 5]] }]]);
+  const acme = (await clientNamed(t, "Acme"))!;
+  await setPrice(t, acme._id, "LIDO-2-50", { kind: "staff", unitPrice: 15 });
+  await setPrice(t, acme._id, "GAU-4X4-100", { kind: "retail" });
+  await setPrice(t, acme._id, "GLV-NIT-300", { kind: "staff", unitPrice: 9 });
+
+  for (const sku of ["LIDO-2-50", "GAU-4X4-100", "GLV-NIT-300"]) await setPrice(t, acme._id, sku, { kind: "order_history" });
+
+  expect(prices(await clientNamed(t, "Acme"))).toEqual([
+    { sku: "GAU-4X4-100", unitPrice: 5, kind: "order_history" },
+    { sku: "LIDO-2-50", unitPrice: 20, kind: "order_history" },
+  ]);
+  const restored = await priceRows(t);
+  await setPrice(t, acme._id, "LIDO-2-50", { kind: "order_history" });
+  expect(await priceRows(t)).toEqual(restored);
+});
+
+test("setting the same price twice writes nothing the second time", async () => {
+  const t = await seeded();
+  await sync(t, [[1, { company: "Acme", email: "ada@acme.example", lines: [["LIDO-2-50", 1, 20]] }]]);
+  const acme = (await clientNamed(t, "Acme"))!;
+  vi.useFakeTimers();
+  try {
+    for (const price of [{ kind: "staff", unitPrice: 14.999 }, { kind: "retail" }] as const) {
+      vi.setSystemTime(Date.UTC(2026, 10, 1));
+      await setPrice(t, acme._id, "LIDO-2-50", price);
+      const once = await priceRows(t);
+      vi.setSystemTime(Date.UTC(2026, 10, 2));
+      await setPrice(t, acme._id, "LIDO-2-50", price.kind === "staff" ? { kind: "staff", unitPrice: 15 } : price);
+      expect(await priceRows(t)).toEqual(once);
+      expect(once).toHaveLength(1);
+      expect(once[0].basis.setAt).toBe(Date.UTC(2026, 10, 1));
+    }
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(prices(await clientNamed(t, "Acme"))).toEqual([{ sku: "LIDO-2-50", unitPrice: null, kind: "retail" }]);
+});
+
+test("a price needs a member client, a known product, and a finite amount of zero or more", async () => {
+  const t = await seeded();
+  await sync(t, [[1, { company: "Acme", email: "ada@acme.example", lines: [["LIDO-2-50", 1, 20]] }]]);
+  const acme = (await clientNamed(t, "Acme"))!;
+  const outsider = await t.run((ctx) =>
+    ctx.db.insert("clients", { slug: "outsider", name: "Outsider", status: "active", listsOtc: true, listsProviderOnly: false, hideSupplierIdentity: false }),
+  );
+  const before = await priceRows(t);
+  for (const unitPrice of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    await expect(setPrice(t, acme._id, "LIDO-2-50", { kind: "staff", unitPrice })).rejects.toThrow(/zero or more/);
+  }
+  await expect(setPrice(t, outsider, "LIDO-2-50", { kind: "retail" })).rejects.toThrow(/no membership/);
+  const gone = await t.run(async (ctx) => {
+    const id = await ctx.db.insert("skus", { sku: "GONE-1", title: "Gone", slug: "gone-1", distributionClass: "otc", status: "active" });
+    await ctx.db.delete(id);
+    return id;
+  });
+  await expect(
+    t.mutation(internal.clients.setPrice, { actor, clientId: acme._id, skuId: gone, price: { kind: "retail" } }),
+  ).rejects.toThrow(/Product not found/);
+  expect(await priceRows(t)).toEqual(before);
+
+  await setPrice(t, acme._id, "LIDO-2-50", { kind: "staff", unitPrice: 0 });
+  expect(prices(await clientNamed(t, "Acme"))).toEqual([{ sku: "LIDO-2-50", unitPrice: 0, kind: "staff" }]);
 });
 
 test("a refresh converges, and a second refresh writes nothing", async () => {

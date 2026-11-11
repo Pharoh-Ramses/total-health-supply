@@ -35,6 +35,7 @@ export const WMS_COMMANDS = {
   "invoice.issue": internal.invoices.issue,
   "client.upsert": internal.clients.upsert,
   "client.setWholesalePrice": internal.clients.setWholesalePrice,
+  "client.setPrice": internal.clients.setPrice,
   "qbo.configurePolicy": internal.qboStock.configurePolicy,
   "qbo.releaseBlocked": internal.qboStock.releaseBlocked,
   "qbo.resolveJob": internal.qboStock.resolveJob,

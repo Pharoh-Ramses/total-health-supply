@@ -1,3 +1,4 @@
+import type { WithoutSystemFields } from "convex/server";
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -17,7 +18,7 @@ import {
   type ClientChoice,
   type CompanyKey,
 } from "./lib/clients";
-import { actorV } from "./lib/command";
+import { actorV, refuse, requireMoney } from "./lib/command";
 import { countsAsSale, describeOrderStatus } from "./lib/orderStatus";
 import { sameValue } from "./lib/sameValue";
 import { ths } from "./skus";
@@ -310,6 +311,55 @@ export async function syncOrderClients(ctx: MutationCtx, orderIds: Id<"storefron
 export const refresh = internalMutation({
   args: { clientId: v.id("clients") },
   handler: async (ctx, args) => await refreshClient(ctx, args.clientId),
+});
+
+/**
+ * Sets what one client pays for one SKU. `staff` and `retail` are staff
+ * decisions that order history never touches; `order_history` drops the
+ * decision and re-derives the inferred price in the same transaction.
+ */
+export const setPrice = internalMutation({
+  args: {
+    actor: actorV,
+    clientId: v.id("clients"),
+    skuId: v.id("skus"),
+    price: v.union(
+      v.object({ kind: v.literal("staff"), unitPrice: v.number() }),
+      v.object({ kind: v.literal("retail") }),
+      v.object({ kind: v.literal("order_history") }),
+    ),
+  },
+  handler: async (ctx, { clientId, skuId, price }) => {
+    const client = await ctx.db.get(clientId);
+    if (!client) refuse("not_found", "Client not found.");
+    if (!client.membership) refuse("no_membership", `${client.name} has no membership.`);
+    if (!(await ctx.db.get(skuId))) refuse("not_found", "Product not found.");
+    const held = await ctx.db
+      .query("clientPrices")
+      .withIndex("by_client_sku", (q) => q.eq("clientId", clientId).eq("skuId", skuId))
+      .unique();
+    const terms = held ? termsOf(held) : null;
+
+    if (price.kind === "order_history") {
+      if (held && terms?.kind !== "order_history") await ctx.db.delete(held._id);
+      await refreshClient(ctx, clientId);
+      return null;
+    }
+
+    const setAt = Date.now();
+    let row: WithoutSystemFields<Doc<"clientPrices">>;
+    if (price.kind === "retail") {
+      if (terms?.kind === "retail") return null;
+      row = { clientId, skuId, basis: { kind: "retail", setAt } };
+    } else {
+      const unitPrice = requireMoney(price.unitPrice, "A price");
+      if (terms?.kind === "staff" && terms.unitPrice === unitPrice) return null;
+      row = { clientId, skuId, unitPrice, basis: { kind: "staff", setAt } };
+    }
+    if (held) await ctx.db.replace(held._id, row);
+    else await ctx.db.insert("clientPrices", row);
+    return null;
+  },
 });
 
 function personName(address: { firstName: string; lastName: string }): string {
