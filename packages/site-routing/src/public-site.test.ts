@@ -111,6 +111,7 @@ assert.equal(isShopOwnedPathname("/products"), true);
 assert.equal(isShopOwnedPathname("/products/sitemap/1.xml"), true);
 assert.equal(isShopOwnedPathname("/search"), true);
 assert.equal(isShopOwnedPathname("/member/session"), true);
+assert.equal(isShopOwnedPathname("/welcome/products"), true);
 assert.equal(isShopOwnedPathname("/shop-static/_next/image"), true);
 assert.equal(isShopOwnedPathname("/api/search"), true);
 assert.equal(isShopOwnedPathname("/api/checkout/square/payment"), true);

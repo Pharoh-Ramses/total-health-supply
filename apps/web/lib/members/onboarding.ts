@@ -1,0 +1,62 @@
+import type { api } from "@ths/backend/api";
+import type { FunctionReturnType } from "convex/server";
+
+export type MemberStatus = FunctionReturnType<typeof api.members.status>;
+export type Member = Extract<MemberStatus, { kind: "member" }>;
+
+export type WelcomeStep = "practice" | "products" | "pricing";
+
+export const WELCOME_STEPS: ReadonlyArray<{ step: WelcomeStep; label: string; href: string }> = [
+  { step: "practice", label: "Your practice", href: "/welcome" },
+  { step: "products", label: "Saved products", href: "/welcome/products" },
+  { step: "pricing", label: "Pricing", href: "/welcome/pricing" },
+];
+
+/**
+ * Where a shopper on an onboarding step belongs instead, or null to stay.
+ * Membership alone decides it, so no step needs a stored "done" flag.
+ */
+export function welcomeRedirect(
+  step: WelcomeStep,
+  status: MemberStatus,
+  options: { edit: boolean } = { edit: false },
+): string | null {
+  if (status.kind === "none") return step === "practice" ? null : "/welcome";
+  if (step === "practice" && !(options.edit && status.signup !== null)) return "/welcome/products";
+  return null;
+}
+
+export const REFERRAL_SOURCES = [
+  { value: "search", label: "Search engine" },
+  { value: "social", label: "Social media" },
+  { value: "colleague", label: "A colleague" },
+  { value: "salesperson", label: "A THS salesperson" },
+  { value: "event", label: "An event" },
+  { value: "other", label: "Somewhere else" },
+] as const;
+
+export type ReferralSource = (typeof REFERRAL_SOURCES)[number]["value"];
+
+export function referralKeepsDetail(source: ReferralSource | ""): source is "event" | "other" {
+  return source === "event" || source === "other";
+}
+
+export function isReferralSource(value: string): value is ReferralSource {
+  return REFERRAL_SOURCES.some((source) => source.value === value);
+}
+
+/** A refusal the backend raised as `ConvexError({ code, message, field? })`. */
+export type Refusal = { code: string; message: string; field?: string };
+
+export function readRefusal(error: unknown): Refusal | null {
+  if (typeof error !== "object" || error === null || !("data" in error)) return null;
+  const data = (error as { data: unknown }).data;
+  if (typeof data !== "object" || data === null) return null;
+  const { code, message, field } = data as Record<string, unknown>;
+  if (typeof code !== "string") return null;
+  return {
+    code,
+    message: typeof message === "string" ? message : "Something went wrong.",
+    ...(typeof field === "string" ? { field } : {}),
+  };
+}
