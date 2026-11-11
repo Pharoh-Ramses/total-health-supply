@@ -1,4 +1,5 @@
 import { convexTest, type TestConvex } from "convex-test";
+import { ConvexError } from "convex/values";
 import { expect, test, vi } from "vitest";
 
 import { STAFF } from "../testing";
@@ -503,4 +504,298 @@ test("the backfill derives the clients the sync derives, writes nothing on a dry
     expect.objectContaining({ client: 0, users: 0, prices: 0 }),
   ]);
   expect(await derived(t)).toEqual(fromSync);
+});
+
+function invite(t: Tester, clientId: Id<"clients">, email: string) {
+  return t.mutation(internal.clients.inviteUser, { actor, clientId, email });
+}
+
+async function refusal(run: () => Promise<unknown>) {
+  try {
+    await run();
+  } catch (error) {
+    expect(error).toBeInstanceOf(ConvexError);
+    const data = (error as ConvexError<unknown>).data;
+    return (typeof data === "string" ? JSON.parse(data) : data) as { code: string; message: string };
+  }
+  throw new Error("expected a refusal");
+}
+
+async function linkRows(t: Tester, email: string) {
+  return await t.run((ctx) => ctx.db.query("clientUserLinks").withIndex("by_email", (q) => q.eq("email", email)).collect());
+}
+
+test("an invited shopper reads the client's prices on sign-in, before any customer row, and a refresh leaves the link", async () => {
+  const base = convexTest(schema, modules);
+  const t = await seeded(base);
+  await sync(t, [[1, { company: "Acme", email: "ada@acme.example", lines: [["LIDO-2-50", 1, 20]] }]]);
+  const acme = (await clientNamed(t, "Acme"))!;
+  expect(await invite(t, acme._id, " Buyer@Elsewhere.Test ")).toEqual({ email: "buyer@elsewhere.test", hasAccount: false });
+
+  const buyer = base.withIdentity({ subject: "user_buyer", email: "buyer@elsewhere.test", emailVerified: true });
+  expect(await buyer.query(api.commerce.getCustomer, {})).toBeNull();
+  expect(await shopperPrices(buyer)).toEqual(acmePrices);
+  const linked = await linkRows(t, "buyer@elsewhere.test");
+  expect(linked).toHaveLength(1);
+
+  await t.mutation(internal.clients.refresh, { clientId: acme._id });
+  await sync(t, [[2, { company: "Acme", email: "ada@acme.example", day: 2, lines: [["GAU-4X4-100", 1, 5]] }]]);
+  expect(await linkRows(t, "buyer@elsewhere.test")).toEqual(linked);
+  expect((await shopperPrices(buyer))!.client).toEqual({ name: "Acme" });
+  expect((await clientNamed(t, "Acme"))!.users).toContainEqual(
+    expect.objectContaining({ email: "buyer@elsewhere.test", signedIn: false, ordersCount: 0, link: { via: "invite", at: linked[0].status.at } }),
+  );
+});
+
+test("an unverified email, or a different verified email passed the invited address, reads no client prices", async () => {
+  const base = convexTest(schema, modules);
+  const t = await seeded(base);
+  await sync(t, [[1, { company: "Acme", email: "ada@acme.example", lines: [["LIDO-2-50", 1, 20]] }]]);
+  const acme = (await clientNamed(t, "Acme"))!;
+  await invite(t, acme._id, "buyer@elsewhere.test");
+
+  const unverified = base.withIdentity({ subject: "user_unverified", email: "buyer@elsewhere.test", emailVerified: false });
+  expect(await unverified.query(api.commerce.negotiatedPrices, {})).toBeNull();
+  await unverified.mutation(api.commerce.ensureCustomer, { email: "buyer@elsewhere.test" });
+  expect(await unverified.query(api.commerce.negotiatedPrices, {})).toBeNull();
+
+  const imposter = base.withIdentity({ subject: "user_imposter", email: "imposter@gmail.com", emailVerified: true });
+  const created = await imposter.mutation(api.commerce.ensureCustomer, { email: "buyer@elsewhere.test" });
+  expect(created.email).toBe("buyer@elsewhere.test");
+  expect(await imposter.query(api.commerce.negotiatedPrices, {})).toBeNull();
+  expect(await linkRows(t, "imposter@gmail.com")).toEqual([]);
+  expect(await linkRows(t, "buyer@elsewhere.test")).toHaveLength(1);
+});
+
+test("a first sign-in on a client's domain creates one request, and a free-mail or staff email creates none", async () => {
+  const base = convexTest(schema, modules);
+  const t = await seeded(base);
+  await sync(t, [[1, { company: "Acme", email: "ada@acme.example", lines: [["LIDO-2-50", 1, 20]] }]]);
+  const acme = (await clientNamed(t, "Acme"))!;
+  await t.run(async (ctx) => {
+    const pendingId = await ctx.db.insert("clients", {
+      slug: "acme-pending",
+      name: "Acme Pending",
+      status: "active",
+      listsOtc: true,
+      listsProviderOnly: false,
+      hideSupplierIdentity: false,
+      membership: { status: "pending", requestedAt: 1 },
+    });
+    const storefront = (await ctx.db.query("storefronts").withIndex("by_slug", (q) => q.eq("slug", "ths")).unique())!;
+    await ctx.db.insert("storefrontCustomers", {
+      storefrontId: storefront._id,
+      email: "other@acme.example",
+      ordersCount: 0,
+      totalSpent: 0,
+      clientId: pendingId,
+    });
+  });
+
+  for (const [subject, email] of [
+    ["user_gmail", "person@gmail.com"],
+    ["user_staff_shopper", "person@totalhealth.supply"],
+  ] as const) {
+    const shopper = base.withIdentity({ subject, email, emailVerified: true });
+    await shopper.mutation(api.commerce.ensureCustomer, { email });
+    expect(await linkRows(t, email)).toEqual([]);
+  }
+
+  const bob = base.withIdentity({ subject: "user_bob", email: "bob@acme.example", emailVerified: true });
+  await bob.mutation(api.commerce.ensureCustomer, { email: "bob@acme.example", firstName: "Bob" });
+  await bob.mutation(api.commerce.ensureCustomer, { email: "bob@acme.example", firstName: "Bob" });
+
+  const detail = (await clientNamed(t, "Acme"))!;
+  expect(detail.requests).toEqual([{ email: "bob@acme.example", name: "Bob", requestedAt: expect.any(Number) }]);
+  expect(detail.users.map((user) => user.email)).toEqual(["ada@acme.example"]);
+  expect((await clientNamed(t, "Acme Pending"))!.requests).toEqual([]);
+  const directory = (await t.query(api.clients.directory, {})).find((row) => row.name === "Acme");
+  expect(directory).toMatchObject({ users: 1, requests: 1 });
+  expect(await bob.query(api.commerce.negotiatedPrices, {})).toBeNull();
+});
+
+test("a domain shared by two clients requests both, and approving one links the shopper and clears the other", async () => {
+  const base = convexTest(schema, modules);
+  const t = await seeded(base);
+  await sync(t, [
+    [1, { company: "Rume East", email: "a@rume.example", lines: [["LIDO-2-50", 1, 20]] }],
+    [2, { company: "Rume West", email: "b@rume.example", lines: [["LIDO-2-50", 1, 18]] }],
+  ]);
+  const shopper = base.withIdentity({ subject: "user_cee", email: "c@rume.example", emailVerified: true });
+  await shopper.mutation(api.commerce.ensureCustomer, { email: "c@rume.example", firstName: "Cee" });
+
+  const east = (await clientNamed(t, "Rume East"))!;
+  const west = (await clientNamed(t, "Rume West"))!;
+  expect(east.requests).toEqual([expect.objectContaining({ email: "c@rume.example", name: "Cee" })]);
+  expect(west.requests).toEqual([expect.objectContaining({ email: "c@rume.example", name: "Cee" })]);
+  expect(await shopper.query(api.commerce.negotiatedPrices, {})).toBeNull();
+
+  expect(await refusal(() => t.mutation(internal.clients.removeUser, { actor, clientId: east._id, email: "c@rume.example" }))).toMatchObject({
+    code: "not_found",
+  });
+  await t.mutation(internal.clients.approveUser, { actor, clientId: east._id, email: " C@Rume.Example " });
+
+  const approved = (await clientNamed(t, "Rume East"))!;
+  expect(approved.requests).toEqual([]);
+  expect(approved.users).toContainEqual(expect.objectContaining({ email: "c@rume.example", link: { via: "request", at: expect.any(Number) } }));
+  expect((await clientNamed(t, "Rume West"))!.requests).toEqual([]);
+  expect((await clientNamed(t, "Rume West"))!.users.map((user) => user.email)).toEqual(["b@rume.example"]);
+  expect((await shopperPrices(shopper))!.client).toEqual({ name: "Rume East" });
+  expect(await linkRows(t, "c@rume.example")).toEqual([
+    expect.objectContaining({ clientId: east._id, status: expect.objectContaining({ kind: "linked", via: "request", by: actor.userId }) }),
+  ]);
+});
+
+test("declining a request leaves the shopper unlinked", async () => {
+  const base = convexTest(schema, modules);
+  const t = await seeded(base);
+  await sync(t, [[1, { company: "Acme", email: "ada@acme.example", lines: [["LIDO-2-50", 1, 20]] }]]);
+  const acme = (await clientNamed(t, "Acme"))!;
+  const bob = base.withIdentity({ subject: "user_bob", email: "bob@acme.example", emailVerified: true });
+  await bob.mutation(api.commerce.ensureCustomer, { email: "bob@acme.example" });
+  await t.mutation(internal.clients.declineUser, { actor, clientId: acme._id, email: "bob@acme.example" });
+
+  expect(await bob.query(api.commerce.negotiatedPrices, {})).toBeNull();
+  expect((await clientNamed(t, "Acme"))!.requests).toEqual([]);
+  expect((await clientNamed(t, "Acme"))!.users.map((user) => user.email)).toEqual(["ada@acme.example"]);
+  expect(await linkRows(t, "bob@acme.example")).toEqual([
+    expect.objectContaining({ status: expect.objectContaining({ kind: "declined", by: actor.userId }) }),
+  ]);
+  expect(await refusal(() => t.mutation(internal.clients.approveUser, { actor, clientId: acme._id, email: "bob@acme.example" }))).toMatchObject({
+    code: "not_found",
+  });
+  expect(await invite(t, acme._id, "bob@acme.example")).toMatchObject({ email: "bob@acme.example" });
+  expect((await shopperPrices(bob))!.client).toEqual({ name: "Acme" });
+});
+
+test("removing a staff link falls back to the shopper's order-history client", async () => {
+  const base = convexTest(schema, modules);
+  const t = await seeded(base);
+  await sync(t, [
+    [1, { company: "Acme", email: "ada@acme.example", lines: [["LIDO-2-50", 1, 20]] }],
+    [2, { company: "Bright", email: "bright@bright.example", lines: [["GAU-4X4-100", 1, 5]] }],
+  ]);
+  const acme = (await clientNamed(t, "Acme"))!;
+  const bright = (await clientNamed(t, "Bright"))!;
+  await base.run(async (ctx) => {
+    const ada = await ctx.db.query("storefrontCustomers").withIndex("by_email", (q) => q.eq("email", "ada@acme.example")).unique();
+    await ctx.db.patch(ada!._id, { clerkUserId: "user_ada" });
+  });
+  const ada = base.withIdentity({ subject: "user_ada", email: "ada@acme.example", emailVerified: true });
+  expect(await shopperPrices(ada)).toEqual(acmePrices);
+
+  await invite(t, bright._id, "ada@acme.example");
+  expect((await shopperPrices(ada))!.client).toEqual({ name: "Bright" });
+  const customer = await base.run((ctx) =>
+    ctx.db.query("storefrontCustomers").withIndex("by_email", (q) => q.eq("email", "ada@acme.example")).unique(),
+  );
+  expect(customer?.clientId).toBe(acme._id);
+
+  await t.mutation(internal.clients.removeUser, { actor, clientId: bright._id, email: "ada@acme.example" });
+  expect(await linkRows(t, "ada@acme.example")).toEqual([]);
+  expect(await shopperPrices(ada)).toEqual(acmePrices);
+  expect(
+    (await base.run((ctx) => ctx.db.query("storefrontCustomers").withIndex("by_email", (q) => q.eq("email", "ada@acme.example")).unique()))?.clientId,
+  ).toBe(acme._id);
+});
+
+test("invite refuses a staff email, a client without an approved membership, an email linked elsewhere, and a malformed email, and repeating it changes nothing", async () => {
+  const base = convexTest(schema, modules);
+  const t = await seeded(base);
+  await sync(t, [[1, { company: "Acme", email: "ada@acme.example", lines: [["LIDO-2-50", 1, 20]] }]]);
+  const acme = (await clientNamed(t, "Acme"))!;
+  const bright = await t.run((ctx) =>
+    ctx.db.insert("clients", {
+      slug: "bright",
+      name: "Bright",
+      status: "active",
+      listsOtc: true,
+      listsProviderOnly: false,
+      hideSupplierIdentity: false,
+      membership: { status: "approved", approvedAt: 1, basis: "staff" },
+    }),
+  );
+  const outsider = await t.run((ctx) =>
+    ctx.db.insert("clients", {
+      slug: "outsider",
+      name: "Outsider",
+      status: "active",
+      listsOtc: true,
+      listsProviderOnly: false,
+      hideSupplierIdentity: false,
+    }),
+  );
+  const pending = await t.run((ctx) =>
+    ctx.db.insert("clients", {
+      slug: "pending",
+      name: "Pending",
+      status: "active",
+      listsOtc: true,
+      listsProviderOnly: false,
+      hideSupplierIdentity: false,
+      membership: { status: "pending", requestedAt: 1 },
+    }),
+  );
+
+  expect(await refusal(() => invite(t, acme._id, " Staff@TotalHealth.Supply "))).toMatchObject({ code: "staff_email" });
+  expect(await refusal(() => invite(t, outsider, "ada@acme.example"))).toMatchObject({ code: "no_membership" });
+  expect(await refusal(() => invite(t, pending, "ada@acme.example"))).toMatchObject({ code: "no_membership" });
+  for (const email of ["", " ", "ada", "ada@", "@acme.example", "ada@acme", "ada @acme.example"]) {
+    expect(await refusal(() => invite(t, acme._id, email))).toMatchObject({ code: "invalid_email" });
+  }
+
+  let now = 1_700_000_000_000;
+  const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+  try {
+    expect(await invite(t, acme._id, "ada@acme.example")).toEqual({ email: "ada@acme.example", hasAccount: false });
+    const first = await linkRows(t, "ada@acme.example");
+    now += 60_000;
+    await base.run(async (ctx) => {
+      const ada = await ctx.db.query("storefrontCustomers").withIndex("by_email", (q) => q.eq("email", "ada@acme.example")).unique();
+      await ctx.db.patch(ada!._id, { clerkUserId: "user_ada" });
+    });
+    expect(await invite(t, acme._id, " Ada@Acme.Example ")).toEqual({ email: "ada@acme.example", hasAccount: true });
+    expect(await linkRows(t, "ada@acme.example")).toEqual(first);
+  } finally {
+    clock.mockRestore();
+  }
+
+  const elsewhere = await refusal(() => invite(t, bright, "ada@acme.example"));
+  expect(elsewhere.code).toBe("linked_elsewhere");
+  expect(elsewhere.message).toContain("Acme");
+  expect(await linkRows(t, "ada@acme.example")).toHaveLength(1);
+});
+
+test("detail and directory count users and requests, and a user linked to another client leaves the old one", async () => {
+  const base = convexTest(schema, modules);
+  const t = await seeded(base);
+  await sync(t, [
+    [1, { company: "Acme", email: "ada@acme.example", lines: [["LIDO-2-50", 1, 20]] }],
+    [2, { company: "Bright", email: "bright@bright.example", lines: [["GAU-4X4-100", 1, 5]] }],
+  ]);
+  const ada = await t.run((ctx) => ctx.db.query("storefrontCustomers").withIndex("by_email", (q) => q.eq("email", "ada@acme.example")).unique());
+  expect((await clientNamed(t, "Acme"))!.users).toEqual([
+    expect.objectContaining({ _id: ada!._id, email: "ada@acme.example", link: null, signedIn: false }),
+  ]);
+  expect((await clientNamed(t, "Acme"))!.requests).toEqual([]);
+  expect((await t.query(api.clients.directory, {})).find((row) => row.name === "Acme")).toMatchObject({ users: 1, requests: 0 });
+
+  const bob = base.withIdentity({ subject: "user_bob", email: "bob@acme.example", emailVerified: true });
+  await bob.mutation(api.commerce.ensureCustomer, { email: "bob@acme.example", firstName: "Bob", lastName: "Ng" });
+  expect((await clientNamed(t, "Acme"))!.requests).toEqual([
+    { email: "bob@acme.example", name: "Bob Ng", requestedAt: expect.any(Number) },
+  ]);
+  expect((await t.query(api.clients.directory, {})).find((row) => row.name === "Acme")).toMatchObject({ users: 1, requests: 1 });
+
+  const bright = (await clientNamed(t, "Bright"))!;
+  await invite(t, bright._id, "ada@acme.example");
+  expect((await clientNamed(t, "Acme"))!.users).toEqual([]);
+  expect((await clientNamed(t, "Acme"))!.requests.map((request) => request.email)).toEqual(["bob@acme.example"]);
+  const moved = (await clientNamed(t, "Bright"))!.users;
+  expect(moved.map((user) => user.email)).toEqual(["ada@acme.example", "bright@bright.example"]);
+  expect(moved[0]).toMatchObject({ _id: ada!._id, link: { via: "invite", at: expect.any(Number) }, ordersCount: ada!.ordersCount });
+  expect(moved[1]).toMatchObject({ email: "bright@bright.example", link: null });
+  const directory = await t.query(api.clients.directory, {});
+  expect(directory.find((row) => row.name === "Acme")).toMatchObject({ users: 0, requests: 1 });
+  expect(directory.find((row) => row.name === "Bright")).toMatchObject({ users: 2, requests: 0 });
 });
