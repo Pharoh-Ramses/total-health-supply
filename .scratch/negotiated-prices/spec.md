@@ -113,6 +113,7 @@ export const negotiatedPrices = shopperQuery({
 ```
 
 - The shopper is the THS `storefrontCustomers` row for the token's Clerk user. Its `clientId` names the client. It returns null when there is no customer, no client, or no approved membership.
+- A returning Woo buyer's first sign-in links them. When no row has their Clerk user id, `ensureCustomer` claims the THS row with the token's email if Clerk verified that email and no Clerk user has claimed the row yet.
 - It returns one entry per `order_history` or `staff` row whose SKU has an active THS listing, and only where the negotiated price is below that listing's `retailPrice`. The shopper pays the lower of the two. Put this rule in `lib/clients.ts` as a pure function.
 - It never returns cost.
 - The storefront reads products with the existing `getListingsByIds(skuIds)`. No new product read is needed.
@@ -137,6 +138,5 @@ Edit mode starts from an "Edit prices" toggle.
 ## Out of scope
 
 - Charging negotiated prices at checkout. `apps/web/lib/cart/checkout.ts` prices carts from public reads. Wiring `negotiatedPrices` into it is the next step.
-- Linking a first-time Clerk sign-in to an existing Woo customer. `ensureCustomer` finds customers only by Clerk user id, so a returning Woo client user gets a new row with no `clientId`, and `negotiatedPrices` returns null for them. Safe linking needs a verified email claim in the Clerk `convex` JWT template.
 - Price change history and who set each price.
 - Defaulting cost from the latest receipt line.
