@@ -395,16 +395,6 @@ async function refuseIfLinkedElsewhere(ctx: MutationCtx, email: string, rows: Do
   refuse("linked_elsewhere", `${email} is linked to ${client?.name ?? "another client"}.`);
 }
 
-async function hasAccount(ctx: MutationCtx, email: string): Promise<boolean> {
-  const site = await ths(ctx);
-  if (!site) return false;
-  const rows = await ctx.db
-    .query("storefrontCustomers")
-    .withIndex("by_email", (q) => q.eq("email", email))
-    .collect();
-  return rows.some((row) => row.storefrontId === site.storefront._id && row.clerkUserId !== undefined);
-}
-
 export const inviteUser = internalMutation({
   args: { actor: actorV, clientId: v.id("clients"), email: v.string() },
   handler: async (ctx, { actor, clientId, email: raw }) => {
@@ -419,13 +409,13 @@ export const inviteUser = internalMutation({
     const here = rows.find((row) => row.clientId === clientId);
     if (here?.status.kind === "linked") {
       await deleteRequested(ctx, rows, here._id);
-      return { email, hasAccount: await hasAccount(ctx, email) };
+      return { email };
     }
     const status = { kind: "linked" as const, at: Date.now(), by: actor.userId, via: "invite" as const };
     if (here) await ctx.db.patch(here._id, { status });
     else await ctx.db.insert("clientUserLinks", { email, clientId, status });
     await deleteRequested(ctx, rows, here?._id);
-    return { email, hasAccount: await hasAccount(ctx, email) };
+    return { email };
   },
 });
 

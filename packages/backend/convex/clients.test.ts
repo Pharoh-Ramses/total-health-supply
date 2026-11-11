@@ -530,7 +530,7 @@ test("an invited shopper reads the client's prices on sign-in, before any custom
   const t = await seeded(base);
   await sync(t, [[1, { company: "Acme", email: "ada@acme.example", lines: [["LIDO-2-50", 1, 20]] }]]);
   const acme = (await clientNamed(t, "Acme"))!;
-  expect(await invite(t, acme._id, " Buyer@Elsewhere.Test ")).toEqual({ email: "buyer@elsewhere.test", hasAccount: false });
+  expect(await invite(t, acme._id, " Buyer@Elsewhere.Test ")).toEqual({ email: "buyer@elsewhere.test" });
 
   const buyer = base.withIdentity({ subject: "user_buyer", email: "buyer@elsewhere.test", emailVerified: true });
   expect(await buyer.query(api.commerce.getCustomer, {})).toBeNull();
@@ -747,14 +747,10 @@ test("invite refuses a staff email, a client without an approved membership, an 
   let now = 1_700_000_000_000;
   const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
   try {
-    expect(await invite(t, acme._id, "ada@acme.example")).toEqual({ email: "ada@acme.example", hasAccount: false });
+    expect(await invite(t, acme._id, "ada@acme.example")).toEqual({ email: "ada@acme.example" });
     const first = await linkRows(t, "ada@acme.example");
     now += 60_000;
-    await base.run(async (ctx) => {
-      const ada = await ctx.db.query("storefrontCustomers").withIndex("by_email", (q) => q.eq("email", "ada@acme.example")).unique();
-      await ctx.db.patch(ada!._id, { clerkUserId: "user_ada" });
-    });
-    expect(await invite(t, acme._id, " Ada@Acme.Example ")).toEqual({ email: "ada@acme.example", hasAccount: true });
+    expect(await invite(t, acme._id, " Ada@Acme.Example ")).toEqual({ email: "ada@acme.example" });
     expect(await linkRows(t, "ada@acme.example")).toEqual(first);
   } finally {
     clock.mockRestore();
