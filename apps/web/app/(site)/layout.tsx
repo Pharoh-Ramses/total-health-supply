@@ -8,7 +8,6 @@ import { SiteHeader } from "@/components/site-header";
 import { SkipToContent } from "@/components/skip-to-content";
 import { ThemeProvider } from "@/components/theme-provider";
 import { getCart, getCartItemCount } from "@/lib/cart/store";
-import { primaryNav } from "@/lib/nav-config";
 import { organizationJsonLd } from "@/lib/seo/json-ld";
 import {
   SITE_DEFAULT_DESCRIPTION,
@@ -98,7 +97,7 @@ export default async function SiteLayout({
         <ThemeProvider>
           <ClerkProvider>
             <SkipToContent />
-            <SiteHeader items={primaryNav} cartItemCount={cartItemCount} />
+            <SiteHeader cartItemCount={cartItemCount} />
             <main id="main-content" className="flex flex-1 flex-col">
               {children}
             </main>

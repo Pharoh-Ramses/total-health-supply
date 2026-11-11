@@ -15,9 +15,35 @@ export type NavItem =
       items: NavLink[];
     };
 
+const productsLink: NavItem = {
+  type: "link",
+  label: "Products",
+  href: "/products",
+};
+
+const departmentsLink: NavItem = {
+  type: "link",
+  label: "Departments",
+  href: "/categories",
+};
+
+const accountMenu: NavItem = {
+  type: "dropdown",
+  label: "Account",
+  href: "/account",
+  items: [
+    { label: "Sign up / Log in", href: "/sign-in" },
+    { label: "Account overview", href: "/account" },
+    { label: "Order history", href: "/account/orders" },
+    { label: "Buy again", href: "/account/buy-again" },
+    { label: "Addresses", href: "/account/addresses" },
+    { label: "Profile & security", href: "/account/settings" },
+  ],
+};
+
 export const primaryNav: NavItem[] = [
-  { type: "link", label: "Shop supplies", href: "/products" },
-  { type: "link", label: "Categories", href: "/categories" },
+  productsLink,
+  departmentsLink,
   {
     type: "dropdown",
     label: "Care settings",
@@ -26,21 +52,11 @@ export const primaryNav: NavItem[] = [
       href: `/${slug}`,
     })),
   },
-  {
-    type: "dropdown",
-    label: "Account",
-    href: "/account",
-    items: [
-      { label: "Sign up / Log in", href: "/sign-in" },
-      { label: "Account overview", href: "/account" },
-      { label: "Order history", href: "/account/orders" },
-      { label: "Buy again", href: "/account/buy-again" },
-      { label: "Addresses", href: "/account/addresses" },
-      { label: "Profile & security", href: "/account/settings" },
-    ],
-  },
+  accountMenu,
   { type: "link", label: "Contact", href: "/contact" },
-  { type: "link", label: "Cart", href: "/cart" },
 ];
+
+export const desktopShopNav: NavItem[] = [productsLink, departmentsLink];
+export const desktopAccountNav: NavItem[] = [accountMenu];
 
 export const LOGO_ALT = "Total Health Supply";

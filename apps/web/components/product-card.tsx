@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
+import { QuickAdd } from "@/components/cart/quick-add";
 import { ProductVariantHint } from "@/components/product-variant-hint";
 import { StockBadge } from "@/components/ui/badge";
 import {
@@ -26,35 +27,46 @@ export function ProductCard({
   const href = `/products/${product.slug}`;
   const TitleTag = titleAs;
 
-  if (layout === "row") {
-    return (
+  const title = (
+    <TitleTag
+      className={[
+        "font-display text-sm font-semibold leading-snug text-ink",
+        layout === "row" ? "sm:text-[0.9375rem]" : "line-clamp-2",
+      ].join(" ")}
+    >
       <Link
         href={href}
-        className="group grid grid-cols-[56px_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 py-3.5 transition-colors hover:bg-surface/60 sm:grid-cols-[72px_minmax(0,1fr)_minmax(7rem,auto)] sm:gap-x-6"
+        className="after:absolute after:inset-0 group-hover:text-primary"
       >
+        {product.title}
+      </Link>
+    </TitleTag>
+  );
+
+  if (layout === "row") {
+    return (
+      <article className="group relative grid grid-cols-[56px_minmax(0,1fr)] items-center gap-x-4 gap-y-2.5 py-3.5 transition-colors hover:bg-surface/60 sm:grid-cols-[72px_minmax(0,1fr)_minmax(6rem,auto)_auto] sm:gap-x-6">
         <ProductImage
           src={product.imageUrl}
           alt={product.imageAlt ?? product.title}
           size={72}
           priority={priority}
-          className="row-span-2 sm:row-span-1"
+          className="row-span-2 self-start sm:row-span-1 sm:self-center"
         />
         <div className="min-w-0">
-          <TitleTag className="font-display text-sm font-semibold leading-snug text-ink group-hover:text-primary sm:text-[0.9375rem]">
-            {product.title}
-          </TitleTag>
+          {title}
           <ProductMeta product={product} className="mt-1" />
         </div>
-        <ProductPrice product={product} className="sm:text-right" />
-      </Link>
+        <div className="col-start-2 flex items-center justify-between gap-3 sm:contents">
+          <ProductPrice product={product} className="sm:text-right" />
+          <PurchaseAction product={product} href={href} />
+        </div>
+      </article>
     );
   }
 
   return (
-    <Link
-      href={href}
-      className="group flex flex-col overflow-hidden rounded-xl border border-border bg-bg transition-[border-color,box-shadow,transform] duration-[var(--duration-normal)] hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--shadow-dropdown)] motion-reduce:transform-none"
-    >
+    <article className="group relative flex flex-col overflow-hidden rounded-xl border border-border bg-bg transition-[border-color,box-shadow,transform] duration-[var(--duration-normal)] hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--shadow-dropdown)] motion-reduce:transform-none">
       <div className="relative aspect-square bg-surface">
         <ProductImage
           src={product.imageUrl}
@@ -71,14 +83,35 @@ export function ProductCard({
         )}
       </div>
       <div className="flex flex-1 flex-col gap-2 p-4">
-        <TitleTag className="line-clamp-2 font-display text-sm font-semibold leading-snug text-ink group-hover:text-primary">
-          {product.title}
-        </TitleTag>
+        {title}
         <ProductMeta product={product} />
-        <ProductPrice product={product} className="mt-auto pt-1" />
+        <div className="mt-auto flex items-center justify-between gap-3 pt-2">
+          <ProductPrice product={product} />
+          <PurchaseAction product={product} href={href} />
+        </div>
       </div>
-    </Link>
+    </article>
   );
+}
+
+function PurchaseAction({
+  product,
+  href,
+}: {
+  product: ProductListItem;
+  href: string;
+}) {
+  if (isVariableProduct(product)) {
+    return (
+      <Link
+        href={href}
+        className="relative z-10 inline-flex h-9 items-center rounded-md border border-border px-3.5 font-display text-sm font-medium text-ink transition-colors hover:border-border-strong hover:bg-surface"
+      >
+        Choose options
+      </Link>
+    );
+  }
+  return <QuickAdd product={product} />;
 }
 
 function ProductMeta({
@@ -116,12 +149,7 @@ function ProductPrice({
   className?: string;
 }) {
   return (
-    <p
-      className={[
-        "col-start-2 font-display tabular-nums sm:col-start-auto",
-        className,
-      ].join(" ")}
-    >
+    <p className={["font-display tabular-nums", className].join(" ")}>
       <span className="font-semibold text-ink">{formatListPrice(product)}</span>
       {product.onSale && product.regularPrice != null && (
         <span className="ml-2 text-xs text-muted line-through">
@@ -132,7 +160,7 @@ function ProductPrice({
   );
 }
 
-function ProductImage({
+export function ProductImage({
   src,
   alt,
   size,
@@ -151,7 +179,7 @@ function ProductImage({
     return (
       <div
         className={[
-          "flex items-center justify-center bg-surface font-display text-xs text-muted",
+          "flex items-center justify-center bg-surface text-border-strong",
           fill
             ? "absolute inset-0"
             : "size-14 shrink-0 rounded-md sm:size-[72px]",
@@ -159,7 +187,17 @@ function ProductImage({
         ].join(" ")}
         aria-hidden
       >
-        No image
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.25"
+          strokeLinejoin="round"
+          className={fill ? "size-16" : "size-6"}
+        >
+          <path d="M12 3 4 7v10l8 4 8-4V7l-8-4Z" />
+          <path d="m4 7 8 4 8-4M12 11v10" />
+        </svg>
       </div>
     );
   }

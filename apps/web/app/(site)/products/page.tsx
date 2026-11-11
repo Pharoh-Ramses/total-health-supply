@@ -94,7 +94,7 @@ export default async function ProductsPage({ searchParams }: PageProps) {
       <div className="lg:flex lg:items-start lg:gap-10">
         <aside
           aria-label="Filters"
-          className="hidden w-60 shrink-0 lg:sticky lg:top-36 lg:block lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto lg:overscroll-contain lg:pb-6 lg:[scrollbar-width:thin]"
+          className="hidden w-60 shrink-0 lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:pb-6 lg:[scrollbar-width:thin]"
         >
           <CatalogFilters
             params={params}

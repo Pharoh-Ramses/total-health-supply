@@ -107,7 +107,7 @@ export default async function CheckoutPage() {
       </header>
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-        <aside className="order-1 lg:order-2 lg:sticky lg:top-28">
+        <aside className="order-1 lg:order-2 lg:sticky lg:top-24">
           <CheckoutOrderSummary summary={summary} />
           {summary.missingPriceKeys.length > 0 ? (
             <p className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-100">

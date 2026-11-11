@@ -9,46 +9,35 @@ import { MobileNav } from "@/components/mobile-nav";
 import { ProductSearch } from "@/components/product-search";
 import { SiteLogo } from "@/components/site-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
-import type { NavItem } from "@/lib/nav-config";
-import { primaryNav } from "@/lib/nav-config";
+import {
+  desktopAccountNav,
+  desktopShopNav,
+  primaryNav,
+} from "@/lib/nav-config";
 import { cn } from "@/lib/utils";
 
-type SiteHeaderProps = {
-  items?: NavItem[];
-  cartItemCount?: number;
-};
-
-export function SiteHeader({
-  items = primaryNav,
-  cartItemCount = 0,
-}: SiteHeaderProps) {
-  const navItems = items.filter(
-    (item) => !(item.type === "link" && item.href === "/cart"),
-  );
-
+export function SiteHeader({ cartItemCount = 0 }: { cartItemCount?: number }) {
   return (
     <header className="sticky top-0 z-[var(--z-sticky)] border-b border-border bg-bg/95 backdrop-blur-sm">
-      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3 py-3">
-          <SiteLogo />
-          <div className="hidden min-w-0 flex-1 lg:block">
-            <ProductSearch variant="header" />
-          </div>
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            <ThemeToggle />
-            <CartStatusLink itemCount={cartItemCount} />
-            <div className="hidden lg:block">
-              <UserButton />
-            </div>
-            <MobileNav items={navItems} />
-          </div>
-        </div>
-        <nav
-          aria-label="Primary"
-          className="hidden min-w-0 border-t border-border lg:block"
-        >
-          <HeaderNav items={navItems} className="py-1" />
+      <div className="mx-auto flex w-full max-w-7xl min-w-0 items-center gap-3 px-4 py-3 sm:px-6 lg:gap-5">
+        <SiteLogo />
+        <nav aria-label="Shop" className="hidden shrink-0 lg:block">
+          <HeaderNav items={desktopShopNav} />
         </nav>
+        <div className="hidden min-w-0 flex-1 lg:block">
+          <ProductSearch />
+        </div>
+        <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
+          <nav aria-label="Account" className="hidden lg:block">
+            <HeaderNav items={desktopAccountNav} />
+          </nav>
+          <ThemeToggle />
+          <CartStatusLink itemCount={cartItemCount} />
+          <div className="hidden lg:block">
+            <UserButton />
+          </div>
+          <MobileNav items={primaryNav} />
+        </div>
       </div>
     </header>
   );
