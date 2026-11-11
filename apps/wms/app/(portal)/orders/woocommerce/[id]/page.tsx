@@ -246,11 +246,16 @@ function CustomerCard({ data }: { data: Detail }) {
         ) : null}
       </div>
       {customer ? (
-        <p className="mt-4 border-t border-border pt-3 font-display text-sm tabular-nums text-ink-secondary">
-          {customer.ordersCount.toLocaleString()}{" "}
-          {customer.ordersCount === 1 ? "order" : "orders"} counted as sales,{" "}
-          {money(customer.totalSpent)} spent after refunds.
-        </p>
+        <div className="mt-4 space-y-1 border-t border-border pt-3 font-display text-sm">
+          <p className="tabular-nums text-ink-secondary">
+            {customer.ordersCount.toLocaleString()}{" "}
+            {customer.ordersCount === 1 ? "order" : "orders"} counted as
+            sales, {money(customer.totalSpent)} spent after refunds.
+          </p>
+          <Link href={`/users/${customer._id}`} className={linkClass}>
+            View this person
+          </Link>
+        </div>
       ) : null}
     </Card>
   );

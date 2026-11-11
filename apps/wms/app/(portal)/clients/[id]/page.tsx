@@ -654,7 +654,16 @@ function PeopleCard({ data, people }: { data: Detail; people: Person[] }) {
               <li key={key} className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-ink">
-                    <span className="min-w-0 break-words">{name}</span>
+                    {user?.customerId ? (
+                      <Link
+                        href={`/users/${user.customerId}`}
+                        className="min-w-0 break-words hover:text-primary"
+                      >
+                        {name}
+                      </Link>
+                    ) : (
+                      <span className="min-w-0 break-words">{name}</span>
+                    )}
                     {user?.signedIn ? (
                       <Badge tone="info">Has an account</Badge>
                     ) : user?.link?.via === "invite" ? (
@@ -662,6 +671,8 @@ function PeopleCard({ data, people }: { data: Detail; people: Person[] }) {
                     ) : null}
                     {user?.link?.via === "request" ? (
                       <Badge tone="positive">Approved</Badge>
+                    ) : user?.link?.via === "staff" ? (
+                      <Badge tone="neutral">Linked by staff</Badge>
                     ) : null}
                   </p>
                   {emails.map((email) => (
@@ -684,7 +695,7 @@ function PeopleCard({ data, people }: { data: Detail; people: Person[] }) {
                   ))}
                   {user ? <UserTotals user={user} /> : null}
                 </div>
-                {user?.link ? (
+                {user ? (
                   <button
                     type="button"
                     disabled={busy}
