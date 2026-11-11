@@ -13,6 +13,7 @@ import {
 import { flushSync } from "react-dom";
 import type { Id } from "@ths/backend/dataModel";
 import { usePagedRows } from "@/components/paging";
+import { CardNotice } from "@/components/panels";
 import { SkuPicker, type SkuRow } from "@/components/sku-picker";
 import {
   Badge,
@@ -124,7 +125,6 @@ const EDIT_COLUMNS: Array<[label: ReactNode, className?: string]> = [
   ["Product"],
   ["Price", "text-right"],
   ["Retail", "hidden text-right sm:table-cell"],
-  ["Below retail", "hidden text-right md:table-cell"],
   [
     <>
       Cost
@@ -133,8 +133,11 @@ const EDIT_COLUMNS: Array<[label: ReactNode, className?: string]> = [
     "text-right",
   ],
   ["Profit", "text-right"],
-  ["Source", "hidden md:table-cell"],
+  ["Source"],
 ];
+
+const actionButton =
+  "h-8 whitespace-nowrap rounded-md px-2 font-display text-xs font-medium text-ink-secondary hover:bg-surface hover:text-ink disabled:opacity-60";
 
 function savedOf(prices: Price[]): Saved {
   return Object.fromEntries(
@@ -160,6 +163,7 @@ function PriceEditor({ data }: { data: Detail }) {
   const base = useId();
   const [grid, dispatch] = useReducer(priceGrid, emptyGrid);
   const save = useCommand();
+  const act = useCommand();
   const [seen, setSeen] = useState(data.prices);
   if (seen !== data.prices) {
     setSeen(data.prices);
@@ -212,6 +216,13 @@ function PriceEditor({ data }: { data: Detail }) {
       });
     if (outcome && !outcome.ok)
       dispatch({ type: "failed", key, field, message: outcome.message });
+  }
+
+  function setTerms(
+    key: Id<"skus">,
+    price: { kind: "retail" } | { kind: "order_history" },
+  ) {
+    void act.run("client.setPrice", { clientId: data._id, skuId: key, price });
   }
 
   function move(key: Id<"skus">, field: Field, step: 1 | -1) {
@@ -274,6 +285,9 @@ function PriceEditor({ data }: { data: Detail }) {
 
   return (
     <>
+      <div className="px-5 empty:hidden">
+        <CardNotice notice={act.notice} inline />
+      </div>
       <Table caption="Negotiated prices" head={EDIT_COLUMNS}>
         {data.prices.map((price) => (
           <tr key={price._id} className="border-b border-border align-top">
@@ -295,7 +309,14 @@ function PriceEditor({ data }: { data: Detail }) {
               )}
               <InferredHint price={price} />
             </td>
-            <RetailCells price={price} />
+            <td className={`${right} hidden text-ink-secondary sm:table-cell`}>
+              {money(price.retailPrice)}
+              {price.percentBelowRetail !== null ? (
+                <span className="mt-0.5 block whitespace-nowrap text-xs text-muted">
+                  {price.percentBelowRetail.toFixed(1)}% below
+                </span>
+              ) : null}
+            </td>
             <td className={right}>
               {amountInput(
                 price.skuId,
@@ -305,7 +326,35 @@ function PriceEditor({ data }: { data: Detail }) {
               )}
             </td>
             <ProfitCell price={price} />
-            <SourceCell price={price} />
+            <td className="whitespace-nowrap py-2.5 tabular-nums text-ink-secondary">
+              <SourceText price={price} />
+              <span className="-ml-2 mt-1 flex gap-1">
+                {price.terms.kind !== "retail" ? (
+                  <button
+                    type="button"
+                    disabled={act.busy}
+                    aria-label={`Charge retail for ${price.title}`}
+                    onClick={() => setTerms(price.skuId, { kind: "retail" })}
+                    className={actionButton}
+                  >
+                    Charge retail
+                  </button>
+                ) : null}
+                {price.terms.kind !== "order_history" ? (
+                  <button
+                    type="button"
+                    disabled={act.busy}
+                    aria-label={`Restore inferred price for ${price.title}`}
+                    onClick={() =>
+                      setTerms(price.skuId, { kind: "order_history" })
+                    }
+                    className={actionButton}
+                  >
+                    Restore inferred
+                  </button>
+                ) : null}
+              </span>
+            </td>
           </tr>
         ))}
         {drafts.map((draft) => (
@@ -324,12 +373,9 @@ function PriceEditor({ data }: { data: Detail }) {
               )}
             </td>
             <td className={`${right} hidden text-muted sm:table-cell`}>—</td>
-            <td className={`${right} hidden text-muted md:table-cell`}>—</td>
             <td className={`${right} text-muted`}>—</td>
             <td className={`${right} text-muted`}>—</td>
-            <td className="hidden py-2.5 pr-4 text-muted md:table-cell">
-              New price
-            </td>
+            <td className="py-2.5 text-muted">New price</td>
           </tr>
         ))}
       </Table>
@@ -441,7 +487,7 @@ function PriceText({ price }: { price: Price }) {
   }
 }
 
-export function InferredHint({ price }: { price: Price }) {
+function InferredHint({ price }: { price: Price }) {
   if (
     price.terms.kind !== "staff" ||
     !price.inferred ||
@@ -455,7 +501,7 @@ export function InferredHint({ price }: { price: Price }) {
   );
 }
 
-export function RetailCells({ price }: { price: Price }) {
+function RetailCells({ price }: { price: Price }) {
   return (
     <>
       <td className={`${right} hidden text-ink-secondary sm:table-cell`}>
@@ -470,14 +516,14 @@ export function RetailCells({ price }: { price: Price }) {
   );
 }
 
-export function ProfitCell({ price }: { price: Price }) {
+function ProfitCell({ price }: { price: Price }) {
   if (price.profit === null)
     return <td className={`${right} text-muted`}>—</td>;
   return (
     <td className={`${right} ${price.profit < 0 ? "text-danger" : "text-ink"}`}>
       {money(price.profit)}
       {price.marginPercent !== null ? (
-        <span className="mt-0.5 block text-xs text-muted">
+        <span className="mt-0.5 block whitespace-nowrap text-xs text-muted">
           {price.marginPercent.toFixed(1)}% margin
         </span>
       ) : null}
@@ -485,30 +531,31 @@ export function ProfitCell({ price }: { price: Price }) {
   );
 }
 
-export function SourceCell({ price }: { price: Price }) {
-  const { terms } = price;
+function SourceCell({ price }: { price: Price }) {
   return (
     <td className="hidden whitespace-nowrap py-2.5 pr-4 tabular-nums text-ink-secondary md:table-cell">
-      {terms.kind === "order_history" ? (
-        <>
-          Inferred from{" "}
-          <Link
-            href={`/orders/woocommerce/${terms.orderId}`}
-            className={linkClass}
-          >
-            {price.orderNumber ? `#${price.orderNumber}` : "an order"}
-          </Link>{" "}
-          <span className="text-muted">· {day(terms.orderedAt)}</span>
-        </>
-      ) : terms.kind === "staff" ? (
-        <>
-          Set by staff <span className="text-muted">· {day(terms.setAt)}</span>
-        </>
-      ) : (
-        <>
-          Retail <span className="text-muted">· set by staff</span>
-        </>
-      )}
+      <SourceText price={price} />
     </td>
+  );
+}
+
+function SourceText({ price }: { price: Price }) {
+  const { terms } = price;
+  return terms.kind === "order_history" ? (
+    <>
+      Inferred from{" "}
+      <Link href={`/orders/woocommerce/${terms.orderId}`} className={linkClass}>
+        {price.orderNumber ? `#${price.orderNumber}` : "an order"}
+      </Link>{" "}
+      <span className="text-muted">· {day(terms.orderedAt)}</span>
+    </>
+  ) : terms.kind === "staff" ? (
+    <>
+      Set by staff <span className="text-muted">· {day(terms.setAt)}</span>
+    </>
+  ) : (
+    <>
+      Retail <span className="text-muted">· set by staff</span>
+    </>
   );
 }
