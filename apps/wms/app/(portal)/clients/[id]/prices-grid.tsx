@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   useEffect,
   useId,
@@ -30,11 +31,13 @@ import {
   emptyGrid,
   priceGrid,
   type CellView,
+  type Draft,
   type Field,
   type Saved,
 } from "@/lib/price-grid";
 import {
   PAGE,
+  PRICE_REQUEST_EDIT,
   ProductCell,
   TabPager,
   Table,
@@ -59,8 +62,24 @@ const COLUMNS: Array<[label: string, className?: string]> = [
   ["Source", "hidden md:table-cell"],
 ];
 
+/** The open price request's products that have no price row yet. */
+function requestDrafts(data: Detail): Draft[] {
+  const open = data.priceRequests.find(
+    (request) => request.status.kind === "open",
+  );
+  const held = new Set<string>(data.prices.map((price) => price.skuId));
+  return (open?.products ?? [])
+    .filter((product) => !held.has(product.skuId))
+    .map((product) => ({
+      key: product.skuId,
+      sku: product.sku,
+      title: product.title,
+    }));
+}
+
 export function PricesTab({ data, top }: TabProps) {
-  const [editing, setEditing] = useState(false);
+  const fromRequest = useSearchParams().get("edit") === PRICE_REQUEST_EDIT;
+  const [editing, setEditing] = useState(fromRequest);
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-3">
@@ -78,7 +97,10 @@ export function PricesTab({ data, top }: TabProps) {
         </button>
       </div>
       {editing ? (
-        <PriceEditor data={data} />
+        <PriceEditor
+          data={data}
+          drafts={fromRequest ? requestDrafts(data) : []}
+        />
       ) : (
         <PriceList data={data} top={top} />
       )}
@@ -159,9 +181,18 @@ function amountText(amount: number | null): string {
   return amount === null ? "" : amount.toFixed(2);
 }
 
-function PriceEditor({ data }: { data: Detail }) {
+function PriceEditor({
+  data,
+  drafts: seed,
+}: {
+  data: Detail;
+  drafts: Draft[];
+}) {
   const base = useId();
-  const [grid, dispatch] = useReducer(priceGrid, emptyGrid);
+  const [grid, dispatch] = useReducer(priceGrid, seed, (drafts) => ({
+    ...emptyGrid,
+    drafts,
+  }));
   const save = useCommand();
   const act = useCommand();
   const [seen, setSeen] = useState(data.prices);

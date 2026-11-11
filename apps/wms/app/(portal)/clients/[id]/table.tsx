@@ -12,6 +12,8 @@ export const cell = "py-2.5 pr-4";
 const head = "py-2 pr-4 font-medium";
 export const quiet = "px-5 pb-5 font-display text-sm text-ink-secondary";
 export const PAGE = 25;
+/** `?edit=` value that opens the prices tab in edit mode with the open price request's unpriced products ready to fill in. */
+export const PRICE_REQUEST_EDIT = "request";
 
 export function day(at: number): string {
   return new Date(at).toLocaleDateString("en-US", { dateStyle: "medium" });
