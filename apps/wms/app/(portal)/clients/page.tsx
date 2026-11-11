@@ -183,7 +183,14 @@ function ClientRow({ row }: { row: Row }) {
         </span>
       </td>
       <td className="py-2.5 pr-4">
-        <Badge tone={tone}>{label}</Badge>
+        <span className="flex flex-wrap gap-1">
+          <Badge tone={tone}>{label}</Badge>
+          {row.requests > 0 ? (
+            <Badge tone="caution">
+              {row.requests} {row.requests === 1 ? "request" : "requests"}
+            </Badge>
+          ) : null}
+        </span>
       </td>
       <td className="hidden py-2.5 pr-4 text-right tabular-nums text-ink-secondary md:table-cell">
         {row.users.toLocaleString()}
