@@ -3,6 +3,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { Bricolage_Grotesque, Literata } from "next/font/google";
 
 import { JsonLdScript } from "@/components/json-ld";
+import { SavedProductsProvider } from "@/components/saved-products/saved-products-provider";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { SkipToContent } from "@/components/skip-to-content";
@@ -96,12 +97,14 @@ export default async function SiteLayout({
         <JsonLdScript data={organizationJsonLd()} />
         <ThemeProvider>
           <ClerkProvider>
-            <SkipToContent />
-            <SiteHeader cartItemCount={cartItemCount} />
-            <main id="main-content" className="flex flex-1 flex-col">
-              {children}
-            </main>
-            <SiteFooter />
+            <SavedProductsProvider>
+              <SkipToContent />
+              <SiteHeader cartItemCount={cartItemCount} />
+              <main id="main-content" className="flex flex-1 flex-col">
+                {children}
+              </main>
+              <SiteFooter />
+            </SavedProductsProvider>
           </ClerkProvider>
         </ThemeProvider>
       </body>

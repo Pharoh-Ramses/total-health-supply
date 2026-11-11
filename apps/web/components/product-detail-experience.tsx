@@ -5,6 +5,7 @@ import { ZoneLink } from "@/components/zone-link";
 import { useMemo, useState } from "react";
 
 import { AddToCartButton } from "@/components/cart/add-to-cart-button";
+import { SaveButton } from "@/components/saved-products/save-button";
 import { StockBadge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
@@ -147,6 +148,7 @@ export function ProductDetailExperience({
               options
             </span>
           )}
+          <SaveButton product={product} variant="labeled" className="relative ml-auto" />
         </div>
 
         <h1 className="mt-4 font-display text-[clamp(1.75rem,3vw,2.25rem)] font-semibold leading-tight text-ink">

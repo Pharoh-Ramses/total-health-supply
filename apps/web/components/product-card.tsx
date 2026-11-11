@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { QuickAdd } from "@/components/cart/quick-add";
 import { ProductVariantHint } from "@/components/product-variant-hint";
+import { SaveButton } from "@/components/saved-products/save-button";
 import { StockBadge } from "@/components/ui/badge";
 import {
   formatListPrice,
@@ -53,9 +54,12 @@ export function ProductCard({
           priority={priority}
           className="row-span-2 self-start sm:row-span-1 sm:self-center"
         />
-        <div className="min-w-0">
-          {title}
-          <ProductMeta product={product} className="mt-1" />
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="min-w-0 flex-1">
+            {title}
+            <ProductMeta product={product} className="mt-1" />
+          </div>
+          <SaveButton product={product} variant="icon" className="relative -my-1.5" />
         </div>
         <div className="col-start-2 flex items-center justify-between gap-3 sm:contents">
           <ProductPrice product={product} className="sm:text-right" />
@@ -76,6 +80,7 @@ export function ProductCard({
           priority={priority}
           className="object-contain p-4"
         />
+        <SaveButton product={product} variant="icon" className="absolute right-3 top-3" />
         {product.onSale && (
           <span className="absolute left-3 top-3 rounded-sm bg-danger px-2 py-0.5 font-display text-xs font-medium text-bg">
             Sale
