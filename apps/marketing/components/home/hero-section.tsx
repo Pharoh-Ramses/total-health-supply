@@ -48,8 +48,14 @@ export function HeroSection({ content }: HeroSectionProps) {
           </div>
           <div className="mt-5 flex flex-wrap gap-3">
             <AppAnchor
-              href="/products"
+              href="/sign-up"
               className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 font-display text-sm font-medium text-bg transition-[background-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:bg-primary-hover active:scale-[0.98] motion-reduce:transform-none"
+            >
+              Become a member
+            </AppAnchor>
+            <AppAnchor
+              href="/products"
+              className="inline-flex h-11 items-center justify-center rounded-md border border-border bg-bg/80 px-5 font-display text-sm font-medium text-ink transition-colors hover:bg-surface"
             >
               Browse catalog
             </AppAnchor>
@@ -66,6 +72,9 @@ export function HeroSection({ content }: HeroSectionProps) {
               Shop by practice
             </AppAnchor>
           </div>
+          <p className="mt-3 max-w-xl text-sm text-ink-secondary">
+            Free for practices. Save the products you buy and request your pricing.
+          </p>
         </div>
 
         {heroPromo.enabled && (
