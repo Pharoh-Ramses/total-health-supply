@@ -1,6 +1,6 @@
 import { v, type Infer } from "convex/values";
 
-import { companyKey, referralSourceV, type ClientMembership, type ClientSignup } from "./clients";
+import { companyKey, referralSourceV, type ClientMembership, type ClientSignup, type CompanyKey } from "./clients";
 
 export const priceRequestStatusV = v.union(
   v.object({ kind: v.literal("open") }),
@@ -25,7 +25,7 @@ export const signupInputV = v.object({
 });
 export type SignupInput = Infer<typeof signupInputV>;
 
-export type Signup = { name: string } & Pick<ClientSignup, "licenseNumber" | "licenseState" | "phone" | "address" | "referral">;
+export type Signup = { name: string; key: CompanyKey } & Pick<ClientSignup, "licenseNumber" | "licenseState" | "phone" | "address" | "referral">;
 
 export type SignupField =
   | "name"
@@ -65,7 +65,8 @@ export function parseSignup(input: SignupInput): { ok: true; signup: Signup } | 
   const detail = input.referral.detail?.trim() ?? "";
   const keepsDetail = input.referral.source === "other" || input.referral.source === "event";
 
-  if (companyKey(name) === null) return refuse("name", "Enter the practice name.");
+  const key = companyKey(name);
+  if (key === null) return refuse("name", "Enter the practice name.");
   if (licenseNumber === "") return refuse("licenseNumber", "Enter the practice's license number.");
   if (!US_STATES.has(licenseState)) return refuse("licenseState", "Choose the state that issued the license.");
   if (phone === "") return refuse("phone", "Enter a phone number.");
@@ -81,6 +82,7 @@ export function parseSignup(input: SignupInput): { ok: true; signup: Signup } | 
     ok: true,
     signup: {
       name,
+      key,
       licenseNumber,
       licenseState,
       phone,

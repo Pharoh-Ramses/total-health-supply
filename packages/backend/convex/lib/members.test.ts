@@ -22,6 +22,7 @@ test("a valid form comes back trimmed, upper-cased state codes, a US address, an
     ok: true,
     signup: {
       name: "Bright Smiles Dental, PLLC",
+      key: "brightsmilesdental",
       licenseNumber: "D-12345",
       licenseState: "TX",
       phone: "(512) 555-0100",

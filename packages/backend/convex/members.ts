@@ -1,0 +1,222 @@
+import { ConvexError, v } from "convex/values";
+
+import type { Id } from "./_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { freeSlug, namesForKey, openPriceRequest } from "./clients";
+import { ensureThsCustomer, shopperMemberships, thsAccount } from "./commerce";
+import { shopperMutation, shopperQuery, type Shopper } from "./lib/access";
+import { isStaffEmail, type ClientSignup } from "./lib/clients";
+import { refuse } from "./lib/command";
+import { joinPlan, parseSignup, sameSkuSet, signupInputV } from "./lib/members";
+import { sameValue } from "./lib/sameValue";
+
+function requireVerifiedEmail(shopper: Shopper): string {
+  if (shopper.verifiedEmail === null) refuse("unverified_email", "Verify your email address first.");
+  return shopper.verifiedEmail;
+}
+
+async function isActiveListing(ctx: QueryCtx, storefrontId: Id<"storefronts">, skuId: Id<"skus">): Promise<boolean> {
+  const listing = await ctx.db
+    .query("storefrontListings")
+    .withIndex("by_storefront_sku", (q) => q.eq("storefrontId", storefrontId).eq("skuId", skuId))
+    .unique();
+  return listing?.active === true;
+}
+
+async function savedOf(ctx: QueryCtx, clientId: Id<"clients">) {
+  return await ctx.db
+    .query("savedProducts")
+    .withIndex("by_client", (q) => q.eq("clientId", clientId))
+    .collect();
+}
+
+async function saveSku(ctx: MutationCtx, clientId: Id<"clients">, skuId: Id<"skus">, email: string) {
+  const held = await ctx.db
+    .query("savedProducts")
+    .withIndex("by_client_sku", (q) => q.eq("clientId", clientId).eq("skuId", skuId))
+    .unique();
+  if (!held) await ctx.db.insert("savedProducts", { clientId, skuId, savedAt: Date.now(), savedBy: email });
+}
+
+/** The shopper's client for a write. Writes record the verified email, so an unverified shopper cannot make one. */
+async function requireMember(ctx: MutationCtx & { shopper: Shopper }) {
+  const email = requireVerifiedEmail(ctx.shopper);
+  const found = await thsAccount(ctx);
+  if (!found) refuse("not_configured", "The THS storefront is not configured.");
+  const clientId = (await shopperMemberships(ctx, ctx.shopper, found.customer))[0]?.clientId;
+  if (!clientId) refuse("no_client", "Join as a member first.");
+  return { clientId, email, storefrontId: found.storefront._id };
+}
+
+export const salespeople = shopperQuery({
+  args: {},
+  returns: v.array(v.object({ _id: v.id("salespeople"), name: v.string() })),
+  handler: async (ctx) => {
+    const rows = await ctx.db.query("salespeople").collect();
+    return rows
+      .filter((row) => row.active)
+      .map((row) => ({ _id: row._id, name: row.name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  },
+});
+
+const statusV = v.union(
+  v.object({ kind: v.literal("none") }),
+  v.object({
+    kind: v.literal("member"),
+    client: v.object({ name: v.string(), membership: v.union(v.literal("pending"), v.literal("approved"), v.literal("declined")) }),
+    canEditProfile: v.boolean(),
+    saved: v.array(v.object({ skuId: v.id("skus"), savedAt: v.number() })),
+    priceRequest: v.union(
+      v.null(),
+      v.object({ requestedAt: v.number(), skuCount: v.number(), status: v.union(v.literal("open"), v.literal("closed")) }),
+    ),
+  }),
+);
+
+/** Where the shopper stands in onboarding. The shop derives each onboarding step from this, not from stored flags. */
+export const status = shopperQuery({
+  args: {},
+  returns: statusV,
+  handler: async (ctx) => {
+    const found = await thsAccount(ctx);
+    if (!found) return { kind: "none" as const };
+    const [member] = await shopperMemberships(ctx, ctx.shopper, found.customer);
+    const client = member ? await ctx.db.get(member.clientId) : null;
+    if (!member || !client?.membership) return { kind: "none" as const };
+
+    const [saved, requests] = await Promise.all([
+      savedOf(ctx, client._id),
+      ctx.db
+        .query("priceRequests")
+        .withIndex("by_client", (q) => q.eq("clientId", client._id))
+        .collect(),
+    ]);
+    const latest =
+      requests.find((row) => row.status.kind === "open") ?? requests.sort((a, b) => b.requestedAt - a.requestedAt)[0];
+    return {
+      kind: "member" as const,
+      client: { name: client.name, membership: client.membership.status },
+      canEditProfile: member.via === "signup",
+      saved: saved.sort((a, b) => b.savedAt - a.savedAt).map((row) => ({ skuId: row.skuId, savedAt: row.savedAt })),
+      priceRequest: latest
+        ? { requestedAt: latest.requestedAt, skuCount: latest.skuIds.length, status: latest.status.kind }
+        : null,
+    };
+  },
+});
+
+/**
+ * Creates the shopper's client from the onboarding form, or updates the one
+ * their own signup created. Joining never attaches a person to an existing
+ * client, even one whose company key matches, because that would hand a
+ * stranger its prices.
+ */
+export const join = shopperMutation({
+  args: {
+    signup: signupInputV,
+    salespersonId: v.optional(v.id("salespeople")),
+    savedSkuIds: v.array(v.string()),
+  },
+  returns: v.object({ clientId: v.id("clients"), saved: v.number() }),
+  handler: async (ctx, args) => {
+    const email = requireVerifiedEmail(ctx.shopper);
+    if (isStaffEmail(email)) refuse("staff_email", "A staff email cannot join as a client.");
+    const parsed = parseSignup(args.signup);
+    if (!parsed.ok) throw new ConvexError({ code: "invalid_signup", field: parsed.field, message: parsed.message });
+    if (args.salespersonId && !(await ctx.db.get(args.salespersonId))) refuse("not_found", "Salesperson not found.");
+
+    const found = await thsAccount(ctx);
+    const customer = found?.customer ?? (await ensureThsCustomer(ctx, ctx.shopper, { email }));
+    const plan = joinPlan(await shopperMemberships(ctx, ctx.shopper, customer));
+    if (plan.kind === "refuse") refuse("already_member", "You already order for a client.");
+
+    const { name, key, ...answers } = parsed.signup;
+    const now = Date.now();
+    const signup = (at: number): ClientSignup => ({
+      at,
+      email,
+      ...answers,
+      ...(args.salespersonId ? { salespersonId: args.salespersonId } : {}),
+    });
+
+    let clientId: Id<"clients">;
+    if (plan.kind === "update") {
+      clientId = plan.clientId;
+      const client = await ctx.db.get(clientId);
+      if (!client) refuse("not_found", "Client not found.");
+      const fields = { name, signup: signup(client.signup?.at ?? now) };
+      if (!sameValue({ name: client.name, signup: client.signup }, fields)) await ctx.db.patch(clientId, fields);
+    } else {
+      clientId = await ctx.db.insert("clients", {
+        slug: await freeSlug(ctx, key),
+        name,
+        status: "active",
+        listsOtc: true,
+        listsProviderOnly: false,
+        hideSupplierIdentity: false,
+        membership: { status: "pending", requestedAt: now },
+        signup: signup(now),
+      });
+      await ctx.db.insert("clientUserLinks", {
+        email,
+        clientId,
+        status: { kind: "linked", at: now, by: ctx.shopper.clerkUserId, via: "signup" },
+      });
+    }
+    if ((await namesForKey(ctx, key)).length === 0) await ctx.db.insert("clientCompanyNames", { key, name, clientId });
+
+    const storefrontId = customer.storefrontId;
+    const saved = new Set<Id<"skus">>();
+    for (const raw of args.savedSkuIds) {
+      const skuId = ctx.db.normalizeId("skus", raw);
+      if (!skuId || saved.has(skuId) || !(await isActiveListing(ctx, storefrontId, skuId))) continue;
+      await saveSku(ctx, clientId, skuId, email);
+      saved.add(skuId);
+    }
+    return { clientId, saved: saved.size };
+  },
+});
+
+export const saveProduct = shopperMutation({
+  args: { skuId: v.id("skus") },
+  returns: v.null(),
+  handler: async (ctx, { skuId }) => {
+    const { clientId, email, storefrontId } = await requireMember(ctx);
+    if (!(await isActiveListing(ctx, storefrontId, skuId))) refuse("not_listed", "This product is not for sale.");
+    await saveSku(ctx, clientId, skuId, email);
+    return null;
+  },
+});
+
+export const unsaveProduct = shopperMutation({
+  args: { skuId: v.id("skus") },
+  returns: v.null(),
+  handler: async (ctx, { skuId }) => {
+    const { clientId } = await requireMember(ctx);
+    const held = await ctx.db
+      .query("savedProducts")
+      .withIndex("by_client_sku", (q) => q.eq("clientId", clientId).eq("skuId", skuId))
+      .unique();
+    if (held) await ctx.db.delete(held._id);
+    return null;
+  },
+});
+
+/** Opens a price request for the client's saved products, or brings its open one up to date. */
+export const requestPrices = shopperMutation({
+  args: {},
+  returns: v.object({ skuCount: v.number() }),
+  handler: async (ctx) => {
+    const { clientId, email } = await requireMember(ctx);
+    const skuIds = (await savedOf(ctx, clientId)).sort((a, b) => a.savedAt - b.savedAt).map((row) => row.skuId);
+    if (skuIds.length === 0) refuse("nothing_saved", "Save at least one product before requesting pricing.");
+    const open = await openPriceRequest(ctx, clientId);
+    if (!open) {
+      await ctx.db.insert("priceRequests", { clientId, requestedBy: email, requestedAt: Date.now(), skuIds, status: { kind: "open" } });
+    } else if (!sameSkuSet(open.skuIds, skuIds)) {
+      await ctx.db.patch(open._id, { skuIds, requestedAt: Date.now() });
+    }
+    return { skuCount: skuIds.length };
+  },
+});

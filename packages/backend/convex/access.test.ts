@@ -41,6 +41,7 @@ const staffReads = [
       t.query(api.clients.detail, { clientId: await t.run(async (ctx) => (await ctx.db.query("clients").first())!._id) }),
   ],
   ["qboStock.policy", (t: TestConvex<typeof schema>) => t.query(api.qboStock.policy, {})],
+  ["salespeople.list", (t: TestConvex<typeof schema>) => t.query(api.salespeople.list, {})],
 ] as const;
 
 test("staff reads refuse anonymous callers and members of another organization", async () => {

@@ -140,7 +140,7 @@ export const pricesForClient = staffQuery({
   },
 });
 
-async function namesForKey(ctx: QueryCtx, key: CompanyKey | null) {
+export async function namesForKey(ctx: QueryCtx, key: CompanyKey | null) {
   if (key === null) return [];
   return await ctx.db
     .query("clientCompanyNames")
@@ -148,13 +148,17 @@ async function namesForKey(ctx: QueryCtx, key: CompanyKey | null) {
     .collect();
 }
 
-async function createClient(ctx: MutationCtx, key: CompanyKey, name: string): Promise<Id<"clients">> {
+export async function freeSlug(ctx: QueryCtx, key: CompanyKey): Promise<string> {
   let slug: string = key;
   for (let n = 2; await ctx.db.query("clients").withIndex("by_slug", (q) => q.eq("slug", slug)).first(); n += 1) {
     slug = `${key}-${n}`;
   }
+  return slug;
+}
+
+async function createClient(ctx: MutationCtx, key: CompanyKey, name: string): Promise<Id<"clients">> {
   const clientId = await ctx.db.insert("clients", {
-    slug,
+    slug: await freeSlug(ctx, key),
     name,
     status: "active",
     listsOtc: true,
@@ -460,6 +464,35 @@ export const removeUser = internalMutation({
   },
 });
 
+const DECIDED = { approve: "approved", decline: "declined" } as const;
+
+/** Staff answer a pending membership. Deciding the same way twice changes nothing. */
+export const decideMembership = internalMutation({
+  args: { actor: actorV, clientId: v.id("clients"), decision: v.union(v.literal("approve"), v.literal("decline")) },
+  handler: async (ctx, { clientId, decision }) => {
+    const client = await ctx.db.get(clientId);
+    if (!client) refuse("not_found", "Client not found.");
+    if (!client.membership) refuse("no_membership", `${client.name} has no membership.`);
+    if (client.membership.status === DECIDED[decision]) return null;
+    const at = Date.now();
+    await ctx.db.patch(clientId, {
+      membership: decision === "approve" ? { status: "approved", approvedAt: at, basis: "staff" } : { status: "declined", declinedAt: at },
+    });
+    return null;
+  },
+});
+
+export const closePriceRequest = internalMutation({
+  args: { actor: actorV, requestId: v.id("priceRequests") },
+  handler: async (ctx, { actor, requestId }) => {
+    const request = await ctx.db.get(requestId);
+    if (!request) refuse("not_found", "Price request not found.");
+    if (request.status.kind === "closed") return null;
+    await ctx.db.patch(requestId, { status: { kind: "closed", at: Date.now(), by: actor.userId } });
+    return null;
+  },
+});
+
 export type ClientUser = {
   _id: string;
   customerId: Id<"storefrontCustomers"> | null;
@@ -568,13 +601,29 @@ function place(client: Doc<"clients">): string | null {
   return [address.city, address.state].filter((part) => part.trim() !== "").join(", ") || null;
 }
 
+export async function openPriceRequest(ctx: QueryCtx, clientId: Id<"clients">) {
+  return await ctx.db
+    .query("priceRequests")
+    .withIndex("by_client", (q) => q.eq("clientId", clientId))
+    .filter((q) => q.eq(q.field("status.kind"), "open"))
+    .first();
+}
+
+/** Another client holding this client's company key, which may be the same business. Only a client that joined on the shop can be one. */
+async function possibleDuplicateOf(ctx: QueryCtx, client: Doc<"clients">) {
+  if (!client.signup) return null;
+  const other = (await namesForKey(ctx, companyKey(client.name))).find((row) => row.clientId !== client._id);
+  const held = other ? await ctx.db.get(other.clientId) : null;
+  return held ? { _id: held._id, name: held.name } : null;
+}
+
 export const directory = staffQuery({
   args: {},
   handler: async (ctx) => {
     const clients = await ctx.db.query("clients").collect();
     const rows = await Promise.all(
       clients.map(async (client) => {
-        const [names, storefront, users, requests, prices] = await Promise.all([
+        const [names, storefront, users, requests, prices, openRequest] = await Promise.all([
           ctx.db
             .query("clientCompanyNames")
             .withIndex("by_client", (q) => q.eq("clientId", client._id))
@@ -589,6 +638,7 @@ export const directory = staffQuery({
             .query("clientPrices")
             .withIndex("by_client", (q) => q.eq("clientId", client._id))
             .collect(),
+          openPriceRequest(ctx, client._id),
         ]);
         return {
           _id: client._id,
@@ -604,6 +654,7 @@ export const directory = staffQuery({
           totalSpent: client.orderStats?.totalSpent ?? 0,
           lastOrderAt: client.orderStats?.lastOrderAt ?? null,
           negotiatedPrices: prices.filter((row) => termsOf(row).kind !== "retail").length,
+          openPriceRequest: openRequest !== null,
         };
       }),
     );
@@ -616,7 +667,7 @@ export const detail = staffQuery({
   handler: async (ctx, args) => {
     const client = await ctx.db.get(args.clientId);
     if (!client) return null;
-    const [names, storefront, users, requests, stored, orders, site] = await Promise.all([
+    const [names, storefront, users, requests, stored, orders, site, savedRows, priceRequestRows, duplicate, salesperson] = await Promise.all([
       ctx.db
         .query("clientCompanyNames")
         .withIndex("by_client", (q) => q.eq("clientId", client._id))
@@ -633,12 +684,52 @@ export const detail = staffQuery({
         .collect(),
       clientOrders(ctx, client._id),
       ths(ctx),
+      ctx.db
+        .query("savedProducts")
+        .withIndex("by_client", (q) => q.eq("clientId", client._id))
+        .collect(),
+      ctx.db
+        .query("priceRequests")
+        .withIndex("by_client", (q) => q.eq("clientId", client._id))
+        .collect(),
+      possibleDuplicateOf(ctx, client),
+      client.signup?.salespersonId ? ctx.db.get(client.signup.salespersonId) : null,
     ]);
     const lines = await saleLines(ctx, orders);
     const skus = new Map<Id<"skus">, Doc<"skus"> | null>();
-    for (const skuId of new Set([...stored.map((price) => price.skuId), ...lines.flatMap((line) => line.skuId ?? [])])) {
+    for (const skuId of new Set([
+      ...stored.map((price) => price.skuId),
+      ...lines.flatMap((line) => line.skuId ?? []),
+      ...savedRows.map((row) => row.skuId),
+      ...priceRequestRows.flatMap((row) => row.skuIds),
+    ])) {
       skus.set(skuId, await ctx.db.get(skuId));
     }
+    const termsBySku = new Map(stored.map((row) => [row.skuId, termsOf(row)]));
+    const product = (skuId: Id<"skus">) => {
+      const sku = skus.get(skuId);
+      const terms = termsBySku.get(skuId);
+      return {
+        skuId,
+        sku: sku?.sku ?? "unknown",
+        title: sku?.title ?? "Unknown SKU",
+        negotiatedPrice: terms && terms.kind !== "retail" ? terms.unitPrice : null,
+      };
+    };
+    const closedAt = (row: Doc<"priceRequests">) => (row.status.kind === "closed" ? row.status.at : Infinity);
+    const priceRequests = [
+      ...priceRequestRows.filter((row) => row.status.kind === "open"),
+      ...priceRequestRows
+        .filter((row) => row.status.kind === "closed")
+        .sort((a, b) => closedAt(b) - closedAt(a))
+        .slice(0, 5),
+    ].map((row) => ({
+      _id: row._id,
+      requestedAt: row.requestedAt,
+      requestedBy: row.requestedBy,
+      status: row.status,
+      products: row.skuIds.map(product),
+    }));
 
     const numbers = new Map(orders.map((order) => [order._id, order.orderNumber]));
     const retail = await retailPrices(ctx, site?.storefront._id, skus.keys());
@@ -718,6 +809,8 @@ export const detail = staffQuery({
       slug: client.slug,
       status: client.status,
       membership: client.membership ?? null,
+      signup: client.signup ? { ...client.signup, salesperson: salesperson ? { _id: salesperson._id, name: salesperson.name } : null } : null,
+      possibleDuplicateOf: duplicate,
       company: client.company ?? null,
       orderStats: client.orderStats ?? null,
       companyNames: names.map((row) => row.name).sort((a, b) => a.localeCompare(b)),
@@ -727,6 +820,10 @@ export const detail = staffQuery({
       contacts: [...contacts.values()],
       shipTo: [...shipTo.values()],
       prices,
+      saved: savedRows
+        .sort((a, b) => b.savedAt - a.savedAt)
+        .map((row) => ({ ...product(row.skuId), savedAt: row.savedAt, savedBy: row.savedBy })),
+      priceRequests,
       products: [...products.values()]
         .map(({ orders: ids, ...product }) => ({ ...product, orders: ids.size }))
         .sort((a, b) => b.lastOrderedAt - a.lastOrderedAt),

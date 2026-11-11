@@ -4,7 +4,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { shopperMutation, shopperQuery, type Shopper } from "./lib/access";
 import type { Doc, Id } from "./_generated/dataModel";
 import { clientUsers, linksFor } from "./clients";
-import { emailDomain, membershipsOf, shopperPrice, termsOf } from "./lib/clients";
+import { emailDomain, membershipsOf, shopperPrice, termsOf, type ClientMembership } from "./lib/clients";
 import { storefrontAddress, storefrontOrderLine } from "./schema";
 
 const THS_STOREFRONT_SLUG = "ths";
@@ -103,7 +103,7 @@ async function thsStorefront(ctx: QueryCtx | MutationCtx) {
     .unique();
 }
 
-async function thsAccount(ctx: QueryCtx & { shopper: Shopper }) {
+export async function thsAccount(ctx: QueryCtx & { shopper: Shopper }) {
   const storefront = await thsStorefront(ctx);
   if (!storefront) return null;
   const customer = await ctx.db
@@ -116,19 +116,28 @@ async function thsAccount(ctx: QueryCtx & { shopper: Shopper }) {
 }
 
 /**
- * The shopper's client until the shop asks which one they order for: the most
- * recently linked client, then the order-history client. Only a verified email
- * proves a link; an unverified one can still be removed from its history client.
+ * The clients the shopper orders for, most recently linked first, then the
+ * order-history client. Only a verified email proves a link; an unverified
+ * one can still be removed from its history client.
  */
+export async function shopperMemberships(
+  ctx: QueryCtx | MutationCtx,
+  shopper: Shopper,
+  customer: Doc<"storefrontCustomers"> | null,
+): Promise<ClientMembership<Id<"clients">>[]> {
+  const email = shopper.verifiedEmail ?? customer?.email.trim().toLowerCase() ?? "";
+  const rows = email === "" ? [] : await linksFor(ctx, email);
+  const links = shopper.verifiedEmail ? rows : rows.filter((row) => row.status.kind !== "linked");
+  return membershipsOf({ email, historyClientId: customer?.clientId }, links);
+}
+
+/** The shopper's client until the shop asks which one they order for. */
 export async function shopperClientId(
   ctx: QueryCtx | MutationCtx,
   shopper: Shopper,
   customer: Doc<"storefrontCustomers"> | null,
 ): Promise<Id<"clients"> | null> {
-  const email = shopper.verifiedEmail ?? customer?.email.trim().toLowerCase() ?? "";
-  const rows = email === "" ? [] : await linksFor(ctx, email);
-  const links = shopper.verifiedEmail ? rows : rows.filter((row) => row.status.kind !== "linked");
-  return membershipsOf({ email, historyClientId: customer?.clientId }, links)[0]?.clientId ?? null;
+  return (await shopperMemberships(ctx, shopper, customer))[0]?.clientId ?? null;
 }
 
 /**
