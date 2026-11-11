@@ -15,6 +15,18 @@ export const membershipV = v.union(
 );
 export type Membership = Infer<typeof membershipV>;
 
+export const clientUserLinkStatusV = v.union(
+  v.object({ kind: v.literal("requested"), at: v.number() }),
+  v.object({
+    kind: v.literal("linked"),
+    at: v.number(),
+    by: v.string(),
+    via: v.union(v.literal("invite"), v.literal("request")),
+  }),
+  v.object({ kind: v.literal("declined"), at: v.number(), by: v.string() }),
+);
+export type ClientUserLinkStatus = Infer<typeof clientUserLinkStatusV>;
+
 export const companyAddressV = v.object({
   address1: v.string(),
   address2: v.optional(v.string()),
@@ -79,6 +91,50 @@ export function companyKey(name: string | undefined): CompanyKey | null {
 
 export function isStaffEmail(email: string | undefined): boolean {
   return (email ?? "").trim().toLowerCase().endsWith("@totalhealth.supply");
+}
+
+export type EmailDomain = string & { readonly __brand: "EmailDomain" };
+
+export const FREE_MAIL_DOMAINS = new Set([
+  "gmail.com",
+  "googlemail.com",
+  "yahoo.com",
+  "ymail.com",
+  "rocketmail.com",
+  "outlook.com",
+  "hotmail.com",
+  "hotmail.co.uk",
+  "live.com",
+  "msn.com",
+  "icloud.com",
+  "me.com",
+  "mac.com",
+  "aol.com",
+  "comcast.net",
+  "att.net",
+  "sbcglobal.net",
+  "verizon.net",
+  "cox.net",
+  "charter.net",
+  "bellsouth.net",
+  "earthlink.net",
+  "protonmail.com",
+  "proton.me",
+  "gmx.com",
+  "mail.com",
+  "zoho.com",
+  "yahoo.co.uk",
+  "rogers.com",
+]);
+
+/** A client's corporate domain. Free-mail providers and totalhealth.supply name no client. */
+export function emailDomain(email: string): EmailDomain | null {
+  const normalized = email.trim().toLowerCase();
+  const match = /^([^@\s]+)@([^@\s]+\.[^@\s]+)$/.exec(normalized);
+  if (!match) return null;
+  const domain = match[2];
+  if (domain === "totalhealth.supply" || FREE_MAIL_DOMAINS.has(domain)) return null;
+  return domain as EmailDomain;
 }
 
 export type ClientChoice<C> =
