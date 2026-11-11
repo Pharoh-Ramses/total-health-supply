@@ -65,8 +65,8 @@ test("a refused link is passed back and never reaches Clerk", async () => {
   const clerk = vi.fn();
   const refusal = {
     ok: false as const,
-    code: "linked_elsewhere",
-    message: "ada@acme.example is linked to Bright.",
+    code: "no_membership",
+    message: "Acme has no approved membership.",
   };
   const result = await inviteUser(
     clientId,
