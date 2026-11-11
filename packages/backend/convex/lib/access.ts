@@ -6,8 +6,8 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/
 /** Who may call a public Convex function. `packages/backend/access.ts` names the class of every one. */
 export type Access = "public" | "shopper" | "staff";
 
-/** The signed-in shopper, read from the Clerk token and never from an argument. */
-export type Shopper = { readonly clerkUserId: string };
+/** The signed-in shopper, read from the Clerk token and never from an argument. `verifiedEmail` is null unless Clerk verified it. */
+export type Shopper = { readonly clerkUserId: string; readonly verifiedEmail: string | null };
 
 export type AccessDenied = { code: "unauthenticated" } | { code: "forbidden" };
 
@@ -21,7 +21,8 @@ async function requireStaff(auth: Auth): Promise<void> {
 async function requireShopper(auth: Auth): Promise<Shopper> {
   const identity = await auth.getUserIdentity();
   if (!identity) throw new ConvexError<AccessDenied>({ code: "unauthenticated" });
-  return { clerkUserId: identity.subject };
+  const email = identity.emailVerified === true ? identity.email?.trim().toLowerCase() : undefined;
+  return { clerkUserId: identity.subject, verifiedEmail: email || null };
 }
 
 function declare<F extends object>(access: Access, registered: F): F {

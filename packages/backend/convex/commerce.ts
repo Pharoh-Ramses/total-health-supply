@@ -165,12 +165,22 @@ export const ensureCustomer = shopperMutation({
     const email = args.email.trim().toLowerCase();
     if (!email) throw new Error("Email is required.");
 
-    const existing = await ctx.db
-      .query("storefrontCustomers")
-      .withIndex("by_storefront_clerk", (q) =>
-        q.eq("storefrontId", storefront._id).eq("clerkUserId", clerkUserId),
-      )
-      .unique();
+    const verifiedEmail = ctx.shopper.verifiedEmail;
+    const existing =
+      (await ctx.db
+        .query("storefrontCustomers")
+        .withIndex("by_storefront_clerk", (q) =>
+          q.eq("storefrontId", storefront._id).eq("clerkUserId", clerkUserId),
+        )
+        .unique()) ??
+      (verifiedEmail === null
+        ? undefined
+        : (
+            await ctx.db
+              .query("storefrontCustomers")
+              .withIndex("by_email", (q) => q.eq("email", verifiedEmail))
+              .collect()
+          ).find((row) => row.storefrontId === storefront._id && row.clerkUserId === undefined));
 
     const fields = {
       email,
@@ -179,7 +189,7 @@ export const ensureCustomer = shopperMutation({
     };
 
     if (existing) {
-      await ctx.db.patch(existing._id, fields);
+      await ctx.db.patch(existing._id, { clerkUserId, ...fields });
       const updated = await ctx.db.get(existing._id);
       if (!updated) throw new Error("Customer not found.");
       return publicCustomer(updated);

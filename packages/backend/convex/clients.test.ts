@@ -342,6 +342,58 @@ test("a shopper with no customer record, no client, or an unapproved membership 
   await expect(base.query(api.commerce.negotiatedPrices, {})).rejects.toThrow(/unauthenticated/);
 });
 
+async function wooBuyerOfAcme() {
+  const base = convexTest(schema, modules);
+  const t = await seeded(base);
+  await sync(t, [[1, { company: "Acme", email: "ada@acme.example", lines: [["LIDO-2-50", 1, 20]] }]]);
+  const customersOf = (email: string) =>
+    base.run((ctx) => ctx.db.query("storefrontCustomers").withIndex("by_email", (q) => q.eq("email", email)).collect());
+  const [wooRow] = await customersOf("ada@acme.example");
+  return { base, wooRow, customersOf };
+}
+
+const acmePrices = { client: { name: "Acme" }, prices: [{ sku: "LIDO-2-50", unitPrice: 20, retailPrice: 29 }] };
+
+test("a Woo buyer's first sign-in with a verified email claims their Woo customer and reads their client's prices", async () => {
+  const { base, wooRow, customersOf } = await wooBuyerOfAcme();
+  expect(wooRow.clerkUserId).toBeUndefined();
+  const ada = base.withIdentity({ subject: "user_ada", email: " Ada@Acme.Example ", emailVerified: true });
+
+  const claimed = await ada.mutation(api.commerce.ensureCustomer, { email: "Ada@Acme.Example", firstName: "Ada" });
+  expect(claimed).toMatchObject({ _id: wooRow._id, clerkUserId: "user_ada", email: "ada@acme.example", firstName: "Ada" });
+  expect(await shopperPrices(ada)).toEqual(acmePrices);
+  expect(await customersOf("ada@acme.example")).toHaveLength(1);
+
+  expect((await ada.mutation(api.commerce.ensureCustomer, { email: "ada@acme.example" }))._id).toBe(wooRow._id);
+  expect(await customersOf("ada@acme.example")).toHaveLength(1);
+});
+
+test("a sign-in whose email Clerk has not verified never claims a Woo customer", async () => {
+  const { base, wooRow, customersOf } = await wooBuyerOfAcme();
+  for (const [subject, emailVerified] of [["user_unverified", false], ["user_unknown", undefined]] as const) {
+    const shopper = base.withIdentity({ subject, email: "ada@acme.example", emailVerified });
+    const created = await shopper.mutation(api.commerce.ensureCustomer, { email: "ada@acme.example" });
+    expect(created).toMatchObject({ clerkUserId: subject });
+    expect(created._id).not.toBe(wooRow._id);
+    expect(await shopper.query(api.commerce.negotiatedPrices, {})).toBeNull();
+  }
+  expect((await customersOf("ada@acme.example")).find((row) => row._id === wooRow._id)?.clerkUserId).toBeUndefined();
+});
+
+test("a Woo customer claimed by one Clerk user is never taken over by another with the same verified email", async () => {
+  const { base, wooRow } = await wooBuyerOfAcme();
+  const identity = { email: "ada@acme.example", emailVerified: true };
+  const ada = base.withIdentity({ subject: "user_ada", ...identity });
+  const imposter = base.withIdentity({ subject: "user_other", ...identity });
+  await ada.mutation(api.commerce.ensureCustomer, { email: "ada@acme.example" });
+
+  const other = await imposter.mutation(api.commerce.ensureCustomer, { email: "ada@acme.example" });
+  expect(other._id).not.toBe(wooRow._id);
+  expect(await imposter.query(api.commerce.negotiatedPrices, {})).toBeNull();
+  expect(await ada.query(api.commerce.getCustomer, {})).toMatchObject({ _id: wooRow._id, clerkUserId: "user_ada" });
+  expect(await shopperPrices(ada)).toEqual(acmePrices);
+});
+
 test("a refresh converges, and a second refresh writes nothing", async () => {
   const t = await seeded();
   await sync(t, [
