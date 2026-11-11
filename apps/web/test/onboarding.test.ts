@@ -4,11 +4,20 @@ import { readRefusal, welcomeRedirect, type Member, type MemberStatus } from "..
 
 const none: MemberStatus = { kind: "none" };
 
-function member(canEditProfile: boolean): Member {
+const ANSWERS = {
+  name: "Lakeside Family Practice",
+  licenseNumber: "MD-48213",
+  licenseState: "TX",
+  phone: "512-555-0142",
+  address: { address1: "410 Lakeshore Dr", city: "Austin", state: "TX", postcode: "78704" },
+  referral: { source: "colleague" as const },
+};
+
+function member(joinedHere: boolean): Member {
   return {
     kind: "member",
     client: { name: "Lakeside Family Practice", membership: "pending" },
-    canEditProfile,
+    signup: joinedHere ? ANSWERS : null,
     saved: [],
     priceRequest: null,
   };

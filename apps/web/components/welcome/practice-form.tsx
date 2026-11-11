@@ -12,6 +12,7 @@ import {
   REFERRAL_SOURCES,
   isReferralSource,
   referralKeepsDetail,
+  type Member,
   type Refusal,
   type ReferralSource,
 } from "@/lib/members/onboarding";
@@ -26,7 +27,7 @@ import { cn } from "@/lib/utils";
 type PracticeFormProps = {
   salespeople: ReadonlyArray<{ _id: string; name: string }>;
   /** Set when a member reopens the form to edit the practice their signup created. */
-  editing: { name: string } | null;
+  editing: NonNullable<Member["signup"]> | null;
 };
 
 const fieldId = (field: string) => `practice-${field.replace(".", "-")}`;
@@ -35,7 +36,7 @@ export function PracticeForm({ salespeople, editing }: PracticeFormProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [refusal, setRefusal] = useState<Refusal | null>(null);
-  const [source, setSource] = useState<ReferralSource | "">("");
+  const [source, setSource] = useState<ReferralSource | "">(editing?.referral.source ?? "");
   const browserSaved = useSyncExternalStore(
     subscribeBrowserSavedProducts,
     getBrowserSavedProducts,
@@ -126,7 +127,12 @@ export function PracticeForm({ salespeople, editing }: PracticeFormProps) {
             error={errorFor("licenseNumber")}
             className="sm:col-span-3"
           >
-            <Input {...inputProps("licenseNumber", errorFor("licenseNumber"))} autoComplete="off" required />
+            <Input
+              {...inputProps("licenseNumber", errorFor("licenseNumber"))}
+              defaultValue={editing?.licenseNumber}
+              autoComplete="off"
+              required
+            />
           </Field>
           <Field
             field="licenseState"
@@ -134,10 +140,19 @@ export function PracticeForm({ salespeople, editing }: PracticeFormProps) {
             error={errorFor("licenseState")}
             className="sm:col-span-3"
           >
-            <StateSelect {...inputProps("licenseState", errorFor("licenseState"))} />
+            <StateSelect
+              {...inputProps("licenseState", errorFor("licenseState"))}
+              defaultValue={editing?.licenseState}
+            />
           </Field>
           <Field field="phone" label="Phone" error={errorFor("phone")} className="sm:col-span-3">
-            <Input {...inputProps("phone", errorFor("phone"))} type="tel" autoComplete="tel" required />
+            <Input
+              {...inputProps("phone", errorFor("phone"))}
+              defaultValue={editing?.phone}
+              type="tel"
+              autoComplete="tel"
+              required
+            />
           </Field>
         </div>
       </Section>
@@ -152,12 +167,17 @@ export function PracticeForm({ salespeople, editing }: PracticeFormProps) {
           >
             <Input
               {...inputProps("address.address1", errorFor("address.address1"))}
+              defaultValue={editing?.address.address1}
               autoComplete="address-line1"
               required
             />
           </Field>
           <Field field="address.address2" label="Suite or floor" optional className="sm:col-span-6">
-            <Input {...inputProps("address.address2")} autoComplete="address-line2" />
+            <Input
+              {...inputProps("address.address2")}
+              defaultValue={editing?.address.address2}
+              autoComplete="address-line2"
+            />
           </Field>
           <Field
             field="address.city"
@@ -165,7 +185,12 @@ export function PracticeForm({ salespeople, editing }: PracticeFormProps) {
             error={errorFor("address.city")}
             className="sm:col-span-6 md:col-span-2"
           >
-            <Input {...inputProps("address.city", errorFor("address.city"))} autoComplete="address-level2" required />
+            <Input
+              {...inputProps("address.city", errorFor("address.city"))}
+              defaultValue={editing?.address.city}
+              autoComplete="address-level2"
+              required
+            />
           </Field>
           <Field
             field="address.state"
@@ -173,7 +198,11 @@ export function PracticeForm({ salespeople, editing }: PracticeFormProps) {
             error={errorFor("address.state")}
             className="sm:col-span-3 md:col-span-2"
           >
-            <StateSelect {...inputProps("address.state", errorFor("address.state"))} autoComplete="address-level1" />
+            <StateSelect
+              {...inputProps("address.state", errorFor("address.state"))}
+              defaultValue={editing?.address.state}
+              autoComplete="address-level1"
+            />
           </Field>
           <Field
             field="address.postcode"
@@ -183,6 +212,7 @@ export function PracticeForm({ salespeople, editing }: PracticeFormProps) {
           >
             <Input
               {...inputProps("address.postcode", errorFor("address.postcode"))}
+              defaultValue={editing?.address.postcode}
               autoComplete="postal-code"
               inputMode="numeric"
               required
@@ -221,7 +251,11 @@ export function PracticeForm({ salespeople, editing }: PracticeFormProps) {
               error={errorFor("referral.detail")}
               className="sm:col-span-6"
             >
-              <Input {...inputProps("referral.detail", errorFor("referral.detail"))} maxLength={200} />
+              <Input
+                {...inputProps("referral.detail", errorFor("referral.detail"))}
+                defaultValue={editing?.referral.detail}
+                maxLength={200}
+              />
             </Field>
           ) : null}
           <Field
@@ -229,7 +263,7 @@ export function PracticeForm({ salespeople, editing }: PracticeFormProps) {
             label="Who on our sales team have you talked with?"
             className="sm:col-span-6"
           >
-            <Select {...inputProps("salespersonId")} defaultValue="">
+            <Select {...inputProps("salespersonId")} defaultValue={editing?.salespersonId ?? ""}>
               <option value="">No one yet</option>
               {salespeople.map((person) => (
                 <option key={person._id} value={person._id}>
@@ -270,9 +304,9 @@ function inputProps(field: string, error?: string) {
   };
 }
 
-function StateSelect(props: React.ComponentProps<typeof Select>) {
+function StateSelect({ defaultValue, ...props }: React.ComponentProps<typeof Select>) {
   return (
-    <Select {...props} defaultValue="" required>
+    <Select {...props} defaultValue={defaultValue ?? ""} required>
       <option value="">Select</option>
       {US_STATES.map((state) => (
         <option key={state.code} value={state.code}>

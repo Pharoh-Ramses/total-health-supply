@@ -22,7 +22,7 @@ export function welcomeRedirect(
   options: { edit: boolean } = { edit: false },
 ): string | null {
   if (status.kind === "none") return step === "practice" ? null : "/welcome";
-  if (step === "practice" && !(options.edit && status.canEditProfile)) return "/welcome/products";
+  if (step === "practice" && !(options.edit && status.signup !== null)) return "/welcome/products";
   return null;
 }
 

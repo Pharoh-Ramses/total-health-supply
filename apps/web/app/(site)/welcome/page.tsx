@@ -13,7 +13,7 @@ export default async function WelcomePracticePage({ searchParams }: PageProps) {
   if (to) redirect(to);
 
   const salespeople = await getSalespeople();
-  const editing = status.kind === "member" ? { name: status.client.name } : null;
+  const editing = status.kind === "member" ? status.signup : null;
 
   return (
     <WelcomeShell

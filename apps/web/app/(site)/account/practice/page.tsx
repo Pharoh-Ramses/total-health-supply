@@ -70,7 +70,7 @@ export default async function AccountPracticePage() {
             <p className="mt-1 font-display text-sm font-medium text-ink">{membership.label}</p>
             <p className="mt-1 max-w-xl text-sm text-ink-secondary">{membership.detail}</p>
           </div>
-          {status.canEditProfile ? (
+          {status.signup ? (
             <Link
               href="/welcome?edit=1"
               className="inline-flex h-9 items-center rounded-md border border-border bg-bg px-3.5 font-display text-sm font-medium text-ink transition-colors hover:border-border-strong"
