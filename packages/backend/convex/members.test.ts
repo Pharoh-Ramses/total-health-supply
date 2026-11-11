@@ -348,6 +348,10 @@ test("staff add and edit salespeople, a repeated add converges, archiving keeps 
   expect(before).toEqual([expect.objectContaining({ _id: maria, name: "Maria Lopez", email: "maria@totalhealth.supply", active: true })]);
   expect(await staff.mutation(internal.salespeople.save, { actor, name: "maria lopez", email: "maria@totalhealth.supply" })).toBe(maria);
   expect((await dump(staff)).salespeople).toEqual([expect.objectContaining({ _id: maria, name: "maria lopez" })]);
+  expect(await staff.mutation(internal.salespeople.save, { actor, name: "Maria Lopez" })).toBe(maria);
+  expect((await dump(staff)).salespeople).toEqual([
+    expect.objectContaining({ _id: maria, name: "Maria Lopez", email: "maria@totalhealth.supply" }),
+  ]);
 
   await staff.mutation(internal.salespeople.save, { actor, salespersonId: maria, name: "Maria Lopez", email: "" });
   const edited = (await dump(staff)).salespeople;

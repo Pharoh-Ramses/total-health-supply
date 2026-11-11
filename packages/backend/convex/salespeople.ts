@@ -29,7 +29,8 @@ export const list = staffQuery({
 
 /**
  * Adds a salesperson or edits one. An add whose name matches an existing
- * salesperson edits that one, so a repeated add converges on one row.
+ * salesperson edits that one, so a repeated add converges on one row and
+ * keeps the stored email when the add leaves it blank.
  */
 export const save = internalMutation({
   args: { actor: actorV, salespersonId: v.optional(v.id("salespeople")), name: v.string(), email: v.optional(v.string()) },
@@ -44,7 +45,8 @@ export const save = internalMutation({
       : (await ctx.db.query("salespeople").collect()).find((row) => row.name.toLowerCase() === name.toLowerCase());
     if (args.salespersonId && !held) refuse("not_found", "Salesperson not found.");
     if (!held) return await ctx.db.insert("salespeople", { ...fields, active: true });
-    if (held.name !== name || held.email !== email) await ctx.db.patch(held._id, fields);
+    if (!args.salespersonId) fields.email ??= held.email;
+    if (held.name !== fields.name || held.email !== fields.email) await ctx.db.patch(held._id, fields);
     return held._id;
   },
 });
