@@ -122,7 +122,7 @@ assert.ok(
 
 const staticSitemap = getStaticSitemapEntries();
 const sitemapPaths = staticSitemap.map((item) => new URL(item.url).pathname);
-assert.ok(sitemapPaths.includes("/"));
+assert.equal(sitemapPaths.includes("/"), false);
 assert.ok(sitemapPaths.includes("/products"));
 assert.ok(sitemapPaths.includes("/categories"));
 assert.equal(sitemapPaths.includes("/contact"), false);

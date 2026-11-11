@@ -32,8 +32,7 @@ export function CatalogActiveFilters({
   const brandBySlug = new Map(brands.map((item) => [item.slug, item]));
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="font-display text-xs font-medium text-muted">Filters:</span>
+    <div className="mt-4 flex flex-wrap items-center gap-2 lg:hidden">
       {params.categories.map((slug) => (
         <FilterChip
           key={`category-${slug}`}

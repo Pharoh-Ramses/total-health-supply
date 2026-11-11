@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,7 @@ export function ProductSearch({
   autoFocus = false,
 }: ProductSearchProps) {
   const router = useRouter();
+  const inputId = useId();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -121,13 +122,13 @@ export function ProductSearch({
   return (
     <div ref={containerRef} className="relative w-full">
       <form onSubmit={handleSubmit} role="search">
-        <label htmlFor={`search-${variant}`} className="sr-only">
+        <label htmlFor={inputId} className="sr-only">
           Search products by name or SKU
         </label>
         <div className="relative">
           <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" />
           <Input
-            id={`search-${variant}`}
+            id={inputId}
             type="search"
             value={query}
             onChange={(event) => {
@@ -139,11 +140,7 @@ export function ProductSearch({
             autoFocus={autoFocus}
             autoComplete="off"
             inputSize={variant === "hero" ? "lg" : "md"}
-            placeholder={
-              variant === "header"
-                ? "Search totalhealth.supply"
-                : "Search by product name or SKU…"
-            }
+            placeholder="Search by product name or SKU"
             className={[
               "pl-10",
               variant === "hero" ? "shadow-[var(--shadow-dropdown)]" : "",

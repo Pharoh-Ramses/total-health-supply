@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { CatalogFilterLink } from "@/components/catalog/catalog-filter-link";
+import type { CatalogFilterOption } from "@/components/catalog/catalog-filter-link";
 import { CatalogFilterSection } from "@/components/catalog/catalog-filter-section";
 import {
   clearCatalogFilters,
@@ -9,66 +9,60 @@ import {
   type CatalogParams,
 } from "@/lib/catalog-params";
 import type { BrandItem, CategoryItem } from "@/lib/catalog/types";
+
 type CatalogFiltersProps = {
   params: CatalogParams;
   categories: CategoryItem[];
   brands: BrandItem[];
-  className?: string;
 };
 
 export function CatalogFilters({
   params,
   categories,
   brands,
-  className = "",
 }: CatalogFiltersProps) {
-  const showClear = hasActiveCatalogFilters(params);
+  const departmentOptions = toOptions(params, "categories", categories);
+  const brandOptions = toOptions(params, "brands", brands);
 
   return (
-    <div className={className}>
-      <div className="flex items-center justify-between gap-3 border-b border-border pb-4">
-        <p className="font-display text-sm font-semibold text-ink">
-          Refine results
-        </p>
-        {showClear && (
-          <Link
-            href={clearCatalogFilters(params)}
-            className="font-display text-xs font-medium text-primary hover:text-primary-hover"
-          >
-            Clear all
-          </Link>
-        )}
-      </div>
-
-      <div className="mt-6 space-y-8">
-        {categories.length > 0 && (
-          <CatalogFilterSection title="Department">
-            {categories.map((category) => (
-              <CatalogFilterLink
-                key={category._id}
-                href={toggleCatalogSlug(params, "categories", category.slug)}
-                label={category.title}
-                count={category.productCount}
-                active={params.categories.includes(category.slug)}
-              />
-            ))}
-          </CatalogFilterSection>
-        )}
-
-        {brands.length > 0 && (
-          <CatalogFilterSection title="Brand">
-            {brands.map((brand) => (
-              <CatalogFilterLink
-                key={brand._id}
-                href={toggleCatalogSlug(params, "brands", brand.slug)}
-                label={brand.title}
-                count={brand.productCount}
-                active={params.brands.includes(brand.slug)}
-              />
-            ))}
-          </CatalogFilterSection>
-        )}
-      </div>
+    <div className="space-y-7">
+      {hasActiveCatalogFilters(params) && (
+        <Link
+          href={clearCatalogFilters(params)}
+          className="flex min-h-11 items-center rounded-md px-2 font-display text-sm font-medium text-primary hover:bg-surface lg:min-h-8"
+        >
+          Clear filters
+        </Link>
+      )}
+      {departmentOptions.length > 0 && (
+        <CatalogFilterSection
+          title="Department"
+          noun="departments"
+          options={departmentOptions}
+          visibleCount={12}
+        />
+      )}
+      {brandOptions.length > 0 && (
+        <CatalogFilterSection
+          title="Brand"
+          noun="brands"
+          options={brandOptions}
+          visibleCount={8}
+        />
+      )}
     </div>
   );
+}
+
+function toOptions(
+  params: CatalogParams,
+  key: "categories" | "brands",
+  items: Array<{ slug: string; title: string; productCount: number }>,
+): CatalogFilterOption[] {
+  return items.map((item) => ({
+    href: toggleCatalogSlug(params, key, item.slug),
+    label: item.title,
+    count: item.productCount,
+    active: params[key].includes(item.slug),
+  }));
 }

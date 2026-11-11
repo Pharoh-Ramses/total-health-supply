@@ -29,7 +29,7 @@ export function CatalogProductResults({
   }
 
   return (
-    <div className="divide-y divide-border">
+    <div className="divide-y divide-border border-y border-border">
       {products.map((product, index) => (
         <ProductCard
           key={product._id}

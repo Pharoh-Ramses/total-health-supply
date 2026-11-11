@@ -19,7 +19,7 @@ export function CatalogSortSelect({ params, className = "" }: CatalogSortSelectP
 
   return (
     <label className={cn("inline-flex items-center gap-2", className)}>
-      <span className="font-display text-sm text-ink-secondary">Sort by</span>
+      <span className="sr-only font-display text-sm text-ink-secondary sm:not-sr-only">Sort by</span>
       <select
         value={params.sort}
         onChange={(event) => {
@@ -31,8 +31,7 @@ export function CatalogSortSelect({ params, className = "" }: CatalogSortSelectP
             }),
           );
         }}
-        className="h-10 min-w-[11rem] rounded-md border border-border bg-bg px-3 font-display text-sm text-ink transition-colors hover:border-border-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        aria-label="Sort products"
+        className="h-10 rounded-md border border-border bg-bg px-3 font-display text-sm text-ink transition-colors hover:border-border-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         {CATALOG_SORT_OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>
