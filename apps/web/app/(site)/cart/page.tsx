@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import {
-  CartActions,
   CartLineItemRow,
+  ClearCartButton,
 } from "@/components/cart/cart-line-item-row";
 import { getCheckoutSummary } from "@/lib/cart/checkout";
 import { formatMoneyFromCents } from "@/lib/square/money";
@@ -23,81 +23,107 @@ export default async function CartPage() {
   const pricingByKey = new Map(summary.items.map((item) => [item.key, item]));
   const itemCount = getCartItemCount(cart);
 
-  return (
-    <div className="mx-auto w-full max-w-3xl px-6 py-12">
-      <header className="mb-8">
-        <h1 className="font-display text-3xl font-semibold text-ink">
-          Your cart
-        </h1>
-        <p className="mt-2 text-sm text-ink-secondary">
-          {itemCount > 0
-            ? `${itemCount} ${itemCount === 1 ? "item" : "items"} ready to order.`
-            : "Your cart is empty. Browse the catalog or reorder from your account."}
-        </p>
-      </header>
+  const canCheckout =
+    summary.missingPriceKeys.length === 0 && summary.subtotalCents > 0;
 
-      {cart.items.length > 0 ? (
-        <>
-          <div className="overflow-hidden rounded-lg border border-border bg-bg">
-            <ul>
-              {cart.items.map((item) => (
-                <CartLineItemRow
-                  key={item.key}
-                  item={item}
-                  pricing={pricingByKey.get(item.key)}
-                />
-              ))}
-            </ul>
-          </div>
-          <div className="mt-6">
-            <p className="mb-4 flex justify-between font-display text-lg font-semibold text-ink">
-              <span>
-                {summary.missingPriceKeys.length
-                  ? "Priced items subtotal"
-                  : "Subtotal"}
-              </span>
-              <span>{formatMoneyFromCents(summary.subtotalCents)}</span>
-            </p>
-            {summary.savingsCents > 0 && (
-              <p className="mb-3 text-sm text-accent">
-                Subscribe &amp; Save savings:{" "}
-                {formatMoneyFromCents(summary.savingsCents)}
-              </p>
-            )}
-            <p className="mb-4 text-sm text-muted">
-              Shipping is arranged after ordering. Review details at checkout.
-            </p>
-            <CartActions
-              itemCount={itemCount}
-              canCheckout={
-                summary.missingPriceKeys.length === 0 &&
-                summary.subtotalCents > 0
-              }
-            />
-          </div>
-        </>
-      ) : (
-        <div className="rounded-lg border border-border bg-surface px-6 py-10 text-center">
-          <p className="font-display text-sm text-ink-secondary">
-            Add products from the catalog or use buy again from your order
-            history.
-          </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
+  if (cart.items.length === 0) {
+    return (
+      <div className="mx-auto w-full max-w-xl px-4 py-16 text-center sm:px-6">
+        <h1 className="font-display text-3xl font-semibold text-ink">
+          Your cart is empty
+        </h1>
+        <p className="mt-3 text-pretty text-ink-secondary">
+          Add products from the catalog, or reorder from your order history.
+        </p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <Link
+            href="/products"
+            className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 font-display text-sm font-medium text-bg transition-colors hover:bg-primary-hover"
+          >
+            Browse products
+          </Link>
+          <Link
+            href="/account/buy-again"
+            className="inline-flex h-11 items-center justify-center rounded-md border border-border bg-bg px-5 font-display text-sm font-medium text-ink transition-colors hover:bg-surface"
+          >
+            Buy again
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:py-10">
+      <h1 className="font-display text-2xl font-semibold text-ink sm:text-3xl">
+        Cart
+        <span className="ml-3 align-middle font-display text-base font-normal tabular-nums text-ink-secondary">
+          {itemCount} {itemCount === 1 ? "item" : "items"}
+        </span>
+      </h1>
+
+      <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-12">
+        <div className="min-w-0">
+          <ul className="divide-y divide-border border-y border-border">
+            {cart.items.map((item) => (
+              <CartLineItemRow
+                key={item.key}
+                item={item}
+                pricing={pricingByKey.get(item.key)}
+              />
+            ))}
+          </ul>
+          <div className="mt-4 flex items-center justify-between">
             <Link
               href="/products"
-              className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 font-display text-sm font-medium text-bg transition-colors hover:bg-primary-hover"
+              className="font-display text-sm font-medium text-primary hover:text-primary-hover"
             >
-              Browse catalog
+              Continue shopping
             </Link>
-            <Link
-              href="/account"
-              className="inline-flex h-11 items-center justify-center rounded-md border border-border bg-bg px-5 font-display text-sm font-medium text-ink transition-colors hover:bg-surface"
-            >
-              View account
-            </Link>
+            <ClearCartButton />
           </div>
         </div>
-      )}
+
+        <aside className="rounded-xl border border-border bg-surface/60 p-5 lg:sticky lg:top-24">
+          <h2 className="font-display text-base font-semibold text-ink">
+            Order summary
+          </h2>
+          <dl className="mt-4 space-y-2 font-display text-sm tabular-nums">
+            <div className="flex justify-between">
+              <dt className="text-ink-secondary">
+                {summary.missingPriceKeys.length
+                  ? "Priced items"
+                  : "Subtotal"}
+              </dt>
+              <dd className="font-semibold text-ink">
+                {formatMoneyFromCents(summary.subtotalCents)}
+              </dd>
+            </div>
+            {summary.savingsCents > 0 && (
+              <div className="flex justify-between text-accent">
+                <dt>Subscribe &amp; Save</dt>
+                <dd>−{formatMoneyFromCents(summary.savingsCents)}</dd>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <dt className="text-ink-secondary">Shipping</dt>
+              <dd className="text-ink-secondary">Arranged after ordering</dd>
+            </div>
+          </dl>
+          {canCheckout ? (
+            <Link
+              href="/checkout"
+              className="mt-5 inline-flex h-12 w-full items-center justify-center rounded-md bg-primary px-5 font-display text-base font-medium text-bg transition-colors hover:bg-primary-hover"
+            >
+              Check out
+            </Link>
+          ) : (
+            <p className="mt-5 text-sm text-danger">
+              Remove items without a price before checking out.
+            </p>
+          )}
+        </aside>
+      </div>
     </div>
   );
 }

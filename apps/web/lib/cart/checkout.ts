@@ -21,6 +21,7 @@ export type CheckoutLineItem = {
   purchaseType: PurchaseType;
   subscriptionFrequency: SubscriptionFrequency | null;
   packaging: string | null;
+  imageUrl: string | null;
   unitListPrice: number;
   unitListPriceCents: number;
   unitPrice: number;
@@ -125,6 +126,7 @@ export async function getCheckoutSummary(cart: Cart): Promise<CheckoutSummary> {
       purchaseType: item.purchaseType,
       subscriptionFrequency: item.subscriptionFrequency,
       packaging: productsById.get(item.productId)?.packaging ?? null,
+      imageUrl: productsById.get(item.productId)?.imageUrl ?? null,
       unitListPrice,
       unitListPriceCents,
       unitPrice,

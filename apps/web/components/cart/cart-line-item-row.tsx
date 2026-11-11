@@ -9,7 +9,7 @@ import {
   removeCartItemAction,
   updateCartItemQuantityAction,
 } from "@/app/actions/cart";
-import { Button } from "@/components/ui/button";
+import { ProductImage } from "@/components/product-card";
 import { Input } from "@/components/ui/input";
 import {
   formatSubscriptionFrequency,
@@ -30,138 +30,119 @@ export function CartLineItemRow({ item, pricing }: CartLineItemRowProps) {
   const isSubscribe = item.purchaseType === "subscribe";
 
   return (
-    <li className="flex flex-col gap-4 border-b border-border px-5 py-4 last:border-b-0 sm:flex-row sm:items-center sm:justify-between">
+    <li
+      className="grid grid-cols-[56px_minmax(0,1fr)] gap-x-4 gap-y-3 py-5 transition-opacity data-[pending=true]:opacity-60 sm:grid-cols-[72px_minmax(0,1fr)_auto]"
+      data-pending={isPending}
+    >
+      <ProductImage
+        src={pricing?.imageUrl ?? null}
+        alt=""
+        size={72}
+        className="row-span-2 sm:row-span-1"
+      />
       <div className="min-w-0">
         <Link
           href={`/products/${item.slug}`}
-          className="font-display text-sm font-semibold text-ink hover:text-primary"
+          className="block font-display text-sm font-semibold leading-snug text-ink hover:text-primary sm:text-[0.9375rem]"
         >
           {item.title}
         </Link>
-        {item.sku ? (
-          <p className="mt-1 font-display text-xs text-muted">SKU {item.sku}</p>
-        ) : null}
-        {pricing ? (
-          <div className="mt-2 text-sm text-ink">
-            <p>
-              {formatMoneyFromCents(pricing.unitPriceCents)} per ordered unit ·{" "}
-              <strong>{formatMoneyFromCents(pricing.lineTotalCents)}</strong>
-            </p>
-            <p className="mt-1 text-xs text-muted">
-              {pricing.packaging
-                ? `Packaging: ${pricing.packaging}`
-                : "Selling unit unconfirmed"}
-            </p>
-          </div>
-        ) : (
-          <p role="alert" className="mt-2 text-sm text-danger">
-            Price unavailable — remove this item or contact customer care before
-            checkout.
-          </p>
-        )}
+        <p className="mt-1 font-display text-xs leading-relaxed text-muted">
+          {[
+            item.sku ? `SKU ${item.sku}` : null,
+            pricing
+              ? (pricing.packaging ?? "Selling unit unconfirmed")
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
         {isSubscribe ? (
           <p className="mt-1 font-display text-xs text-accent">
             Subscribe &amp; Save ·{" "}
             {formatSubscriptionFrequency(item.subscriptionFrequency)} ·{" "}
             {SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT}% off
           </p>
-        ) : (
-          <p className="mt-1 font-display text-xs text-muted">
-            One-time purchase
+        ) : null}
+        {!pricing ? (
+          <p role="alert" className="mt-2 text-sm text-danger">
+            Price unavailable. Remove this item or contact customer care before
+            checkout.
           </p>
-        )}
-      </div>
+        ) : null}
+        <div className="mt-3 flex items-center gap-3">
+          <label className="sr-only" htmlFor={`cart-qty-${item.key}`}>
+            Quantity for {item.title}
+          </label>
+          <Input
+            id={`cart-qty-${item.key}`}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={999}
+            inputSize="sm"
+            className="w-16 px-2 text-center tabular-nums"
+            defaultValue={item.quantity}
+            disabled={isPending}
+            onBlur={(event) => {
+              const nextQuantity = Math.max(1, Number(event.target.value) || 1);
+              if (nextQuantity === item.quantity) {
+                return;
+              }
 
-      <div className="flex items-center gap-3">
-        <label className="sr-only" htmlFor={`cart-qty-${item.key}`}>
-          Quantity for {item.title}
-        </label>
-        <Input
-          id={`cart-qty-${item.key}`}
-          type="number"
-          min={1}
-          max={999}
-          inputSize="sm"
-          className="w-20 text-center"
-          defaultValue={item.quantity}
-          disabled={isPending}
-          onBlur={(event) => {
-            const nextQuantity = Math.max(1, Number(event.target.value) || 1);
-            if (nextQuantity === item.quantity) {
-              return;
-            }
-
-            startTransition(async () => {
-              await updateCartItemQuantityAction(item.key, nextQuantity);
-              router.refresh();
-            });
-          }}
-        />
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={isPending}
-          onClick={() => {
-            startTransition(async () => {
-              await removeCartItemAction(item.key);
-              router.refresh();
-            });
-          }}
-        >
-          Remove
-        </Button>
+              startTransition(async () => {
+                await updateCartItemQuantityAction(item.key, nextQuantity);
+                router.refresh();
+              });
+            }}
+          />
+          <button
+            type="button"
+            disabled={isPending}
+            className="font-display text-sm text-ink-secondary underline-offset-4 hover:text-danger hover:underline disabled:opacity-50"
+            onClick={() => {
+              startTransition(async () => {
+                await removeCartItemAction(item.key);
+                router.refresh();
+              });
+            }}
+          >
+            Remove
+          </button>
+        </div>
       </div>
+      {pricing ? (
+        <div className="col-start-2 font-display tabular-nums sm:col-start-3 sm:text-right">
+          <p className="font-semibold text-ink">
+            {formatMoneyFromCents(pricing.lineTotalCents)}
+          </p>
+          <p className="mt-0.5 text-xs text-muted">
+            {formatMoneyFromCents(pricing.unitPriceCents)} each
+          </p>
+        </div>
+      ) : null}
     </li>
   );
 }
 
-type CartActionsProps = {
-  itemCount: number;
-  canCheckout?: boolean;
-};
-
-export function CartActions({
-  itemCount,
-  canCheckout = true,
-}: CartActionsProps) {
+export function ClearCartButton() {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
-  if (itemCount === 0) {
-    return null;
-  }
-
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      {canCheckout && (
-        <Link
-          href="/checkout"
-          className="inline-flex h-11 w-full sm:w-auto sm:ml-auto items-center justify-center rounded-md bg-primary px-5 font-display text-sm font-medium text-bg transition-colors hover:bg-primary-hover"
-        >
-          Checkout
-        </Link>
-      )}
-      <Link
-        href="/products"
-        className="inline-flex h-11 items-center justify-center rounded-md border border-border bg-surface px-5 font-display text-sm font-medium text-ink transition-colors hover:bg-surface-raised"
-      >
-        Continue shopping
-      </Link>
-      <Button
-        type="button"
-        variant="secondary"
-        disabled={isPending}
-        onClick={() => {
-          if (!window.confirm("Remove all items from your cart?")) return;
-          startTransition(async () => {
-            await clearCartAction();
-            router.refresh();
-          });
-        }}
-      >
-        Clear cart
-      </Button>
-    </div>
+    <button
+      type="button"
+      disabled={isPending}
+      className="font-display text-sm text-ink-secondary underline-offset-4 hover:text-danger hover:underline disabled:opacity-50"
+      onClick={() => {
+        if (!window.confirm("Remove all items from your cart?")) return;
+        startTransition(async () => {
+          await clearCartAction();
+          router.refresh();
+        });
+      }}
+    >
+      Clear cart
+    </button>
   );
 }
