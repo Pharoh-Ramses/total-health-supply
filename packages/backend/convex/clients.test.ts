@@ -251,6 +251,30 @@ test("a price needs a member client, a known product, and a finite amount of zer
   expect(prices(await clientNamed(t, "Acme"))).toEqual([{ sku: "LIDO-2-50", unitPrice: 0, kind: "staff" }]);
 });
 
+test("each price shows its cost, profit, margin, and the price order history would set", async () => {
+  const t = await seeded();
+  await sync(t, [[1, { company: "Acme", email: "ada@acme.example", lines: [["LIDO-2-50", 1, 20], ["GAU-4X4-100", 1, 5]] }]]);
+  const acme = (await clientNamed(t, "Acme"))!;
+  const setCost = async (sku: string, cost: number | null) =>
+    await t.mutation(internal.skus.setCost, { actor, skuId: await skuId(t, sku), cost });
+  const row = async (sku: string) => (await clientNamed(t, "Acme"))!.prices.find((price) => price.sku === sku);
+  const inferredLido = { unitPrice: 20, orderNumber: "1", orderedAt: Date.UTC(2026, 9, 1) };
+
+  await setCost("LIDO-2-50", 12);
+  expect(await row("LIDO-2-50")).toMatchObject({ unitPrice: 20, cost: 12, profit: 8, marginPercent: 40, inferred: inferredLido });
+  expect(await row("GAU-4X4-100")).toMatchObject({ unitPrice: 5, cost: null, profit: null, marginPercent: null, inferred: { unitPrice: 5 } });
+
+  await setPrice(t, acme._id, "LIDO-2-50", { kind: "staff", unitPrice: 18 });
+  expect(await row("LIDO-2-50")).toMatchObject({ terms: { kind: "staff", unitPrice: 18 }, profit: 6, marginPercent: 33.3, inferred: inferredLido });
+
+  await setPrice(t, acme._id, "GLV-NIT-300", { kind: "retail" });
+  await setCost("GLV-NIT-300", 10.85);
+  expect(await row("GLV-NIT-300")).toMatchObject({ unitPrice: null, retailPrice: 12.85, cost: 10.85, profit: 2, marginPercent: 15.6, inferred: null });
+
+  await setCost("LIDO-2-50", null);
+  expect(await row("LIDO-2-50")).toMatchObject({ cost: null, profit: null, marginPercent: null });
+});
+
 test("a refresh converges, and a second refresh writes nothing", async () => {
   const t = await seeded();
   await sync(t, [

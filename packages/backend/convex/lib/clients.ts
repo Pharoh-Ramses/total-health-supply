@@ -160,6 +160,13 @@ export function clientSummary(orders: ReadonlyArray<SummaryOrder>): { company?: 
   };
 }
 
+/** Profit on one unit at `price`, and that profit as a percent of the price. */
+export function profitOf(price: number | null, cost: number | null): { profit: number | null; marginPercent: number | null } {
+  if (price === null || cost === null) return { profit: null, marginPercent: null };
+  const profit = (cents(price) - cents(cost)) / 100;
+  return { profit, marginPercent: price > 0 ? Math.round((profit / price) * 1000) / 10 : null };
+}
+
 export type HistoryLine = {
   skuId?: Id<"skus">;
   orderId: Id<"storefrontOrders">;

@@ -14,6 +14,7 @@ import {
   isStaffEmail,
   latestPaidLines,
   planPrices,
+  profitOf,
   termsOf,
   type ClientChoice,
   type CompanyKey,
@@ -200,6 +201,15 @@ async function retailPrice(ctx: QueryCtx, storefrontId: Id<"storefronts"> | unde
   return (await ctx.db.get(skuId))?.wooRetailPrice;
 }
 
+async function retailPrices(ctx: QueryCtx, storefrontId: Id<"storefronts"> | undefined, skuIds: Iterable<Id<"skus">>) {
+  const retail = new Map<Id<"skus">, number>();
+  for (const skuId of skuIds) {
+    const price = await retailPrice(ctx, storefrontId, skuId);
+    if (price !== undefined) retail.set(skuId, price);
+  }
+  return retail;
+}
+
 async function clientOrders(ctx: QueryCtx, clientId: Id<"clients">) {
   return await ctx.db
     .query("storefrontOrders")
@@ -267,12 +277,7 @@ export async function refreshClient(ctx: MutationCtx, clientId: Id<"clients">, a
   }
 
   const lines = await saleLines(ctx, orders);
-  const storefrontId = (await ths(ctx))?.storefront._id;
-  const retail = new Map<Id<"skus">, number>();
-  for (const skuId of latestPaidLines(lines).keys()) {
-    const price = await retailPrice(ctx, storefrontId, skuId);
-    if (price !== undefined) retail.set(skuId, price);
-  }
+  const retail = await retailPrices(ctx, (await ths(ctx))?.storefront._id, latestPaidLines(lines).keys());
   const stored = await ctx.db
     .query("clientPrices")
     .withIndex("by_client", (q) => q.eq("clientId", clientId))
@@ -448,25 +453,31 @@ export const detail = staffQuery({
     }
 
     const numbers = new Map(orders.map((order) => [order._id, order.orderNumber]));
-    const prices = await Promise.all(
-      stored.map(async (row) => {
-        const sku = skus.get(row.skuId);
-        const retail = await retailPrice(ctx, site?.storefront._id, row.skuId);
-        const terms = termsOf(row);
-        const unitPrice = terms.kind === "retail" ? null : terms.unitPrice;
-        return {
-          _id: row._id,
-          skuId: row.skuId,
-          sku: sku?.sku ?? "unknown",
-          title: sku?.title ?? "Unknown SKU",
-          terms,
-          unitPrice,
-          retailPrice: retail ?? null,
-          percentBelowRetail: retail && unitPrice !== null ? Math.round(((retail - unitPrice) / retail) * 1000) / 10 : null,
-          orderNumber: terms.kind === "order_history" ? (numbers.get(terms.orderId) ?? null) : null,
-        };
-      }),
-    );
+    const retail = await retailPrices(ctx, site?.storefront._id, skus.keys());
+    const inferred = historyPrices(lines, retail);
+    const prices = stored.map((row) => {
+      const sku = skus.get(row.skuId);
+      const retailPrice = retail.get(row.skuId) ?? null;
+      const terms = termsOf(row);
+      const unitPrice = terms.kind === "retail" ? null : terms.unitPrice;
+      const history = inferred.get(row.skuId);
+      return {
+        _id: row._id,
+        skuId: row.skuId,
+        sku: sku?.sku ?? "unknown",
+        title: sku?.title ?? "Unknown SKU",
+        terms,
+        unitPrice,
+        retailPrice,
+        percentBelowRetail: retailPrice && unitPrice !== null ? Math.round(((retailPrice - unitPrice) / retailPrice) * 1000) / 10 : null,
+        cost: sku?.cost ?? null,
+        ...profitOf(unitPrice ?? retailPrice, sku?.cost ?? null),
+        inferred: history
+          ? { unitPrice: history.unitPrice, orderId: history.orderId, orderNumber: numbers.get(history.orderId) ?? null, orderedAt: history.orderedAt }
+          : null,
+        orderNumber: terms.kind === "order_history" ? (numbers.get(terms.orderId) ?? null) : null,
+      };
+    });
     prices.sort((a, b) => a.title.localeCompare(b.title));
 
     const products = new Map<
