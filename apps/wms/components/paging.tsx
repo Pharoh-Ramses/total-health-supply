@@ -22,6 +22,7 @@ import {
   type RefObject,
 } from "react";
 
+import { pageAt } from "@/lib/page-number";
 import {
   isCursor,
   readTrail,
@@ -113,6 +114,34 @@ export function usePagedQuery<Query extends PaginatedQueryReference>(
     status: "ready",
     rows: page.page,
     next: page.isDone || !isCursor(after) ? null : href([...trail, after]),
+  };
+}
+
+/**
+ * One page of rows the screen already holds, positioned by the page number
+ * under `key` in the URL. A number past the end shows the last page.
+ */
+export function usePagedRows<Row>(
+  rows: readonly Row[] | undefined,
+  { size, key = "page" }: { size: number; key?: string },
+): PagedList<Row> {
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const { number, start, first, previous, next } = pageAt({
+    pathname,
+    params,
+    key,
+    size,
+    total: rows?.length,
+  });
+  const nav: Nav = { number, first, previous };
+  if (rows === undefined)
+    return { ...nav, status: "loading", rows: undefined, more: false };
+  return {
+    ...nav,
+    status: "ready",
+    rows: rows.slice(start, start + size),
+    next,
   };
 }
 

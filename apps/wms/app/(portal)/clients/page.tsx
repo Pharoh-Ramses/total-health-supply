@@ -4,15 +4,17 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useDeferredValue, useState } from "react";
+import { useRef } from "react";
 import { api } from "@ths/backend/api";
 import { SearchBox } from "@/components/list-controls";
+import { Pager, usePagedRows, useUrlDraft } from "@/components/paging";
 import { Badge, PageHeader, money, secondaryButton } from "@/components/ui";
 import { standing } from "@/lib/client-standing";
 
 type Row = FunctionReturnType<typeof api.clients.directory>[number];
 
 const BASE = "/clients";
+const PAGE = 50;
 
 function day(at: number): string {
   return new Date(at).toLocaleDateString("en-US", { dateStyle: "medium" });
@@ -27,11 +29,13 @@ function matches(row: Row, words: string[]): boolean {
 
 export default function ClientsPage() {
   const params = useSearchParams();
-  const [search, setSearch] = useState(() => params.get("q") ?? "");
-  const query = useDeferredValue(search);
+  const query = params.get("q") ?? "";
+  const [search, setSearch] = useUrlDraft("q");
   const clients = useQuery(api.clients.directory, {});
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const rows = clients?.filter((row) => matches(row, words)) ?? null;
+  const rows = clients?.filter((row) => matches(row, words));
+  const list = usePagedRows(rows, { size: PAGE });
+  const top = useRef<HTMLDivElement>(null);
 
   function onSearch(next: string) {
     setSearch(next);
@@ -46,9 +50,8 @@ export default function ClientsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Clients">
-        Every business THS has sold to on the THS website, read from
-        WooCommerce order history, and every client that runs its own
-        storefront.
+        Every business THS has sold to on the THS website, read from WooCommerce
+        order history, and every client that runs its own storefront.
       </PageHeader>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -56,7 +59,7 @@ export default function ClientsPage() {
           className="font-display text-sm tabular-nums text-muted"
           aria-live="polite"
         >
-          {rows === null
+          {rows === undefined
             ? "Loading clients…"
             : words.length > 0
               ? `${rows.length.toLocaleString()} of ${clients!.length.toLocaleString()} clients`
@@ -69,8 +72,8 @@ export default function ClientsPage() {
         />
       </div>
 
-      {rows === null || rows.length > 0 ? (
-        <div className="overflow-x-auto">
+      {rows === undefined || rows.length > 0 ? (
+        <div ref={top} className="overflow-x-auto">
           <table className="w-full text-left font-display text-sm">
             <caption className="sr-only">Clients</caption>
             <thead className="border-b border-border text-xs text-muted">
@@ -114,10 +117,10 @@ export default function ClientsPage() {
               </tr>
             </thead>
             <tbody>
-              {rows === null ? (
+              {list.rows === undefined ? (
                 <SkeletonRows />
               ) : (
-                rows.map((row) => <ClientRow key={row._id} row={row} />)
+                list.rows.map((row) => <ClientRow key={row._id} row={row} />)
               )}
             </tbody>
           </table>
@@ -128,8 +131,8 @@ export default function ClientsPage() {
             <>
               <p className="text-ink">No clients match “{query.trim()}”.</p>
               <p className="mt-1 text-ink-secondary">
-                Search finds a client name, a company name from its orders,
-                or a city.
+                Search finds a client name, a company name from its orders, or a
+                city.
               </p>
               <button
                 type="button"
@@ -143,13 +146,15 @@ export default function ClientsPage() {
             <>
               <p className="text-ink">No clients yet.</p>
               <p className="mt-1 text-ink-secondary">
-                A client appears when a WooCommerce order that names a
-                company is synced.
+                A client appears when a WooCommerce order that names a company
+                is synced.
               </p>
             </>
           )}
         </div>
       )}
+
+      <Pager list={list} noun={["client", "clients"]} top={top} />
     </div>
   );
 }
