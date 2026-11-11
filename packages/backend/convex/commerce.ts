@@ -200,6 +200,58 @@ export const negotiatedPrices = shopperQuery({
   },
 });
 
+type CustomerFields = { email: string; firstName?: string; lastName?: string };
+
+/**
+ * The shopper's THS customer row, created or claimed. A returning Woo buyer's
+ * row is claimed by verified email when no sign-in holds it yet. A key absent
+ * from `fields` keeps the stored value; a key set to undefined clears it.
+ */
+export async function ensureThsCustomer(
+  ctx: MutationCtx,
+  shopper: Shopper,
+  fields: CustomerFields,
+): Promise<Doc<"storefrontCustomers">> {
+  const storefront = await requireThsStorefront(ctx);
+  const { clerkUserId, verifiedEmail } = shopper;
+  const existing =
+    (await ctx.db
+      .query("storefrontCustomers")
+      .withIndex("by_storefront_clerk", (q) =>
+        q.eq("storefrontId", storefront._id).eq("clerkUserId", clerkUserId),
+      )
+      .unique()) ??
+    (verifiedEmail === null
+      ? undefined
+      : (
+          await ctx.db
+            .query("storefrontCustomers")
+            .withIndex("by_email", (q) => q.eq("email", verifiedEmail))
+            .collect()
+        ).find((row) => row.storefrontId === storefront._id && row.clerkUserId === undefined));
+
+  let saved: Doc<"storefrontCustomers">;
+  if (existing) {
+    await ctx.db.patch(existing._id, { clerkUserId, ...fields });
+    const updated = await ctx.db.get(existing._id);
+    if (!updated) throw new Error("Customer not found.");
+    saved = updated;
+  } else {
+    const id = await ctx.db.insert("storefrontCustomers", {
+      storefrontId: storefront._id,
+      clerkUserId,
+      ordersCount: 0,
+      totalSpent: 0,
+      ...fields,
+    });
+    const created = await ctx.db.get(id);
+    if (!created) throw new Error("Unable to create customer.");
+    saved = created;
+  }
+  await requestDomainLink(ctx, verifiedEmail, saved);
+  return saved;
+}
+
 export const ensureCustomer = shopperMutation({
   args: {
     email: v.string(),
@@ -208,53 +260,13 @@ export const ensureCustomer = shopperMutation({
   },
   returns: customerValidator,
   handler: async (ctx, args) => {
-    const storefront = await requireThsStorefront(ctx);
-    const clerkUserId = ctx.shopper.clerkUserId;
     const email = args.email.trim().toLowerCase();
     if (!email) throw new Error("Email is required.");
-
-    const verifiedEmail = ctx.shopper.verifiedEmail;
-    const existing =
-      (await ctx.db
-        .query("storefrontCustomers")
-        .withIndex("by_storefront_clerk", (q) =>
-          q.eq("storefrontId", storefront._id).eq("clerkUserId", clerkUserId),
-        )
-        .unique()) ??
-      (verifiedEmail === null
-        ? undefined
-        : (
-            await ctx.db
-              .query("storefrontCustomers")
-              .withIndex("by_email", (q) => q.eq("email", verifiedEmail))
-              .collect()
-          ).find((row) => row.storefrontId === storefront._id && row.clerkUserId === undefined));
-
-    const fields = {
+    const saved = await ensureThsCustomer(ctx, ctx.shopper, {
       email,
       firstName: args.firstName?.trim() || undefined,
       lastName: args.lastName?.trim() || undefined,
-    };
-
-    let saved: Doc<"storefrontCustomers">;
-    if (existing) {
-      await ctx.db.patch(existing._id, { clerkUserId, ...fields });
-      const updated = await ctx.db.get(existing._id);
-      if (!updated) throw new Error("Customer not found.");
-      saved = updated;
-    } else {
-      const id = await ctx.db.insert("storefrontCustomers", {
-        storefrontId: storefront._id,
-        clerkUserId,
-        ordersCount: 0,
-        totalSpent: 0,
-        ...fields,
-      });
-      const created = await ctx.db.get(id);
-      if (!created) throw new Error("Unable to create customer.");
-      saved = created;
-    }
-    await requestDomainLink(ctx, verifiedEmail, saved);
+    });
     return publicCustomer(saved);
   },
 });
