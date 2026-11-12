@@ -376,7 +376,7 @@ export const setPrice = internalMutation({
 
 const MAILBOX = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-function mailbox(email: string): string {
+export function mailbox(email: string): string {
   const normalized = email.trim().toLowerCase();
   if (!MAILBOX.test(normalized)) refuse("invalid_email", "Enter an email address like name@company.com.");
   return normalized;
@@ -395,7 +395,7 @@ async function decide(ctx: MutationCtx, rows: Doc<"clientUserLinks">[], email: s
   else await ctx.db.insert("clientUserLinks", { email, clientId, status });
 }
 
-export async function linkEmail(ctx: MutationCtx, actor: Actor, clientId: Id<"clients">, email: string, via: "invite" | "staff") {
+export async function linkEmail(ctx: MutationCtx, actor: Pick<Actor, "userId">, clientId: Id<"clients">, email: string, via: "invite" | "staff") {
   if (isStaffEmail(email)) refuse("staff_email", "A staff email cannot be linked to a client.");
   const client = await ctx.db.get(clientId);
   if (!client) refuse("not_found", "Client not found.");
@@ -408,7 +408,7 @@ export async function linkEmail(ctx: MutationCtx, actor: Actor, clientId: Id<"cl
 /** Writes `removed` rather than deleting the row, so order history never adds the person back. */
 export async function unlinkEmail(
   ctx: MutationCtx,
-  actor: Actor,
+  actor: Pick<Actor, "userId">,
   clientId: Id<"clients">,
   email: string,
   historyClientId: Id<"clients"> | undefined,

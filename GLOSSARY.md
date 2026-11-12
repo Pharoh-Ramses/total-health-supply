@@ -89,7 +89,7 @@ A client's free, staff-approved standing to buy on the THS storefront at its neg
 _Avoid_: plan, subscription
 
 **Client user**:
-A storefront customer who orders for a client. A person can order for several clients. Staff link one by invite or by approving a request from a shopper whose email domain matches the client, and staff can remove one. A staff decision outranks order history. Staff who place an order for a client are not its users. The person who creates a client during onboarding is linked to it at once.
+A storefront customer who orders for a client. A person can order for several clients. Staff link one by invite or by approving a request from a shopper whose email domain matches the client, and staff can remove one. A client user can also invite someone to an approved client, and can remove only the people they invited. A staff decision outranks order history. Staff who place an order for a client are not its users. The person who creates a client during onboarding is linked to it at once.
 _Avoid_: contact, member
 
 **User**:

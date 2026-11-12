@@ -39,7 +39,7 @@ async function saveSku(ctx: MutationCtx, clientId: Id<"clients">, skuId: Id<"sku
 }
 
 /** The shopper's client for a write. Writes record the verified email, so an unverified shopper cannot make one. */
-async function requireMember(ctx: MutationCtx & { shopper: Shopper }) {
+export async function requireMember(ctx: MutationCtx & { shopper: Shopper }) {
   const email = requireVerifiedEmail(ctx.shopper);
   const found = await thsAccount(ctx);
   if (!found) refuse("not_configured", "The THS storefront is not configured.");

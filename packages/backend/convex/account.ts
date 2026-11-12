@@ -1,0 +1,428 @@
+import {
+  paginationOptsValidator,
+  paginationResultValidator,
+} from "convex/server";
+import { v } from "convex/values";
+import type { Doc } from "./_generated/dataModel";
+import type { QueryCtx } from "./_generated/server";
+import {
+  clientUsers,
+  linkEmail,
+  linksFor,
+  mailbox,
+  unlinkEmail,
+} from "./clients";
+import { shopperClientId, shopperMemberships, thsAccount } from "./commerce";
+import { shopperMutation, shopperQuery, type Shopper } from "./lib/access";
+import { companyAddressV, shopperPrice, termsOf } from "./lib/clients";
+import { refuse } from "./lib/command";
+import { requireMember } from "./members";
+import { storefrontAddress, storefrontOrderLine } from "./schema";
+
+const membership = v.union(
+  v.literal("pending"),
+  v.literal("approved"),
+  v.literal("declined"),
+);
+const summary = {
+  _id: v.id("storefrontOrders"),
+  orderNumber: v.string(),
+  createdAt: v.number(),
+  status: v.string(),
+  total: v.number(),
+  currency: v.string(),
+  itemCount: v.number(),
+  placedBy: v.object({
+    name: v.string(),
+    email: v.string(),
+    isMe: v.boolean(),
+  }),
+  invoiceNumber: v.union(v.string(), v.null()),
+};
+async function scope(ctx: QueryCtx & { shopper: Shopper }) {
+  const found = await thsAccount(ctx);
+  const clientId = await shopperClientId(
+    ctx,
+    ctx.shopper,
+    found?.customer ?? null,
+  );
+  return {
+    found,
+    clientId,
+    client: clientId ? await ctx.db.get(clientId) : null,
+  };
+}
+async function invoiceOf(ctx: QueryCtx, order: Doc<"storefrontOrders">) {
+  const invoice = order.fulfillmentOrderId
+    ? await ctx.db
+        .query("customerInvoices")
+        .withIndex("by_order", (q) =>
+          q.eq("orderId", order.fulfillmentOrderId!),
+        )
+        .unique()
+    : null;
+  return invoice?.issuedAt !== undefined ? invoice : null;
+}
+async function summarize(
+  ctx: QueryCtx,
+  order: Doc<"storefrontOrders">,
+  customerId: Doc<"storefrontCustomers">["_id"] | undefined,
+) {
+  const customer = await ctx.db.get(order.customerId);
+  return {
+    _id: order._id,
+    orderNumber: order.orderNumber,
+    createdAt: order.createdAt,
+    status: order.status,
+    total: order.total,
+    currency: order.currency,
+    itemCount: order.lineItems.reduce((n, line) => n + line.quantity, 0),
+    placedBy: {
+      name:
+        [customer?.firstName, customer?.lastName].filter(Boolean).join(" ") ||
+        order.email,
+      email: order.email,
+      isMe: order.customerId === customerId,
+    },
+    invoiceNumber: (await invoiceOf(ctx, order))?.invoiceNumber ?? null,
+  };
+}
+export const portal = shopperQuery({
+  args: {},
+  returns: v.union(
+    v.object({ kind: v.literal("signed_out_of_shop") }),
+    v.object({ kind: v.literal("no_client"), email: v.string() }),
+    v.object({
+      kind: v.literal("client"),
+      client: v.object({
+        name: v.string(),
+        membership,
+        practice: v.union(
+          v.null(),
+          v.object({
+            address: companyAddressV,
+            phone: v.string(),
+            licenseNumber: v.string(),
+            licenseState: v.string(),
+          }),
+        ),
+        canEditPractice: v.boolean(),
+      }),
+      me: v.object({ email: v.string(), name: v.string() }),
+    }),
+  ),
+  handler: async (ctx) => {
+    const { found, client } = await scope(ctx);
+    if (!found?.customer) return { kind: "signed_out_of_shop" as const };
+    const email = ctx.shopper.verifiedEmail ?? found.customer.email;
+    if (!client) return { kind: "no_client" as const, email };
+    const [member] = await shopperMemberships(ctx, ctx.shopper, found.customer);
+    const signup = client.signup;
+    return {
+      kind: "client" as const,
+      client: {
+        name: client.name,
+        membership: client.membership?.status ?? "pending",
+        canEditPractice: member?.via === "signup",
+        practice: signup
+          ? {
+              address: signup.address,
+              phone: signup.phone,
+              licenseNumber: signup.licenseNumber,
+              licenseState: signup.licenseState,
+            }
+          : null,
+      },
+      me: {
+        email,
+        name:
+          [found.customer.firstName, found.customer.lastName]
+            .filter(Boolean)
+            .join(" ") || email,
+      },
+    };
+  },
+});
+export const orders = shopperQuery({
+  args: { paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(v.object(summary)),
+  handler: async (ctx, args) => {
+    const { found, clientId } = await scope(ctx);
+    if (!found?.customer) return { page: [], isDone: true, continueCursor: "" };
+    const query = clientId
+      ? ctx.db
+          .query("storefrontOrders")
+          .withIndex("by_client_created", (q) => q.eq("clientId", clientId))
+      : ctx.db
+          .query("storefrontOrders")
+          .withIndex("by_customer", (q) =>
+            q.eq("customerId", found.customer!._id),
+          );
+    const result = await query.order("desc").paginate(args.paginationOpts);
+    return {
+      ...result,
+      page: await Promise.all(
+        result.page.map((row) => summarize(ctx, row, found.customer!._id)),
+      ),
+    };
+  },
+});
+export const order = shopperQuery({
+  args: { orderId: v.id("storefrontOrders") },
+  returns: v.union(
+    v.null(),
+    v.object({
+      ...summary,
+      lineItems: v.array(storefrontOrderLine),
+      billing: storefrontAddress,
+      shipping: storefrontAddress,
+      receiptUrl: v.union(v.string(), v.null()),
+      paymentMethodTitle: v.union(v.string(), v.null()),
+      paid: v.boolean(),
+      invoice: v.object({
+        number: v.string(),
+        issuedAt: v.union(v.number(), v.null()),
+        staffIssued: v.boolean(),
+      }),
+      client: v.union(v.null(), v.object({ name: v.string() })),
+      tracking: v.array(
+        v.object({
+          carrier: v.union(v.string(), v.null()),
+          number: v.union(v.string(), v.null()),
+          shippedAt: v.union(v.string(), v.null()),
+        }),
+      ),
+    }),
+  ),
+  handler: async (ctx, { orderId }) => {
+    const { found, clientId } = await scope(ctx);
+    const row = await ctx.db.get(orderId);
+    if (
+      !row ||
+      !found?.customer ||
+      !(
+        row.customerId === found.customer._id ||
+        (clientId !== null && row.clientId === clientId)
+      )
+    )
+      return null;
+    const invoice = await invoiceOf(ctx, row);
+    const client = row.clientId ? await ctx.db.get(row.clientId) : null;
+    const shipments = row.fulfillmentOrderId
+      ? await ctx.db
+          .query("shipments")
+          .withIndex("by_order", (q) =>
+            q.eq("orderId", row.fulfillmentOrderId!),
+          )
+          .collect()
+      : [];
+    return {
+      ...(await summarize(ctx, row, found.customer._id)),
+      lineItems: row.lineItems,
+      billing: row.billing,
+      shipping: row.shipping,
+      receiptUrl: row.receiptUrl ?? null,
+      paymentMethodTitle: row.paymentMethodTitle ?? null,
+      paid: ["processing", "completed", "shipped"].includes(row.status),
+      invoice: {
+        number: invoice?.invoiceNumber ?? row.orderNumber,
+        issuedAt: invoice?.issuedAt ?? null,
+        staffIssued: invoice !== null,
+      },
+      client: client ? { name: client.name } : null,
+      tracking: shipments
+        .filter((s) => !s.voided && s.state !== "voided")
+        .map((s) => ({
+          carrier: s.carrierCode ?? null,
+          number: s.trackingNumber ?? null,
+          shippedAt: s.shipDate ?? null,
+        })),
+    };
+  },
+});
+export const catalog = shopperQuery({
+  args: {},
+  returns: v.object({
+    pricing: membership,
+    request: v.union(
+      v.null(),
+      v.object({
+        status: v.union(v.literal("open"), v.literal("closed")),
+        requestedAt: v.number(),
+        skuCount: v.number(),
+      }),
+    ),
+    rows: v.array(
+      v.object({
+        skuId: v.id("skus"),
+        sku: v.string(),
+        title: v.string(),
+        slug: v.union(v.string(), v.null()),
+        image: v.union(v.string(), v.null()),
+        retailPrice: v.union(v.number(), v.null()),
+        saved: v.boolean(),
+        price: v.union(
+          v.object({ kind: v.literal("negotiated"), unitPrice: v.number() }),
+          v.object({ kind: v.literal("requested") }),
+          v.object({ kind: v.literal("none") }),
+        ),
+      }),
+    ),
+  }),
+  handler: async (ctx) => {
+    const { found, clientId, client } = await scope(ctx);
+    if (!clientId || !found)
+      return { pricing: "pending" as const, request: null, rows: [] };
+    const saved = await ctx.db
+      .query("savedProducts")
+      .withIndex("by_client", (q) => q.eq("clientId", clientId))
+      .collect();
+    const priced = await ctx.db
+      .query("clientPrices")
+      .withIndex("by_client", (q) => q.eq("clientId", clientId))
+      .collect();
+    const requests = await ctx.db
+      .query("priceRequests")
+      .withIndex("by_client", (q) => q.eq("clientId", clientId))
+      .collect();
+    const request =
+      requests.find((r) => r.status.kind === "open") ??
+      requests.sort((a, b) => b.requestedAt - a.requestedAt)[0];
+    const requested = request?.status.kind === "open" ? request.skuIds : [];
+    const ids = new Set([
+      ...saved.map((r) => r.skuId),
+      ...priced.map((r) => r.skuId),
+      ...requested,
+    ]);
+    const rows = [];
+    for (const skuId of ids) {
+      const sku = await ctx.db.get(skuId);
+      if (!sku) continue;
+      const listing = await ctx.db
+        .query("storefrontListings")
+        .withIndex("by_storefront_sku", (q) =>
+          q.eq("storefrontId", found.storefront._id).eq("skuId", skuId),
+        )
+        .unique();
+      const terms = priced.find((r) => r.skuId === skuId);
+      const price =
+        client?.membership?.status === "approved" && terms
+          ? shopperPrice(termsOf(terms), listing)
+          : null;
+      rows.push({
+        skuId,
+        sku: sku.sku,
+        title: listing?.title ?? sku.sku,
+        slug: listing?.active ? listing.slug : null,
+        image: listing?.imageUrl ?? null,
+        retailPrice: listing?.active ? listing.retailPrice : null,
+        saved: saved.some((r) => r.skuId === skuId),
+        price: price
+          ? { kind: "negotiated" as const, unitPrice: price.unitPrice }
+          : requested.includes(skuId)
+            ? { kind: "requested" as const }
+            : { kind: "none" as const },
+      });
+    }
+    return {
+      pricing: client?.membership?.status ?? "pending",
+      request: request
+        ? {
+            status: request.status.kind,
+            requestedAt: request.requestedAt,
+            skuCount: request.skuIds.length,
+          }
+        : null,
+      rows,
+    };
+  },
+});
+export const team = shopperQuery({
+  args: {},
+  returns: v.array(
+    v.object({
+      email: v.string(),
+      name: v.string(),
+      signedIn: v.boolean(),
+      isMe: v.boolean(),
+      joined: v.object({
+        via: v.union(
+          v.literal("invite"),
+          v.literal("request"),
+          v.literal("staff"),
+          v.literal("signup"),
+          v.literal("order_history"),
+        ),
+        at: v.union(v.number(), v.null()),
+      }),
+      canRemove: v.boolean(),
+    }),
+  ),
+  handler: async (ctx) => {
+    const { clientId } = await scope(ctx);
+    if (!clientId) return [];
+    const users = await clientUsers(ctx, clientId);
+    return await Promise.all(
+      users.map(async (user) => {
+        const link = (await linksFor(ctx, user.email)).find(
+          (r) => r.clientId === clientId,
+        );
+        return {
+          email: user.email,
+          name: user.name,
+          signedIn: user.signedIn,
+          isMe: user.email === ctx.shopper.verifiedEmail,
+          joined: user.link ?? { via: "order_history" as const, at: null },
+          canRemove:
+            link?.status.kind === "linked" &&
+            link.status.via === "invite" &&
+            link.status.by === ctx.shopper.clerkUserId,
+        };
+      }),
+    );
+  },
+});
+export const inviteUser = shopperMutation({
+  args: { email: v.string() },
+  returns: v.object({ email: v.string(), already: v.boolean() }),
+  handler: async (ctx, args) => {
+    const { clientId } = await requireMember(ctx);
+    const email = mailbox(args.email);
+    const already = (await linksFor(ctx, email)).some(
+      (r) => r.clientId === clientId && r.status.kind === "linked",
+    );
+    await linkEmail(
+      ctx,
+      { userId: ctx.shopper.clerkUserId },
+      clientId,
+      email,
+      "invite",
+    );
+    return { email, already };
+  },
+});
+export const removeUser = shopperMutation({
+  args: { email: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { clientId } = await requireMember(ctx);
+    const email = mailbox(args.email);
+    const link = (await linksFor(ctx, email)).find(
+      (r) => r.clientId === clientId,
+    );
+    if (
+      link?.status.kind !== "linked" ||
+      link.status.via !== "invite" ||
+      link.status.by !== ctx.shopper.clerkUserId
+    )
+      refuse("forbidden", "You can only remove people you invited.");
+    await unlinkEmail(
+      ctx,
+      { userId: ctx.shopper.clerkUserId },
+      clientId,
+      email,
+      undefined,
+    );
+    return null;
+  },
+});

@@ -5,7 +5,7 @@ import { shopperMutation, shopperQuery, type Shopper } from "./lib/access";
 import type { Doc, Id } from "./_generated/dataModel";
 import { clientUsers, linksFor } from "./clients";
 import { emailDomain, membershipsOf, shopperPrice, termsOf, type ClientMembership } from "./lib/clients";
-import { storefrontAddress, storefrontOrderLine } from "./schema";
+import { storefrontAddress } from "./schema";
 
 const THS_STOREFRONT_SLUG = "ths";
 
@@ -20,29 +20,6 @@ const customerValidator = v.object({
   shipping: v.optional(storefrontAddress),
   ordersCount: v.number(),
   totalSpent: v.number(),
-});
-
-const orderValidator = v.object({
-  _id: v.id("storefrontOrders"),
-  storefrontId: v.id("storefronts"),
-  customerId: v.id("storefrontCustomers"),
-  clerkUserId: v.optional(v.string()),
-  squarePaymentId: v.optional(v.string()),
-  orderNumber: v.string(),
-  status: v.string(),
-  email: v.string(),
-  total: v.number(),
-  currency: v.string(),
-  environment: v.optional(v.union(v.literal("sandbox"), v.literal("live"))),
-  paymentMethodTitle: v.optional(v.string()),
-  source: v.optional(v.string()),
-  wooCommerceId: v.optional(v.number()),
-  receiptUrl: v.optional(v.string()),
-  fulfillmentOrderId: v.optional(v.id("fulfillmentOrders")),
-  billing: storefrontAddress,
-  shipping: storefrontAddress,
-  lineItems: v.array(storefrontOrderLine),
-  createdAt: v.number(),
 });
 
 async function requireThsStorefront(ctx: MutationCtx) {
@@ -68,31 +45,6 @@ function publicCustomer(doc: Doc<"storefrontCustomers">) {
     shipping: doc.shipping,
     ordersCount: doc.ordersCount,
     totalSpent: doc.totalSpent,
-  };
-}
-
-function publicOrder(doc: Doc<"storefrontOrders">) {
-  return {
-    _id: doc._id,
-    storefrontId: doc.storefrontId,
-    customerId: doc.customerId,
-    clerkUserId: doc.clerkUserId,
-    squarePaymentId: doc.squarePaymentId,
-    orderNumber: doc.orderNumber,
-    status: doc.status,
-    email: doc.email,
-    total: doc.total,
-    currency: doc.currency,
-    environment: doc.environment,
-    paymentMethodTitle: doc.paymentMethodTitle,
-    source: doc.source,
-    wooCommerceId: doc.wooCommerceId,
-    receiptUrl: doc.receiptUrl,
-    fulfillmentOrderId: doc.fulfillmentOrderId,
-    billing: doc.billing,
-    shipping: doc.shipping,
-    lineItems: doc.lineItems,
-    createdAt: doc.createdAt,
   };
 }
 
@@ -306,32 +258,3 @@ export const saveAddresses = shopperMutation({
   },
 });
 
-export const listOrders = shopperQuery({
-  args: {
-    limit: v.optional(v.number()),
-  },
-  returns: v.array(orderValidator),
-  handler: async (ctx, args) => {
-    const orders = await ctx.db
-      .query("storefrontOrders")
-      .withIndex("by_clerk", (q) => q.eq("clerkUserId", ctx.shopper.clerkUserId))
-      .collect();
-    const sorted = orders.sort((a, b) => b.createdAt - a.createdAt);
-    const limit = args.limit ?? sorted.length;
-    return sorted.slice(0, limit).map(publicOrder);
-  },
-});
-
-export const getOrder = shopperQuery({
-  args: {
-    orderId: v.id("storefrontOrders"),
-  },
-  returns: v.union(orderValidator, v.null()),
-  handler: async (ctx, args) => {
-    const order = await ctx.db.get(args.orderId);
-    if (!order || order.clerkUserId !== ctx.shopper.clerkUserId) {
-      return null;
-    }
-    return publicOrder(order);
-  },
-});

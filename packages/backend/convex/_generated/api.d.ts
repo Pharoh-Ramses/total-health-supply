@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as account from "../account.js";
 import type * as categories from "../categories.js";
 import type * as channels from "../channels.js";
 import type * as clients from "../clients.js";
@@ -80,6 +81,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  account: typeof account;
   categories: typeof categories;
   channels: typeof channels;
   clients: typeof clients;
