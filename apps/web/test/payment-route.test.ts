@@ -5,6 +5,8 @@ const deps = vi.hoisted(() => ({
   record: vi.fn(),
   clear: vi.fn(),
   products: vi.fn(),
+  searchCustomers: vi.fn(),
+  getCard: vi.fn(),
 }));
 vi.mock("@/lib/auth", () => ({
   getAuthUserId: async () => "buyer-1",
@@ -31,7 +33,11 @@ vi.mock("@/lib/cart/store", () => ({
 }));
 vi.mock("@/lib/catalog/queries", () => ({ getProductsByIds: deps.products }));
 vi.mock("@/lib/square/client", () => ({
-  getSquareClient: () => ({ payments: { create: deps.charge } }),
+  getSquareClient: () => ({
+    payments: { create: deps.charge },
+    customers: { search: deps.searchCustomers },
+    cards: { get: deps.getCard },
+  }),
 }));
 vi.mock("@/lib/square/config", () => ({
   getSquareServerConfig: () => ({
@@ -44,11 +50,11 @@ vi.mock("@/lib/commerce/record-square-order", () => ({
 }));
 import { POST } from "../app/api/checkout/square/payment/route";
 
-function request() {
+function request(source: { sourceId?: string; cardId?: string } = { sourceId: "token-1" }) {
   return new Request("http://localhost/api/checkout/square/payment", {
     method: "POST",
     body: JSON.stringify({
-      sourceId: "token-1",
+      ...source,
       idempotencyKey: "attempt-1",
       email: "buyer@example.com",
       shipping: {
@@ -75,6 +81,18 @@ beforeEach(() => {
   });
   deps.record.mockResolvedValue({ orderId: "order-1", orderNumber: "1001" });
   deps.clear.mockResolvedValue(undefined);
+  deps.searchCustomers.mockResolvedValue({ customers: [{ id: "customer-buyer-1" }] });
+  deps.getCard.mockResolvedValue({
+    card: {
+      id: "ccof:card-1",
+      customerId: "customer-buyer-1",
+      enabled: true,
+      cardBrand: "VISA",
+      last4: "1111",
+      expMonth: BigInt(12),
+      expYear: BigInt(2030),
+    },
+  });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 test("a captured payment remains identifiable when recording the order fails", async () => {
@@ -131,4 +149,55 @@ test("a pending payment never appears as a completed order", async () => {
   expect(body.ok).not.toBe(true);
   expect(body.outcome).toBe("unknown");
   expect(deps.record).not.toHaveBeenCalled();
+});
+
+test("a new card token is charged as the source without a customer", async () => {
+  const response = await POST(request({ sourceId: "token-1" }));
+  expect(response.status).toBe(200);
+  expect(deps.charge.mock.calls[0][0].sourceId).toBe("token-1");
+  expect(deps.charge.mock.calls[0][0].customerId).toBeUndefined();
+});
+
+test("a saved card is charged with the shopper's Square customer", async () => {
+  const response = await POST(request({ cardId: "ccof:card-1" }));
+  expect(response.status).toBe(200);
+  expect(deps.charge.mock.calls[0][0]).toMatchObject({
+    sourceId: "ccof:card-1",
+    customerId: "customer-buyer-1",
+  });
+});
+
+test.each([
+  ["both a token and a saved card", { sourceId: "token-1", cardId: "ccof:card-1" }],
+  ["neither a token nor a saved card", {}],
+  ["a blank saved card id", { cardId: "  " }],
+])("a body with %s is refused without charging", async (_, source) => {
+  const response = await POST(request(source));
+  expect(response.status).toBe(400);
+  expect((await response.json()).outcome).toBe("not_charged");
+  expect(deps.charge).not.toHaveBeenCalled();
+});
+
+test("another customer's saved card is refused without charging", async () => {
+  deps.getCard.mockResolvedValue({
+    card: { id: "ccof:card-1", customerId: "customer-stranger", enabled: true, last4: "1111", expMonth: BigInt(1), expYear: BigInt(2030) },
+  });
+  const response = await POST(request({ cardId: "ccof:card-1" }));
+  expect((await response.json()).outcome).toBe("not_charged");
+  expect(deps.charge).not.toHaveBeenCalled();
+});
+
+test("a shopper with no Square customer cannot charge a saved card", async () => {
+  deps.searchCustomers.mockResolvedValue({ customers: [] });
+  const response = await POST(request({ cardId: "ccof:card-1" }));
+  expect((await response.json()).outcome).toBe("not_charged");
+  expect(deps.charge).not.toHaveBeenCalled();
+});
+
+test("a failed saved card lookup tells the shopper nothing was charged", async () => {
+  deps.getCard.mockRejectedValue(new Error("connection reset"));
+  const response = await POST(request({ cardId: "ccof:card-1" }));
+  expect(response.status).toBe(503);
+  expect((await response.json()).outcome).toBe("not_charged");
+  expect(deps.charge).not.toHaveBeenCalled();
 });
