@@ -61,7 +61,7 @@ async function invoiceOf(ctx: QueryCtx, order: Doc<"storefrontOrders">) {
         )
         .unique()
     : null;
-  return invoice?.issuedAt !== undefined ? invoice : null;
+  return invoice?.status === "issued" ? invoice : null;
 }
 async function summarize(
   ctx: QueryCtx,
@@ -178,6 +178,8 @@ export const order = shopperQuery({
       shipping: storefrontAddress,
       receiptUrl: v.union(v.string(), v.null()),
       paymentMethodTitle: v.union(v.string(), v.null()),
+      source: v.optional(v.string()),
+      environment: v.optional(v.union(v.literal("sandbox"), v.literal("live"))),
       paid: v.boolean(),
       invoice: v.object({
         number: v.string(),
@@ -222,8 +224,12 @@ export const order = shopperQuery({
       billing: row.billing,
       shipping: row.shipping,
       receiptUrl: row.receiptUrl ?? null,
+      source: row.source,
+      environment: row.environment,
       paymentMethodTitle: row.paymentMethodTitle ?? null,
-      paid: ["processing", "completed", "shipped"].includes(row.status),
+      paid: row.fulfillmentOrderId
+        ? (await ctx.db.get(row.fulfillmentOrderId))?.paymentStatus === "paid"
+        : ["processing", "completed", "shipped"].includes(row.status),
       invoice: {
         number: invoice?.invoiceNumber ?? row.orderNumber,
         issuedAt: invoice?.issuedAt ?? null,
@@ -312,7 +318,7 @@ export const catalog = shopperQuery({
       rows.push({
         skuId,
         sku: sku.sku,
-        title: listing?.title ?? sku.sku,
+        title: listing?.title ?? sku.title,
         slug: listing?.active ? listing.slug : null,
         image: listing?.imageUrl ?? null,
         retailPrice: listing?.active ? listing.retailPrice : null,

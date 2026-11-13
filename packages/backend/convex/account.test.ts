@@ -149,3 +149,87 @@ test("catalog combines saved, requested and approved negotiated rows", async () 
     unitPrice: 0.01,
   });
 });
+
+test("checkout links a client only from verified identity and invoice excludes drafts", async () => {
+  const { t, me, clientId } = await setup();
+  const address = {
+    firstName: "A",
+    lastName: "Buyer",
+    address1: "1 Main",
+    city: "Austin",
+    state: "TX",
+    postcode: "78701",
+    country: "US",
+  };
+  const checkout = {
+    clerkUserId: "new_colleague",
+    email: "me@practice.example",
+    squarePaymentId: "unverified",
+    environment: "sandbox" as const,
+    total: 12.85,
+    paymentStatus: "COMPLETED",
+    billing: address,
+    shipping: address,
+    lineItems: [
+      {
+        sku: "GLV-NIT-300",
+        title: "Gloves",
+        slug: "gloves",
+        quantity: 1,
+        unitPrice: 12.85,
+        lineTotal: 12.85,
+        purchaseType: "one_time" as const,
+      },
+    ],
+  };
+  const unverified = await t.mutation(
+    internal.fulfillment.acceptCheckout,
+    checkout,
+  );
+  expect(
+    await me.query(api.account.order, {
+      orderId: unverified.storefrontOrderId,
+    }),
+  ).toBeNull();
+  const linked = await t.mutation(internal.fulfillment.acceptCheckout, {
+    ...checkout,
+    clerkUserId: "me",
+    verifiedEmail: "me@practice.example",
+    squarePaymentId: "verified",
+  });
+  const stored = await t.run((ctx) => ctx.db.get(linked.storefrontOrderId));
+  expect(stored?.clientId).toBe(clientId);
+  expect(
+    (await me.query(api.account.order, { orderId: linked.storefrontOrderId }))
+      ?.invoice.staffIssued,
+  ).toBe(false);
+  const invoiceId = await t.run(async (ctx) => {
+    const order = await ctx.db.get(linked.storefrontOrderId);
+    if (!order?.fulfillmentOrderId) throw new Error("Missing fulfillment");
+    return ctx.db.insert("customerInvoices", {
+      orderId: order.fulfillmentOrderId,
+      invoiceNumber: "INV-123",
+      status: "draft",
+      billToName: "Practice",
+      shipToName: "Practice",
+      shipToAddress1: "1 Main",
+      shipToCity: "Austin",
+      shipToState: "TX",
+      shipToPostcode: "78701",
+      shipToCountry: "US",
+      lines: [],
+      total: 12.85,
+    });
+  });
+  expect(
+    (await me.query(api.account.order, { orderId: linked.storefrontOrderId }))
+      ?.invoice.number,
+  ).toBe(stored?.orderNumber);
+  await t.run((ctx) =>
+    ctx.db.patch(invoiceId, { status: "issued", issuedAt: 123 }),
+  );
+  expect(
+    (await me.query(api.account.order, { orderId: linked.storefrontOrderId }))
+      ?.invoice,
+  ).toEqual({ number: "INV-123", issuedAt: 123, staffIssued: true });
+});
