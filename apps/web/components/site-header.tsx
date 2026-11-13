@@ -12,15 +12,20 @@ import { ProductSearch } from "@/components/product-search";
 import { SiteLogo } from "@/components/site-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { desktopShopNav, primaryNav } from "@/lib/nav-config";
-import { shopFrame } from "@/lib/shop-frame";
+import { accountBand, isAccountWorkspace, shopFrame } from "@/lib/shop-frame";
 import { cn } from "@/lib/utils";
 
 export function SiteHeader({ cartItemCount = 0 }: { cartItemCount?: number }) {
   const pathname = usePathname();
-  const account = pathname === "/account" || pathname.startsWith("/account/");
+  const account = isAccountWorkspace(pathname);
   return (
     <header className="sticky top-0 z-[var(--z-sticky)] border-b border-border bg-bg/95 backdrop-blur-sm">
-      <div className={cn(shopFrame, "flex min-w-0 items-center gap-3 py-3 lg:gap-5")}>
+      <div
+        className={cn(
+          account ? accountBand : shopFrame,
+          "flex min-w-0 items-center gap-3 py-3 lg:gap-5",
+        )}
+      >
         <SiteLogo />
         {!account ? (
           <nav aria-label="Shop" className="hidden shrink-0 lg:block">
