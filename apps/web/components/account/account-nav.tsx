@@ -23,7 +23,7 @@ export function AccountNav() {
             href={link.href}
             aria-current={isActive ? "page" : undefined}
             className={[
-              "flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+              "flex min-h-11 shrink-0 items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
               isActive
                 ? "bg-primary-subtle text-primary"
                 : "text-ink-secondary hover:bg-surface hover:text-ink",

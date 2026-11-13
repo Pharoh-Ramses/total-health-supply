@@ -4,6 +4,8 @@ import Link from "next/link";
 import { AccountNav } from "@/components/account/account-nav";
 import { AccountIcon } from "@/components/account/account-icon";
 import type { AccountPortal } from "@/lib/commerce/account";
+import { accountBand, accountShellGrid } from "@/lib/shop-frame";
+import { cn } from "@/lib/utils";
 
 type AccountShellProps = {
   title: string;
@@ -23,8 +25,13 @@ export function AccountShell({
 }: AccountShellProps) {
   return (
     <div className="flex-1 bg-surface/60 font-display" data-account-workspace>
-      <div className="mx-auto grid min-h-[calc(100svh-73px)] w-full max-w-[1920px] lg:grid-cols-[236px_minmax(0,1fr)]">
-        <aside className="min-w-0 border-b border-border bg-bg px-4 py-5 sm:px-6 lg:border-b-0 lg:border-r lg:py-8 xl:px-8">
+      <div className={cn(accountShellGrid, "min-h-[calc(100svh-73px)]")}>
+        <aside
+          className={cn(
+            accountBand,
+            "min-w-0 border-b border-border bg-bg py-5 lg:border-b-0 lg:border-r lg:py-8",
+          )}
+        >
           <div className="lg:sticky lg:top-24">
             <div className="mb-5 flex items-center gap-3 lg:mb-8 lg:items-start">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary-subtle text-primary">
