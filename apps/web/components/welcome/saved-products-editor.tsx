@@ -11,7 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ProductListItem } from "@/lib/catalog/types";
 
-type SavedItem = Pick<ProductListItem, "_id" | "slug" | "title" | "sku" | "imageUrl" | "imageAlt">;
+type SavedItem = Pick<
+  ProductListItem,
+  "_id" | "slug" | "title" | "sku" | "imageUrl" | "imageAlt"
+>;
 
 /** A member's saved products with remove controls, and a search that saves more. */
 export function SavedProductsEditor({ products }: { products: SavedItem[] }) {
@@ -27,7 +30,10 @@ export function SavedProductsEditor({ products }: { products: SavedItem[] }) {
   return (
     <div className="space-y-8">
       <section aria-labelledby="saved-heading">
-        <h2 id="saved-heading" className="font-display text-base font-semibold text-ink">
+        <h2
+          id="saved-heading"
+          className="font-display text-base font-semibold text-ink"
+        >
           {shown.length} saved {shown.length === 1 ? "product" : "products"}
         </h2>
         {shown.length === 0 ? (
@@ -37,8 +43,15 @@ export function SavedProductsEditor({ products }: { products: SavedItem[] }) {
         ) : (
           <ul className="mt-3 divide-y divide-border rounded-lg border border-border">
             {shown.map((product) => (
-              <li key={product._id} className="flex items-center gap-4 px-4 py-3">
-                <ProductImage src={product.imageUrl} alt={product.imageAlt ?? product.title} size={56} />
+              <li
+                key={product._id}
+                className="flex items-center gap-4 px-4 py-3"
+              >
+                <ProductImage
+                  src={product.imageUrl}
+                  alt={product.imageAlt ?? product.title}
+                  size={56}
+                />
                 <div className="min-w-0 flex-1">
                   <Link
                     href={`/products/${product.slug}`}
@@ -46,7 +59,11 @@ export function SavedProductsEditor({ products }: { products: SavedItem[] }) {
                   >
                     {product.title}
                   </Link>
-                  {product.sku ? <p className="mt-0.5 font-display text-xs text-muted">SKU {product.sku}</p> : null}
+                  {product.sku ? (
+                    <p className="mt-0.5 font-display text-xs text-muted">
+                      SKU {product.sku}
+                    </p>
+                  ) : null}
                 </div>
                 <Button
                   type="button"
@@ -74,6 +91,7 @@ function AddBySearch({ onSaved }: { onSaved: () => void }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ProductListItem[]>([]);
   const [searched, setSearched] = useState("");
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const term = query.trim();
@@ -81,14 +99,20 @@ function AddBySearch({ onSaved }: { onSaved: () => void }) {
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const response = await fetch(`/api/search?q=${encodeURIComponent(term)}&limit=6`, {
-          signal: controller.signal,
-        });
-        if (!response.ok) return;
+        const response = await fetch(
+          `/api/search?q=${encodeURIComponent(term)}&limit=6`,
+          {
+            signal: controller.signal,
+          },
+        );
+        if (!response.ok) throw new Error("Search unavailable");
         const data = (await response.json()) as { results: ProductListItem[] };
+        setFailed(false);
         setResults(data.results);
         setSearched(term);
-      } catch {}
+      } catch {
+        if (!controller.signal.aborted) setFailed(true);
+      }
     }, 150);
     return () => {
       window.clearTimeout(timer);
@@ -100,7 +124,10 @@ function AddBySearch({ onSaved }: { onSaved: () => void }) {
 
   return (
     <section aria-labelledby={`${inputId}-heading`}>
-      <h2 id={`${inputId}-heading`} className="font-display text-base font-semibold text-ink">
+      <h2
+        id={`${inputId}-heading`}
+        className="font-display text-base font-semibold text-ink"
+      >
         Add products
       </h2>
       <label htmlFor={inputId} className="sr-only">
@@ -115,21 +142,42 @@ function AddBySearch({ onSaved }: { onSaved: () => void }) {
         autoComplete="off"
         className="mt-3"
       />
+      {failed && (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          Search is unavailable. Please try another search shortly.
+        </p>
+      )}
       {visible.length > 0 ? (
         <ul className="mt-3 divide-y divide-border rounded-lg border border-border">
           {visible.map((product) => (
             <li key={product._id} className="flex items-center gap-4 px-4 py-3">
-              <ProductImage src={product.imageUrl} alt={product.imageAlt ?? product.title} size={56} />
+              <ProductImage
+                src={product.imageUrl}
+                alt={product.imageAlt ?? product.title}
+                size={56}
+              />
               <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 font-display text-sm font-semibold text-ink">{product.title}</p>
-                {product.sku ? <p className="mt-0.5 font-display text-xs text-muted">SKU {product.sku}</p> : null}
+                <p className="line-clamp-2 font-display text-sm font-semibold text-ink">
+                  {product.title}
+                </p>
+                {product.sku ? (
+                  <p className="mt-0.5 font-display text-xs text-muted">
+                    SKU {product.sku}
+                  </p>
+                ) : null}
               </div>
-              <SaveButton product={product} variant="labeled" onToggled={onSaved} />
+              <SaveButton
+                product={product}
+                variant="labeled"
+                onToggled={onSaved}
+              />
             </li>
           ))}
         </ul>
       ) : query.trim().length >= 2 && searched === query.trim() ? (
-        <p className="mt-3 font-display text-sm text-muted">No products match “{searched}”.</p>
+        <p className="mt-3 font-display text-sm text-muted">
+          No products match “{searched}”.
+        </p>
       ) : null}
     </section>
   );

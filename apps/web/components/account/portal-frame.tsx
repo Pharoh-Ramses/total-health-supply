@@ -1,0 +1,54 @@
+import Link from "next/link";
+import { AccountShell } from "./account-shell";
+import { getAccountPortal } from "@/lib/commerce/account";
+export async function PortalFrame({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
+  const portal = await getAccountPortal();
+  return (
+    <AccountShell title={title} description={description}>
+      {portal.kind !== "client" ? (
+        <section className="rounded-xl border border-border bg-surface p-8">
+          <p className="text-xs font-semibold uppercase tracking-widest text-primary">
+            Your practice starts here
+          </p>
+          <h2 className="mt-3 font-display text-2xl">
+            Welcome to Total Health Supply
+          </h2>
+          <p className="mt-3 max-w-xl text-ink-secondary">
+            Connect your practice to manage products, team members, and pricing
+            in one place.
+          </p>
+          <Link
+            href="/welcome"
+            className="mt-6 inline-flex rounded-md bg-primary px-5 py-3 text-white"
+          >
+            Complete your practice profile
+          </Link>
+        </section>
+      ) : (
+        <>
+          {portal.client.membership !== "approved" && (
+            <p
+              role="status"
+              className="mb-6 rounded-lg border border-border bg-surface p-4 text-sm"
+            >
+              {portal.client.membership === "pending"
+                ? "Your practice is awaiting approval."
+                : "Your practice membership was declined. Contact customer care for help."}{" "}
+              Negotiated prices and team invitations are available after
+              approval.
+            </p>
+          )}
+          {children}
+        </>
+      )}
+    </AccountShell>
+  );
+}

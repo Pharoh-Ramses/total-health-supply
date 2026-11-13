@@ -14,6 +14,7 @@ import {
   validateCheckoutEmail,
 } from "@/lib/checkout/address";
 import { recordSquareOrder } from "@/lib/commerce/record-square-order";
+import { findSquareCustomer, ownedCard } from "@/lib/square/cards";
 import { getSquareClient } from "@/lib/square/client";
 import { getSquareServerConfig } from "@/lib/square/config";
 import { formatMoneyFromCents } from "@/lib/square/money";
@@ -23,6 +24,7 @@ export const maxDuration = 30;
 
 type PaymentBody = {
   sourceId?: unknown;
+  cardId?: unknown;
   idempotencyKey?: unknown;
   subscribeTermsAccepted?: unknown;
   email?: unknown;
@@ -32,6 +34,18 @@ type PaymentBody = {
 
 function readString(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+type PaymentSource =
+  | { kind: "card_token"; sourceId: string }
+  | { kind: "saved_card"; cardId: string };
+
+function readPaymentSource(body: PaymentBody): PaymentSource | null {
+  const sourceId = readString(body.sourceId);
+  const cardId = readString(body.cardId);
+  if (sourceId && sourceId.startsWith("cnon:") && !cardId) return { kind: "card_token", sourceId };
+  if (cardId && !sourceId) return { kind: "saved_card", cardId };
+  return null;
 }
 
 export async function POST(request: Request) {
@@ -63,6 +77,7 @@ export async function POST(request: Request) {
     }
     body = {
       sourceId: "sourceId" in value ? value.sourceId : undefined,
+      cardId: "cardId" in value ? value.cardId : undefined,
       idempotencyKey:
         "idempotencyKey" in value ? value.idempotencyKey : undefined,
       subscribeTermsAccepted:
@@ -80,18 +95,18 @@ export async function POST(request: Request) {
     );
   }
 
-  const sourceId = readString(body.sourceId);
+  const source = readPaymentSource(body);
   const idempotencyKey = readString(body.idempotencyKey);
   const email =
     readString(body.email) || user?.primaryEmailAddress?.emailAddress || null;
   const shipping = parseCheckoutAddress(body.shipping);
   const billing = parseCheckoutAddress(body.billing) ?? shipping;
 
-  if (!sourceId || !idempotencyKey) {
+  if (!source || !idempotencyKey) {
     return NextResponse.json(
       {
         outcome: "not_charged",
-        error: "sourceId and idempotencyKey are required.",
+        error: "Exactly one of sourceId or cardId, and an idempotencyKey, are required.",
       },
       { status: 400 },
     );
@@ -174,10 +189,41 @@ export async function POST(request: Request) {
     );
   }
 
+  let charge: { sourceId: string; customerId?: string };
+  if (source.kind === "card_token") {
+    charge = { sourceId: source.sourceId };
+  } else {
+    let card;
+    let customerId;
+    try {
+      customerId = await findSquareCustomer(userId);
+      card = customerId ? await ownedCard(customerId, source.cardId) : null;
+    } catch {
+      console.error("[checkout] saved card lookup failed");
+      return NextResponse.json(
+        {
+          outcome: "not_charged",
+          error: "We could not load your saved card. Try again or use a new card.",
+        },
+        { status: 503 },
+      );
+    }
+    if (!customerId || !card) {
+      return NextResponse.json(
+        {
+          outcome: "not_charged",
+          error: "That saved card is no longer available. Choose another card.",
+        },
+        { status: 400 },
+      );
+    }
+    charge = { sourceId: card.id, customerId };
+  }
+
   try {
     const client = getSquareClient();
     const response = await client.payments.create({
-      sourceId,
+      ...charge,
       idempotencyKey: createHash("sha256")
         .update(`${userId}:${idempotencyKey}`)
         .digest("hex")
@@ -234,6 +280,10 @@ export async function POST(request: Request) {
     try {
       recorded = await recordSquareOrder({
         clerkUserId: userId,
+        verifiedEmail:
+          user?.primaryEmailAddress?.verification?.status === "verified"
+            ? user.primaryEmailAddress.emailAddress
+            : undefined,
         paymentId: payment.id,
         paymentStatus: payment.status ?? null,
         amountCents: summary.subtotalCents,

@@ -3,6 +3,7 @@ import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
+import { shopperClientId } from "./commerce";
 import { staffQuery } from "./lib/access";
 import { actorV, refuse, requireNote } from "./lib/command";
 import { packingSlipName } from "./lib/domain";
@@ -334,12 +335,15 @@ async function fulfillCheckout(
 /**
  * Records the shopper's order and its fulfillment order in one transaction,
  * keyed on the Square payment id. A line the warehouse cannot resolve holds
- * the fulfillment instead of losing the paid storefront record.
+ * the fulfillment instead of losing the paid storefront record. The order is
+ * for the shopper's client, which only Clerk's verified email can prove; the
+ * typed checkout `email` proves nothing.
  */
 export const acceptCheckout = internalMutation({
   args: {
     clerkUserId: v.string(),
     email: v.string(),
+    verifiedEmail: v.optional(v.string()),
     firstName: v.optional(v.string()),
     lastName: v.optional(v.string()),
     squarePaymentId: v.string(),
@@ -395,9 +399,15 @@ export const acceptCheckout = internalMutation({
       .slice(-8)
       .toUpperCase();
     const completed = args.paymentStatus?.toUpperCase() === "COMPLETED";
+    const clientId = await shopperClientId(
+      ctx,
+      { clerkUserId, verifiedEmail: args.verifiedEmail?.trim().toLowerCase() || null },
+      customer,
+    );
     const storefrontOrderId = await ctx.db.insert("storefrontOrders", {
       storefrontId: storefront._id,
       customerId: customer._id,
+      clientId: clientId ?? undefined,
       clerkUserId,
       squarePaymentId: args.squarePaymentId,
       orderNumber: `SQ-${suffix || Date.now().toString(36).toUpperCase()}`,

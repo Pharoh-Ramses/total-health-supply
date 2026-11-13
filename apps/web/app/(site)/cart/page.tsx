@@ -43,7 +43,7 @@ export default async function CartPage() {
             Browse products
           </Link>
           <Link
-            href="/account/buy-again"
+            href="/account/products"
             className="inline-flex h-11 items-center justify-center rounded-md border border-border bg-bg px-5 font-display text-sm font-medium text-ink transition-colors hover:bg-surface"
           >
             Buy again
@@ -91,9 +91,7 @@ export default async function CartPage() {
           <dl className="mt-4 space-y-2 font-display text-sm tabular-nums">
             <div className="flex justify-between">
               <dt className="text-ink-secondary">
-                {summary.missingPriceKeys.length
-                  ? "Priced items"
-                  : "Subtotal"}
+                {summary.missingPriceKeys.length ? "Priced items" : "Subtotal"}
               </dt>
               <dd className="font-semibold text-ink">
                 {formatMoneyFromCents(summary.subtotalCents)}

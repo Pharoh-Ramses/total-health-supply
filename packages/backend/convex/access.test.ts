@@ -151,8 +151,8 @@ test("no public or shopper read returns a product's cost", async () => {
     searchPage: await t.query(api.storefronts.searchPage, { ...base, query, cursor: null }),
     featured: await t.query(api.storefronts.featured, base),
     getCustomer: await ada.query(api.commerce.getCustomer, {}),
-    listOrders: await ada.query(api.commerce.listOrders, {}),
-    getOrder: await ada.query(api.commerce.getOrder, { orderId }),
+    listOrders: await ada.query(api.account.orders, { paginationOpts: { numItems: 20, cursor: null } }),
+    getOrder: await ada.query(api.account.order, { orderId }),
     negotiatedPrices: await ada.query(api.commerce.negotiatedPrices, {}),
   };
   expect(Object.values(reads).every((read) => JSON.stringify(read) !== "null")).toBe(true);
@@ -183,13 +183,19 @@ test("a shopper reads only their own orders and customer record, and anonymous c
   const ada = t.withIdentity({ subject: "user_ada" });
   const bob = t.withIdentity({ subject: "user_bob" });
 
+  expect((await ada.query(api.account.orders, { paginationOpts: { numItems: 20, cursor: null } })).page.map((order) => order._id)).toEqual([adaOrder]);
+  expect((await ada.query(api.account.order, { orderId: adaOrder }))?._id).toBe(adaOrder);
+  expect(await bob.query(api.account.order, { orderId: adaOrder })).toBeNull();
+  expect((await bob.query(api.account.orders, { paginationOpts: { numItems: 20, cursor: null } })).page.map((order) => order._id)).not.toContain(adaOrder);
+
   expect((await ada.query(api.commerce.listOrders, {})).map((order) => order._id)).toEqual([adaOrder]);
   expect((await ada.query(api.commerce.getOrder, { orderId: adaOrder }))?._id).toBe(adaOrder);
   expect(await bob.query(api.commerce.getOrder, { orderId: adaOrder })).toBeNull();
-  expect((await bob.query(api.commerce.listOrders, {})).map((order) => order._id)).not.toContain(adaOrder);
-
   await expect(t.query(api.commerce.listOrders, {})).rejects.toThrow(/unauthenticated/);
   await expect(t.query(api.commerce.getOrder, { orderId: adaOrder })).rejects.toThrow(/unauthenticated/);
+
+  await expect(t.query(api.account.orders, { paginationOpts: { numItems: 20, cursor: null } })).rejects.toThrow(/unauthenticated/);
+  await expect(t.query(api.account.order, { orderId: adaOrder })).rejects.toThrow(/unauthenticated/);
   await expect(t.query(api.commerce.getCustomer, {})).rejects.toThrow(/unauthenticated/);
   await expect(t.mutation(api.commerce.ensureCustomer, { email: "x@example.com" })).rejects.toThrow(/unauthenticated/);
 

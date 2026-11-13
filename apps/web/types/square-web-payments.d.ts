@@ -11,13 +11,13 @@ type SquareBillingContact = {
 };
 
 type SquareVerificationDetails = {
-  amount: string;
-  currencyCode: string;
-  intent: "CHARGE" | "STORE" | "CHARGE_AND_STORE";
   customerInitiated: boolean;
   sellerKeyedIn: boolean;
   billingContact: SquareBillingContact;
-};
+} & (
+  | { intent: "CHARGE" | "CHARGE_AND_STORE"; amount: string; currencyCode: string }
+  | { intent: "STORE" }
+);
 
 type SquareTokenResult = {
   status: "OK" | "Error" | "Invalid" | "Cancel" | "Unknown";
@@ -26,7 +26,7 @@ type SquareTokenResult = {
 };
 
 type SquareCard = {
-  attach(selector: string): Promise<void>;
+  attach(target: string | HTMLElement): Promise<void>;
   destroy(): Promise<void>;
   tokenize(
     verificationDetails?: SquareVerificationDetails,
