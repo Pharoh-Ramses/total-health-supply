@@ -188,6 +188,12 @@ test("a shopper reads only their own orders and customer record, and anonymous c
   expect(await bob.query(api.account.order, { orderId: adaOrder })).toBeNull();
   expect((await bob.query(api.account.orders, { paginationOpts: { numItems: 20, cursor: null } })).page.map((order) => order._id)).not.toContain(adaOrder);
 
+  expect((await ada.query(api.commerce.listOrders, {})).map((order) => order._id)).toEqual([adaOrder]);
+  expect((await ada.query(api.commerce.getOrder, { orderId: adaOrder }))?._id).toBe(adaOrder);
+  expect(await bob.query(api.commerce.getOrder, { orderId: adaOrder })).toBeNull();
+  await expect(t.query(api.commerce.listOrders, {})).rejects.toThrow(/unauthenticated/);
+  await expect(t.query(api.commerce.getOrder, { orderId: adaOrder })).rejects.toThrow(/unauthenticated/);
+
   await expect(t.query(api.account.orders, { paginationOpts: { numItems: 20, cursor: null } })).rejects.toThrow(/unauthenticated/);
   await expect(t.query(api.account.order, { orderId: adaOrder })).rejects.toThrow(/unauthenticated/);
   await expect(t.query(api.commerce.getCustomer, {})).rejects.toThrow(/unauthenticated/);

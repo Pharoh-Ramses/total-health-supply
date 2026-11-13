@@ -7,10 +7,11 @@ const deps = vi.hoisted(() => ({
   products: vi.fn(),
   searchCustomers: vi.fn(),
   getCard: vi.fn(),
+  user: vi.fn(),
 }));
 vi.mock("@/lib/auth", () => ({
   getAuthUserId: async () => "buyer-1",
-  getAuthUser: async () => null,
+  getAuthUser: deps.user,
 }));
 vi.mock("@/lib/cart/store", () => ({
   getCart: async () => ({
@@ -73,6 +74,7 @@ function request(source: { sourceId?: string; cardId?: string } = { sourceId: "c
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  deps.user.mockResolvedValue(null);
   deps.products.mockResolvedValue([
     { _id: "sku-1", sku: "S1", price: 10, variations: [] },
   ]);
@@ -104,6 +106,23 @@ test("a captured payment remains identifiable when recording the order fails", a
   expect(body.error).not.toContain("private backend detail");
   expect(deps.clear).not.toHaveBeenCalled();
 });
+
+test.each(["verified", "unverified"])(
+  "checkout associates a practice only with a %s Clerk email",
+  async (status) => {
+    deps.user.mockResolvedValue({
+      primaryEmailAddress: {
+        emailAddress: "member@practice.com",
+        verification: { status },
+      },
+    });
+    expect((await POST(request())).status).toBe(200);
+    expect(deps.record.mock.calls[0][0]).toMatchObject({
+      email: "buyer@example.com",
+      verifiedEmail: status === "verified" ? "member@practice.com" : undefined,
+    });
+  },
+);
 test("a lost processor response never tells the shopper it is safe to pay again", async () => {
   deps.charge.mockRejectedValue(new Error("connection reset"));
   const response = await POST(request());

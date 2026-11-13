@@ -16,7 +16,14 @@ export default async function AccountPage() {
     client.query(api.account.team, {}),
   ]);
   const next =
-    portal.client.membership !== "approved"
+    portal.client.membership === "declined"
+      ? {
+          title: "Let us help with your membership",
+          text: "Contact customer care to discuss your practice membership and next steps.",
+          href: "/contact",
+          label: "Contact customer care",
+        }
+      : portal.client.membership === "pending"
       ? {
           title: "Your practice is under review",
           text: "Keep building your product list while our team reviews your membership.",

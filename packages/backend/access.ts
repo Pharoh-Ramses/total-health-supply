@@ -22,6 +22,8 @@ export const ACCESS = {
   "commerce:getCustomer": "shopper",
   "commerce:ensureCustomer": "shopper",
   "commerce:saveAddresses": "shopper",
+  "commerce:listOrders": "shopper",
+  "commerce:getOrder": "shopper",
   "account:portal": "shopper",
   "account:orders": "shopper",
   "account:order": "shopper",

@@ -1,6 +1,6 @@
 # Client account portal
 
-Status: ready-for-agent
+Status: implemented, verified on dev; production rollout pending
 
 ## Goal
 
@@ -83,7 +83,7 @@ account.removeUser: ({ email }) => null
   // unlinkEmail writes "removed".
 ```
 
-`commerce.listOrders` and `commerce.getOrder` lose their last caller and are deleted, with their `access.ts` entries.
+`commerce.listOrders` and `commerce.getOrder` lose their callers in the new storefront, but remain available for the currently deployed storefront during rollout. Remove them after the new storefront has been promoted. Their existing shopper authorization stays covered by tests.
 
 Payments use no Convex storage. Each shopper's cards live on a Square customer whose `referenceId` is their Clerk user id. `apps/web/lib/square/cards.ts` finds that customer by `referenceId`, or creates it with idempotency key `ths-customer-<clerkUserId>`. A card id is only ever charged or disabled after `cards.get` shows its `customerId` is that customer.
 

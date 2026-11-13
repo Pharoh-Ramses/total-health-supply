@@ -6,6 +6,7 @@ import { centsToDollarString } from "@/lib/square/money";
 
 export type RecordSquareOrderInput = {
   clerkUserId: string;
+  verifiedEmail?: string;
   paymentId: string;
   paymentStatus: string | null;
   amountCents: number;
@@ -37,6 +38,7 @@ export async function recordSquareOrder(
   const email = input.email.trim().toLowerCase();
   const recorded = await storefrontCommand("checkout.accept", {
     clerkUserId: input.clerkUserId,
+    verifiedEmail: input.verifiedEmail,
     email,
     firstName: input.billing.firstName || input.shipping.firstName,
     lastName: input.billing.lastName || input.shipping.lastName,

@@ -280,6 +280,10 @@ export async function POST(request: Request) {
     try {
       recorded = await recordSquareOrder({
         clerkUserId: userId,
+        verifiedEmail:
+          user?.primaryEmailAddress?.verification?.status === "verified"
+            ? user.primaryEmailAddress.emailAddress
+            : undefined,
         paymentId: payment.id,
         paymentStatus: payment.status ?? null,
         amountCents: summary.subtotalCents,
