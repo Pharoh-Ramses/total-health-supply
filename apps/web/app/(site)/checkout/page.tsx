@@ -13,6 +13,8 @@ import {
 } from "@/lib/checkout/address";
 import { getCustomerSession } from "@/lib/commerce/customer-session";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { listShopperCards } from "@/lib/square/shopper-cards";
+import type { SavedCard } from "@/lib/square/cards";
 import { getSquarePublicConfig, isSquareConfigured } from "@/lib/square/config";
 
 export const metadata: Metadata = buildPageMetadata({
@@ -70,6 +72,15 @@ export default async function CheckoutPage() {
   }
 
   const session = await getCustomerSession();
+  let savedCards: SavedCard[] = [];
+  let cardsUnavailable = false;
+  if (squareReady && session.clerkUserId) {
+    try {
+      savedCards = await listShopperCards(session.clerkUserId);
+    } catch {
+      cardsUnavailable = true;
+    }
+  }
   const customer = session.matched ? session.customer : null;
   const nameFallback = {
     firstName: customer?.firstName ?? "",
@@ -134,6 +145,8 @@ export default async function CheckoutPage() {
             </div>
           ) : canCharge ? (
             <SquareCardForm
+              savedCards={savedCards}
+              cardsUnavailable={cardsUnavailable}
               checkoutKey={createHash("sha256")
                 .update(
                   JSON.stringify([initialEmail, cart.updatedAt, cart.items]),

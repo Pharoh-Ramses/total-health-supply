@@ -1,6 +1,5 @@
 "use client";
 
-import Script from "next/script";
 import { ZoneLink } from "@/components/zone-link";
 import {
   paymentOutcome,
@@ -18,6 +17,14 @@ import {
 } from "react";
 
 import { AddressFields } from "@/components/checkout/address-fields";
+import {
+  SquareCardField,
+  useSquareCard,
+} from "@/components/checkout/square-card-field";
+import {
+  isExpired,
+  SavedCardSummary,
+} from "@/components/payments/saved-card-summary";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -34,6 +41,7 @@ import {
   type CheckoutAddressErrors,
   toSquareBillingContact,
 } from "@/lib/checkout/address";
+import type { OwnedCardId, SavedCard } from "@/lib/square/cards";
 import type { SquareRuntimeEnvironment } from "@/lib/square/config";
 import { cn } from "@/lib/utils";
 
@@ -50,6 +58,8 @@ type SquareCardFormProps = {
   initialShipping: CheckoutAddress;
   initialBilling: CheckoutAddress;
   billingSameAsShipping: boolean;
+  savedCards: SavedCard[];
+  cardsUnavailable: boolean;
 };
 
 export function SquareCardForm({
@@ -65,6 +75,8 @@ export function SquareCardForm({
   initialShipping,
   initialBilling,
   billingSameAsShipping: initialBillingSameAsShipping,
+  savedCards,
+  cardsUnavailable,
 }: SquareCardFormProps) {
   const router = useRouter();
   const storageKey = `ths-payment:v1:${checkoutKey}`;
@@ -72,9 +84,10 @@ export function SquareCardForm({
   const submitting = useRef(false);
 
   const formErrorId = useId();
-  const cardRef = useRef<SquareCard | null>(null);
-  const [scriptReady, setScriptReady] = useState(false);
-  const [cardReady, setCardReady] = useState(false);
+  const card = useSquareCard({ applicationId, locationId, webPaymentsSdkUrl });
+  const [savedCardId, setSavedCardId] = useState<OwnedCardId | null>(
+    savedCards.find((saved) => !isExpired(saved))?.id ?? null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState(initialEmail);
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -113,54 +126,6 @@ export function SquareCardForm({
     window.addEventListener("storage", restore);
     return () => window.removeEventListener("storage", restore);
   }, [storageKey]);
-
-  useEffect(() => {
-    if (!scriptReady || cardRef.current) {
-      return;
-    }
-
-    let cancelled = false;
-
-    async function attachCard() {
-      try {
-        if (!window.Square) {
-          throw new Error("Square Web Payments SDK failed to load.");
-        }
-
-        const payments = await window.Square.payments(
-          applicationId,
-          locationId,
-        );
-        const card = await payments.card();
-        await card.attach("#square-card-container");
-
-        if (cancelled) {
-          await card.destroy();
-          return;
-        }
-
-        cardRef.current = card;
-        setCardReady(true);
-      } catch (attachError) {
-        console.error("[checkout] card initialization failed", attachError);
-        setError(
-          "Secure card entry is temporarily unavailable. Reload this page or contact customer care for help.",
-        );
-      }
-    }
-
-    void attachCard();
-
-    return () => {
-      cancelled = true;
-      const card = cardRef.current;
-      cardRef.current = null;
-      setCardReady(false);
-      if (card) {
-        void card.destroy();
-      }
-    };
-  }, [applicationId, locationId, scriptReady]);
 
   function updateShipping<K extends keyof CheckoutAddress>(
     key: K,
@@ -227,30 +192,27 @@ export function SquareCardForm({
     startTransition(async () => {
       let sent = false;
       try {
-        const card = cardRef.current;
-        if (!card) {
-          throw new Error("Card form is not ready yet.");
-        }
-
         if (requireSubscribeTerms && !subscribeTermsAccepted) {
           throw new Error(
             "Accept the Subscribe & Save terms before completing checkout.",
           );
         }
 
-        const tokenResult = await card.tokenize({
-          amount,
-          currencyCode: currency,
-          intent: "CHARGE",
-          customerInitiated: true,
-          sellerKeyedIn: false,
-          billingContact: toSquareBillingContact(resolvedBilling, email.trim()),
-        });
-
-        if (tokenResult.status !== "OK" || !tokenResult.token) {
-          const detail = tokenResult.errors?.[0]?.message;
-          throw new Error(detail || "Card tokenization failed.");
-        }
+        const source = savedCardId
+          ? { cardId: savedCardId }
+          : {
+              sourceId: await card.tokenize({
+                amount,
+                currencyCode: currency,
+                intent: "CHARGE",
+                customerInitiated: true,
+                sellerKeyedIn: false,
+                billingContact: toSquareBillingContact(
+                  resolvedBilling,
+                  email.trim(),
+                ),
+              }),
+            };
 
         // Web Locks serializes payment submission across tabs for this checkout.
         // The pending record survives refresh, timeout, and loss of the response.
@@ -277,7 +239,7 @@ export function SquareCardForm({
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              sourceId: tokenResult.token,
+              ...source,
               idempotencyKey: pending.key,
               subscribeTermsAccepted: requireSubscribeTerms
                 ? subscribeTermsAccepted
@@ -351,15 +313,6 @@ export function SquareCardForm({
 
   return (
     <form className="space-y-8" onSubmit={handlePay} noValidate>
-      <Script
-        src={webPaymentsSdkUrl}
-        strategy="afterInteractive"
-        onReady={() => setScriptReady(true)}
-        onError={() =>
-          setError("Could not load the Square Web Payments SDK script.")
-        }
-      />
-
       <fieldset className="min-w-0 w-full">
         <legend className="font-display text-lg font-semibold text-ink">
           Contact
@@ -469,18 +422,47 @@ export function SquareCardForm({
             ? "Sandbox mode — use Square test cards. No real charges."
             : "Secure card payment"}
         </div>
-        <div className="mt-4">
-          <p className="mb-2 font-display text-sm font-medium text-ink">Card</p>
+        {cardsUnavailable ? (
+          <p role="status" className="mt-3 text-sm text-ink-secondary">
+            Your saved cards could not be loaded. Reload to try again, or use a
+            new card below.
+          </p>
+        ) : null}
+        {savedCards.length > 0 ? (
           <div
-            id="square-card-container"
-            className="min-h-[90px] rounded-md border border-border bg-bg px-3 py-3"
-          />
-          {!cardReady && !error ? (
-            <p className="mt-2 text-sm text-muted">
-              Loading secure card fields…
-            </p>
-          ) : null}
-        </div>
+            role="radiogroup"
+            aria-label="Pay with"
+            className="mt-4 divide-y divide-border overflow-hidden rounded-md border border-border"
+          >
+            {savedCards.map((saved) => {
+              const expired = isExpired(saved);
+              return (
+                <PaymentChoice
+                  key={saved.id}
+                  checked={savedCardId === saved.id}
+                  disabled={isPending || expired}
+                  onSelect={() => setSavedCardId(saved.id)}
+                >
+                  <SavedCardSummary card={saved} />
+                </PaymentChoice>
+              );
+            })}
+            <PaymentChoice
+              checked={savedCardId === null}
+              disabled={isPending}
+              onSelect={() => setSavedCardId(null)}
+            >
+              <span className="font-display text-sm font-medium text-ink">
+                Use a new card
+              </span>
+            </PaymentChoice>
+          </div>
+        ) : null}
+        {savedCardId === null ? (
+          <div className="mt-4">
+            <SquareCardField card={card} />
+          </div>
+        ) : null}
       </fieldset>
 
       {requireSubscribeTerms ? (
@@ -555,7 +537,7 @@ export function SquareCardForm({
         disabled={
           !attempt ||
           attempt.kind !== "ready" ||
-          !cardReady ||
+          (savedCardId === null && card.status.kind !== "ready") ||
           isPending ||
           (requireSubscribeTerms && !subscribeTermsAccepted)
         }
@@ -563,11 +545,43 @@ export function SquareCardForm({
         {isPending ? "Processing…" : `Pay $${amount}`}
       </Button>
 
-      {environment === "sandbox" ? (
+      {environment === "sandbox" && savedCardId === null ? (
         <p className="text-xs text-muted">
           Test card: 4111 1111 1111 1111 · any future expiry · any CVV · any ZIP
         </p>
       ) : null}
     </form>
+  );
+}
+
+function PaymentChoice({
+  checked,
+  disabled,
+  onSelect,
+  children,
+}: {
+  checked: boolean;
+  disabled: boolean;
+  onSelect: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <label
+      className={cn(
+        "flex cursor-pointer items-center gap-3.5 px-4 py-3.5 transition-colors",
+        checked ? "bg-primary-subtle/60" : "bg-bg hover:bg-surface",
+        disabled && !checked && "cursor-not-allowed opacity-60 hover:bg-bg",
+      )}
+    >
+      <input
+        type="radio"
+        name="checkout-payment-choice"
+        checked={checked}
+        disabled={disabled}
+        onChange={onSelect}
+        className="size-4 shrink-0 border-border text-primary focus:ring-2 focus:ring-primary/20"
+      />
+      {children}
+    </label>
   );
 }
