@@ -15,6 +15,7 @@ import {
   qboTargetV,
 } from "./lib/qboStock";
 import { shipstationJobStateV } from "./lib/shipstation";
+import { cardV, cadenceV, linesV, occurrenceStateV, planStateV, quoteV, targetV } from "./lib/recurring";
 import { integrationSyncFields } from "./lib/syncState";
 
 export const distributionClass = v.union(
@@ -152,6 +153,21 @@ export const wooOrderFacts = v.object({
 });
 
 export default defineSchema({
+  routinePurchases: defineTable({
+    ownerClerkUserId: v.string(), ownerVerifiedEmail: v.string(),
+    customerId: v.id("storefrontCustomers"), clientId: v.id("clients"),
+    name: v.string(), revision: v.number(), lines: linesV, acceptedQuote: quoteV, cadence: cadenceV,
+    firstDate: v.string(), firstAt: v.number(), nextAt: v.number(),
+    shipping: storefrontAddress, billing: storefrontAddress, card: cardV, target: targetV,
+    maximumCents: v.number(), consentVersion: v.string(), consentAt: v.number(),
+    state: planStateV, currentOccurrenceId: v.optional(v.id("routineOccurrences")), createdAt: v.number(),
+  }).index("by_owner", ["ownerClerkUserId"]).index("by_due", ["state.kind", "nextAt"]),
+  routineOccurrences: defineTable({
+    planId: v.id("routinePurchases"), revision: v.number(), dueAt: v.number(),
+    quote: quoteV, target: targetV, card: cardV, request: v.string(), reference: v.string(),
+    storefrontOrderId: v.id("storefrontOrders"), fulfillmentOrderId: v.id("fulfillmentOrders"),
+    state: occurrenceStateV, lastError: v.optional(v.string()), updatedAt: v.number(),
+  }).index("by_plan_due", ["planId", "dueAt"]).index("by_reference", ["reference"]).index("by_fulfillment", ["fulfillmentOrderId"]).index("by_state_updated", ["state.kind", "updatedAt"]),
   locations: defineTable({
     code: v.string(),
     name: v.string(),

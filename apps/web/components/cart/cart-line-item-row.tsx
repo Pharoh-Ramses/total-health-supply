@@ -60,9 +60,13 @@ export function CartLineItemRow({ item, pricing }: CartLineItemRowProps) {
         {isSubscribe ? (
           <p className="mt-1 font-display text-xs text-accent">
             Subscribe &amp; Save ·{" "}
-            {formatSubscriptionFrequency(item.subscriptionFrequency)} ·{" "}
-            {SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT}% off
+            {formatSubscriptionFrequency(item.subscriptionFrequency)}
+            {pricing?.priceKind === "company"
+              ? " · Company price"
+              : ` · ${SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT}% off`}
           </p>
+        ) : pricing?.priceKind === "company" ? (
+          <p className="mt-1 font-display text-xs text-accent">Company price</p>
         ) : null}
         {!pricing ? (
           <p role="alert" className="mt-2 text-sm text-danger">

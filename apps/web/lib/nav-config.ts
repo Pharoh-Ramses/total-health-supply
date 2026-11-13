@@ -28,15 +28,16 @@ const departmentsLink: NavItem = {
   href: "/categories",
 };
 
-const accountMenu: NavItem = {
-  type: "dropdown",
-  label: "Account",
-  href: "/account",
-  items: [
-    { label: "Sign up / Log in", href: "/sign-in" },
-    ...accountNavigation.map(({ label, href }) => ({ label, href })),
-  ],
-};
+export type AccountEntryState = "loading" | "signed_in" | "signed_out";
+
+export function accountEntry(
+  state: AccountEntryState,
+): Extract<NavItem, { type: "link" }> | null {
+  if (state === "loading") return null;
+  return state === "signed_in"
+    ? { type: "link", label: "Dashboard", href: accountNavigation[0].href }
+    : { type: "link", label: "Sign in", href: "/sign-in" };
+}
 
 export const primaryNav: NavItem[] = [
   productsLink,
@@ -49,11 +50,9 @@ export const primaryNav: NavItem[] = [
       href: `/${slug}`,
     })),
   },
-  accountMenu,
   { type: "link", label: "Contact", href: "/contact" },
 ];
 
 export const desktopShopNav: NavItem[] = [productsLink, departmentsLink];
-export const desktopAccountNav: NavItem[] = [accountMenu];
 
 export const LOGO_ALT = "Total Health Supply";

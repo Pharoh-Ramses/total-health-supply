@@ -1,37 +1,81 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 
 import { AccountNav } from "@/components/account/account-nav";
+import { AccountIcon } from "@/components/account/account-icon";
+import type { AccountPortal } from "@/lib/commerce/account";
 
 type AccountShellProps = {
   title: string;
   description?: string;
   children: ReactNode;
+  company?: Pick<
+    Extract<AccountPortal, { kind: "client" }>["client"],
+    "name" | "membership"
+  >;
 };
 
 export function AccountShell({
   title,
   description,
   children,
+  company,
 }: AccountShellProps) {
   return (
-    <div className="mx-auto w-full max-w-7xl px-6 py-10 lg:py-12">
-      <div className="grid gap-10 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-12">
-        <aside className="lg:sticky lg:top-8 lg:self-start">
-          <p className="font-display text-xs font-medium uppercase tracking-wide text-muted">
-            My account
-          </p>
-          <div className="mt-4">
+    <div className="flex-1 bg-surface/60 font-display" data-account-workspace>
+      <div className="mx-auto grid min-h-[calc(100svh-73px)] w-full max-w-[1536px] lg:grid-cols-[236px_minmax(0,1fr)]">
+        <aside className="min-w-0 border-b border-border bg-bg px-4 py-5 sm:px-6 lg:border-b-0 lg:border-r lg:py-8">
+          <div className="lg:sticky lg:top-24">
+            <div className="mb-5 flex items-center gap-3 lg:mb-8 lg:items-start">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary-subtle text-primary">
+                <AccountIcon name="practice" className="size-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.13em] text-muted">
+                  Company workspace
+                </p>
+                <p className="mt-1 break-words text-sm font-semibold text-ink">
+                  {company?.name ?? "Your purchasing workspace"}
+                </p>
+                {company ? (
+                  <p className="mt-1 text-[11px] capitalize text-ink-secondary">
+                    {company.membership} practice
+                  </p>
+                ) : null}
+              </div>
+            </div>
             <AccountNav />
+            <div className="mt-12 hidden border-t border-border px-3 pt-5 lg:block">
+              <p className="text-xs font-semibold text-ink">
+                A hand with your supplies?
+              </p>
+              <p className="mt-2 text-xs leading-5 text-ink-secondary">
+                Our team can help with products, pricing, and orders.
+              </p>
+              <Link
+                href="/contact"
+                className="mt-3 inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-primary hover:underline"
+              >
+                Contact customer care <AccountIcon name="arrow" />
+              </Link>
+            </div>
           </div>
         </aside>
 
-        <div className="min-w-0">
-          <header className="mb-8 border-b border-border pb-6">
-            <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">
+        <div className="min-w-0 px-4 py-7 sm:px-7 lg:px-9 lg:py-8 xl:px-10">
+          <header className="mb-7">
+            <p className="mb-3 text-xs text-muted">
+              Workspace{" "}
+              <span aria-hidden="true" className="mx-2">
+                /
+              </span>{" "}
+              {title}
+            </p>
+            <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
               {title}
             </h1>
             {description ? (
-              <p className="mt-2 max-w-2xl text-pretty text-sm text-ink-secondary">
+              <p className="mt-2 max-w-2xl text-pretty text-sm leading-6 text-ink-secondary">
                 {description}
               </p>
             ) : null}

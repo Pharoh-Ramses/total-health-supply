@@ -5,6 +5,7 @@ import { Bricolage_Grotesque, Literata } from "next/font/google";
 import { JsonLdScript } from "@/components/json-ld";
 import { SavedProductsProvider } from "@/components/saved-products/saved-products-provider";
 import { SiteFooter } from "@/components/site-footer";
+import { SiteFooterFrame } from "@/components/site-footer-frame";
 import { SiteHeader } from "@/components/site-header";
 import { SkipToContent } from "@/components/skip-to-content";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -64,10 +65,24 @@ export const metadata: Metadata = {
   manifest: shopAssetUrl("/site.webmanifest"),
   icons: {
     icon: [
-      { url: shopAssetUrl("/favicon-16x16.png"), sizes: "16x16", type: "image/png" },
-      { url: shopAssetUrl("/favicon-32x32.png"), sizes: "32x32", type: "image/png" },
+      {
+        url: shopAssetUrl("/favicon-16x16.png"),
+        sizes: "16x16",
+        type: "image/png",
+      },
+      {
+        url: shopAssetUrl("/favicon-32x32.png"),
+        sizes: "32x32",
+        type: "image/png",
+      },
     ],
-    apple: [{ url: shopAssetUrl("/apple-touch-icon.png"), sizes: "180x180", type: "image/png" }],
+    apple: [
+      {
+        url: shopAssetUrl("/apple-touch-icon.png"),
+        sizes: "180x180",
+        type: "image/png",
+      },
+    ],
   },
   ...(readSiteIndexing(process.env) === "private"
     ? { robots: { index: false, follow: false, nocache: true } }
@@ -103,7 +118,9 @@ export default async function SiteLayout({
               <main id="main-content" className="flex flex-1 flex-col">
                 {children}
               </main>
-              <SiteFooter />
+              <SiteFooterFrame>
+                <SiteFooter />
+              </SiteFooterFrame>
             </SavedProductsProvider>
           </ClerkProvider>
         </ThemeProvider>

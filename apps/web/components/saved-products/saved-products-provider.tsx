@@ -33,7 +33,7 @@ type SavedProducts = {
   ready: boolean;
   isSaved: (skuId: string) => boolean;
   /** Saves the product, or removes it when saved. Resolves once the write settles. */
-  toggle: (product: SaveableProduct) => Promise<void>;
+  toggle: (product: SaveableProduct) => Promise<boolean>;
 };
 
 const SavedProductsContext = createContext<SavedProducts | null>(null);
@@ -60,7 +60,9 @@ async function fetchStore(): Promise<SavedProductsStore> {
   try {
     const response = await fetch(STORE_URL, { cache: "no-store" });
     const body = (await response.json()) as SavedProductsStore;
-    return body.kind === "member" && Array.isArray(body.saved) ? body : { kind: "browser" };
+    return body.kind === "member" && Array.isArray(body.saved)
+      ? body
+      : { kind: "browser" };
   } catch {
     return { kind: "browser" };
   }
@@ -89,7 +91,10 @@ function memberStore(result: SavedProductsStore): Store {
 export function SavedProductsProvider({ children }: { children: ReactNode }) {
   const { isLoaded, userId } = useAuth();
   const pathname = usePathname();
-  const [resolved, setResolved] = useState<{ userId: string; store: Store } | null>(null);
+  const [resolved, setResolved] = useState<{
+    userId: string;
+    store: Store;
+  } | null>(null);
   const [hint, setHint] = useState<{ signedIn: boolean } | null>(null);
   const browserSaved = useSyncExternalStore(
     subscribeBrowserSavedProducts,
@@ -122,7 +127,8 @@ export function SavedProductsProvider({ children }: { children: ReactNode }) {
   const isSaved = useCallback(
     (skuId: string) => {
       if (store.kind === "member") return store.saved.has(skuId);
-      if (store.kind === "browser") return browserSaved.some((item) => item.skuId === skuId);
+      if (store.kind === "browser")
+        return browserSaved.some((item) => item.skuId === skuId);
       return false;
     },
     [store, browserSaved],
@@ -130,7 +136,7 @@ export function SavedProductsProvider({ children }: { children: ReactNode }) {
 
   const toggle = useCallback(
     async (product: SaveableProduct) => {
-      if (store.kind === "resolving") return;
+      if (store.kind === "resolving") return false;
       if (store.kind === "browser") {
         const adding = !browserSaved.some((item) => item.skuId === product._id);
         toggleBrowserSavedProduct(product);
@@ -138,7 +144,7 @@ export function SavedProductsProvider({ children }: { children: ReactNode }) {
           markHintSeen();
           setHint({ signedIn: store.signedIn });
         }
-        return;
+        return true;
       }
 
       const skuId = product._id;
@@ -152,12 +158,17 @@ export function SavedProductsProvider({ children }: { children: ReactNode }) {
       const setSaved = (on: boolean) =>
         setResolved((prev) =>
           prev?.store.kind === "member"
-            ? { ...prev, store: { kind: "member", saved: flip(prev.store.saved, on) } }
+            ? {
+                ...prev,
+                store: { kind: "member", saved: flip(prev.store.saved, on) },
+              }
             : prev,
         );
 
       setSaved(adding);
-      if (!(await postSaved(skuId, adding))) setSaved(!adding);
+      const succeeded = await postSaved(skuId, adding);
+      if (!succeeded) setSaved(!adding);
+      return succeeded;
     },
     [store, browserSaved],
   );
@@ -170,18 +181,27 @@ export function SavedProductsProvider({ children }: { children: ReactNode }) {
   return (
     <SavedProductsContext.Provider value={value}>
       {children}
-      {hint ? <SavedHint signedIn={hint.signedIn} onClose={() => setHint(null)} /> : null}
+      {hint ? (
+        <SavedHint signedIn={hint.signedIn} onClose={() => setHint(null)} />
+      ) : null}
     </SavedProductsContext.Provider>
   );
 }
 
 export function useSavedProducts(): SavedProducts {
   const value = useContext(SavedProductsContext);
-  if (!value) throw new Error("useSavedProducts needs a SavedProductsProvider.");
+  if (!value)
+    throw new Error("useSavedProducts needs a SavedProductsProvider.");
   return value;
 }
 
-function SavedHint({ signedIn, onClose }: { signedIn: boolean; onClose: () => void }) {
+function SavedHint({
+  signedIn,
+  onClose,
+}: {
+  signedIn: boolean;
+  onClose: () => void;
+}) {
   return (
     <div
       role="status"
@@ -189,7 +209,10 @@ function SavedHint({ signedIn, onClose }: { signedIn: boolean; onClose: () => vo
     >
       <p className="flex-1 font-display text-sm text-ink">
         Saved on this device.{" "}
-        <Link href={signedIn ? "/welcome" : "/sign-up"} className="font-medium text-primary hover:underline">
+        <Link
+          href={signedIn ? "/welcome" : "/sign-up"}
+          className="font-medium text-primary hover:underline"
+        >
           Become a member
         </Link>{" "}
         to keep it.
@@ -200,7 +223,14 @@ function SavedHint({ signedIn, onClose }: { signedIn: boolean; onClose: () => vo
         aria-label="Dismiss"
         className="-mr-1 -mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface hover:text-ink"
       >
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="size-3.5" aria-hidden>
+        <svg
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          className="size-3.5"
+          aria-hidden
+        >
           <path d="m4 4 8 8M12 4l-8 8" strokeLinecap="round" />
         </svg>
       </button>
