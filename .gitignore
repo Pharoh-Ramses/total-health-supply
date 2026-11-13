@@ -54,3 +54,8 @@ yarn-error.log*
 
 # typescript
 *.tsbuildinfo
+
+# local agent notes
+/.audit/
+/.scratch/
+/artifacts/
