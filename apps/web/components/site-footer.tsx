@@ -15,6 +15,8 @@ import {
   footerSolutionLinks,
   type FooterLink,
 } from "@/lib/footer-config";
+import { shopFrame } from "@/lib/shop-frame";
+import { cn } from "@/lib/utils";
 
 function FooterNavColumn({
   title,
@@ -77,7 +79,7 @@ function SocialIcon({ label }: { label: (typeof footerSocialLinks)[number]["labe
 export function SiteFooter() {
   return (
     <footer className="mt-auto border-t border-border bg-surface">
-      <div className="mx-auto w-full max-w-7xl px-6 py-12">
+      <div className={cn(shopFrame, "py-12")}>
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
           <div className="sm:col-span-2 lg:col-span-1">
             <SiteLogo compact />
@@ -168,8 +170,8 @@ export function SiteFooter() {
         </div>
       </div>
 
-      <div className="border-t border-border px-6 py-4">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="border-t border-border">
+        <div className={cn(shopFrame, "flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between")}>
           <p className="font-display text-xs text-muted">
             © {new Date().getFullYear()} Total Health Supply. All rights reserved.
           </p>

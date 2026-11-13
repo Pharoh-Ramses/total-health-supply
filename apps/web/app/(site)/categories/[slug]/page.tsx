@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { JsonLdScript } from "@/components/json-ld";
-import { ProductCard } from "@/components/product-card";
+import { CatalogProductResults } from "@/components/catalog/catalog-product-results";
 import {
   getCategoryBySlug,
   getProductsByCategoryPage,
@@ -14,8 +14,9 @@ import {
   collectionPageJsonLd,
   jsonLdGraph,
 } from "@/lib/seo/json-ld";
+import { shopFrame } from "@/lib/shop-frame";
 import { buildPageMetadata } from "@/lib/seo/metadata";
-import { truncate } from "@/lib/utils";
+import { cn, truncate } from "@/lib/utils";
 
 export const revalidate = 3600;
 
@@ -98,7 +99,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
   ];
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-6 py-10 lg:py-12">
+    <div className={cn(shopFrame, "py-10 lg:py-12")}>
       <JsonLdScript
         data={jsonLdGraph([
           breadcrumbJsonLd(breadcrumbItems),
@@ -159,21 +160,11 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
         )}
       </header>
 
-      <section aria-label={`${category.title} products`}>
-        <div className="divide-y divide-border rounded-xl border border-border bg-bg px-4 sm:px-5">
-          {products.map((product, index) => (
-            <ProductCard
-              key={product._id}
-              product={product}
-              layout="row"
-              priority={index < 6}
-              titleAs="h2"
-            />
-          ))}
-        </div>
-      </section>
-
-      {products.length === 0 && (
+      {products.length > 0 ? (
+        <section aria-label={`${category.title} products`}>
+          <CatalogProductResults products={products} view="grid" />
+        </section>
+      ) : (
         <div className="rounded-xl border border-dashed border-border bg-surface/60 px-6 py-16 text-center">
           <p className="font-display text-lg font-medium text-ink">
             No products in this category yet

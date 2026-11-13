@@ -3,11 +3,13 @@ import Link from "next/link";
 
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageHeader } from "@/components/page-header";
-import { ProductCard } from "@/components/product-card";
+import { CatalogProductResults } from "@/components/catalog/catalog-product-results";
 import { ProductSearch } from "@/components/product-search";
 import { searchProductsPage } from "@/lib/catalog/queries";
 import type { SearchResult } from "@/lib/catalog/types";
+import { shopFrame } from "@/lib/shop-frame";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +43,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-6 py-10 lg:py-12">
+    <div className={cn(shopFrame, "py-10 lg:py-12")}>
       <Breadcrumbs items={[{ name: "Home", href: "/" }, { name: "Search" }]} />
 
       <PageHeader
@@ -81,17 +83,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
               Results are ordered by relevance.
             </p>
             {results.length > 0 ? (
-              <div className="divide-y divide-border rounded-xl border border-border bg-bg px-4 sm:px-5">
-                {results.map((product, index) => (
-                  <ProductCard
-                    key={product._id}
-                    product={product}
-                    layout="row"
-                    priority={index < 6}
-                    titleAs="h2"
-                  />
-                ))}
-              </div>
+              <CatalogProductResults products={results} view="grid" />
             ) : (
               <div className="rounded-xl border border-dashed border-border bg-surface/60 px-6 py-12 text-center">
                 <p className="font-display text-lg font-medium text-ink">

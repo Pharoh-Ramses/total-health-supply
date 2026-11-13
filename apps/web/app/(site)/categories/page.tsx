@@ -8,7 +8,9 @@ import { PageHeader } from "@/components/page-header";
 import { getCategoriesWithProductCounts } from "@/lib/catalog/queries";
 import type { CategoryItem } from "@/lib/catalog/types";
 import { collectionPageJsonLd } from "@/lib/seo/json-ld";
+import { shopFrame } from "@/lib/shop-frame";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { cn } from "@/lib/utils";
 
 export const revalidate = 3600;
 
@@ -26,7 +28,7 @@ export default async function CategoriesPage() {
   const categories: CategoryItem[] = await getCategoriesWithProductCounts();
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-6 py-10 lg:py-12">
+    <div className={cn(shopFrame, "py-10 lg:py-12")}>
       <JsonLdScript
         data={collectionPageJsonLd({
           name: CATEGORIES_TITLE,
@@ -76,7 +78,7 @@ export default async function CategoriesPage() {
           </div>
         </div>
       ) : (
-        <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-10 grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] sm:gap-4">
           {categories.map((category) => (
             <li key={category._id}>
               <Link

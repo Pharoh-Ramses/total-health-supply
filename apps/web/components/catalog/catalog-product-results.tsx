@@ -11,9 +11,11 @@ export function CatalogProductResults({
   products,
   view,
 }: CatalogProductResultsProps) {
+  if (products.length === 0) return null;
+
   if (view === "grid") {
     return (
-      <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] sm:gap-x-6 sm:gap-y-10">
         {products.map((product, index) => (
           <li key={product._id} className="min-w-0">
             <ProductCard

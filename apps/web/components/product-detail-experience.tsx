@@ -114,14 +114,14 @@ export function ProductDetailExperience({
   const outOfStock = activeStockStatus === "outofstock";
 
   return (
-    <div className="grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:gap-16">
-      <div className="relative mx-auto aspect-square max-h-72 w-full max-w-72 lg:max-h-none lg:max-w-none overflow-hidden rounded-xl border border-border bg-surface">
+    <div className="grid w-full max-w-[80rem] gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(18rem,1fr)] lg:items-start lg:gap-16">
+      <div className="relative mx-auto aspect-square w-full max-w-[32rem] overflow-hidden rounded-xl border border-border bg-surface lg:mx-0 lg:max-w-none">
         {activeImageUrl ? (
           <Image
             src={activeImageUrl}
             alt={activeImageAlt}
             fill
-            sizes="(max-width: 1024px) 100vw, 480px"
+            sizes="(max-width: 1024px) min(100vw, 32rem), 640px"
             className="object-contain p-6"
             priority
           />
