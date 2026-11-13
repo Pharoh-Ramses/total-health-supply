@@ -50,7 +50,7 @@ vi.mock("@/lib/commerce/record-square-order", () => ({
 }));
 import { POST } from "../app/api/checkout/square/payment/route";
 
-function request(source: { sourceId?: string; cardId?: string } = { sourceId: "token-1" }) {
+function request(source: { sourceId?: string; cardId?: string } = { sourceId: "cnon:token-1" }) {
   return new Request("http://localhost/api/checkout/square/payment", {
     method: "POST",
     body: JSON.stringify({
@@ -152,9 +152,9 @@ test("a pending payment never appears as a completed order", async () => {
 });
 
 test("a new card token is charged as the source without a customer", async () => {
-  const response = await POST(request({ sourceId: "token-1" }));
+  const response = await POST(request({ sourceId: "cnon:token-1" }));
   expect(response.status).toBe(200);
-  expect(deps.charge.mock.calls[0][0].sourceId).toBe("token-1");
+  expect(deps.charge.mock.calls[0][0].sourceId).toBe("cnon:token-1");
   expect(deps.charge.mock.calls[0][0].customerId).toBeUndefined();
 });
 
@@ -168,7 +168,7 @@ test("a saved card is charged with the shopper's Square customer", async () => {
 });
 
 test.each([
-  ["both a token and a saved card", { sourceId: "token-1", cardId: "ccof:card-1" }],
+  ["both a token and a saved card", { sourceId: "cnon:token-1", cardId: "ccof:card-1" }],
   ["neither a token nor a saved card", {}],
   ["a blank saved card id", { cardId: "  " }],
 ])("a body with %s is refused without charging", async (_, source) => {
@@ -199,5 +199,24 @@ test("a failed saved card lookup tells the shopper nothing was charged", async (
   const response = await POST(request({ cardId: "ccof:card-1" }));
   expect(response.status).toBe(503);
   expect((await response.json()).outcome).toBe("not_charged");
+  expect(deps.charge).not.toHaveBeenCalled();
+});
+
+test("a stored card submitted as a token cannot bypass the ownership check", async () => {
+  const response = await POST(request({ sourceId: "ccof:someone-elses-card" }));
+  expect(response.status).toBe(400);
+  expect(deps.charge).not.toHaveBeenCalled();
+});
+
+test("retries of a saved-card charge preserve the provider idempotency key", async () => {
+  await POST(request({ cardId: "ccof:card-1" }));
+  await POST(request({ cardId: "ccof:card-1" }));
+  expect(deps.charge.mock.calls[0][0]).toEqual(deps.charge.mock.calls[1][0]);
+});
+
+
+test.each(["CASH", "EXTERNAL"])("%s cannot be submitted as an online card payment", async (sourceId) => {
+  const response = await POST(request({ sourceId }));
+  expect(response.status).toBe(400);
   expect(deps.charge).not.toHaveBeenCalled();
 });

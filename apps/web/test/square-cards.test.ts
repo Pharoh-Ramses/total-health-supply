@@ -70,7 +70,7 @@ test("squareCustomerFor creates with a key fixed to the Clerk user, so a retry r
   await squareCustomerFor({ clerkUserId: "user_1", email: "ada@example.com" });
   await squareCustomerFor({ clerkUserId: "user_1", email: "ada@example.com" });
   const [first, second] = square.createCustomer.mock.calls.map(([request]) => request);
-  expect(first).toMatchObject({ idempotencyKey: "ths-customer-user_1", referenceId: "user_1" });
+  expect(first).toMatchObject({ idempotencyKey: "ths-customer-user_1", referenceId: "user_1", givenName: "THS shopper" });
   expect(second.idempotencyKey).toBe(first.idempotencyKey);
 });
 
@@ -79,6 +79,7 @@ test("listCards keeps only enabled cards and names unknown brands other", async 
     (async function* () {
       yield visa;
       yield { ...visa, id: "ccof:old", enabled: false };
+      yield { ...visa, id: "ccof:stranger", customerId: "customer-stranger" };
       yield { ...visa, id: "ccof:gift", cardBrand: "SQUARE_GIFT_CARD", cardholderName: null };
     })(),
   );
@@ -87,4 +88,13 @@ test("listCards keeps only enabled cards and names unknown brands other", async 
     ["ccof:visa", "visa"],
     ["ccof:gift", "other"],
   ]);
+});
+
+
+test("customer creation retries keep the payload stable after profile changes", async () => {
+  square.searchCustomers.mockResolvedValue({ customers: [] });
+  square.createCustomer.mockResolvedValue({ customer: { id: "customer-new" } });
+  await squareCustomerFor({ clerkUserId: "user_1", email: "old@example.com", givenName: "Old" });
+  await squareCustomerFor({ clerkUserId: "user_1", email: "new@example.com", givenName: "New" });
+  expect(square.createCustomer.mock.calls[0][0]).toEqual(square.createCustomer.mock.calls[1][0]);
 });

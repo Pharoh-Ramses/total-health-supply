@@ -43,7 +43,7 @@ type PaymentSource =
 function readPaymentSource(body: PaymentBody): PaymentSource | null {
   const sourceId = readString(body.sourceId);
   const cardId = readString(body.cardId);
-  if (sourceId && !cardId) return { kind: "card_token", sourceId };
+  if (sourceId && sourceId.startsWith("cnon:") && !cardId) return { kind: "card_token", sourceId };
   if (cardId && !sourceId) return { kind: "saved_card", cardId };
   return null;
 }
@@ -198,8 +198,8 @@ export async function POST(request: Request) {
     try {
       customerId = await findSquareCustomer(userId);
       card = customerId ? await ownedCard(customerId, source.cardId) : null;
-    } catch (error) {
-      console.error("[checkout] saved card lookup failed", { error });
+    } catch {
+      console.error("[checkout] saved card lookup failed");
       return NextResponse.json(
         {
           outcome: "not_charged",

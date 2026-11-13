@@ -74,9 +74,8 @@ export async function squareCustomerFor(shopper: {
   const { customer } = await getSquareClient().customers.create({
     idempotencyKey: `ths-customer-${shopper.clerkUserId}`,
     referenceId: shopper.clerkUserId,
-    emailAddress: shopper.email,
-    givenName: shopper.givenName,
-    familyName: shopper.familyName,
+    // Square requires a name or contact field. A fixed label keeps retries stable after profile edits.
+    givenName: "THS shopper",
   });
   if (!customer?.id) throw new Error("Square did not return a customer id.");
   return customer.id as SquareCustomerId;
@@ -86,7 +85,7 @@ export async function listCards(customerId: SquareCustomerId): Promise<SavedCard
   const page = await getSquareClient().cards.list({ customerId });
   const cards: SavedCard[] = [];
   for await (const card of page) {
-    const saved = card.enabled === false ? null : parseCard(card);
+    const saved = card.enabled === false || card.customerId !== customerId ? null : parseCard(card);
     if (saved) cards.push(saved);
   }
   return cards;
