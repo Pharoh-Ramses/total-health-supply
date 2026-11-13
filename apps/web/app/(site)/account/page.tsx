@@ -1,139 +1,94 @@
-import type { Metadata } from "next";
 import Link from "next/link";
-
-import { AccountInsightsSummary } from "@/components/account/account-insights-summary";
-import { AccountShell } from "@/components/account/account-shell";
-import { BuyAgainPatternsList } from "@/components/account/buy-again-patterns-list";
-import { CustomerUnmatched } from "@/components/account/customer-unmatched";
-import { MembershipSummary } from "@/components/account/membership-summary";
-import { OrderList } from "@/components/account/order-list";
-import { OrderSourceLegend } from "@/components/account/order-source-badge";
-import { SubscriptionSummary } from "@/components/account/subscription-list";
-import { getCustomerSession } from "@/lib/commerce/customer-session";
-import {
-  getAccountInsightsForCustomer,
-  getBuyAgainPatternsForCustomer,
-  getMembershipsForCustomer,
-  getRecentOrdersForCustomer,
-  getSubscriptionsForCustomer,
-} from "@/lib/commerce/queries";
-import { formatPrice } from "@/lib/utils";
-
-export const metadata: Metadata = {
-  title: "Account overview",
-};
-
-export default async function AccountOverviewPage() {
-  const session = await getCustomerSession();
-
-  if (!session.matched) {
-    return (
-      <AccountShell
-        title="Account overview"
-        description="Review your order history, buy again from past purchases, and manage recurring orders."
-      >
-        <CustomerUnmatched email={session.email} />
-      </AccountShell>
-    );
-  }
-
-  const { customer, email, clerkUserId } = session;
-  const [orders, buyAgain, memberships, subscriptions, insights] =
-    await Promise.all([
-      getRecentOrdersForCustomer(5),
-      getBuyAgainPatternsForCustomer({ limit: 6 }),
-      getMembershipsForCustomer(clerkUserId),
-      getSubscriptionsForCustomer(clerkUserId, { limit: 5, email }),
-      getAccountInsightsForCustomer(),
-    ]);
-
-  const displayName =
-    customer.displayName ??
-    [customer.firstName, customer.lastName].filter(Boolean).join(" ") ??
-    customer.email;
-
+import { api } from "@ths/backend/api";
+import { PortalFrame } from "@/components/account/portal-frame";
+import { PortalOrders } from "@/components/account/portal-orders";
+import { accountClient, getAccountPortal } from "@/lib/commerce/account";
+export default async function AccountPage() {
+  const portal = await getAccountPortal();
+  if (portal.kind !== "client")
+    return <PortalFrame title="Your account">{null}</PortalFrame>;
+  const client = await accountClient();
+  const [orders, catalog, team] = await Promise.all([
+    client.query(api.account.orders, {
+      paginationOpts: { numItems: 5, cursor: null },
+    }),
+    client.query(api.account.catalog, {}),
+    client.query(api.account.team, {}),
+  ]);
+  const next =
+    portal.client.membership !== "approved"
+      ? {
+          title: "Your practice is under review",
+          text: "Keep building your product list while our team reviews your membership.",
+          href: "/account/practice",
+          label: "View practice",
+        }
+      : !catalog.request
+        ? {
+            title: "Make your product list work for you",
+            text: "Save the supplies your practice uses and request your negotiated pricing.",
+            href: "/account/products",
+            label: "Explore your products",
+          }
+        : {
+            title: "Better together",
+            text: "Invite a colleague so your team can order for the same practice.",
+            href: "/account/team",
+            label: "Manage your team",
+          };
   return (
-    <AccountShell
-      title={`Welcome back${displayName ? `, ${displayName}` : ""}`}
-      description="One order history for every checkout — including Square sandbox — plus reorder, patterns, and Subscribe & Save."
+    <PortalFrame
+      title={portal.client.name}
+      description={`Welcome back, ${portal.me.name}. Everything your practice needs, in one place.`}
     >
-      <div className="grid items-start gap-6 lg:grid-cols-3">
-        <section className="rounded-lg border border-border bg-surface p-5 lg:col-span-1">
-          <p className="font-display text-xs font-medium uppercase tracking-wide text-muted">
-            Lifetime value
-          </p>
-          <p className="mt-2 font-display text-3xl font-semibold text-ink">
-            {formatPrice(customer.totalSpent)}
-          </p>
-          <p className="mt-2 font-display text-sm text-ink-secondary">
-            {customer.ordersCount}{" "}
-            {customer.ordersCount === 1 ? "order" : "orders"} on file
-          </p>
-          <div className="mt-4 space-y-2">
-            <Link
-              href="/account/orders"
-              className="block font-display text-sm font-medium text-primary hover:underline"
-            >
-              View full order history
-            </Link>
-            <Link
-              href="/account/subscriptions"
-              className="block font-display text-sm font-medium text-primary hover:underline"
-            >
-              Manage recurring orders
-            </Link>
-          </div>
-        </section>
-
-        <section className="rounded-lg border border-border bg-bg p-5 lg:col-span-2">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-lg font-semibold text-ink">
-              Recent orders
-            </h2>
-            <Link
-              href="/account/orders"
-              className="font-display text-sm font-medium text-primary hover:underline"
-            >
-              View all
-            </Link>
-          </div>
-          <div className="mt-2">
-            <OrderSourceLegend />
-          </div>
-          <div className="mt-4">
-            <OrderList
-              orders={orders}
-              emptyMessage="No orders yet. Place a checkout (sandbox is fine) and it will show up here."
-            />
-          </div>
-        </section>
+      <section className="mb-8 rounded-2xl bg-primary p-7 text-white sm:p-9">
+        <p className="text-xs uppercase tracking-widest opacity-80">
+          Your next step
+        </p>
+        <h2 className="mt-3 font-display text-2xl font-semibold">
+          {next.title}
+        </h2>
+        <p className="mt-2 max-w-lg text-sm opacity-90">{next.text}</p>
+        <Link
+          className="mt-5 inline-flex rounded-md bg-white px-4 py-2 text-sm font-semibold text-primary"
+          href={next.href}
+        >
+          {next.label} →
+        </Link>
+      </section>
+      <div className="mb-10 grid gap-4 sm:grid-cols-3">
+        {[
+          {
+            href: "/account/products",
+            value: catalog.rows.length,
+            label: "Products & pricing",
+          },
+          { href: "/account/team", value: team.length, label: "Team members" },
+          {
+            href: "/account/practice",
+            value: portal.client.membership,
+            label: "Practice membership",
+          },
+        ].map((card) => (
+          <Link
+            key={card.href}
+            href={card.href}
+            className="rounded-xl border border-border p-5 transition hover:border-primary"
+          >
+            <p className="font-display text-2xl font-semibold capitalize">
+              {card.value}
+            </p>
+            <p className="mt-2 text-sm text-ink-secondary">{card.label} →</p>
+          </Link>
+        ))}
       </div>
-
-      <div className="mt-8 space-y-8">
-        <AccountInsightsSummary insights={insights} />
-        <SubscriptionSummary subscriptions={subscriptions} />
-        <MembershipSummary memberships={memberships} />
-
-        <section>
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <div>
-              <h2 className="font-display text-lg font-semibold text-ink">
-                Buy again
-              </h2>
-              <p className="mt-1 text-sm text-ink-secondary">
-                Products ranked by how often you order them.
-              </p>
-            </div>
-            <Link
-              href="/account/buy-again"
-              className="font-display text-sm font-medium text-primary hover:underline"
-            >
-              View all
-            </Link>
-          </div>
-          <BuyAgainPatternsList patterns={buyAgain} />
-        </section>
+      <div className="mb-4 flex justify-between">
+        <h2 className="font-display text-lg font-semibold">Recent orders</h2>
+        <Link href="/account/orders" className="text-sm text-primary">
+          All orders →
+        </Link>
       </div>
-    </AccountShell>
+      <PortalOrders orders={orders.page} />
+    </PortalFrame>
   );
 }

@@ -3,24 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const links = [
-  { href: "/account", label: "Overview", exact: true },
-  { href: "/account/practice", label: "Practice" },
-  { href: "/account/orders", label: "Orders" },
-  { href: "/account/patterns", label: "Patterns" },
-  { href: "/account/subscriptions", label: "Subscriptions" },
-  { href: "/account/buy-again", label: "Buy again" },
-  { href: "/account/memberships", label: "Memberships" },
-  { href: "/account/addresses", label: "Addresses" },
-  { href: "/account/settings", label: "Profile & security" },
-];
+import { accountNavigation } from "@/lib/commerce/account-navigation";
 
 export function AccountNav() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Account" className="flex flex-col gap-1">
-      {links.map((link) => {
+    <nav aria-label="Account" className="flex flex-wrap gap-1 lg:flex-col">
+      {accountNavigation.map((link) => {
         const isActive = link.exact
           ? pathname === link.href
           : pathname === link.href || pathname.startsWith(`${link.href}/`);

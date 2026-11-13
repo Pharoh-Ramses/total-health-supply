@@ -23,7 +23,7 @@ export function OrderSourceLegend() {
     <p className="font-display text-xs text-muted">
       All checkout and imported orders share one history — including Square
       sandbox test payments.{" "}
-      <Link href="/account/patterns" className="text-primary hover:underline">
+      <Link href="/account/products" className="text-primary hover:underline">
         View ordering patterns
       </Link>
     </p>

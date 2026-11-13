@@ -1,20 +1,18 @@
+import { getAccountOrder } from "./account";
 import { api } from "@ths/backend/api";
+import type { FunctionReturnType } from "convex/server";
 
 import {
   aggregatePurchasePatterns,
-  buildAccountInsights,
-  type AccountInsights,
   type PurchasePattern,
 } from "@/lib/commerce/purchase-patterns";
 import type {
   PortalAddress,
   PortalCustomer,
-  PortalMembership,
   PortalOrderDetail,
   PortalOrderLineItem,
   PortalOrderSummary,
   PortalPurchase,
-  PortalSubscription,
 } from "@/lib/commerce/types";
 import { getShopperConvexClient } from "@/lib/convex/client";
 
@@ -23,7 +21,9 @@ function displayName(customer: {
   lastName?: string;
   email: string;
 }): string {
-  const name = [customer.firstName, customer.lastName].filter(Boolean).join(" ");
+  const name = [customer.firstName, customer.lastName]
+    .filter(Boolean)
+    .join(" ");
   return name || customer.email;
 }
 
@@ -121,7 +121,7 @@ export function mapPortalOrderSummary(order: {
   total: number;
   environment?: "sandbox" | "live";
   source?: string;
-  paymentMethodTitle?: string;
+  paymentMethodTitle?: string | null;
   lineItems: Array<Parameters<typeof mapLineItem>[0]>;
 }): PortalOrderSummary {
   const lineItems = order.lineItems.map(mapLineItem);
@@ -158,7 +158,7 @@ function mapPortalOrderDetail(order: {
   total: number;
   currency: string;
   environment?: "sandbox" | "live";
-  receiptUrl?: string;
+  receiptUrl?: string | null;
   billing: Parameters<typeof mapAddress>[0];
   shipping: Parameters<typeof mapAddress>[0];
   lineItems: Array<Parameters<typeof mapLineItem>[0]>;
@@ -166,9 +166,9 @@ function mapPortalOrderDetail(order: {
   return {
     ...mapPortalOrderSummary(order),
     currency: order.currency,
-    subtotal: order.total,
-    shippingTotal: 0,
-    totalTax: 0,
+    subtotal: order.lineItems.reduce((sum, line) => sum + line.lineTotal, 0),
+    shippingTotal: null,
+    totalTax: null,
     customerNote: order.receiptUrl
       ? `Square receipt: ${order.receiptUrl}`
       : null,
@@ -200,53 +200,11 @@ export async function ensureStorefrontCustomer(input: {
   });
 }
 
-export async function getOrdersForCustomer(
-  options: { page?: number; limit?: number } = {},
-): Promise<{
-  orders: PortalOrderSummary[];
-  total: number;
-  page: number;
-  totalPages: number;
-}> {
-  const client = await getShopperConvexClient();
-  const page = options.page ?? 1;
-  const limit = options.limit ?? 10;
-  if (!client) {
-    return { orders: [], total: 0, page, totalPages: 1 };
-  }
-
-  const all = await client.query(api.commerce.listOrders, {});
-  const total = all.length;
-  const start = (page - 1) * limit;
-  return {
-    orders: all.slice(start, start + limit).map(mapPortalOrderSummary),
-    total,
-    page,
-    totalPages: Math.max(1, Math.ceil(total / limit)),
-  };
-}
-
-export async function getRecentOrdersForCustomer(
-  limit = 5,
-): Promise<PortalOrderSummary[]> {
-  const { orders } = await getOrdersForCustomer({ limit, page: 1 });
-  return orders;
-}
-
 export async function getOrderForCustomer(
   orderId: string,
 ): Promise<PortalOrderDetail | null> {
-  const client = await getShopperConvexClient();
-  if (!client) return null;
-
-  try {
-    const order = await client.query(api.commerce.getOrder, {
-      orderId: orderId as never,
-    });
-    return order ? mapPortalOrderDetail(order) : null;
-  } catch {
-    return null;
-  }
+  const order = await getAccountOrder(orderId);
+  return order ? mapPortalOrderDetail(order) : null;
 }
 
 export async function getOrderDetailForReorder(
@@ -316,40 +274,22 @@ export async function getBuyAgainPatternsForCustomer(
 ): Promise<PurchasePattern[]> {
   const client = await getShopperConvexClient();
   if (!client) return [];
-  const orders = await client.query(api.commerce.listOrders, {});
+  const orders: NonNullable<Awaited<ReturnType<typeof getAccountOrder>>>[] = [];
+  let cursor: string | null = null;
+  for (;;) {
+    const page: FunctionReturnType<typeof api.account.orders> =
+      await client.query(api.account.orders, {
+        paginationOpts: { numItems: 100, cursor },
+      });
+    const details = await Promise.all(
+      page.page.map((row) =>
+        client.query(api.account.order, { orderId: row._id }),
+      ),
+    );
+    orders.push(...details.filter((row) => row !== null));
+    if (page.isDone) break;
+    cursor = page.continueCursor;
+  }
   const patterns = aggregatePurchasePatterns(purchasesFromOrders(orders));
   return patterns.slice(0, options.limit ?? 12);
-}
-
-export async function getPurchasePatternsForCustomer(): Promise<PurchasePattern[]> {
-  return await getBuyAgainPatternsForCustomer({ limit: 50 });
-}
-
-export async function getAccountInsightsForCustomer(): Promise<AccountInsights> {
-  const client = await getShopperConvexClient();
-  if (!client) {
-    return buildAccountInsights({ purchases: [], orderCount: 0 });
-  }
-  const orders = await client.query(api.commerce.listOrders, {});
-  return buildAccountInsights({
-    purchases: purchasesFromOrders(orders),
-    orderCount: orders.length,
-  });
-}
-
-export async function getMembershipsForCustomer(
-  _customerId: string,
-): Promise<PortalMembership[]> {
-  return [];
-}
-
-export async function getSubscriptionsForCustomer(
-  _customerId: string,
-  _options?: { limit?: number; email?: string },
-): Promise<PortalSubscription[]> {
-  return [];
-}
-
-export async function getSubscriptionForCustomer() {
-  return null;
 }

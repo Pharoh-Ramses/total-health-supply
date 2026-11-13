@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { AccountShell } from "@/components/account/account-shell";
+import { PortalFrame } from "@/components/account/portal-frame";
 import { OrderNote } from "@/components/account/order-note";
 import { OrderSourceBadge } from "@/components/account/order-source-badge";
 import { OrderStatusBadge } from "@/components/account/order-status-badge";
@@ -10,12 +10,10 @@ import { ReorderLineItemButton } from "@/components/account/reorder-line-item-bu
 import { ReorderButton } from "@/components/account/reorder-button";
 import { ShipmentTracking } from "@/components/account/shipment-tracking";
 import { getCustomerSession } from "@/lib/commerce/customer-session";
-import {
-  formatAddress,
-  formatOrderDate,
-} from "@/lib/commerce/format";
+import { formatAddress, formatOrderDate } from "@/lib/commerce/format";
 import { formatSubscriptionFrequency } from "@/lib/cart/subscribe";
 import { getOrderForCustomer } from "@/lib/commerce/queries";
+import { getAccountOrder } from "@/lib/commerce/account";
 import { formatPrice } from "@/lib/utils";
 
 type OrderDetailPageProps = {
@@ -31,7 +29,9 @@ export async function generateMetadata({
   };
 }
 
-export default async function OrderDetailPage({ params }: OrderDetailPageProps) {
+export default async function OrderDetailPage({
+  params,
+}: OrderDetailPageProps) {
   const { id } = await params;
   const session = await getCustomerSession();
 
@@ -39,22 +39,33 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
     notFound();
   }
 
-  const order = await getOrderForCustomer(id);
+  const [order, accountOrder] = await Promise.all([
+    getOrderForCustomer(id),
+    getAccountOrder(id),
+  ]);
 
   if (!order) {
     notFound();
   }
 
-  const reorderableCount = order.lineItems.filter((line) => line.canReorder).length;
+  const reorderableCount = order.lineItems.filter(
+    (line) => line.canReorder,
+  ).length;
   const billingLines = formatAddress(order.billing);
   const shippingLines = formatAddress(order.shipping);
 
   return (
-    <AccountShell
+    <PortalFrame
       title={`Order ${order.orderNumber ?? order.id.slice(0, 8)}`}
       description={`Placed ${formatOrderDate(order.dateCreated)}`}
     >
       <div className="mb-6 flex flex-wrap items-center gap-3">
+        <Link
+          href={`/account/orders/${id}/invoice`}
+          className="rounded-md border border-border px-4 py-2 text-sm font-semibold text-primary"
+        >
+          Print invoice
+        </Link>
         <OrderStatusBadge status={order.status} />
         <OrderSourceBadge order={order} />
         {reorderableCount > 0 ? (
@@ -73,10 +84,27 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
         </Link>
       </div>
 
+      {accountOrder && (
+        <div className="mb-5 text-sm text-ink-secondary">
+          <p>
+            Placed by{" "}
+            {accountOrder.placedBy.isMe ? "you" : accountOrder.placedBy.name}
+          </p>
+          {accountOrder.tracking.map((shipment, i) => (
+            <p className="mt-2" key={i}>
+              Tracking · {shipment.carrier}{" "}
+              {shipment.number ?? "Awaiting tracking number"}
+              {shipment.shippedAt ? ` · ${shipment.shippedAt}` : ""}
+            </p>
+          ))}
+        </div>
+      )}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
         <section className="overflow-hidden rounded-lg border border-border">
           <div className="border-b border-border bg-surface px-5 py-3">
-            <h2 className="font-display text-sm font-semibold text-ink">Items</h2>
+            <h2 className="font-display text-sm font-semibold text-ink">
+              Items
+            </h2>
           </div>
           <ul className="divide-y divide-border">
             {order.lineItems.map((line) => (
@@ -137,20 +165,10 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
 
         <aside className="min-w-0 space-y-4">
           <section className="rounded-lg border border-border bg-bg p-5">
-            <h2 className="font-display text-sm font-semibold text-ink">Summary</h2>
+            <h2 className="font-display text-sm font-semibold text-ink">
+              Summary
+            </h2>
             <dl className="mt-4 space-y-2 font-display text-sm">
-              <div className="flex justify-between gap-3">
-                <dt className="text-ink-secondary">Subtotal</dt>
-                <dd className="text-ink">{formatPrice(order.subtotal)}</dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-ink-secondary">Shipping</dt>
-                <dd className="text-ink">{formatPrice(order.shippingTotal)}</dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-ink-secondary">Tax</dt>
-                <dd className="text-ink">{formatPrice(order.totalTax)}</dd>
-              </div>
               <div className="flex justify-between gap-3 border-t border-border pt-2 font-semibold">
                 <dt className="text-ink">Total</dt>
                 <dd className="text-ink">{formatPrice(order.total)}</dd>
@@ -158,7 +176,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
             </dl>
             {order.paymentMethodTitle ? (
               <p className="mt-4 font-display text-xs text-muted">
-                Paid via {order.paymentMethodTitle}
+                Payment method · {order.paymentMethodTitle}
               </p>
             ) : null}
           </section>
@@ -196,6 +214,6 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
           {order.customerNote ? <OrderNote note={order.customerNote} /> : null}
         </aside>
       </div>
-    </AccountShell>
+    </PortalFrame>
   );
 }
