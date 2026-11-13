@@ -1,0 +1,3 @@
+$ sanity exec scripts/import-content.ts --with-user-token -- --apply
+    Error: Script exited with code: 2
+error: script "import:apply" exited with code 1

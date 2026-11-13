@@ -1,0 +1,12 @@
+{
+  "scope": "THS marketing migration",
+  "providerInstanceId": "grok",
+  "model": "grok-4.7-build-fast",
+  "options": {
+    "reasoningEffort": "xhigh"
+  },
+  "reason": "User requested fast mode after standard Grok runs exceeded four hours.",
+  "replaces": "grok-4.7 standard-speed workers",
+  "globalPstackRuleChanged": true,
+  "persistentRule": "/home/ramses/.cursor/rules/pstack-models.mdc"
+}

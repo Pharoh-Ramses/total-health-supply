@@ -1,0 +1,18 @@
+[
+  {
+    "title": "M2 embedded-section design",
+    "taskId": "node:delegated-task:command%3Amcp%3A6c899e4b-919f-4632-83a5-71ae65eb0bb0%3Adelegate-task%3A5f8c4bee-e252-4a06-9a2b-26143199458e",
+    "threadId": "thread:delegated-task:command%3Amcp%3A6c899e4b-919f-4632-83a5-71ae65eb0bb0%3Adelegate-task%3A5f8c4bee-e252-4a06-9a2b-26143199458e",
+    "link": "<t3-thread://v2/7bf9dacb-e33b-4a45-ae65-c84d776c73b7/thread:delegated-task:command%3Amcp%3A6c899e4b-919f-4632-83a5-71ae65eb0bb0%3Adelegate-task%3A5f8c4bee-e252-4a06-9a2b-26143199458e>",
+    "status": "running",
+    "model": "gpt-6.1-sol"
+  },
+  {
+    "title": "M2 reusable-section design",
+    "taskId": "node:delegated-task:command%3Amcp%3A6c899e4b-919f-4632-83a5-71ae65eb0bb0%3Adelegate-task%3Ab01662f4-da12-458b-b611-0c23aeee83b3",
+    "threadId": "thread:delegated-task:command%3Amcp%3A6c899e4b-919f-4632-83a5-71ae65eb0bb0%3Adelegate-task%3Ab01662f4-da12-458b-b611-0c23aeee83b3",
+    "link": "<t3-thread://v2/7bf9dacb-e33b-4a45-ae65-c84d776c73b7/thread:delegated-task:command%3Amcp%3A6c899e4b-919f-4632-83a5-71ae65eb0bb0%3Adelegate-task%3Ab01662f4-da12-458b-b611-0c23aeee83b3>",
+    "status": "running",
+    "model": "grok-4.7"
+  }
+]

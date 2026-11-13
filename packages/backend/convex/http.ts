@@ -15,8 +15,23 @@ import {
 import { QBO_BRIDGE_PATH } from "./lib/qbo/protocol";
 import { wooSignatureMatches } from "./lib/woo";
 import { handle } from "./qboBridge";
+import { validWebhookSignature, webhookPayment } from "./lib/recurringSquare";
 
 const http = httpRouter();
+
+http.route({
+  path: "/square/recurring-payments", method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const raw = await request.text();
+    if (raw.length > 100000) return new Response("Too large", { status: 413 });
+    if (!await validWebhookSignature(raw, request.headers.get("x-square-hmacsha256-signature") ?? "")) return new Response("Unauthorized", { status: 401 });
+    let event;
+    try { event = webhookPayment(JSON.parse(raw)); }
+    catch { return new Response("Invalid payment event", { status: 400 }); }
+    if (event) await ctx.runMutation(internal.recurring.webhook, event);
+    return new Response("OK");
+  }),
+});
 
 http.route({
   path: QBO_BRIDGE_PATH,

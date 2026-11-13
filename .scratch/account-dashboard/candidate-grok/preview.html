@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sample purchasing book · Total Health Supply</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,460;12..96,560;12..96,680&family=IBM+Plex+Sans:wght@420;560&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: oklch(0.975 0.008 230);
+    --paper: oklch(1 0 0);
+    --ink: oklch(0.22 0.025 230);
+    --ink-secondary: oklch(0.42 0.02 230);
+    --muted: oklch(0.52 0.018 230);
+    --primary: oklch(0.52 0.12 238);
+    --primary-hover: oklch(0.46 0.12 238);
+    --primary-subtle: oklch(0.94 0.03 238);
+    --border: oklch(0.9 0.012 230);
+    --border-strong: oklch(0.82 0.015 230);
+    --danger: oklch(0.52 0.18 25);
+    --danger-subtle: oklch(0.95 0.04 25);
+    --warning-bg: oklch(0.95 0.05 85);
+    --warning-ink: oklch(0.45 0.12 85);
+    --success-ink: oklch(0.35 0.1 162);
+    --accent-subtle: oklch(0.93 0.04 162);
+    --shadow: 0 8px 32px oklch(0.22 0.025 230 / 0.08);
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "IBM Plex Sans", "Bricolage Grotesque", system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  a { color: var(--primary); }
+  .chrome {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    align-items: center;
+    padding: 14px 22px;
+    background: var(--paper);
+    border-bottom: 1px solid var(--border);
+  }
+  .mark {
+    font-family: "Bricolage Grotesque", system-ui, sans-serif;
+    font-weight: 680;
+    letter-spacing: -0.03em;
+    color: var(--primary);
+  }
+  .chrome nav { display: flex; gap: 16px; color: var(--muted); font-size: 14px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 18px 16px 48px; }
+  .sample-banner {
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border: 1px dashed var(--border-strong);
+    background: var(--paper);
+    color: var(--ink-secondary);
+    font-size: 13px;
+  }
+  .switcher { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .switcher button, .text-btn, .primary-btn, .ghost-btn {
+    border-radius: 6px;
+    border: 1px solid var(--border-strong);
+    background: var(--paper);
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+  .switcher button[aria-pressed="true"] {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: white;
+  }
+  .book {
+    display: grid;
+    grid-template-columns: 8px 1fr;
+    background: var(--paper);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    min-height: 640px;
+  }
+  .spine { background: var(--primary); }
+  .page { min-width: 0; }
+  .mast {
+    display: flex;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 22px 22px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .mast h1 {
+    margin: 0;
+    font-family: "Bricolage Grotesque", system-ui, sans-serif;
+    font-size: 30px;
+    font-weight: 680;
+    letter-spacing: -0.04em;
+    line-height: 1.05;
+  }
+  .membership { margin: 6px 0 0; color: var(--primary); font-size: 13px; font-weight: 560; }
+  .you { text-align: right; font-size: 13px; color: var(--ink-secondary); }
+  .you strong { color: var(--ink); font-weight: 560; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; justify-content: flex-end; }
+  .links a, .links button {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--primary);
+    font-size: 13px;
+  }
+  .links .current { font-weight: 560; text-decoration: underline; text-underline-offset: 3px; }
+  .status {
+    margin: 0;
+    padding: 12px 22px;
+    background: var(--warning-bg);
+    color: var(--warning-ink);
+    font-size: 14px;
+  }
+  .status.bad { background: var(--danger-subtle); color: var(--danger); }
+  .status.ok { background: var(--accent-subtle); color: var(--success-ink); }
+  .registers {
+    display: grid;
+    grid-template-columns: 1.35fr 0.9fr;
+    min-height: 480px;
+  }
+  .register { min-width: 0; padding: 16px 18px 22px; }
+  .register + .register { border-left: 1px solid var(--border); }
+  .register h2 {
+    margin: 0 0 4px;
+    font-family: "Bricolage Grotesque", system-ui, sans-serif;
+    font-size: 13px;
+    font-weight: 680;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .lede { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th {
+    text-align: left;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 560;
+    padding: 8px 8px 8px 0;
+    border-bottom: 1px solid var(--border-strong);
+  }
+  td { padding: 10px 8px 10px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr.selected td { background: var(--primary-subtle); }
+  .num { font-variant-numeric: tabular-nums; font-weight: 560; }
+  .sku { display: block; color: var(--muted); font-size: 12px; }
+  .group td {
+    padding-top: 16px;
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    border-bottom: 0;
+  }
+  .sheet {
+    margin: 0 0 8px;
+    padding: 12px;
+    background: var(--primary-subtle);
+    border-bottom: 1px solid var(--border);
+  }
+  .sheet h3 { margin: 0 0 8px; font-size: 14px; }
+  .sheet li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 14px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .primary-btn { background: var(--primary); color: white; border-color: var(--primary); }
+  .primary-btn:disabled, .ghost-btn:disabled, button:disabled { opacity: 0.55; cursor: not-allowed; }
+  .empty {
+    padding: 22px 8px;
+    border: 1px dashed var(--border-strong);
+    color: var(--ink-secondary);
+    font-size: 14px;
+  }
+  .note {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    color: var(--ink-secondary);
+    font-size: 13px;
+  }
+  .gate { padding: 36px 22px 48px; max-width: 520px; }
+  .gate h2 {
+    font-family: "Bricolage Grotesque", system-ui, sans-serif;
+    font-size: 26px;
+    letter-spacing: -0.03em;
+    margin: 0 0 8px;
+  }
+  .skeleton { display: grid; gap: 10px; }
+  .bar { height: 14px; background: var(--bg); border-radius: 4px; }
+  .bar.tall { height: 52px; }
+  .alert { margin: 22px; padding: 16px; border: 1px solid var(--danger); background: var(--danger-subtle); }
+  .sheet-page { padding: 18px 22px 28px; display: grid; grid-template-columns: 1fr 0.9fr; gap: 22px; }
+  form.standing { display: grid; gap: 12px; }
+  label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-secondary); }
+  input, select {
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    padding: 8px 10px;
+    background: var(--paper);
+  }
+  .line { display: grid; grid-template-columns: 1fr 88px; gap: 8px; }
+  .check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--ink); }
+  .check input { margin-top: 3px; }
+  .stamp {
+    display: inline-block;
+    margin-bottom: 8px;
+    padding: 2px 6px;
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .instruction {
+    border: 1px solid var(--border);
+    padding: 12px;
+    margin-bottom: 10px;
+  }
+  .instruction header { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .pill { font-size: 12px; font-weight: 560; color: var(--warning-ink); }
+  .pill.paused { color: var(--ink-secondary); }
+  .addr { margin: 8px 0; font-size: 13px; color: var(--ink-secondary); }
+  [hidden] { display: none !important; }
+  @media (max-width: 800px) {
+    .chrome nav { display: none; }
+    .mast, .sheet-page, .registers { display: block; }
+    .you, .links { text-align: left; justify-content: flex-start; }
+    .register + .register { border-left: 0; border-top: 1px solid var(--border); }
+    table, thead, tbody, tr, td, th { display: block; }
+    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    td { border-bottom: 0; padding: 2px 0; }
+    tr { padding: 10px 0; border-bottom: 1px solid var(--border); }
+    td::before {
+      content: attr(data-label);
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    td.sheet-cell { background: transparent; }
+    .line { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header class="chrome">
+  <div class="mark">Total Health Supply</div>
+  <nav aria-label="Storefront">
+    <span>Catalog</span>
+    <span>Cart</span>
+    <span>Account</span>
+  </nav>
+</header>
+<main class="wrap">
+  <p class="sample-banner">Sample data for the Grok purchasing-book mock. Company, orders, prices, cards, and addresses are invented. No schedule is stored. The storefront header above is only a stand-in. The real site chrome stays untouched.</p>
+  <div class="switcher" role="group" aria-label="Preview states. Not part of the product.">
+    <button type="button" data-state="desk" aria-pressed="true">Desk</button>
+    <button type="button" data-state="empty">Empty registers</button>
+    <button type="button" data-state="pending">Pending</button>
+    <button type="button" data-state="declined">Declined</button>
+    <button type="button" data-state="noclient">No company</button>
+    <button type="button" data-state="signedout">Signed out</button>
+    <button type="button" data-state="loading">Loading</button>
+    <button type="button" data-state="error">Error</button>
+    <button type="button" data-state="auto">Auto-reorders</button>
+    <button type="button" data-state="contract">Contract preview</button>
+  </div>
+
+  <article class="book" id="book">
+    <div class="spine" aria-hidden="true"></div>
+    <div class="page">
+      <header class="mast" data-show="client">
+        <div>
+          <h1>Lakeside Urgent Care</h1>
+          <p class="membership" id="membership">Membership approved · sample</p>
+        </div>
+        <div class="you">
+          <div>Signed in as <strong>Ada Chen</strong></div>
+          <div>ada@lakeside.example · sample</div>
+          <div class="links">
+            <button type="button" class="jump current" data-go="desk">Purchasing</button>
+            <a href="#practice">Practice</a>
+            <a href="#team">Team</a>
+            <button type="button" class="jump" data-go="auto">Auto-reorders</button>
+            <a href="#you">Your addresses</a>
+            <a href="#you">Your cards</a>
+            <a href="#you">Profile</a>
+          </div>
+        </div>
+      </header>
+
+      <p class="status" id="banner" data-show="client">Auto-reorders are not running. Nothing on this page charges a card. Open Auto-reorders to see the setup that will, once the scheduler exists.</p>
+
+      <div id="view-desk" data-show="client">
+        <div class="registers">
+          <section class="register" aria-labelledby="orders-h">
+            <h2 id="orders-h">Orders</h2>
+            <p class="lede" id="orders-lede">Three sample orders on this page. Tracking is not on this list.</p>
+            <div class="sheet" id="open-order">
+              <h3>THS-10482 · sample · placed 2 Nov 2026 by you</h3>
+              <ul>
+                <li><span>Nitex nitrile gloves, medium <span class="sku">GLV-NIT-300 · qty 10</span></span><span class="num">$95.00</span></li>
+                <li><span>0.9% sodium chloride 1000 mL <span class="sku">SAL-09-1L · qty 12</span></span><span class="num">$91.40</span></li>
+              </ul>
+              <p class="lede">No shipment is on this order. Mapped shipment rows are empty, and this summary does not invent a tracking number.</p>
+              <div class="actions">
+                <button type="button" class="primary-btn">Reorder available items</button>
+                <button type="button" class="ghost-btn">Invoice THS-10482</button>
+              </div>
+            </div>
+            <table id="order-table">
+              <thead>
+                <tr><th>Order</th><th>Placed</th><th>By</th><th>Status</th><th>Total</th></tr>
+              </thead>
+              <tbody id="order-body"></tbody>
+            </table>
+            <p class="empty" id="orders-empty" hidden>No orders for this company yet. Orders placed by anyone on the company will show here.</p>
+          </section>
+          <section class="register" aria-labelledby="products-h">
+            <h2 id="products-h">Products</h2>
+            <p class="lede" id="products-lede">Sample prices from the catalog union. Negotiated, in review, then saved and not priced.</p>
+            <div class="actions" id="request-row">
+              <button type="button" class="primary-btn">Request pricing on 1 saved product</button>
+            </div>
+            <table>
+              <thead>
+                <tr><th>Product</th><th>Retail</th><th>Your price</th><th></th></tr>
+              </thead>
+              <tbody id="product-body"></tbody>
+            </table>
+            <p class="empty" id="products-empty" hidden>No saved products. Search the catalog to add the supplies this company buys.</p>
+            <p class="note" id="cadence-note">Repeat buying is not inferred from these orders. Median gaps are not a next ship date. Set a charge on Auto-reorders, or leave it empty.</p>
+          </section>
+        </div>
+      </div>
+
+      <div id="view-auto" hidden>
+        <div class="sheet-page">
+          <section aria-labelledby="setup-h">
+            <h2 id="setup-h">Set up an auto-reorder</h2>
+            <p class="lede">This form is usable as a layout. Submit stays off because no scheduler is built. Checking the box does not store an authorization.</p>
+            <form class="standing" id="setup">
+              <div class="line">
+                <label>Product
+                  <select id="product">
+                    <option>Nitex nitrile gloves, medium · GLV-NIT-300 · your price $9.50 sample</option>
+                    <option>0.9% sodium chloride 1000 mL · SAL-09-1L · in review</option>
+                    <option>Alcohol prep pads · PRP-ALC-200 · not priced</option>
+                  </select>
+                </label>
+                <label>Quantity
+                  <input id="qty" type="number" min="1" value="10">
+                </label>
+              </div>
+              <button type="button" class="ghost-btn" id="add-line">Add line</button>
+              <ul id="lines"></ul>
+              <label>Cadence
+                <select>
+                  <option>Every week</option>
+                  <option>Every 2 weeks</option>
+                  <option selected>Every month</option>
+                </select>
+              </label>
+              <label>First run date
+                <input type="date" value="2026-12-01">
+              </label>
+              <label>Your card
+                <select>
+                  <option>Visa ending 4242 · expires 12/2028 · sample, personal</option>
+                  <option>No other card on this preview</option>
+                </select>
+              </label>
+              <p class="addr">Ship to your saved address, snapshotted onto the instruction. Sample: 18 Nurse Lane, Austin, TX 78701. This is not the company practice address, and a later profile edit will not move it.</p>
+              <label>Maximum per order
+                <input type="text" inputmode="decimal" value="250.00" aria-label="Maximum dollars per order">
+              </label>
+              <label class="check">
+                <input type="checkbox" id="auth">
+                <span>I authorize Total Health Supply to charge this card and place a normal warehouse order on this cadence until I pause or cancel. Sample checkbox. It saves nothing.</span>
+              </label>
+              <p id="auth-note" class="lede" hidden>Checked. Still not stored.</p>
+              <button type="button" class="primary-btn" disabled id="submit" aria-describedby="block-reason">Authorize and start</button>
+              <p id="block-reason" class="lede">Blocked. The scheduler backend is not built, so this page cannot create an instruction, charge a card, or show a next run.</p>
+            </form>
+          </section>
+          <section aria-labelledby="list-h">
+            <h2 id="list-h">Your auto-reorders</h2>
+            <p class="empty" id="auto-empty">Nothing is authorized to charge. The list stays empty until a real instruction exists for Ada Chen.</p>
+            <div id="contract-rows" hidden>
+              <p class="stamp">Illustrative rows. Not stored. Not charged.</p>
+              <article class="instruction">
+                <header>
+                  <strong>Gloves and saline · sample shape</strong>
+                  <span class="pill">Attention · card expired</span>
+                </header>
+                <p>Qty 10 gloves, qty 12 saline. Every month. Max $250.00. Next run is not shown as a fact, because no row exists.</p>
+                <p class="addr">Visa 4242 would be expired before a run. The runner must not charge. You could resume after choosing another personal card.</p>
+                <div class="actions">
+                  <button type="button" disabled>Pause</button>
+                  <button type="button" disabled>Resume</button>
+                  <button type="button" disabled>Cancel</button>
+                </div>
+              </article>
+              <article class="instruction">
+                <header>
+                  <strong>Prep pads · sample shape</strong>
+                  <span class="pill paused">Paused</span>
+                </header>
+                <p>Qty 4. Every 2 weeks. Max $80.00. Start date 1 Dec 2026 is only an example field.</p>
+                <p class="addr">Paused means the card is not charged until the owner resumes. Cancel would be final.</p>
+                <div class="actions">
+                  <button type="button" disabled>Pause</button>
+                  <button type="button" disabled>Resume</button>
+                  <button type="button" disabled>Cancel</button>
+                </div>
+              </article>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div class="gate" id="view-gate" hidden>
+        <h2 id="gate-title">Sign in</h2>
+        <p id="gate-copy"></p>
+        <div class="actions">
+          <a class="primary-btn" id="gate-link" href="#sign-in">Sign in</a>
+        </div>
+      </div>
+
+      <div id="view-loading" hidden class="register">
+        <div class="skeleton" role="status">
+          <span class="lede">Loading the purchasing book</span>
+          <div class="bar tall"></div>
+          <div class="bar"></div>
+          <div class="bar"></div>
+          <div class="bar tall"></div>
+        </div>
+      </div>
+
+      <div id="view-error" hidden>
+        <div class="alert" role="alert">
+          <h2>Account unavailable</h2>
+          <p>We could not load this company. Try again.</p>
+          <button type="button" class="primary-btn" id="retry">Try again</button>
+        </div>
+      </div>
+
+      <p class="note" id="you" style="margin:0 22px 18px">Your addresses and your cards stay on your sign-in. They are not company records. Practice and team stay available from the masthead. Sample links do not leave this preview.</p>
+    </div>
+  </article>
+</main>
+<script>
+const orders = [
+  ["THS-10482", "2 Nov 2026", "You", "Processing", "$186.40", true],
+  ["THS-10390", "18 Oct 2026", "Jordan Lee", "Completed", "$240.00", false],
+  ["THS-10311", "2 Oct 2026", "You", "Shipped", "$96.20", false]
+];
+const products = [
+  ["Your price", "Nitex nitrile gloves, medium", "GLV-NIT-300", "$12.40", "$9.50", "Remove"],
+  ["In review", "0.9% sodium chloride 1000 mL", "SAL-09-1L", "$8.10", "In review", "Remove"],
+  ["Saved, not priced", "Alcohol prep pads", "PRP-ALC-200", "$4.25", "Not requested", "Remove"]
+];
+const orderBody = document.getElementById("order-body");
+const productBody = document.getElementById("product-body");
+function paintTables(showPrices) {
+  orderBody.innerHTML = orders.map((row) => `<tr class="${row[5] ? "selected" : ""}">${
+    ["Order","Placed","By","Status","Total"].map((label, i) => `<td data-label="${label}"${i === 4 || i === 0 ? ' class="num"' : ""}>${row[i]}</td>`).join("")
+  }</tr>`).join("");
+  let last = "";
+  productBody.innerHTML = products.map((row) => {
+    const head = row[0] === last ? "" : `<tr class="group"><td colspan="4">${row[0]}</td></tr>`;
+    last = row[0];
+    const price = showPrices ? row[4] : "Hidden until approval";
+    return head + `<tr><td data-label="Product">${row[1]}<span class="sku">${row[2]} · sample</span></td><td data-label="Retail" class="num">${row[3]}</td><td data-label="Your price" class="num">${price}</td><td data-label="Action"><button type="button" class="text-btn">${row[5]}</button></td></tr>`;
+  }).join("");
+}
+paintTables(true);
+document.getElementById("add-line").addEventListener("click", () => {
+  const li = document.createElement("li");
+  li.textContent = document.getElementById("product").value + " · qty " + document.getElementById("qty").value + " · sample line, not saved";
+  document.getElementById("lines").appendChild(li);
+});
+document.getElementById("auth").addEventListener("change", (event) => {
+  document.getElementById("auth-note").hidden = !event.target.checked;
+});
+document.getElementById("retry").addEventListener("click", () => setState("desk"));
+
+const views = ["view-desk", "view-auto", "view-gate", "view-loading", "view-error"];
+function show(id) {
+  for (const key of views) document.getElementById(key).hidden = key !== id;
+}
+function setState(state) {
+  document.querySelectorAll(".switcher button").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.state === state));
+  });
+  const client = ["desk", "empty", "pending", "declined", "auto", "contract"].includes(state);
+  document.querySelectorAll("[data-show='client']").forEach((node) => { node.hidden = !client; });
+  const banner = document.getElementById("banner");
+  const membership = document.getElementById("membership");
+  const request = document.getElementById("request-row");
+  const open = document.getElementById("open-order");
+  const ordersEmpty = document.getElementById("orders-empty");
+  const productsEmpty = document.getElementById("products-empty");
+  const orderTable = document.getElementById("order-table");
+  const cadence = document.getElementById("cadence-note");
+  banner.className = "status";
+  if (state === "signedout") {
+    show("view-gate");
+    document.getElementById("gate-title").textContent = "Sign in to open the purchasing book";
+    document.getElementById("gate-copy").textContent = "This preview uses the signed_out_of_shop gate. There is no company, no order list, and no card charge.";
+    document.getElementById("gate-link").textContent = "Sign in";
+    return;
+  }
+  if (state === "noclient") {
+    show("view-gate");
+    document.getElementById("gate-title").textContent = "Finish the company profile";
+    document.getElementById("gate-copy").textContent = "Sample email ada@lakeside.example is signed in, and no company is linked. This is the no_client gate. Complete the practice profile before orders and prices.";
+    document.getElementById("gate-link").textContent = "Complete your practice profile";
+    return;
+  }
+  if (state === "loading") { show("view-loading"); return; }
+  if (state === "error") { show("view-error"); return; }
+  if (state === "auto" || state === "contract") {
+    show("view-auto");
+    document.getElementById("contract-rows").hidden = state !== "contract";
+    document.getElementById("auto-empty").hidden = state === "contract";
+    banner.textContent = state === "contract"
+      ? "Contract preview only. The two cards below are not instructions, and no card has been charged."
+      : "Auto-reorders are not running. The form shows the fields a real instruction needs. Submit stays off.";
+    membership.textContent = "Membership approved · sample";
+    return;
+  }
+  show("view-desk");
+  const filled = state === "desk" || state === "pending" || state === "declined";
+  orderTable.hidden = !filled;
+  open.hidden = state !== "desk";
+  ordersEmpty.hidden = filled;
+  productsEmpty.hidden = filled;
+  productBody.hidden = !filled;
+  cadence.hidden = state === "empty";
+  request.hidden = state !== "desk";
+  paintTables(state === "desk");
+  if (state === "pending") {
+    banner.className = "status";
+    banner.textContent = "Your practice is awaiting approval. Negotiated prices and team invitations are available after approval. You can still save products. Auto-reorder setup stays closed.";
+    membership.textContent = "Membership pending · sample";
+    document.getElementById("orders-lede").textContent = "Sample orders remain visible while membership is pending.";
+    document.getElementById("products-lede").textContent = "Sample saved products. Your price is hidden because the server would withhold negotiated prices.";
+  } else if (state === "declined") {
+    banner.className = "status bad";
+    banner.textContent = "Your practice membership was declined. Contact customer care for help. Negotiated prices and auto-reorder setup stay closed.";
+    membership.textContent = "Membership declined · sample";
+  } else if (state === "empty") {
+    banner.className = "status ok";
+    banner.textContent = "Membership approved · sample. Both registers are empty on purpose. There is still no auto-reorder and no charge.";
+    membership.textContent = "Membership approved · sample";
+  } else {
+    banner.className = "status";
+    banner.textContent = "Auto-reorders are not running. Nothing on this page charges a card. Open Auto-reorders to see the setup that will, once the scheduler exists.";
+    membership.textContent = "Membership approved · sample";
+    document.getElementById("orders-lede").textContent = "Three sample orders on this page. Tracking is not on this list.";
+    document.getElementById("products-lede").textContent = "Sample prices from the catalog union. Negotiated, in review, then saved and not priced.";
+  }
+}
+document.querySelector(".switcher").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (button) setState(button.dataset.state);
+});
+document.querySelector(".links").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-go]");
+  if (!button) return;
+  setState(button.dataset.go === "auto" ? "auto" : "desk");
+});
+</script>
+</body>
+</html>

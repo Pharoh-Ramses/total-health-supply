@@ -12,9 +12,13 @@ export async function PortalFrame({
 }) {
   const portal = await getAccountPortal();
   return (
-    <AccountShell title={title} description={description}>
+    <AccountShell
+      title={title}
+      description={description}
+      company={portal.kind === "client" ? portal.client : undefined}
+    >
       {portal.kind !== "client" ? (
-        <section className="rounded-xl border border-border bg-surface p-8">
+        <section className="rounded-xl border border-border bg-bg p-6 sm:p-8">
           <p className="text-xs font-semibold uppercase tracking-widest text-primary">
             Your practice starts here
           </p>
@@ -37,7 +41,7 @@ export async function PortalFrame({
           {portal.client.membership !== "approved" && (
             <p
               role="status"
-              className="mb-6 rounded-lg border border-border bg-surface p-4 text-sm"
+              className="mb-6 rounded-lg border border-primary/20 bg-primary-subtle p-4 text-sm leading-6"
             >
               {portal.client.membership === "pending"
                 ? "Your practice is awaiting approval."

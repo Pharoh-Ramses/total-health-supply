@@ -209,6 +209,64 @@ async function insertOrder(
   return orderId;
 }
 
+export async function prepareRoutineOrder(ctx: MutationCtx, input: {
+  plan: Doc<"routinePurchases">; quote: Doc<"routineOccurrences">["quote"]; reference: string;
+}): Promise<{ kind: "prepared"; storefrontOrderId: Id<"storefrontOrders">; fulfillmentOrderId: Id<"fulfillmentOrders"> } | { kind: "blocked"; reason: string }> {
+  const { plan, quote, reference } = input;
+  const found = await storefrontBySlug(ctx, THS_STOREFRONT_SLUG);
+  if (!found) return { kind: "blocked", reason: "storefront_unavailable" };
+  const resolved = await resolveItems(ctx, found.storefront, found.client, quote.lines.map(line => ({ sku: line.sku, quantity: line.quantity, sellUnitPrice: line.unitPriceCents / 100 })));
+  if (!resolved.ok) return { kind: "blocked", reason: resolved.reason };
+  for (const row of resolved.rows) {
+    if (!row.sku.weightOz || row.sku.weightOz <= 0) return { kind: "blocked", reason: "missing_measurements" };
+    if (available(await mainLevel(ctx, row.sku._id)) < row.quantity) return { kind: "blocked", reason: "insufficient_stock" };
+  }
+  const fulfillmentOrderId = await insertOrder(ctx, {
+    storefront: found.storefront, client: found.client, externalOrderId: reference,
+    shipTo: { shipToName: `${plan.shipping.firstName} ${plan.shipping.lastName}`, shipToAddress1: plan.shipping.address1, shipToAddress2: plan.shipping.address2, shipToCity: plan.shipping.city, shipToState: plan.shipping.state, shipToPostcode: plan.shipping.postcode, shipToCountry: plan.shipping.country },
+    channel: "ths", rows: resolved.rows, actorId: plan.ownerClerkUserId,
+  });
+  const storefrontOrderId = await ctx.db.insert("storefrontOrders", {
+    storefrontId: found.storefront._id, customerId: plan.customerId, clientId: plan.clientId,
+    clerkUserId: plan.ownerClerkUserId, orderNumber: reference.toUpperCase(), status: "pending",
+    email: plan.ownerVerifiedEmail, total: quote.totalCents / 100, currency: "USD", environment: plan.target.environment,
+    billing: plan.billing, shipping: plan.shipping, fulfillmentOrderId, source: "recurring", paymentMethodTitle: "Saved card", createdAt: Date.now(),
+    lineItems: quote.lines.map(line => ({ sku: line.sku, title: line.title, slug: line.slug, quantity: line.quantity, unitPrice: line.unitPriceCents / 100, lineTotal: line.lineTotalCents / 100, purchaseType: "one_time" })),
+  });
+  await refreshOrder(ctx, fulfillmentOrderId);
+  return { kind: "prepared", storefrontOrderId, fulfillmentOrderId };
+}
+
+export async function completeRoutineOrder(ctx: MutationCtx, occurrence: Doc<"routineOccurrences">, payment: { id: string; receiptUrl?: string }) {
+  const order = await ctx.db.get(occurrence.storefrontOrderId);
+  if (!order) throw new Error("Routine order missing.");
+  if (order.squarePaymentId) {
+    if (order.squarePaymentId !== payment.id) throw new Error("Routine payment mismatch.");
+    return;
+  }
+  const duplicate = await ctx.db.query("storefrontOrders").withIndex("by_square_payment", q => q.eq("squarePaymentId", payment.id)).unique();
+  if (duplicate) throw new Error("Payment already belongs to another order.");
+  await ctx.db.patch(order._id, { status: "processing", squarePaymentId: payment.id, receiptUrl: payment.receiptUrl, queue: "accepted" });
+  await moveCounted(ctx, "checkout", order.queue, "accepted");
+  await applyPayment(ctx, occurrence.fulfillmentOrderId, { kind: "square", paymentId: payment.id, status: "COMPLETED", at: Date.now() });
+  const customer = await ctx.db.get(order.customerId);
+  if (!customer) throw new Error("Routine customer missing.");
+  await ctx.db.patch(customer._id, { ordersCount: customer.ordersCount + 1, totalSpent: roundCents(customer.totalSpent + order.total) });
+  const recorded = await ctx.db.get(order._id);
+  if (!recorded) throw new Error("Routine order missing.");
+  await writeOrderLines(ctx, recorded, await linesFromItems(ctx, recorded));
+}
+
+export async function releaseRoutineOrder(ctx: MutationCtx, occurrence: Doc<"routineOccurrences">) {
+  const order = await ctx.db.get(occurrence.fulfillmentOrderId);
+  if (!order) throw new Error("Routine fulfillment missing.");
+  if (order.status === "cancelled") { await ctx.db.patch(occurrence.storefrontOrderId, { status: "cancelled" }); return; }
+  if (order.paymentStatus === "paid" || order.status === "shipped") throw new Error("Cannot release paid routine order.");
+  await releaseAndClose(ctx, order, "recurring");
+  await refreshOrder(ctx, order._id);
+  await ctx.db.patch(occurrence.storefrontOrderId, { status: "cancelled" });
+}
+
 const checkoutResultV = v.object({
   storefrontOrderId: v.id("storefrontOrders"),
   orderNumber: v.string(),
@@ -542,6 +600,8 @@ export const confirmPayment = internalMutation({
     if (!order) refuse("not_found", "Order not found.");
     if (order.status === "cancelled")
       refuse("cancelled", "A cancelled order cannot be marked paid.");
+    const routine = await ctx.db.query("routineOccurrences").withIndex("by_fulfillment", q => q.eq("fulfillmentOrderId", order._id)).unique();
+    if (routine && routine.state.kind !== "ordered") refuse("routine_payment", "Automatic payment must be reconciled through Square.");
     const note = requireNote(args.note, "Marking an order paid");
     const result = await applyPayment(ctx, order._id, {
       kind: "staff",
@@ -599,6 +659,8 @@ export const cancel = internalMutation({
       return { kind: "already_cancelled" as const };
     if (order.status === "shipped")
       refuse("dispatched", "A dispatched order cannot be cancelled.");
+    const routine = await ctx.db.query("routineOccurrences").withIndex("by_fulfillment", q => q.eq("fulfillmentOrderId", order._id)).unique();
+    if (routine && ["sending", "unknown", "payment_pending", "paid"].includes(routine.state.kind)) return { kind: "payment_in_flight" as const };
     const { job, facts } = await loadOrderFacts(ctx, order);
     if (job?.state.kind === "sending" || job?.state.kind === "unknown") {
       return { kind: "shipstation_in_flight" as const };
@@ -632,6 +694,8 @@ export const confirmVoided = internalMutation({
       return { kind: "already_cancelled" as const };
     if (order.status === "shipped")
       refuse("dispatched", "A dispatched order cannot be cancelled.");
+    const routine = await ctx.db.query("routineOccurrences").withIndex("by_fulfillment", q => q.eq("fulfillmentOrderId", order._id)).unique();
+    if (routine && ["sending", "unknown", "payment_pending", "paid"].includes(routine.state.kind)) return { kind: "payment_in_flight" as const };
     const note = requireNote(args.note, "Confirming a ShipStation void");
     const { job, facts } = await loadOrderFacts(ctx, order);
     if (job?.state.kind !== "created" && !facts.legacySent)

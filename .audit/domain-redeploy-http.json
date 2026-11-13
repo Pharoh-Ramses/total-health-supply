@@ -1,0 +1,57 @@
+[
+  {
+    "host": "shop.totalhealth.supply",
+    "status": [
+      "HTTP/2 200 "
+    ],
+    "redirects": [],
+    "canonical": [
+      "https://shop.totalhealth.supply"
+    ],
+    "customDomainLinks": [
+      "https://shop.totalhealth.supply",
+      "https://testing.totalhealth.supply",
+      "https://testing.totalhealth.supply/assisted-living-solutions",
+      "https://testing.totalhealth.supply/concierge-medical-solutions",
+      "https://testing.totalhealth.supply/contact",
+      "https://testing.totalhealth.supply/credit-program-terms-and-conditions",
+      "https://testing.totalhealth.supply/direct-primary-care-solutions",
+      "https://testing.totalhealth.supply/fulfillment-policy-page",
+      "https://testing.totalhealth.supply/laboratory-solutions",
+      "https://testing.totalhealth.supply/medspa-solutions",
+      "https://testing.totalhealth.supply/obgyn-solutions",
+      "https://testing.totalhealth.supply/peptides-iv-solutions",
+      "https://testing.totalhealth.supply/privacy-policy",
+      "https://testing.totalhealth.supply/sud-solutions",
+      "https://testing.totalhealth.supply/urgent-care-solutions"
+    ]
+  },
+  {
+    "host": "wms.totalhealth.supply",
+    "status": [
+      "HTTP/2 307 "
+    ],
+    "redirects": [
+      "https://wms.totalhealth.supply/sign-in?redirect_url=https%3A%2F%2Fwms.totalhealth.supply%2F"
+    ],
+    "canonical": [],
+    "customDomainLinks": []
+  },
+  {
+    "host": "testing.totalhealth.supply",
+    "status": [
+      "HTTP/2 200 "
+    ],
+    "canonical": [
+      "https://testing.totalhealth.supply"
+    ],
+    "shopLinks": [
+      "https://shop.totalhealth.supply/account",
+      "https://shop.totalhealth.supply/cart",
+      "https://shop.totalhealth.supply/categories",
+      "https://shop.totalhealth.supply/products",
+      "https://shop.totalhealth.supply/search?q=nitrile+gloves",
+      "https://shop.totalhealth.supply/sign-in"
+    ]
+  }
+]

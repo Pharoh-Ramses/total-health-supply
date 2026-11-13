@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import type { CheckoutLineItem, CheckoutSummary } from "@/lib/cart/checkout";
 import { formatMoneyFromCents } from "@/lib/square/money";
 
@@ -25,7 +27,10 @@ function LineItem({ item }: { item: CheckoutLineItem }) {
             ? `Packaging: ${item.packaging}`
             : "Selling unit unconfirmed"}
         </p>
-        {item.discountPercent > 0 ? (
+        {item.priceKind === "company" ? (
+          <p className="mt-1 font-display text-xs text-accent">Company price</p>
+        ) : null}
+        {item.priceKind === "subscribe" ? (
           <p className="mt-1 font-display text-xs text-accent">
             {item.discountPercent}% Subscribe &amp; Save discount applied
           </p>
@@ -41,7 +46,7 @@ function LineItem({ item }: { item: CheckoutLineItem }) {
             ? `Packaging: ${item.packaging}`
             : "Selling unit unconfirmed"}
         </p>
-        {item.discountPercent > 0 ? (
+        {item.lineTotalCents < item.unitListPriceCents * item.quantity ? (
           <p className="mt-1 font-display text-xs text-muted line-through">
             {formatMoneyFromCents(item.unitListPriceCents * item.quantity)}
           </p>
@@ -71,13 +76,21 @@ export function CheckoutOrderSummary({ summary }: CheckoutOrderSummaryProps) {
         ))}
       </ul>
       <div className="space-y-2 border-t border-border bg-surface px-5 py-4">
-        {summary.savingsCents > 0 ? (
+        {summary.companySavingsCents > 0 ? (
+          <div className="flex items-center justify-between gap-3">
+            <p className="font-display text-sm text-ink-secondary">Company price</p>
+            <p className="font-display text-sm font-medium text-accent">
+              −{formatMoneyFromCents(summary.companySavingsCents)}
+            </p>
+          </div>
+        ) : null}
+        {summary.subscribeSavingsCents > 0 ? (
           <div className="flex items-center justify-between gap-3">
             <p className="font-display text-sm text-ink-secondary">
-              Subscribe &amp; Save discount
+              Subscribe &amp; Save
             </p>
             <p className="font-display text-sm font-medium text-accent">
-              −{formatMoneyFromCents(summary.savingsCents)}
+              −{formatMoneyFromCents(summary.subscribeSavingsCents)}
             </p>
           </div>
         ) : null}
@@ -93,8 +106,11 @@ export function CheckoutOrderSummary({ summary }: CheckoutOrderSummaryProps) {
         </div>
         {summary.hasSubscriptions ? (
           <p className="font-display text-xs text-ink-secondary">
-            Recurring items ship on a scheduled delivery day so orders can be
-            grouped. Manage them anytime under Account → Subscriptions.
+            Subscribe &amp; Save on this order records the cadence you chose.
+            Paying does not start an automatic reorder. Set a schedule on{" "}
+            <Link href="/account/auto-reorders" className="text-primary hover:text-primary-hover">
+              automatic reorders
+            </Link>.
           </p>
         ) : null}
       </div>

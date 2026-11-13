@@ -1,0 +1,9 @@
+{
+  "taskId": "node:delegated-task:command%3Amcp%3A6c899e4b-919f-4632-83a5-71ae65eb0bb0%3Adelegate-task%3A78adaced-c328-4831-abd1-26b033249aa7",
+  "threadId": "thread:delegated-task:command%3Amcp%3A6c899e4b-919f-4632-83a5-71ae65eb0bb0%3Adelegate-task%3A78adaced-c328-4831-abd1-26b033249aa7",
+  "link": "<t3-thread://v2/7bf9dacb-e33b-4a45-ae65-c84d776c73b7/thread:delegated-task:command%3Amcp%3A6c899e4b-919f-4632-83a5-71ae65eb0bb0%3Adelegate-task%3A78adaced-c328-4831-abd1-26b033249aa7>",
+  "model": "grok-4.7",
+  "provider": "grok",
+  "baseline": "08bff31bef17dc10f6a36e45459ceca0615db87d",
+  "state": "running"
+}

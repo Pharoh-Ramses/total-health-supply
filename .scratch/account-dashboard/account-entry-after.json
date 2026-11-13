@@ -1,0 +1,22 @@
+[
+  {
+    "signedIn": true,
+    "width": 1440,
+    "status": "PASS"
+  },
+  {
+    "signedIn": true,
+    "width": 390,
+    "status": "PASS"
+  },
+  {
+    "signedIn": false,
+    "width": 1440,
+    "status": "PASS"
+  },
+  {
+    "signedIn": false,
+    "width": 390,
+    "status": "PASS"
+  }
+]

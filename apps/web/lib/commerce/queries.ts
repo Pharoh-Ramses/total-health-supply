@@ -1,4 +1,5 @@
-import { getAccountOrder } from "./account";
+import { getAccountOrder, type AccountOrder } from "./account";
+import { trackingUrlFor } from "@/lib/shipstation/tracking";
 import { api } from "@ths/backend/api";
 import type { FunctionReturnType } from "convex/server";
 
@@ -150,19 +151,7 @@ export function mapPortalOrderSummary(order: {
   };
 }
 
-function mapPortalOrderDetail(order: {
-  _id: string;
-  orderNumber: string;
-  status: string;
-  createdAt: number;
-  total: number;
-  currency: string;
-  environment?: "sandbox" | "live";
-  receiptUrl?: string | null;
-  billing: Parameters<typeof mapAddress>[0];
-  shipping: Parameters<typeof mapAddress>[0];
-  lineItems: Array<Parameters<typeof mapLineItem>[0]>;
-}): PortalOrderDetail {
+export function mapPortalOrderDetail(order: AccountOrder): PortalOrderDetail {
   return {
     ...mapPortalOrderSummary(order),
     currency: order.currency,
@@ -174,7 +163,18 @@ function mapPortalOrderDetail(order: {
       : null,
     billing: mapAddress(order.billing),
     shipping: mapAddress(order.shipping),
-    shipments: [],
+    shipments: order.tracking.flatMap((shipment) =>
+      shipment.number?.trim()
+        ? [
+            {
+              trackingNumber: shipment.number.trim(),
+              trackingUrl: trackingUrlFor(shipment.carrier, shipment.number),
+              carrier: shipment.carrier,
+              shippedAt: shipment.shippedAt,
+            },
+          ]
+        : [],
+    ),
     carrier: null,
     shippedAt: null,
   };

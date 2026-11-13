@@ -19,7 +19,20 @@ export const metadata: Metadata = buildPageMetadata({
 
 export default async function CartPage() {
   const cart = await getCart();
-  const summary = await getCheckoutSummary(cart);
+  let summary;
+  try {
+    summary = await getCheckoutSummary(cart);
+  } catch {
+    return (
+      <div className="mx-auto w-full max-w-xl px-4 py-16 sm:px-6">
+        <h1 className="font-display text-3xl font-semibold text-ink">Cart</h1>
+        <p className="mt-3 text-ink-secondary">
+          We could not price your cart. Please try again shortly or contact
+          customer care.
+        </p>
+      </div>
+    );
+  }
   const pricingByKey = new Map(summary.items.map((item) => [item.key, item]));
   const itemCount = getCartItemCount(cart);
 
@@ -97,12 +110,18 @@ export default async function CartPage() {
                 {formatMoneyFromCents(summary.subtotalCents)}
               </dd>
             </div>
-            {summary.savingsCents > 0 && (
+            {summary.companySavingsCents > 0 ? (
+              <div className="flex justify-between text-accent">
+                <dt>Company price</dt>
+                <dd>−{formatMoneyFromCents(summary.companySavingsCents)}</dd>
+              </div>
+            ) : null}
+            {summary.subscribeSavingsCents > 0 ? (
               <div className="flex justify-between text-accent">
                 <dt>Subscribe &amp; Save</dt>
-                <dd>−{formatMoneyFromCents(summary.savingsCents)}</dd>
+                <dd>−{formatMoneyFromCents(summary.subscribeSavingsCents)}</dd>
               </div>
-            )}
+            ) : null}
             <div className="flex justify-between">
               <dt className="text-ink-secondary">Shipping</dt>
               <dd className="text-ink-secondary">Arranged after ordering</dd>

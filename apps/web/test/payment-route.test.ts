@@ -33,6 +33,9 @@ vi.mock("@/lib/cart/store", () => ({
   clearCart: deps.clear,
 }));
 vi.mock("@/lib/catalog/queries", () => ({ getProductsByIds: deps.products }));
+vi.mock("@/lib/convex/client", () => ({
+  getShopperConvexClient: async () => null,
+}));
 vi.mock("@/lib/square/client", () => ({
   getSquareClient: () => ({
     payments: { create: deps.charge },

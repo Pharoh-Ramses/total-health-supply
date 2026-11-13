@@ -36,7 +36,11 @@ export default async function CheckoutSuccessPage({
         {orderNumber
           ? `Order ${orderNumber} is saved to your account.`
           : "Your payment completed and the order was saved to your account."}{" "}
-        Subscribe &amp; Save items appear under Account → Subscriptions.
+        A Subscribe &amp; Save line on the order records that choice. It does
+        not start an automatic reorder. Set a schedule on{" "}
+        <Link href="/account/auto-reorders" className="text-primary hover:text-primary-hover">
+          automatic reorders
+        </Link>.
       </p>
 
       <div className="mt-8 space-y-3">

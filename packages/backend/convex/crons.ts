@@ -4,6 +4,8 @@ import { internal } from "./_generated/api";
 
 const crons = cronJobs();
 
+crons.interval("process automatic purchases", { minutes: 5 }, internal.recurring.sweep, {});
+
 crons.interval("retry ShipStation sends", { minutes: 10 }, internal.shipstation.sweep, {});
 crons.interval("retry QuickBooks stock posts", { minutes: 15 }, internal.qboStock.sweep, {});
 crons.interval("sync WooCommerce changes", { minutes: 60 }, internal.syncs.scheduled, { source: "woo", mode: "changes" });

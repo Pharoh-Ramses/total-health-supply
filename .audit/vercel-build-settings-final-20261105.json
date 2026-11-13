@@ -1,0 +1,47 @@
+[
+  {
+    "name": "total-health-supply",
+    "machine": "standard",
+    "selection": "fixed",
+    "unaffectedSkipping": true,
+    "root": "apps/web",
+    "buildCommand": "next build",
+    "installCommand": "npx --yes bun@1.3.14 install --frozen-lockfile",
+    "gitProductionBranch": "main",
+    "production": {
+      "id": "dpl_7VsyeQnp5CZB6iP9EsSYBSiYod1r",
+      "url": "total-health-supply-3efjnr686-rume-health-08ebf027.vercel.app",
+      "readyState": "READY"
+    }
+  },
+  {
+    "name": "total-health-supply-wms",
+    "machine": "standard",
+    "selection": "fixed",
+    "unaffectedSkipping": true,
+    "root": "apps/wms",
+    "buildCommand": "next build",
+    "installCommand": "npx --yes bun@1.3.14 install --frozen-lockfile",
+    "gitProductionBranch": "main",
+    "production": {
+      "id": "dpl_Fk2tnunzDjCx1TgUKL5sMvQ1suXW",
+      "url": "total-health-supply-83phkve03-rume-health-08ebf027.vercel.app",
+      "readyState": "READY"
+    }
+  },
+  {
+    "name": "total-health-supply-marketing",
+    "machine": "standard",
+    "selection": "fixed",
+    "unaffectedSkipping": true,
+    "root": "apps/marketing",
+    "buildCommand": "next build",
+    "installCommand": "npx --yes bun@1.3.14 install --frozen-lockfile",
+    "gitProductionBranch": "main",
+    "production": {
+      "id": "dpl_35zkdDpxMZAUSYZAX5tsTiWZySLR",
+      "url": "total-health-supply-marketing-14wcssdi7-rume-health-08ebf027.vercel.app",
+      "readyState": "READY"
+    }
+  }
+]

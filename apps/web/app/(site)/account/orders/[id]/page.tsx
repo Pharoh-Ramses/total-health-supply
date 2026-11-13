@@ -12,7 +12,7 @@ import { ShipmentTracking } from "@/components/account/shipment-tracking";
 import { getCustomerSession } from "@/lib/commerce/customer-session";
 import { formatAddress, formatOrderDate } from "@/lib/commerce/format";
 import { formatSubscriptionFrequency } from "@/lib/cart/subscribe";
-import { getOrderForCustomer } from "@/lib/commerce/queries";
+import { mapPortalOrderDetail } from "@/lib/commerce/queries";
 import { getAccountOrder } from "@/lib/commerce/account";
 import { formatPrice } from "@/lib/utils";
 
@@ -39,14 +39,9 @@ export default async function OrderDetailPage({
     notFound();
   }
 
-  const [order, accountOrder] = await Promise.all([
-    getOrderForCustomer(id),
-    getAccountOrder(id),
-  ]);
-
-  if (!order) {
-    notFound();
-  }
+  const accountOrder = await getAccountOrder(id);
+  if (!accountOrder) notFound();
+  const order = mapPortalOrderDetail(accountOrder);
 
   const reorderableCount = order.lineItems.filter(
     (line) => line.canReorder,
@@ -62,7 +57,7 @@ export default async function OrderDetailPage({
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <Link
           href={`/account/orders/${id}/invoice`}
-          className="rounded-md border border-border px-4 py-2 text-sm font-semibold text-primary"
+          className="inline-flex min-h-11 items-center rounded-lg border border-border bg-bg px-4 py-2 text-sm font-semibold text-primary hover:bg-surface"
         >
           Print invoice
         </Link>
@@ -84,23 +79,12 @@ export default async function OrderDetailPage({
         </Link>
       </div>
 
-      {accountOrder && (
-        <div className="mb-5 text-sm text-ink-secondary">
-          <p>
-            Placed by{" "}
-            {accountOrder.placedBy.isMe ? "you" : accountOrder.placedBy.name}
-          </p>
-          {accountOrder.tracking.map((shipment, i) => (
-            <p className="mt-2" key={i}>
-              Tracking · {shipment.carrier}{" "}
-              {shipment.number ?? "Awaiting tracking number"}
-              {shipment.shippedAt ? ` · ${shipment.shippedAt}` : ""}
-            </p>
-          ))}
-        </div>
-      )}
+      <p className="mb-5 text-xs text-ink-secondary">
+        Placed by{" "}
+        {accountOrder.placedBy.isMe ? "you" : accountOrder.placedBy.name}
+      </p>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
-        <section className="overflow-hidden rounded-lg border border-border">
+        <section className="overflow-hidden rounded-xl border border-border bg-bg">
           <div className="border-b border-border bg-surface px-5 py-3">
             <h2 className="font-display text-sm font-semibold text-ink">
               Items
@@ -183,7 +167,15 @@ export default async function OrderDetailPage({
 
           {order.shipments.length > 0 ? (
             <ShipmentTracking shipments={order.shipments} />
-          ) : null}
+          ) : (
+            <section className="rounded-xl border border-border bg-bg p-5">
+              <h2 className="text-sm font-semibold">Shipment tracking</h2>
+              <p className="mt-2 text-sm leading-6 text-ink-secondary">
+                Tracking is not available for this order yet. Check back here
+                for carrier details.
+              </p>
+            </section>
+          )}
 
           {shippingLines.length > 0 ? (
             <section className="rounded-lg border border-border bg-bg p-5">

@@ -2,41 +2,60 @@
 
 import { UserButton } from "@clerk/nextjs";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { HeaderNav } from "@/components/header-nav";
+import { AccountEntry } from "@/components/account-entry";
 import { MobileNav } from "@/components/mobile-nav";
 import { ProductSearch } from "@/components/product-search";
 import { SiteLogo } from "@/components/site-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
-import {
-  desktopAccountNav,
-  desktopShopNav,
-  primaryNav,
-} from "@/lib/nav-config";
+import { desktopShopNav, primaryNav } from "@/lib/nav-config";
 import { cn } from "@/lib/utils";
 
 export function SiteHeader({ cartItemCount = 0 }: { cartItemCount?: number }) {
+  const pathname = usePathname();
+  const account = pathname === "/account" || pathname.startsWith("/account/");
   return (
     <header className="sticky top-0 z-[var(--z-sticky)] border-b border-border bg-bg/95 backdrop-blur-sm">
       <div className="mx-auto flex w-full max-w-7xl min-w-0 items-center gap-3 px-4 py-3 sm:px-6 lg:gap-5">
         <SiteLogo />
-        <nav aria-label="Shop" className="hidden shrink-0 lg:block">
-          <HeaderNav items={desktopShopNav} />
-        </nav>
-        <div className="hidden min-w-0 flex-1 lg:block">
-          <ProductSearch />
-        </div>
-        <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
-          <nav aria-label="Account" className="hidden lg:block">
-            <HeaderNav items={desktopAccountNav} />
+        {!account ? (
+          <nav aria-label="Shop" className="hidden shrink-0 lg:block">
+            <HeaderNav items={desktopShopNav} />
           </nav>
+        ) : (
+          <span className="hidden border-l border-border pl-5 font-display text-xs font-medium text-muted sm:block">
+            Practice workspace
+          </span>
+        )}
+        {!account ? (
+          <div className="hidden min-w-0 flex-1 lg:block">
+            <ProductSearch />
+          </div>
+        ) : (
+          <div className="hidden flex-1 lg:block" />
+        )}
+        <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
+          {account ? (
+            <Link
+              href="/products"
+              className="hidden min-h-11 items-center px-2 font-display text-sm font-medium text-ink-secondary hover:text-primary sm:inline-flex"
+            >
+              Shop catalog
+            </Link>
+          ) : (
+            <nav aria-label="Account" className="hidden lg:block">
+              <AccountEntry />
+            </nav>
+          )}
           <ThemeToggle />
           <CartStatusLink itemCount={cartItemCount} />
-          <div className="hidden lg:block">
+          <div className={account ? "block" : "hidden lg:block"}>
             <UserButton />
           </div>
-          <MobileNav items={primaryNav} />
+          {!account ? <MobileNav items={primaryNav} /> : null}
         </div>
       </div>
     </header>

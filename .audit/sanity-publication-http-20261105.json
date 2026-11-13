@@ -1,0 +1,311 @@
+{
+  "origin": "https://total-health-supply-marketing.vercel.app",
+  "routes": [
+    {
+      "path": "/",
+      "status": 200,
+      "headings": [
+        "Medical supplies for clinics & care facilities"
+      ],
+      "canonical": [
+        "https://total-health-supply-marketing.vercel.app"
+      ],
+      "robots": [
+        "noindex, nofollow, nocache"
+      ],
+      "cache": "REVALIDATED",
+      "localhost": false,
+      "internalMerchandisingCopy": false,
+      "syntheticHeading": false,
+      "passed": true
+    },
+    {
+      "path": "/peptides-iv-solutions",
+      "status": 200,
+      "headings": [
+        "IV therapy supplies for hydration and peptide clinics"
+      ],
+      "canonical": [
+        "https://total-health-supply-marketing.vercel.app/peptides-iv-solutions"
+      ],
+      "robots": [
+        "noindex, nofollow, nocache"
+      ],
+      "cache": "MISS",
+      "localhost": false,
+      "internalMerchandisingCopy": false,
+      "syntheticHeading": false,
+      "passed": true
+    },
+    {
+      "path": "/urgent-care-solutions",
+      "status": 200,
+      "headings": [
+        "Medical supplies for high-throughput urgent care"
+      ],
+      "canonical": [
+        "https://total-health-supply-marketing.vercel.app/urgent-care-solutions"
+      ],
+      "robots": [
+        "noindex, nofollow, nocache"
+      ],
+      "cache": "MISS",
+      "localhost": false,
+      "internalMerchandisingCopy": false,
+      "syntheticHeading": false,
+      "passed": true
+    },
+    {
+      "path": "/medspa-solutions",
+      "status": 200,
+      "headings": [
+        "Medical spa supplies with wholesale clarity"
+      ],
+      "canonical": [
+        "https://total-health-supply-marketing.vercel.app/medspa-solutions"
+      ],
+      "robots": [
+        "noindex, nofollow, nocache"
+      ],
+      "cache": "MISS",
+      "localhost": false,
+      "internalMerchandisingCopy": false,
+      "syntheticHeading": false,
+      "passed": true
+    },
+    {
+      "path": "/sud-solutions",
+      "status": 200,
+      "headings": [
+        "Substance use clinic supplies you can reorder with confidence"
+      ],
+      "canonical": [
+        "https://total-health-supply-marketing.vercel.app/sud-solutions"
+      ],
+      "robots": [
+        "noindex, nofollow, nocache"
+      ],
+      "cache": "MISS",
+      "localhost": false,
+      "internalMerchandisingCopy": false,
+      "syntheticHeading": false,
+      "passed": true
+    },
+    {
+      "path": "/direct-primary-care-solutions",
+      "status": 200,
+      "headings": [
+        "Direct primary care medical supplies for lean, member-focused practices"
+      ],
+      "canonical": [
+        "https://total-health-supply-marketing.vercel.app/direct-primary-care-solutions"
+      ],
+      "robots": [
+        "noindex, nofollow, nocache"
+      ],
+      "cache": "MISS",
+      "localhost": false,
+      "internalMerchandisingCopy": false,
+      "syntheticHeading": false,
+      "passed": true
+    },
+    {
+      "path": "/obgyn-solutions",
+      "status": 200,
+      "headings": [
+        "OBGYN clinic supplies for women's health workflows"
+      ],
+      "canonical": [
+        "https://total-health-supply-marketing.vercel.app/obgyn-solutions"
+      ],
+      "robots": [
+        "noindex, nofollow, nocache"
+      ],
+      "cache": "MISS",
+      "localhost": false,
+      "internalMerchandisingCopy": false,
+      "syntheticHeading": false,
+      "passed": true
+    },
+    {
+      "path": "/laboratory-solutions",
+      "status": 200,
+      "headings": [
+        "Phlebotomy supplies wholesale for draw sites and clinical labs"
+      ],
+      "canonical": [
+        "https://total-health-supply-marketing.vercel.app/laboratory-solutions"
+      ],
+      "robots": [
+        "noindex, nofollow, nocache"
+      ],
+      "cache": "MISS",
+      "localhost": false,
+      "internalMerchandisingCopy": false,
+      "syntheticHeading": false,
+      "passed": true
+    },
+    {
+      "path": "/assisted-living-solutions",
+      "status": 200,
+      "headings": [
+        "Medical supplies for residential care communities"
+      ],
+      "canonical": [
+        "https://total-health-supply-marketing.vercel.app/assisted-living-solutions"
+      ],
+      "robots": [
+        "noindex, nofollow, nocache"
+      ],
+      "cache": "MISS",
+      "localhost": false,
+      "internalMerchandisingCopy": false,
+      "syntheticHeading": false,
+      "passed": true
+    },
+    {
+      "path": "/concierge-medical-solutions",
+      "status": 200,
+      "headings": [
+        "Premium supplies for boutique and concierge practices"
+      ],
+      "canonical": [
+        "https://total-health-supply-marketing.vercel.app/concierge-medical-solutions"
+      ],
+      "robots": [
+        "noindex, nofollow, nocache"
+      ],
+      "cache": "MISS",
+      "localhost": false,
+      "internalMerchandisingCopy": false,
+      "syntheticHeading": false,
+      "passed": true
+    },
+    {
+      "path": "/credit-program-terms-and-conditions",
+      "status": 200,
+      "headings": [
+        "Credit Program Terms and Conditions"
+      ],
+      "canonical": [
+        "https://total-health-supply-marketing.vercel.app/credit-program-terms-and-conditions"
+      ],
+      "robots": [
+        "noindex, nofollow, nocache"
+      ],
+      "cache": "MISS",
+      "localhost": false,
+      "internalMerchandisingCopy": false,
+      "syntheticHeading": false,
+      "passed": true
+    },
+    {
+      "path": "/fulfillment-policy-page",
+      "status": 200,
+      "headings": [
+        "fulfillment policy page"
+      ],
+      "canonical": [
+        "https://total-health-supply-marketing.vercel.app/fulfillment-policy-page"
+      ],
+      "robots": [
+        "noindex, nofollow, nocache"
+      ],
+      "cache": "MISS",
+      "localhost": false,
+      "internalMerchandisingCopy": false,
+      "syntheticHeading": false,
+      "passed": true
+    },
+    {
+      "path": "/privacy-policy",
+      "status": 200,
+      "headings": [
+        "Privacy Policy"
+      ],
+      "canonical": [
+        "https://total-health-supply-marketing.vercel.app/privacy-policy"
+      ],
+      "robots": [
+        "noindex, nofollow, nocache"
+      ],
+      "cache": "MISS",
+      "localhost": false,
+      "internalMerchandisingCopy": false,
+      "syntheticHeading": false,
+      "passed": true
+    },
+    {
+      "path": "/request-a-quote",
+      "status": 200,
+      "headings": [
+        "Request pricing"
+      ],
+      "canonical": [
+        "https://total-health-supply-marketing.vercel.app/request-a-quote"
+      ],
+      "robots": [
+        "noindex, nofollow, nocache"
+      ],
+      "cache": "MISS",
+      "localhost": false,
+      "internalMerchandisingCopy": false,
+      "syntheticHeading": false,
+      "passed": true
+    },
+    {
+      "path": "/how-ordering-works",
+      "status": 200,
+      "headings": [
+        "How ordering works"
+      ],
+      "canonical": [
+        "https://total-health-supply-marketing.vercel.app/how-ordering-works"
+      ],
+      "robots": [
+        "noindex, nofollow, nocache"
+      ],
+      "cache": "REVALIDATED",
+      "localhost": false,
+      "internalMerchandisingCopy": false,
+      "syntheticHeading": false,
+      "passed": true
+    },
+    {
+      "path": "/contact",
+      "status": 200,
+      "headings": [
+        "We're here to help"
+      ],
+      "canonical": [
+        "https://total-health-supply-marketing.vercel.app/contact"
+      ],
+      "robots": [
+        "noindex, nofollow, nocache"
+      ],
+      "cache": "REVALIDATED",
+      "localhost": false,
+      "internalMerchandisingCopy": false,
+      "syntheticHeading": false,
+      "passed": true
+    },
+    {
+      "path": "/studio",
+      "status": 200,
+      "headings": [
+        "JavaScript disabled"
+      ],
+      "canonical": [],
+      "robots": [
+        "noindex"
+      ],
+      "cache": "MISS",
+      "localhost": false,
+      "internalMerchandisingCopy": false,
+      "syntheticHeading": false,
+      "passed": true
+    }
+  ],
+  "passed": true,
+  "scope": "Anonymous HTTP after publication; no browser sign-in, message, payment, domain, or backend changes."
+}

@@ -19,6 +19,12 @@ export const ACCESS = {
   "storefronts:sitemapPage": "public",
   "storefronts:stats": "public",
 
+  "recurring:list": "shopper",
+  "recurring:quote": "shopper",
+  "recurring:create": "shopper",
+  "recurring:pause": "shopper",
+  "recurring:resume": "shopper",
+  "recurring:cancel": "shopper",
   "commerce:getCustomer": "shopper",
   "commerce:ensureCustomer": "shopper",
   "commerce:saveAddresses": "shopper",

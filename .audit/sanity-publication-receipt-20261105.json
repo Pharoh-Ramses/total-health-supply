@@ -1,0 +1,161 @@
+{
+  "projectId": "ls1p5cep",
+  "dataset": "development",
+  "startedAt": "2026-11-06T04:17:43.755Z",
+  "documents": [
+    {
+      "id": "testimonial-e1aaac54b54aef9be58d07b7cb43139bd44d78e80546af677071664bb16426a2",
+      "type": "testimonial",
+      "revision": "QCUAteQjtFGCH4SAG24ycU",
+      "action": "published"
+    },
+    {
+      "id": "testimonial-59a6658815d90d495edf3faf2fec672c9d818e1579a4edc717a1e9fc8b3d3fa6",
+      "type": "testimonial",
+      "revision": "1tk6J7MImmXVkYKAfaoMtF",
+      "action": "published"
+    },
+    {
+      "id": "testimonial-e438874d421682293e7a8761968fd0b11aaa0969016a2596fe402ea0f8568f99",
+      "type": "testimonial",
+      "revision": "QCUAteQjtFGCH4SAG24yj1",
+      "action": "published"
+    },
+    {
+      "id": "testimonial-70b326ce38180c2d63c303f2c293ebbfd55aac126efc8fe572cadde667fa2c1e",
+      "type": "testimonial",
+      "revision": "Weiss0T6IziVTCaiuPghfC",
+      "action": "published"
+    },
+    {
+      "id": "testimonial-b004a7690bfe80da7e09064f7e5f61de150bc9b25c01b46ae040d547350c5713",
+      "type": "testimonial",
+      "revision": "Weiss0T6IziVTCaiuPghlZ",
+      "action": "published"
+    },
+    {
+      "id": "testimonial-7ecd316735394214ddce9f991162c493fbcf2d9c4df9b9a4664bc9f73ee6a871",
+      "type": "testimonial",
+      "revision": "Weiss0T6IziVTCaiuPghrw",
+      "action": "published"
+    },
+    {
+      "id": "partner-0d634bfc05a352d9d3d978c9caf620a136f18f2afc267f40abb3e94bd57969f1",
+      "type": "partner",
+      "revision": "QCUAteQjtFGCH4SAG24yoF",
+      "action": "published"
+    },
+    {
+      "id": "partner-c636a1f19e303427e984c92b5f76a3c3348162b1b43d28da413a8fab3aed02da",
+      "type": "partner",
+      "revision": "QCUAteQjtFGCH4SAG24z99",
+      "action": "published"
+    },
+    {
+      "id": "partner-3ae3c4dc34c9a0cbabba1ee46987549887e8267d0e3e4ce8bc3628fd5009e6f0",
+      "type": "partner",
+      "revision": "1tk6J7MImmXVkYKAfaoPYr",
+      "action": "published"
+    },
+    {
+      "id": "siteSettings",
+      "type": "siteSettings",
+      "revision": "QCUAteQjtFGCH4SAG24zJb",
+      "action": "published"
+    },
+    {
+      "id": "page-f95369ee12855f06a93dbe488e8e250d91fdb87c6013f2dad45ca154c687c5c2",
+      "type": "practicePage",
+      "revision": "Weiss0T6IziVTCaiuPgi3P",
+      "action": "published"
+    },
+    {
+      "id": "page-85739e4b65caef80fc96e087e590a742717bf7620190ceb62d0c4f96ba9f6c0c",
+      "type": "practicePage",
+      "revision": "1tk6J7MImmXVkYKAfaoPib",
+      "action": "published"
+    },
+    {
+      "id": "page-6a400bef73de3e12dd7ccf4d09245b0e2a2efb5e76701e1699d80c08c3a3db7c",
+      "type": "practicePage",
+      "revision": "QCUAteQjtFGCH4SAG24zRR",
+      "action": "published"
+    },
+    {
+      "id": "page-bac9ae319b1ee781a4febfe2bfcad5377c33d6ef44badfeca54f0595f7164aad",
+      "type": "practicePage",
+      "revision": "1tk6J7MImmXVkYKAfaoPsL",
+      "action": "published"
+    },
+    {
+      "id": "page-951b6c7d0f3d7553f9e85fbddc8e98984843502acfa47b96c797944c21d9eb25",
+      "type": "practicePage",
+      "revision": "QCUAteQjtFGCH4SAG24zeV",
+      "action": "published"
+    },
+    {
+      "id": "page-ac10095bd236911e8167cc3aebfd6b88239ac1d23311b1ce35170082816da44f",
+      "type": "practicePage",
+      "revision": "1tk6J7MImmXVkYKAfaoQSs",
+      "action": "published"
+    },
+    {
+      "id": "page-a4881e4bbf69d64aecf22c36f5a1b6df3e81738371e9ea5811afc4bc3c39f29c",
+      "type": "practicePage",
+      "revision": "Weiss0T6IziVTCaiuPgiHQ",
+      "action": "published"
+    },
+    {
+      "id": "page-799d2422db2b873b0ad1a8c936622e5febd3167498ad7a4c81642c854cb757e6",
+      "type": "practicePage",
+      "revision": "QCUAteQjtFGCH4SAG24zmL",
+      "action": "published"
+    },
+    {
+      "id": "page-feb4d66119b58895b68a178ee4ffd16614148dad8fe49f560939d66f99071662",
+      "type": "practicePage",
+      "revision": "Weiss0T6IziVTCaiuPgiRc",
+      "action": "published"
+    },
+    {
+      "id": "page-702d52044c2595e96ff5e33abea47d200f6871ad9d1fe50beef6316318500bb0",
+      "type": "policyPage",
+      "revision": "1tk6J7MImmXVkYKAfaoQcc",
+      "action": "published"
+    },
+    {
+      "id": "page-e612136cd87543ee62650f1bef9225aca1711cc06db5e396cdf1d4fb16f21a74",
+      "type": "policyPage",
+      "revision": "1tk6J7MImmXVkYKAfaoQmM",
+      "action": "published"
+    },
+    {
+      "id": "page-81e51d8c796fc7fea19db455dbb993de8a566efda1d2de3be227ea792f598811",
+      "type": "policyPage",
+      "revision": "Weiss0T6IziVTCaiuPgiaX",
+      "action": "published"
+    },
+    {
+      "id": "page-6d43dc0d50d4f5f379831118f95ff4fa5734ff5e683a4fd8c3359e05cf6e0b0e",
+      "type": "landingPage",
+      "revision": "Weiss0T6IziVTCaiuPgifd",
+      "action": "published"
+    },
+    {
+      "id": "page-0c218182330597051f2f6769a61f6db957f377bcc32b27a10d2980f9539aeed6",
+      "type": "landingPage",
+      "revision": "1tk6J7MImmXVkYKAfaoQw6",
+      "action": "published"
+    },
+    {
+      "id": "homePage",
+      "type": "homePage",
+      "revision": "QCUAteQjtFGCH4SAG24zwn",
+      "action": "published"
+    }
+  ],
+  "completedAt": "2026-11-06T04:18:09.973Z",
+  "protectedDocumentsUnchanged": 16,
+  "businessPublished": 25,
+  "passed": true
+}

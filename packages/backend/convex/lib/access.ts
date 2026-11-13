@@ -1,7 +1,7 @@
-import type { Auth, RegisteredMutation, RegisteredQuery } from "convex/server";
+import type { Auth, RegisteredAction, RegisteredMutation, RegisteredQuery } from "convex/server";
 import { ConvexError, type Infer, type ObjectType, type PropertyValidators, type Validator } from "convex/values";
 
-import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server";
+import { action, mutation, query, type ActionCtx, type MutationCtx, type QueryCtx } from "../_generated/server";
 
 /** Who may call a public Convex function. `packages/backend/access.ts` names the class of every one. */
 export type Access = "public" | "shopper" | "staff";
@@ -94,4 +94,14 @@ export function shopperMutation<Args extends PropertyValidators, Returns extends
         await definition.handler({ ...ctx, shopper: await requireShopper(ctx.auth) }, args),
     } as never),
   );
+}
+
+/** Provider reads for the authenticated shopper, followed by atomic internal writes. */
+export function shopperAction<Args extends PropertyValidators, Returns extends Validator<unknown, "required", string>>(
+  definition: ShopperDefinition<ActionCtx, Args, Returns>,
+): RegisteredAction<"public", ObjectType<Args>, Promise<Infer<Returns>>> {
+  return declare("shopper", action({
+    args: definition.args, returns: definition.returns,
+    handler: async (ctx: ActionCtx, args: ObjectType<Args>) => await definition.handler({ ...ctx, shopper: await requireShopper(ctx.auth) }, args),
+  } as never));
 }

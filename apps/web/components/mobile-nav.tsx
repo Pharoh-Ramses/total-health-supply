@@ -1,16 +1,10 @@
 "use client";
 
-import {
-  Show,
-  SignInButton,
-  SignUpButton,
-  UserButton,
-  useUser,
-} from "@clerk/nextjs";
-import Link from "next/link";
+import { Show, SignUpButton, UserButton, useUser } from "@clerk/nextjs";
 import { useEffect, useRef, useState } from "react";
 
 import { HeaderNav } from "@/components/header-nav";
+import { AccountEntry } from "@/components/account-entry";
 import { ProductSearch } from "@/components/product-search";
 import { Button } from "@/components/ui/button";
 import type { NavItem } from "@/lib/nav-config";
@@ -42,7 +36,10 @@ export function MobileNav({ items }: { items: NavItem[] }) {
 
     document.addEventListener("keydown", handleKeyDown);
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, [open]);
 
   return (
@@ -74,6 +71,12 @@ export function MobileNav({ items }: { items: NavItem[] }) {
               orientation="vertical"
               onNavigate={() => setOpen(false)}
             />
+            <nav
+              aria-label="Account"
+              className="mt-2 border-t border-border pt-2"
+            >
+              <AccountEntry onNavigate={() => setOpen(false)} />
+            </nav>
           </div>
 
           <div className="border-t border-border p-4">
@@ -85,24 +88,12 @@ export function MobileNav({ items }: { items: NavItem[] }) {
                 </span>
               </p>
               <div className="mt-3 flex items-center gap-3">
-                <Link
-                  href="/account"
-                  className="font-display text-sm font-medium text-primary hover:underline"
-                  onClick={() => setOpen(false)}
-                >
-                  Account
-                </Link>
                 <UserButton />
               </div>
             </Show>
 
             <Show when="signed-out">
               <div className="flex flex-wrap gap-2">
-                <SignInButton mode="redirect">
-                  <Button variant="secondary" size="sm">
-                    Sign in
-                  </Button>
-                </SignInButton>
                 <SignUpButton mode="redirect">
                   <Button size="sm">Create account</Button>
                 </SignUpButton>

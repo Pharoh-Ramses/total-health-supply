@@ -1,0 +1,82 @@
+[
+  {
+    "url": "https://total-health-supply.vercel.app/robots.txt",
+    "status": 200,
+    "title": [],
+    "robots": "User-Agent: *\nAllow: /\nDisallow: /admin\nDisallow: /manage\nDisallow: /member\nDisallow: /api/\nDisallow: /__clerk\nDisallow: /account\nDisallow: /checkout\nDisallow: /cart\nDisallow: /sign-in\nDisallow: /sign-up\n\nUser-Agent: GPTBot\nUser-Agent: ChatGPT-User\nUser-Agent: ClaudeBot\nUser-Agent: PerplexityBot\nUser-Agent: Google-Extended\nUser-Agent: Applebot-Extended\nUser-Agent: CCBot\nUser-Agent: anthropic-ai\nAllow: /\nDisallow: /admin\nDisallow: /manage\nDisallow: /member\nDisallow: /api/\nDisallow: /__clerk\nDisallow: /account\nDisallow: /checkout\nDisallow: /cart\nDisallow: /sign-in\nDisallow: /sign-up\n\nHost: https://totalhealth.supply\nSitemap: https://totalhealth.supply/sitemap.xml\nSitemap: https://totalhealth.supply/products/sitemap/0.xml\nSitemap: https://totalhealth.supply/products/sitemap/1.xml\nSitemap: https://totalhealth.supply/products/sitemap/2.xml\nSitemap: https://totalhealth.supply/products/sitemap/3.xml\nSitemap: https://totalhealth.supply/products/sitemap/4.xml\nSitemap: https://totalhealth.supply/products/sitemap/5.xml\nSitemap: https://totalhealth.supply/products/sitemap/6.xml\nSitemap: https://totalhealth.supply/products/sitemap/7.xml\nSitemap: https://totalhealth.supply/products/sitemap/8.xml\nSitemap: https://totalhealth.supply/products/sitemap/9.xml\nSitemap: https://totalhealth.supply/products/sitemap/10.xml\nSitemap: https://totalhealth.supply/products/sitemap/11.xml\nSitemap: https://totalhealth.supply/products/sitemap/12.xml\nSitemap: https://totalhealth.supply/products/sitemap/13.xml\nSitemap: https://totalhealth.supply/products/sitemap/14.xml\nSitemap: https://totalhealth.supply/products/sitemap/15.xml\nSitemap: https://totalhealth.supply/products/sitemap/16.xml\n",
+    "canonical": [],
+    "authRedirect": false,
+    "localhost": false,
+    "cache": "MISS"
+  },
+  {
+    "url": "https://total-health-supply.vercel.app/products",
+    "status": 200,
+    "title": [
+      "Medical product catalog \u00b7 Total Health Supply"
+    ],
+    "robots": [
+      "index, follow"
+    ],
+    "canonical": [
+      "https://totalhealth.supply/products"
+    ],
+    "authRedirect": false,
+    "localhost": false,
+    "cache": "MISS"
+  },
+  {
+    "url": "https://total-health-supply-marketing.vercel.app/robots.txt",
+    "status": 200,
+    "title": [],
+    "robots": "User-Agent: *\nDisallow: /\n\nHost: https://total-health-supply-marketing.vercel.app\n",
+    "canonical": [],
+    "authRedirect": false,
+    "localhost": false,
+    "cache": "MISS"
+  },
+  {
+    "url": "https://total-health-supply-marketing.vercel.app/contact",
+    "status": 200,
+    "title": [
+      "Contact our team \u00b7 Total Health Supply"
+    ],
+    "robots": [
+      "noindex, nofollow, nocache"
+    ],
+    "canonical": [
+      "https://total-health-supply-marketing.vercel.app/contact"
+    ],
+    "authRedirect": false,
+    "localhost": false,
+    "cache": "PRERENDER"
+  },
+  {
+    "url": "https://total-health-supply-marketing.vercel.app/studio",
+    "status": 200,
+    "title": [
+      "Total Health Supply \u2014 Medical Supplies for Clinics &amp; Care Facilities"
+    ],
+    "robots": [
+      "noindex"
+    ],
+    "canonical": [],
+    "authRedirect": false,
+    "localhost": false,
+    "cache": "MISS"
+  },
+  {
+    "url": "https://total-health-supply-marketing.vercel.app/",
+    "status": 404,
+    "title": [
+      "Total Health Supply \u2014 Medical Supplies for Clinics &amp; Care Facilities"
+    ],
+    "robots": [
+      "noindex"
+    ],
+    "canonical": [],
+    "authRedirect": false,
+    "localhost": false,
+    "cache": "PRERENDER"
+  }
+]

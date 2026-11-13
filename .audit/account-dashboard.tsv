@@ -1,0 +1,7 @@
+ts	phase	decision	why	evidence	result
+2026-11-13T04:25:50Z	frame	Ground existing company account workflows before redesign	Keep controls connected to real company data and distinguish reminders from automatic purchases	.scratch/account-dashboard/design-brief.md	open
+2026-11-13T04:31:56Z	design	Separate manual reordering from automatic recurring orders	The user explicitly chose automatic charge and shipment; cadence hints cannot stand in for saved schedules	.scratch/account-dashboard/candidate-sol/design.md	open
+2026-11-13T04:33:27Z	baseline	Use existing development verification account and capture desktop/mobile baseline	Verify the actual account UI without touching production orders or payments	.scratch/account-dashboard/before-desktop.png	authenticated baseline captured
+2026-11-13T04:36:06Z	design	Select Sol workbench and keep Grok bounded-query constraints	Task hierarchy fits the dashboard while one catalog and bounded summary reads avoid duplicate work	.scratch/account-dashboard/synthesis.md	UI implementation started
+2026-11-13T04:42:27Z	scope	Make account entry aware of signed-in state on desktop and mobile	The user reported a login prompt inside the menu while already signed in	apps/web/lib/nav-config.ts	open
+2026-11-13T04:44:47Z	verify	Reproduced and verified the authenticated account-entry fix	Signed-in visitors should enter their dashboard directly and never see a login menu item	.scratch/account-dashboard/account-entry-after.json	PASS signed-in/out at1440/390px
