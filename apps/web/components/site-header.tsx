@@ -12,6 +12,7 @@ import { ProductSearch } from "@/components/product-search";
 import { SiteLogo } from "@/components/site-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { desktopShopNav, primaryNav } from "@/lib/nav-config";
+import { shopFrame } from "@/lib/shop-frame";
 import { cn } from "@/lib/utils";
 
 export function SiteHeader({ cartItemCount = 0 }: { cartItemCount?: number }) {
@@ -19,7 +20,7 @@ export function SiteHeader({ cartItemCount = 0 }: { cartItemCount?: number }) {
   const account = pathname === "/account" || pathname.startsWith("/account/");
   return (
     <header className="sticky top-0 z-[var(--z-sticky)] border-b border-border bg-bg/95 backdrop-blur-sm">
-      <div className="mx-auto flex w-full max-w-7xl min-w-0 items-center gap-3 px-4 py-3 sm:px-6 lg:gap-5">
+      <div className={cn(shopFrame, "flex min-w-0 items-center gap-3 py-3 lg:gap-5")}>
         <SiteLogo />
         {!account ? (
           <nav aria-label="Shop" className="hidden shrink-0 lg:block">

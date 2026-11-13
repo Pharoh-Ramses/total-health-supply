@@ -12,8 +12,9 @@ import {
   jsonLdGraph,
   productJsonLd,
 } from "@/lib/seo/json-ld";
+import { shopFrame } from "@/lib/shop-frame";
 import { buildPageMetadata } from "@/lib/seo/metadata";
-import { stripHtml, truncate } from "@/lib/utils";
+import { cn, stripHtml, truncate } from "@/lib/utils";
 
 export const revalidate = 3600;
 
@@ -96,7 +97,7 @@ export default async function ProductPage({ params }: PageProps) {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-6 py-10 lg:py-12">
+    <div className={cn(shopFrame, "py-10 lg:py-12")}>
       <JsonLdScript
         data={jsonLdGraph([
           productJsonLd({

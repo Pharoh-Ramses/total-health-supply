@@ -23,8 +23,8 @@ export function AccountShell({
 }: AccountShellProps) {
   return (
     <div className="flex-1 bg-surface/60 font-display" data-account-workspace>
-      <div className="mx-auto grid min-h-[calc(100svh-73px)] w-full max-w-[1536px] lg:grid-cols-[236px_minmax(0,1fr)]">
-        <aside className="min-w-0 border-b border-border bg-bg px-4 py-5 sm:px-6 lg:border-b-0 lg:border-r lg:py-8">
+      <div className="mx-auto grid min-h-[calc(100svh-73px)] w-full max-w-[1920px] lg:grid-cols-[236px_minmax(0,1fr)]">
+        <aside className="min-w-0 border-b border-border bg-bg px-4 py-5 sm:px-6 lg:border-b-0 lg:border-r lg:py-8 xl:px-8">
           <div className="lg:sticky lg:top-24">
             <div className="mb-5 flex items-center gap-3 lg:mb-8 lg:items-start">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary-subtle text-primary">

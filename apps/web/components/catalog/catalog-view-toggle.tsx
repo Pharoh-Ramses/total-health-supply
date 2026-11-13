@@ -13,7 +13,7 @@ export function CatalogViewToggle({ params, className = "" }: CatalogViewToggleP
   return (
     <div
       className={cn(
-        "inline-flex rounded-md border border-border bg-bg p-0.5",
+        "inline-flex rounded-md border border-border bg-bg p-1",
         className,
       )}
       role="group"
@@ -52,7 +52,7 @@ function ViewButton({
     <Link
       href={href}
       className={cn(
-        "inline-flex size-[34px] items-center justify-center rounded-[5px] transition-colors",
+        "inline-flex size-11 items-center justify-center rounded-md transition-colors",
         active
           ? "bg-primary text-bg"
           : "text-ink-secondary hover:bg-surface hover:text-ink",

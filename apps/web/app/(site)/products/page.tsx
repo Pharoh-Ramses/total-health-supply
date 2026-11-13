@@ -21,8 +21,10 @@ import {
   getCategoriesWithProductCounts,
 } from "@/lib/catalog/queries";
 import type { BrandItem, CategoryItem } from "@/lib/catalog/types";
+import { shopFrame } from "@/lib/shop-frame";
 import { collectionPageJsonLd } from "@/lib/seo/json-ld";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { cn } from "@/lib/utils";
 
 export const revalidate = 3600;
 
@@ -42,6 +44,7 @@ export async function generateMetadata({
     !hasActiveCatalogFilters(params) &&
     params.page === 1 &&
     params.sort === "title-asc" &&
+    params.view === "grid" &&
     !params.cursor;
 
   return buildPageMetadata({
@@ -72,10 +75,11 @@ export default async function ProductsPage({ searchParams }: PageProps) {
     !hasActiveCatalogFilters(params) &&
     params.page === 1 &&
     params.sort === "title-asc" &&
+    params.view === "grid" &&
     !params.cursor;
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
+    <div className={cn(shopFrame, "py-6 lg:py-8")}>
       {isDefaultCatalog ? (
         <JsonLdScript
           data={collectionPageJsonLd({
@@ -91,7 +95,7 @@ export default async function ProductsPage({ searchParams }: PageProps) {
         />
       ) : null}
 
-      <div className="lg:flex lg:items-start lg:gap-10">
+      <div className="lg:flex lg:items-start lg:gap-10 xl:gap-16">
         <aside
           aria-label="Filters"
           className="hidden w-60 shrink-0 lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:pb-6 lg:[scrollbar-width:thin]"
@@ -138,7 +142,7 @@ export default async function ProductsPage({ searchParams }: PageProps) {
             brands={brands}
           />
 
-          <section aria-label="Product results" className="mt-4">
+          <section aria-label="Product results" className="mt-6">
             <CatalogProductResults products={products} view={params.view} />
           </section>
 

@@ -48,14 +48,14 @@ export function parseCatalogParams(
     ? (sortParam as CatalogSort)
     : "title-asc";
 
-  const viewParam = String(searchParams.view ?? "list");
+  const viewParam = String(searchParams.view ?? "grid");
 
   return {
     categories: parseList(searchParams.category).slice(0, 1),
     brands: parseList(searchParams.brand).slice(0, 1),
     stock: null,
     sort,
-    view: viewParam === "grid" ? "grid" : "list",
+    view: viewParam === "list" ? "list" : "grid",
     page,
     cursor: searchParams.cursor ? String(searchParams.cursor) : null,
   };
@@ -86,8 +86,8 @@ export function buildCatalogUrl(
   if (next.sort !== "title-asc") {
     query.set("sort", next.sort);
   }
-  if (next.view === "grid") {
-    query.set("view", "grid");
+  if (next.view === "list") {
+    query.set("view", "list");
   }
   if (next.sort.startsWith("price-")) {
     if (next.cursor) {
