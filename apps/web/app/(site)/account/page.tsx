@@ -29,19 +29,16 @@ export default async function AccountPage() {
     <PortalFrame
       title="Purchasing overview"
       description={`Welcome back, ${portal.me.name}. Here is your practice's purchasing activity.`}
-    >
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-ink-secondary">
-          Keep your practice stocked and your purchasing in one place.
-        </p>
+      actions={
         <Link
           href="/products"
           className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-bg transition-colors hover:bg-primary-hover"
         >
           <AccountIcon name="products" /> Browse products
         </Link>
-      </div>
-      <div className="mb-7 grid divide-y divide-border overflow-hidden rounded-xl border border-border bg-bg sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      }
+    >
+      <div className="mb-7 grid grid-cols-3 divide-x divide-border overflow-hidden rounded-xl border border-border bg-bg">
         {[
           {
             value: saved,
@@ -65,16 +62,18 @@ export default async function AccountPage() {
           <Link
             key={item.filter}
             href={`/account/products?filter=${item.filter}`}
-            className="flex items-center gap-4 p-5 transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
+            className="flex min-w-0 flex-col gap-1 p-3 transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2 sm:flex-row sm:items-center sm:gap-4 sm:p-5"
           >
-            <span className="text-3xl font-semibold tabular-nums tracking-tight">
+            <span className="text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl">
               {item.value}
             </span>
-            <span>
+            <span className="min-w-0">
               <span className="block text-xs font-semibold text-ink">
                 {item.label}
               </span>
-              <span className="mt-1 block text-xs text-muted">{item.hint}</span>
+              <span className="mt-1 hidden text-xs text-muted sm:block">
+                {item.hint}
+              </span>
             </span>
           </Link>
         ))}
@@ -107,9 +106,6 @@ export default async function AccountPage() {
         </section>
         <div className="space-y-5">
           <section className="rounded-xl border border-border bg-bg p-5 sm:p-6">
-            <span className="mb-4 inline-flex size-10 items-center justify-center rounded-lg bg-primary-subtle text-primary">
-              <AccountIcon name="products" className="size-5" />
-            </span>
             <h2 className="text-base font-semibold">Your product pricing</h2>
             <p className="mt-2 text-sm leading-6 text-ink-secondary">
               Build a list of supplies and request pricing for your practice.
@@ -171,31 +167,6 @@ export default async function AccountPage() {
           </section>
         </div>
       </div>
-      <section className="mt-6 rounded-xl border border-border bg-bg px-5 py-5 sm:px-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <AccountIcon
-              name="repeat"
-              className="mt-0.5 size-5 shrink-0 text-primary"
-            />
-            <div>
-              <h2 className="text-sm font-semibold">
-                Ready for another order?
-              </h2>
-              <p className="mt-1 text-sm leading-6 text-ink-secondary">
-                Open a previous order to buy the same supplies again. Review
-                your cart before checkout.
-              </p>
-            </div>
-          </div>
-          <Link
-            href="/account/orders"
-            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-border px-4 text-xs font-semibold transition-colors hover:bg-surface"
-          >
-            Find an order <AccountIcon name="arrow" />
-          </Link>
-        </div>
-      </section>
     </PortalFrame>
   );
 }
