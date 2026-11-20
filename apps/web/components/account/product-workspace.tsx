@@ -65,15 +65,14 @@ export function ProductWorkspace({ catalog }: { catalog: AccountCatalog }) {
         aria-labelledby="pricing-heading"
       >
         <div className="max-w-xl">
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-primary">
-            Practice pricing
-          </p>
           <h2 id="pricing-heading" className="text-base font-semibold">
-            Your supplies. Your practice&apos;s prices.
+            {catalog.request?.status === "open"
+              ? "Pricing request in review"
+              : "Practice pricing"}
           </h2>
           <p className="mt-2 text-sm leading-6 text-ink-secondary">
             {catalog.request
-              ? `${catalog.request.status === "open" ? "Our team is reviewing" : "Our team has reviewed"} your request for ${catalog.request.skuCount} products, submitted ${new Date(catalog.request.requestedAt).toLocaleDateString("en-US")}.`
+              ? `${catalog.request.status === "open" ? "Our team is reviewing" : "Our team has reviewed"} your request for ${catalog.request.skuCount} ${catalog.request.skuCount === 1 ? "product" : "products"}, sent ${new Date(catalog.request.requestedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}. We'll reach out by email or phone.`
               : "Save the products your practice uses, then send your list to our team for negotiated pricing."}
           </p>
           {catalog.pricing !== "approved" ? (

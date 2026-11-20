@@ -79,7 +79,7 @@ export function PortalOrders({
                 <Link
                   href={`/account/orders/${order._id}/invoice`}
                   aria-label={`Invoice for ${order.orderNumber}`}
-                  className="inline-flex min-h-11 items-center text-xs text-muted hover:text-primary hover:underline"
+                  className="inline-flex min-h-11 items-center text-xs font-medium text-ink-secondary hover:text-primary hover:underline"
                 >
                   Invoice
                 </Link>

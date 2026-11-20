@@ -4,10 +4,12 @@ import { getAccountPortal } from "@/lib/commerce/account";
 export async function PortalFrame({
   title,
   description,
+  actions,
   children,
 }: {
   title: string;
   description?: string;
+  actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const portal = await getAccountPortal();
@@ -15,6 +17,7 @@ export async function PortalFrame({
     <AccountShell
       title={title}
       description={description}
+      actions={portal.kind === "client" ? actions : undefined}
       company={portal.kind === "client" ? portal.client : undefined}
     >
       {portal.kind !== "client" ? (

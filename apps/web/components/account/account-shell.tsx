@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 type AccountShellProps = {
   title: string;
   description?: string;
+  actions?: ReactNode;
   children: ReactNode;
   company?: Pick<
     Extract<AccountPortal, { kind: "client" }>["client"],
@@ -20,6 +21,7 @@ type AccountShellProps = {
 export function AccountShell({
   title,
   description,
+  actions,
   children,
   company,
 }: AccountShellProps) {
@@ -70,22 +72,25 @@ export function AccountShell({
         </aside>
 
         <div className="min-w-0 px-4 py-7 sm:px-7 lg:px-9 lg:py-8 xl:px-10">
-          <header className="mb-7">
-            <p className="mb-3 text-xs text-muted">
-              Workspace{" "}
-              <span aria-hidden="true" className="mx-2">
-                /
-              </span>{" "}
-              {title}
-            </p>
-            <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-              {title}
-            </h1>
-            {description ? (
-              <p className="mt-2 max-w-2xl text-pretty text-sm leading-6 text-ink-secondary">
-                {description}
+          <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
+            <div className="min-w-0">
+              <p className="mb-3 text-xs text-muted">
+                Workspace{" "}
+                <span aria-hidden="true" className="mx-2">
+                  /
+                </span>{" "}
+                {title}
               </p>
-            ) : null}
+              <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+                {title}
+              </h1>
+              {description ? (
+                <p className="mt-2 max-w-2xl text-pretty text-sm leading-6 text-ink-secondary">
+                  {description}
+                </p>
+              ) : null}
+            </div>
+            {actions ? <div className="shrink-0">{actions}</div> : null}
           </header>
           {children}
         </div>

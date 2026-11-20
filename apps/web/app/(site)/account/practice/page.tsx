@@ -1,20 +1,28 @@
 import Link from "next/link";
 import { PortalFrame } from "@/components/account/portal-frame";
 import { getAccountPortal } from "@/lib/commerce/account";
+function phone(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  const local = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
+  return local.length === 10
+    ? `(${local.slice(0, 3)}) ${local.slice(3, 6)}-${local.slice(6)}`
+    : raw;
+}
+
 export default async function PracticePage() {
   const portal = await getAccountPortal();
   if (portal.kind !== "client")
-    return <PortalFrame title="Practice">{null}</PortalFrame>;
+    return <PortalFrame title="Practice details">{null}</PortalFrame>;
   const { client } = portal;
   return (
     <PortalFrame
-      title="Practice"
+      title="Practice details"
       description="The details behind your Total Health Supply membership."
     >
       <section className="rounded-xl border border-border p-6">
         <div className="flex flex-wrap justify-between gap-4">
           <div>
-            <p className="text-xs uppercase tracking-widest text-primary">
+            <p className="text-xs font-semibold uppercase tracking-widest text-primary">
               {client.membership} membership
             </p>
             <h2 className="mt-2 font-display text-2xl font-semibold">
@@ -49,7 +57,14 @@ export default async function PracticePage() {
             </div>
             <div>
               <dt className="text-sm text-muted">Phone</dt>
-              <dd className="mt-2">{client.practice.phone}</dd>
+              <dd className="mt-2 tabular-nums">
+                <a
+                  href={`tel:${client.practice.phone}`}
+                  className="hover:text-primary hover:underline"
+                >
+                  {phone(client.practice.phone)}
+                </a>
+              </dd>
             </div>
             <div>
               <dt className="text-sm text-muted">License</dt>
