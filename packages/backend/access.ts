@@ -50,6 +50,7 @@ export const ACCESS = {
   "clients:detail": "staff",
   "clients:directory": "staff",
   "clients:pricesForClient": "staff",
+  "clients:reviewQueue": "staff",
   "fulfillment:heldCheckoutsPage": "staff",
   "fulfillment:orderDetail": "staff",
   "fulfillment:ordersPage": "staff",

@@ -16,7 +16,12 @@ export function AccessPanel({
   canClaim: boolean;
 }) {
   const router = useRouter();
-  const { isLoaded, setActive } = useOrganizationList();
+  const { isLoaded, setActive, userInvitations } = useOrganizationList({
+    userInvitations: { status: "pending" },
+  });
+  const invitation = userInvitations.data?.find(
+    (entry) => entry.publicOrganizationData.id === organizationId,
+  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,6 +62,20 @@ export function AccessPanel({
     }
   }
 
+  async function onAccept() {
+    if (!invitation) return;
+    setPending(true);
+    setError(null);
+    try {
+      const accepted = await invitation.accept();
+      await openOrganization(accepted.publicOrganizationData.id);
+    } catch {
+      setError("The invitation could not be accepted. Try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
   return (
     <div className="mt-8">
       {isMember && organizationId ? (
@@ -88,10 +107,24 @@ export function AccessPanel({
             {pending ? "Joining…" : "Join THS Admin"}
           </button>
         </>
+      ) : invitation ? (
+        <>
+          <p className="text-ink-secondary">
+            You were invited to join THS Admin as warehouse staff.
+          </p>
+          <button
+            type="button"
+            className="mt-6 h-10 rounded-md bg-primary px-4 font-display text-sm font-medium text-bg hover:bg-primary-hover disabled:opacity-60"
+            disabled={pending || !isLoaded}
+            onClick={() => void onAccept()}
+          >
+            {pending ? "Joining…" : "Accept and open the warehouse"}
+          </button>
+        </>
       ) : (
         <p className="text-ink-secondary">
-          This account is signed in, and it is not a member of THS Admin. An organization admin
-          can invite you from Clerk.
+          This account is signed in, and it is not a member of THS Admin. Ask a staff member to
+          invite this email from Settings, then sign in again.
         </p>
       )}
       {error ? (

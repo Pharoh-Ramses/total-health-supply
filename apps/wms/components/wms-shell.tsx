@@ -21,6 +21,7 @@ const links: NavLink[] = [
   { href: "/inventory", label: "Inventory" },
   { href: "/receiving", label: "Receiving" },
   { href: "/orders", label: "Orders" },
+  { href: "/requests", label: "Requests" },
   { href: "/clients", label: "Clients" },
   { href: "/users", label: "Users" },
   {

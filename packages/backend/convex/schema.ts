@@ -317,7 +317,8 @@ export default defineSchema({
     signup: v.optional(clientSignupV),
   })
     .index("by_slug", ["slug"])
-    .index("by_salesperson", ["signup.salespersonId"]),
+    .index("by_salesperson", ["signup.salespersonId"])
+    .index("by_membership", ["membership.status"]),
 
   /** Archived rather than deleted, so a client's attribution survives. */
   salespeople: defineTable({

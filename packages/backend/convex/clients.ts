@@ -617,6 +617,72 @@ async function possibleDuplicateOf(ctx: QueryCtx, client: Doc<"clients">) {
   return held ? { _id: held._id, name: held.name } : null;
 }
 
+type Contact = { name: string | null; email: string; phone: string | null };
+
+async function contactFor(ctx: QueryCtx, email: string, fallbackPhone: string | null): Promise<Contact> {
+  const customer = await thsCustomerByEmail(ctx, email);
+  return {
+    name: (customer && customerName(customer)) || null,
+    email,
+    phone: customer?.billing?.phone?.trim() || fallbackPhone,
+  };
+}
+
+/** Every decision waiting on staff, oldest first, with who to call about it. */
+export const reviewQueue = staffQuery({
+  args: {},
+  handler: async (ctx) => {
+    const [pending, open] = await Promise.all([
+      ctx.db
+        .query("clients")
+        .withIndex("by_membership", (q) => q.eq("membership.status", "pending"))
+        .collect(),
+      ctx.db
+        .query("priceRequests")
+        .withIndex("by_status", (q) => q.eq("status.kind", "open"))
+        .collect(),
+    ]);
+    const memberships = await Promise.all(
+      pending.map(async (client) => ({
+        kind: "membership" as const,
+        clientId: client._id,
+        clientName: client.name,
+        at: client.membership?.status === "pending" ? client.membership.requestedAt : client._creationTime,
+        place: place(client),
+        license: client.signup ? { number: client.signup.licenseNumber, state: client.signup.licenseState } : null,
+        possibleDuplicateOf: await possibleDuplicateOf(ctx, client),
+        contact: client.signup
+          ? await contactFor(ctx, client.signup.email, client.signup.phone)
+          : client.contactEmail
+            ? await contactFor(ctx, client.contactEmail, null)
+            : null,
+      })),
+    );
+    const pricing = await Promise.all(
+      open.map(async (request) => {
+        const client = await ctx.db.get(request.clientId);
+        const prices = await ctx.db
+          .query("clientPrices")
+          .withIndex("by_client", (q) => q.eq("clientId", request.clientId))
+          .collect();
+        const priced = new Set(prices.filter((row) => termsOf(row).kind !== "retail").map((row) => row.skuId));
+        return {
+          kind: "pricing" as const,
+          requestId: request._id,
+          clientId: request.clientId,
+          clientName: client?.name ?? "Unknown client",
+          at: request.requestedAt,
+          place: client ? place(client) : null,
+          products: request.skuIds.length,
+          priced: request.skuIds.filter((skuId) => priced.has(skuId)).length,
+          contact: await contactFor(ctx, request.requestedBy, client?.signup?.phone ?? null),
+        };
+      }),
+    );
+    return [...memberships, ...pricing].sort((a, b) => a.at - b.at);
+  },
+});
+
 export const directory = staffQuery({
   args: {},
   handler: async (ctx) => {

@@ -388,3 +388,35 @@ test("member functions refuse anonymous callers, and the salesperson list refuse
   await expect(base.mutation(api.members.requestPrices, {})).rejects.toThrow(/unauthenticated/);
   await expect(ada.query(api.salespeople.list, {})).rejects.toThrow(/forbidden/);
 });
+
+test("the review queue lists a pending membership and an open price request with who to contact, and each leaves once staff decide", async () => {
+  const { staff, ada } = await setup();
+  const gloves = await skuId(staff, "GLV-NIT-300");
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [gloves] });
+  await ada.mutation(api.members.requestPrices, {});
+  const contact = { name: null, email: "ada@bright.example", phone: FORM.phone };
+
+  const queue = await staff.query(api.clients.reviewQueue, {});
+  expect(queue).toEqual([
+    expect.objectContaining({
+      kind: "membership",
+      clientId,
+      clientName: FORM.name,
+      license: { number: "D-12345", state: "TX" },
+      possibleDuplicateOf: null,
+      contact,
+    }),
+    expect.objectContaining({ kind: "pricing", clientId, products: 1, priced: 0, contact }),
+  ]);
+  expect(queue[0].at).toBeLessThan(queue[1].at);
+
+  await staff.mutation(internal.clients.setPrice, { actor, clientId, skuId: gloves, price: { kind: "staff", unitPrice: 9.5 } });
+  await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "approve" });
+  const pricing = await staff.query(api.clients.reviewQueue, {});
+  expect(pricing).toEqual([expect.objectContaining({ kind: "pricing", products: 1, priced: 1 })]);
+
+  if (pricing[0].kind !== "pricing") throw new Error("expected a price request");
+  await staff.mutation(internal.clients.closePriceRequest, { actor, requestId: pricing[0].requestId });
+  expect(await staff.query(api.clients.reviewQueue, {})).toEqual([]);
+  expect(await refusal(() => ada.query(api.clients.reviewQueue, {}))).toBeDefined();
+});
