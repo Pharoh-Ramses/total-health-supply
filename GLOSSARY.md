@@ -9,8 +9,8 @@ A product the warehouse can buy, stock, and ship. Adding a product creates a SKU
 _Avoid_: item
 
 **Listed**:
-A SKU shown for sale on a storefront. A listed SKU is shown as in stock.
-_Avoid_: available, in stock
+A SKU shown for sale on a storefront. A SKU is listed when the storefront's client is offered it and its listing has a retail price above zero. Staff do not publish products one at a time. A listed SKU is shown as in stock.
+_Avoid_: available, in stock, published
 
 **Actual on-hand**:
 The quantity of a SKU the warehouse has on hand. QuickBooks is updated from it after each change, and a failed update leaves this quantity in place.
