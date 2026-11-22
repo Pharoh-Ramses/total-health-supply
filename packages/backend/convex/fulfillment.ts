@@ -110,7 +110,7 @@ async function resolveItems(
       return {
         ok: false,
         reason: "not_listed",
-        detail: `${sku.sku} is not published on ${storefront.name}.`,
+        detail: `${sku.sku} is not listed on ${storefront.name}.`,
       };
     const wholesale = await ctx.db
       .query("wholesalePrices")

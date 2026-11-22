@@ -10,7 +10,7 @@ export const FACETS = {
     param: "website",
     label: "Website",
     options: [
-      { id: "published", label: "Published" },
+      { id: "listed", label: "On website" },
       { id: "hidden", label: "Hidden" },
     ],
   },

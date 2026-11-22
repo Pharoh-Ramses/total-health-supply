@@ -379,13 +379,13 @@ function ProductRow({ row, showStatus }: { row: Row; showStatus: boolean }) {
       </td>
       <td className="hidden pr-4 md:table-cell">
         <span
-          className={`inline-flex items-center gap-1.5 whitespace-nowrap ${row.published ? "text-ink-secondary" : "text-muted"}`}
+          className={`inline-flex items-center gap-1.5 whitespace-nowrap ${row.listed ? "text-ink-secondary" : "text-muted"}`}
         >
           <span
             aria-hidden="true"
-            className={`size-1.5 rounded-full ${row.published ? "bg-accent" : "border border-muted"}`}
+            className={`size-1.5 rounded-full ${row.listed ? "bg-accent" : "border border-muted"}`}
           />
-          {row.published ? "Published" : "Hidden"}
+          {row.listed ? "On website" : "Hidden"}
         </span>
       </td>
       <td

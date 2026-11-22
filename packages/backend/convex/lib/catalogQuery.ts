@@ -8,7 +8,7 @@ import type { ProductView } from "./skuSearch";
 import { available, levelAt, mainLocationId } from "./stock";
 
 export const catalogFilterArgs = {
-  website: v.optional(v.union(v.literal("published"), v.literal("hidden"))),
+  website: v.optional(v.union(v.literal("listed"), v.literal("hidden"))),
   stock: v.optional(
     v.union(v.literal("in_stock"), v.literal("low"), v.literal("out")),
   ),
@@ -21,7 +21,7 @@ export type CatalogQuery = {
   view: ProductView;
   search: string;
   searchBy: "name" | "sku";
-  website?: "published" | "hidden";
+  website?: "listed" | "hidden";
   stock?: "in_stock" | "low" | "out";
   category?: string;
   distribution?: Doc<"skus">["distributionClass"];
@@ -168,9 +168,9 @@ function matches(row: Loaded, query: CatalogQuery): boolean {
   if (query.search !== "" && query.searchBy === "sku") {
     if (!sku.sku.startsWith(query.search)) return false;
   }
-  const published = row.listing?.active ?? false;
-  if (query.website === "published" && !published) return false;
-  if (query.website === "hidden" && published) return false;
+  const listed = row.listing?.active ?? false;
+  if (query.website === "listed" && !listed) return false;
+  if (query.website === "hidden" && listed) return false;
   const { free, low } = stockOf(row);
   if (query.stock === "in_stock" && free <= 0) return false;
   if (query.stock === "out" && free > 0) return false;
@@ -225,7 +225,7 @@ function toRow(row: Loaded) {
     status: sku.status,
     distributionClass: sku.distributionClass,
     imageUrl: sku.photo?.url ?? sku.imageUrl ?? null,
-    published: listing?.active ?? false,
+    listed: listing?.active ?? false,
     retailPrice: listing?.retailPrice ?? null,
     notOnWoo: sku.wooListed === false,
     onHand: row.onHand,

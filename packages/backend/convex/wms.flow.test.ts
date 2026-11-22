@@ -427,7 +427,7 @@ test("the product list filters by website, stock, category, distribution, and ph
     "FLT-3",
     "FLT-4",
   ]);
-  expect(await productSkus(t, { website: "published" })).toEqual(["FLT-1"]);
+  expect(await productSkus(t, { website: "listed" })).toEqual(["FLT-1"]);
   expect(await productSkus(t, { website: "hidden" })).toEqual([
     "FLT-2",
     "FLT-3",
