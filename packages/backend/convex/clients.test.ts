@@ -1,6 +1,6 @@
 import { convexTest, type TestConvex } from "convex-test";
 import { ConvexError } from "convex/values";
-import { expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { STAFF } from "../testing";
 import { api, internal } from "./_generated/api";
@@ -9,6 +9,9 @@ import schema from "./schema";
 
 const modules = import.meta.glob("./**/!(*.*.*)*.*s");
 type Tester = TestConvex<typeof schema>;
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
 
 async function seeded(base: Tester = convexTest(schema, modules)): Promise<Tester> {
   const t = base.withIdentity(STAFF);
@@ -71,13 +74,8 @@ function wooOrder(id: number, sale: Sale) {
 }
 
 async function sync(t: Tester, orders: Array<[id: number, sale: Sale]>) {
-  vi.useFakeTimers();
-  try {
-    await t.mutation(internal.wooOrders.applyEvent, { orders: orders.map(([id, sale]) => wooOrder(id, sale)), trashed: [] });
-    await t.finishAllScheduledFunctions(vi.runAllTimers);
-  } finally {
-    vi.useRealTimers();
-  }
+  await t.mutation(internal.wooOrders.applyEvent, { orders: orders.map(([id, sale]) => wooOrder(id, sale)), trashed: [] });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
 }
 
 async function clientNamed(t: Tester, name: string) {
@@ -208,20 +206,15 @@ test("setting the same price twice writes nothing the second time", async () => 
   const t = await seeded();
   await sync(t, [[1, { company: "Acme", email: "ada@acme.example", lines: [["LIDO-2-50", 1, 20]] }]]);
   const acme = (await clientNamed(t, "Acme"))!;
-  vi.useFakeTimers();
-  try {
-    for (const price of [{ kind: "staff", unitPrice: 14.999 }, { kind: "retail" }] as const) {
-      vi.setSystemTime(Date.UTC(2026, 10, 1));
-      await setPrice(t, acme._id, "LIDO-2-50", price);
-      const once = await priceRows(t);
-      vi.setSystemTime(Date.UTC(2026, 10, 2));
-      await setPrice(t, acme._id, "LIDO-2-50", price.kind === "staff" ? { kind: "staff", unitPrice: 15 } : price);
-      expect(await priceRows(t)).toEqual(once);
-      expect(once).toHaveLength(1);
-      expect(once[0].basis.setAt).toBe(Date.UTC(2026, 10, 1));
-    }
-  } finally {
-    vi.useRealTimers();
+  for (const price of [{ kind: "staff", unitPrice: 14.999 }, { kind: "retail" }] as const) {
+    vi.setSystemTime(Date.UTC(2026, 10, 1));
+    await setPrice(t, acme._id, "LIDO-2-50", price);
+    const once = await priceRows(t);
+    vi.setSystemTime(Date.UTC(2026, 10, 2));
+    await setPrice(t, acme._id, "LIDO-2-50", price.kind === "staff" ? { kind: "staff", unitPrice: 15 } : price);
+    expect(await priceRows(t)).toEqual(once);
+    expect(once).toHaveLength(1);
+    expect(once[0].basis.setAt).toBe(Date.UTC(2026, 10, 1));
   }
   expect(prices(await clientNamed(t, "Acme"))).toEqual([{ sku: "LIDO-2-50", unitPrice: null, kind: "retail" }]);
 });

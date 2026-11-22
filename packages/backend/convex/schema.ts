@@ -369,7 +369,8 @@ export default defineSchema({
     status: clientUserLinkStatusV,
   })
     .index("by_email", ["email"])
-    .index("by_client", ["clientId"]),
+    .index("by_client", ["clientId"])
+    .index("by_status", ["status.kind"]),
 
   storefronts: defineTable({
     slug: v.string(),

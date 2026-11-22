@@ -429,6 +429,19 @@ export const inviteUser = internalMutation({
   },
 });
 
+export async function pendingJoinPractices(ctx: QueryCtx, verifiedEmail: string | null) {
+  if (!verifiedEmail) return [];
+  const links = await linksFor(ctx, verifiedEmail);
+  const practices: Array<{ clientId: Id<"clients">; name: string; requestedAt: number }> = [];
+  for (const link of links) {
+    if (link.status.kind !== "requested") continue;
+    const client = await ctx.db.get(link.clientId);
+    if (!client || client.membership?.status !== "approved") continue;
+    practices.push({ clientId: client._id, name: client.name, requestedAt: link.status.at });
+  }
+  return practices.sort((a, b) => a.requestedAt - b.requestedAt || a.name.localeCompare(b.name));
+}
+
 export const approveUser = internalMutation({
   args: { actor: actorV, clientId: v.id("clients"), email: v.string() },
   handler: async (ctx, { actor, clientId, email: raw }) => {
@@ -439,6 +452,15 @@ export const approveUser = internalMutation({
     if (!client) refuse("not_found", "Client not found.");
     if (client.membership?.status !== "approved") refuse("no_membership", `${client.name} has no approved membership.`);
     await ctx.db.patch(here._id, { status: { kind: "linked", at: Date.now(), by: actor.userId, via: "request" } });
+    if (!isStaffEmail(email)) {
+      await ctx.scheduler.runAfter(0, internal.memberMail.send, {
+        event: {
+          kind: "join_approved",
+          to: email,
+          clientName: client.name,
+        },
+      });
+    }
     return null;
   },
 });
@@ -465,19 +487,93 @@ export const removeUser = internalMutation({
 });
 
 const DECIDED = { approve: "approved", decline: "declined" } as const;
+const DECISION_REASON_MAX = 500;
 
-/** Staff answer a pending membership. Deciding the same way twice changes nothing. */
+/** Staff answer a pending membership. Deciding the same way twice with the same reason/note changes nothing. */
 export const decideMembership = internalMutation({
-  args: { actor: actorV, clientId: v.id("clients"), decision: v.union(v.literal("approve"), v.literal("decline")) },
-  handler: async (ctx, { clientId, decision }) => {
+  args: {
+    actor: actorV,
+    clientId: v.id("clients"),
+    decision: v.union(v.literal("approve"), v.literal("decline")),
+    reason: v.optional(v.string()),
+  },
+  handler: async (ctx, { actor, clientId, decision, reason }) => {
+    const trimmed = reason?.trim() || undefined;
+    if (trimmed && trimmed.length > DECISION_REASON_MAX) {
+      refuse("invalid_reason", `Keep the note under ${DECISION_REASON_MAX} characters.`);
+    }
     const client = await ctx.db.get(clientId);
     if (!client) refuse("not_found", "Client not found.");
     if (!client.membership) refuse("no_membership", `${client.name} has no membership.`);
-    if (client.membership.status === DECIDED[decision]) return null;
+
+    const targetStatus = DECIDED[decision];
+    if (client.membership.status === targetStatus) {
+      if (client.membership.status === "approved") {
+        if (client.membership.note === trimmed) return null;
+        await ctx.db.patch(clientId, {
+          membership: {
+            status: "approved",
+            approvedAt: client.membership.approvedAt,
+            basis: client.membership.basis,
+            by: actor.userId,
+            ...(trimmed ? { note: trimmed } : {}),
+          },
+        });
+        return null;
+      }
+      if (client.membership.status === "declined") {
+        if (client.membership.reason === trimmed) return null;
+        await ctx.db.patch(clientId, {
+          membership: {
+            status: "declined",
+            declinedAt: client.membership.declinedAt,
+            by: actor.userId,
+            ...(trimmed ? { reason: trimmed } : {}),
+          },
+        });
+        return null;
+      }
+    }
+
     const at = Date.now();
     await ctx.db.patch(clientId, {
-      membership: decision === "approve" ? { status: "approved", approvedAt: at, basis: "staff" } : { status: "declined", declinedAt: at },
+      membership:
+        decision === "approve"
+          ? {
+              status: "approved",
+              approvedAt: at,
+              basis: "staff",
+              by: actor.userId,
+              ...(trimmed ? { note: trimmed } : {}),
+            }
+          : {
+              status: "declined",
+              declinedAt: at,
+              by: actor.userId,
+              ...(trimmed ? { reason: trimmed } : {}),
+            },
     });
+    const recipient = client.signup?.email ?? client.contactEmail ?? client.company?.email;
+    if (recipient && !isStaffEmail(recipient)) {
+      const contactName = client.signup?.contactName;
+      await ctx.scheduler.runAfter(0, internal.memberMail.send, {
+        event:
+          decision === "approve"
+            ? {
+                kind: "membership_approved",
+                to: recipient,
+                clientName: client.name,
+                ...(contactName ? { contactName } : {}),
+              }
+            : {
+                kind: "membership_declined",
+                to: recipient,
+                clientName: client.name,
+                ...(contactName ? { contactName } : {}),
+                ...(trimmed ? { reason: trimmed } : {}),
+              },
+      });
+    }
     return null;
   },
 });
@@ -489,7 +585,178 @@ export const closePriceRequest = internalMutation({
     if (!request) refuse("not_found", "Price request not found.");
     if (request.status.kind === "closed") return null;
     await ctx.db.patch(requestId, { status: { kind: "closed", at: Date.now(), by: actor.userId } });
+    const client = await ctx.db.get(request.clientId);
+    if (client?.membership?.status === "approved" && !isStaffEmail(request.requestedBy)) {
+      await ctx.scheduler.runAfter(0, internal.memberMail.send, {
+        event: {
+          kind: "pricing_ready",
+          to: request.requestedBy,
+          clientName: client.name,
+          skuCount: request.skuIds.length,
+        },
+      });
+    }
     return null;
+  },
+});
+
+export const mergeIntoExisting = internalMutation({
+  args: {
+    actor: actorV,
+    pendingClientId: v.id("clients"),
+    targetClientId: v.id("clients"),
+  },
+  handler: async (ctx, { actor, pendingClientId, targetClientId }) => {
+    if (pendingClientId === targetClientId) {
+      refuse("same_client", "Choose a different client to merge into.");
+    }
+    const [pending, target] = await Promise.all([ctx.db.get(pendingClientId), ctx.db.get(targetClientId)]);
+    if (!pending) refuse("not_found", "Pending client not found.");
+    if (!target) refuse("not_found", "Target client not found.");
+    if (pending.membership?.status === "approved") {
+      refuse("already_approved", `${pending.name} already has an approved membership.`);
+    }
+    if (target.membership?.status !== "approved") {
+      refuse("no_membership", `${target.name} has no approved membership.`);
+    }
+
+    const pendingLinks = await ctx.db
+      .query("clientUserLinks")
+      .withIndex("by_client", (q) => q.eq("clientId", pendingClientId))
+      .collect();
+    const linkedEmails = [
+      ...new Set(
+        pendingLinks
+          .filter((row) => row.status.kind === "linked" && !isStaffEmail(row.email))
+          .map((row) => row.email),
+      ),
+    ];
+    const newlyLinkedEmails: string[] = [];
+    for (const email of linkedEmails) {
+      const existingTargetLinks = await linksFor(ctx, email);
+      const alreadyLinked = existingTargetLinks.some(
+        (row) => row.clientId === targetClientId && row.status.kind === "linked",
+      );
+      await linkEmail(ctx, actor, targetClientId, email, "staff");
+      if (!alreadyLinked) newlyLinkedEmails.push(email);
+    }
+
+    const [pendingSaved, targetSaved] = await Promise.all([
+      ctx.db
+        .query("savedProducts")
+        .withIndex("by_client", (q) => q.eq("clientId", pendingClientId))
+        .collect(),
+      ctx.db
+        .query("savedProducts")
+        .withIndex("by_client", (q) => q.eq("clientId", targetClientId))
+        .collect(),
+    ]);
+    const targetSkuIds = new Set(targetSaved.map((row) => row.skuId));
+    for (const row of pendingSaved) {
+      if (!targetSkuIds.has(row.skuId)) {
+        await ctx.db.insert("savedProducts", {
+          clientId: targetClientId,
+          skuId: row.skuId,
+          savedAt: row.savedAt,
+          savedBy: row.savedBy,
+        });
+        targetSkuIds.add(row.skuId);
+      }
+      await ctx.db.delete(row._id);
+    }
+
+    const pendingRequests = await ctx.db
+      .query("priceRequests")
+      .withIndex("by_client", (q) => q.eq("clientId", pendingClientId))
+      .collect();
+    let targetOpen = await openPriceRequest(ctx, targetClientId);
+    for (const req of pendingRequests) {
+      if (req.status.kind !== "open") continue;
+      if (targetOpen) {
+        const mergedSkus = [...targetOpen.skuIds];
+        const held = new Set(mergedSkus);
+        for (const skuId of req.skuIds) {
+          if (!held.has(skuId)) {
+            held.add(skuId);
+            mergedSkus.push(skuId);
+          }
+        }
+        if (mergedSkus.length !== targetOpen.skuIds.length) {
+          await ctx.db.patch(targetOpen._id, { skuIds: mergedSkus });
+          targetOpen = { ...targetOpen, skuIds: mergedSkus };
+        }
+        await ctx.db.delete(req._id);
+      } else {
+        await ctx.db.patch(req._id, { clientId: targetClientId });
+        targetOpen = { ...req, clientId: targetClientId };
+      }
+    }
+
+    const [firstOrder, firstStorefront] = await Promise.all([
+      ctx.db
+        .query("storefrontOrders")
+        .withIndex("by_client_created", (q) => q.eq("clientId", pendingClientId))
+        .first(),
+      ctx.db
+        .query("storefronts")
+        .withIndex("by_client", (q) => q.eq("clientId", pendingClientId))
+        .first(),
+    ]);
+
+    const now = Date.now();
+    let deletedPending: boolean;
+    if (!firstOrder && !firstStorefront) {
+      for (const link of pendingLinks) await ctx.db.delete(link._id);
+      const [companyNames, remainingRequests, pendingPrices] = await Promise.all([
+        ctx.db
+          .query("clientCompanyNames")
+          .withIndex("by_client", (q) => q.eq("clientId", pendingClientId))
+          .collect(),
+        ctx.db
+          .query("priceRequests")
+          .withIndex("by_client", (q) => q.eq("clientId", pendingClientId))
+          .collect(),
+        ctx.db
+          .query("clientPrices")
+          .withIndex("by_client", (q) => q.eq("clientId", pendingClientId))
+          .collect(),
+      ]);
+      for (const row of companyNames) await ctx.db.delete(row._id);
+      for (const req of remainingRequests) await ctx.db.delete(req._id);
+      for (const price of pendingPrices) await ctx.db.delete(price._id);
+      await ctx.db.delete(pendingClientId);
+      deletedPending = true;
+    } else {
+      for (const link of pendingLinks) {
+        if (link.status.kind === "linked") {
+          await ctx.db.patch(link._id, { status: { kind: "removed", at: now, by: actor.userId } });
+        }
+      }
+      const mergedReason = `Merged into ${target.name}`;
+      if (pending.membership?.status !== "declined" || pending.membership.reason !== mergedReason) {
+        await ctx.db.patch(pendingClientId, {
+          membership: {
+            status: "declined",
+            declinedAt: now,
+            by: actor.userId,
+            reason: mergedReason,
+          },
+        });
+      }
+      deletedPending = false;
+    }
+
+    for (const email of newlyLinkedEmails) {
+      await ctx.scheduler.runAfter(0, internal.memberMail.send, {
+        event: {
+          kind: "join_approved",
+          to: email,
+          clientName: target.name,
+        },
+      });
+    }
+
+    return { mergedInto: targetClientId, deletedPending };
   },
 });
 
@@ -596,7 +863,7 @@ function personName(address: { firstName: string; lastName: string }): string {
 }
 
 function place(client: Doc<"clients">): string | null {
-  const address = client.company?.address;
+  const address = client.company?.address ?? client.signup?.address;
   if (!address) return null;
   return [address.city, address.state].filter((part) => part.trim() !== "").join(", ") || null;
 }
@@ -614,15 +881,20 @@ async function possibleDuplicateOf(ctx: QueryCtx, client: Doc<"clients">) {
   if (!client.signup) return null;
   const other = (await namesForKey(ctx, companyKey(client.name))).find((row) => row.clientId !== client._id);
   const held = other ? await ctx.db.get(other.clientId) : null;
-  return held ? { _id: held._id, name: held.name } : null;
+  return held ? { _id: held._id, name: held.name, canMerge: held.membership?.status === "approved" } : null;
 }
 
 type Contact = { name: string | null; email: string; phone: string | null };
 
-async function contactFor(ctx: QueryCtx, email: string, fallbackPhone: string | null): Promise<Contact> {
+async function contactFor(
+  ctx: QueryCtx,
+  email: string,
+  fallbackPhone: string | null,
+  fallbackName: string | null = null,
+): Promise<Contact> {
   const customer = await thsCustomerByEmail(ctx, email);
   return {
-    name: (customer && customerName(customer)) || null,
+    name: (customer && customerName(customer)) || fallbackName?.trim() || null,
     email,
     phone: customer?.billing?.phone?.trim() || fallbackPhone,
   };
@@ -632,7 +904,7 @@ async function contactFor(ctx: QueryCtx, email: string, fallbackPhone: string | 
 export const reviewQueue = staffQuery({
   args: {},
   handler: async (ctx) => {
-    const [pending, open] = await Promise.all([
+    const [pending, open, requestedLinks] = await Promise.all([
       ctx.db
         .query("clients")
         .withIndex("by_membership", (q) => q.eq("membership.status", "pending"))
@@ -641,22 +913,43 @@ export const reviewQueue = staffQuery({
         .query("priceRequests")
         .withIndex("by_status", (q) => q.eq("status.kind", "open"))
         .collect(),
+      ctx.db
+        .query("clientUserLinks")
+        .withIndex("by_status", (q) => q.eq("status.kind", "requested"))
+        .collect(),
     ]);
+    const openByClient = new Set(open.map((request) => request.clientId));
     const memberships = await Promise.all(
-      pending.map(async (client) => ({
-        kind: "membership" as const,
-        clientId: client._id,
-        clientName: client.name,
-        at: client.membership?.status === "pending" ? client.membership.requestedAt : client._creationTime,
-        place: place(client),
-        license: client.signup ? { number: client.signup.licenseNumber, state: client.signup.licenseState } : null,
-        possibleDuplicateOf: await possibleDuplicateOf(ctx, client),
-        contact: client.signup
-          ? await contactFor(ctx, client.signup.email, client.signup.phone)
-          : client.contactEmail
-            ? await contactFor(ctx, client.contactEmail, null)
-            : null,
-      })),
+      pending.map(async (client) => {
+        const [duplicate, salesperson, savedRows, contact] = await Promise.all([
+          possibleDuplicateOf(ctx, client),
+          client.signup?.salespersonId ? ctx.db.get(client.signup.salespersonId) : null,
+          ctx.db
+            .query("savedProducts")
+            .withIndex("by_client", (q) => q.eq("clientId", client._id))
+            .collect(),
+          client.signup
+            ? contactFor(ctx, client.signup.email, client.signup.phone, client.signup.contactName ?? null)
+            : client.contactEmail
+              ? contactFor(ctx, client.contactEmail, null)
+              : Promise.resolve(null),
+        ]);
+        return {
+          kind: "membership" as const,
+          clientId: client._id,
+          clientName: client.name,
+          at: client.membership?.status === "pending" ? client.membership.requestedAt : client._creationTime,
+          place: place(client),
+          license: client.signup ? { number: client.signup.licenseNumber, state: client.signup.licenseState } : null,
+          possibleDuplicateOf: duplicate,
+          contact,
+          address: client.signup?.address ?? null,
+          referral: client.signup?.referral ?? null,
+          salesperson: salesperson ? { _id: salesperson._id, name: salesperson.name } : null,
+          savedCount: savedRows.length,
+          hasOpenPriceRequest: openByClient.has(client._id),
+        };
+      }),
     );
     const pricing = await Promise.all(
       open.map(async (request) => {
@@ -675,11 +968,35 @@ export const reviewQueue = staffQuery({
           place: client ? place(client) : null,
           products: request.skuIds.length,
           priced: request.skuIds.filter((skuId) => priced.has(skuId)).length,
-          contact: await contactFor(ctx, request.requestedBy, client?.signup?.phone ?? null),
+          membershipStatus: client?.membership?.status ?? null,
+          contact: await contactFor(
+            ctx,
+            request.requestedBy,
+            client?.signup?.phone ?? null,
+            client?.signup?.email === request.requestedBy ? (client.signup.contactName ?? null) : null,
+          ),
         };
       }),
     );
-    return [...memberships, ...pricing].sort((a, b) => a.at - b.at);
+    const joinRequests = (
+      await Promise.all(
+        requestedLinks.map(async (link) => {
+          if (link.status.kind !== "requested") return null;
+          const client = await ctx.db.get(link.clientId);
+          if (!client || client.membership?.status !== "approved") return null;
+          return {
+            kind: "join_request" as const,
+            clientId: client._id,
+            clientName: client.name,
+            email: link.email,
+            at: link.status.at,
+            place: place(client),
+            contact: await contactFor(ctx, link.email, null),
+          };
+        }),
+      )
+    ).filter((item): item is NonNullable<typeof item> => item !== null);
+    return [...memberships, ...pricing, ...joinRequests].sort((a, b) => a.at - b.at);
   },
 });
 

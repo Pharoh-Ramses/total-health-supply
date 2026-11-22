@@ -1,0 +1,182 @@
+import { convexTest } from "convex-test";
+import { afterEach, expect, test } from "vitest";
+
+import { internal } from "./_generated/api";
+import { buildMemberMail, DEFAULT_SHOP_URL, DEFAULT_STAFF_EMAIL } from "./lib/memberMail";
+import schema from "./schema";
+
+const modules = import.meta.glob("./**/!(*.*.*)*.*s");
+
+afterEach(() => {
+  delete process.env.SENDGRID_API_KEY;
+  delete process.env.CONTACT_EMAIL_TO;
+  delete process.env.CONTACT_EMAIL_FROM;
+  delete process.env.SHOP_URL;
+});
+
+test("buildMemberMail produces expected copy and routing for every lifecycle event", () => {
+  const received = buildMemberMail({
+    kind: "application_received",
+    to: "ada@bright.example",
+    clientName: "Bright Smiles Dental",
+    contactName: "Dr. Ada",
+  });
+  expect(received.to).toBe("ada@bright.example");
+  expect(received.subject).toContain("Bright Smiles Dental");
+  expect(received.text).toContain("Hi Dr. Ada,");
+  expect(received.text).toContain(`${DEFAULT_SHOP_URL}/account`);
+
+  const staffAlert = buildMemberMail(
+    {
+      kind: "application_staff_alert",
+      clientName: "Bright Smiles Dental",
+      applicantEmail: "ada@bright.example",
+      contactName: "Dr. Ada",
+      licenseNumber: "D-12345",
+      licenseState: "TX",
+      city: "Austin",
+      state: "TX",
+    },
+    { staffEmail: "ops@totalhealth.supply" },
+  );
+  expect(staffAlert.to).toBe("ops@totalhealth.supply");
+  expect(staffAlert.subject).toContain("New practice membership application");
+  expect(staffAlert.text).toContain("D-12345 (TX)");
+  expect(staffAlert.text).toContain("Austin, TX");
+  expect(staffAlert.replyTo).toEqual({ email: "ada@bright.example", name: "Dr. Ada" });
+
+  const resubmitAlert = buildMemberMail({
+    kind: "application_staff_alert",
+    clientName: "Bright Smiles Dental",
+    applicantEmail: "ada@bright.example",
+    licenseNumber: "D-12345",
+    licenseState: "TX",
+    city: "Austin",
+    state: "TX",
+    resubmitted: true,
+  });
+  expect(resubmitAlert.to).toBe(DEFAULT_STAFF_EMAIL);
+  expect(resubmitAlert.subject).toContain("reapplied");
+
+  const approved = buildMemberMail(
+    {
+      kind: "membership_approved",
+      to: "ada@bright.example",
+      clientName: "Bright Smiles Dental",
+    },
+    { shopUrl: "https://shop.example.com/" },
+  );
+  expect(approved.subject).toContain("approved");
+  expect(approved.text).toContain("Hello,");
+  expect(approved.text).toContain("https://shop.example.com/account");
+
+  const declinedWithReason = buildMemberMail({
+    kind: "membership_declined",
+    to: "ada@bright.example",
+    clientName: "Bright Smiles Dental",
+    reason: "Expired TX license",
+  });
+  expect(declinedWithReason.text).toContain("Reason: Expired TX license");
+  expect(declinedWithReason.text).toContain(`${DEFAULT_SHOP_URL}/welcome?edit=1`);
+
+  const declinedNoReason = buildMemberMail({
+    kind: "membership_declined",
+    to: "ada@bright.example",
+    clientName: "Bright Smiles Dental",
+  });
+  expect(declinedNoReason.text).not.toContain("Reason:");
+
+  const pricingSingle = buildMemberMail({
+    kind: "pricing_ready",
+    to: "ada@bright.example",
+    clientName: "Bright Smiles Dental",
+    skuCount: 1,
+  });
+  expect(pricingSingle.text).toContain("1 product)");
+  expect(pricingSingle.text).toContain(`${DEFAULT_SHOP_URL}/account/products`);
+
+  const pricingPlural = buildMemberMail({
+    kind: "pricing_ready",
+    to: "ada@bright.example",
+    clientName: "Bright Smiles Dental",
+    skuCount: 3,
+  });
+  expect(pricingPlural.text).toContain("3 products)");
+
+  const joinApproved = buildMemberMail({
+    kind: "join_approved",
+    to: "bob@bright.example",
+    clientName: "Bright Smiles Dental",
+  });
+  expect(joinApproved.to).toBe("bob@bright.example");
+  expect(joinApproved.subject).toContain("Bright Smiles Dental");
+  expect(joinApproved.text).toContain(`${DEFAULT_SHOP_URL}/account`);
+});
+
+test("memberMail.send no-ops when unconfigured and handles SendGrid 202, non-202, and network errors", async () => {
+  const t = convexTest(schema, modules);
+  const event = {
+    kind: "membership_approved" as const,
+    to: "ada@bright.example",
+    clientName: "Bright Smiles Dental",
+  };
+
+  let fetchCalls = 0;
+  const payloads: Array<{ url: string; auth: string | null; body: unknown }> = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    fetchCalls += 1;
+    const url = input instanceof Request ? input.url : String(input);
+    const headers = new Headers(init?.headers);
+    payloads.push({
+      url,
+      auth: headers.get("authorization"),
+      body: JSON.parse(String(init?.body)),
+    });
+    if (fetchCalls === 1) return new Response("", { status: 202 });
+    if (fetchCalls === 2) return new Response("bad request", { status: 400 });
+    throw new Error("socket closed");
+  };
+
+  try {
+    // Unconfigured: silent no-op, no fetch.
+    expect(await t.action(internal.memberMail.send, { event })).toEqual({
+      sent: false,
+      reason: "unconfigured",
+    });
+    expect(fetchCalls).toBe(0);
+
+    // Configured: 202 succeeds with SendGrid payload.
+    process.env.SENDGRID_API_KEY = "sg-test-key";
+    process.env.CONTACT_EMAIL_FROM = "care@totalhealth.supply";
+    process.env.SHOP_URL = "https://shop.test";
+    expect(await t.action(internal.memberMail.send, { event })).toEqual({
+      sent: true,
+      status: 202,
+    });
+    expect(payloads[0]).toMatchObject({
+      url: "https://api.sendgrid.com/v3/mail/send",
+      auth: "Bearer sg-test-key",
+      body: {
+        personalizations: [{ to: [{ email: "ada@bright.example" }] }],
+        from: { email: "care@totalhealth.supply", name: "Total Health Supply" },
+        subject: "Bright Smiles Dental is approved on Total Health Supply",
+      },
+    });
+
+    // Non-202 returns rejected without throwing.
+    expect(await t.action(internal.memberMail.send, { event })).toEqual({
+      sent: false,
+      reason: "rejected",
+      status: 400,
+    });
+
+    // Network error returns error without throwing.
+    expect(await t.action(internal.memberMail.send, { event })).toEqual({
+      sent: false,
+      reason: "error",
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

@@ -43,6 +43,7 @@ export const WMS_COMMANDS = {
   "client.removeUser": internal.clients.removeUser,
   "client.decideMembership": internal.clients.decideMembership,
   "client.closePriceRequest": internal.clients.closePriceRequest,
+  "client.mergeIntoExisting": internal.clients.mergeIntoExisting,
   "salesperson.save": internal.salespeople.save,
   "salesperson.setActive": internal.salespeople.setActive,
   "user.linkClient": internal.users.linkClient,

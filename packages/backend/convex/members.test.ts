@@ -25,11 +25,13 @@ const FORM: SignupInput = {
 
 let now = 1_000_000;
 beforeEach(() => {
+  vi.useFakeTimers();
   now = 1_000_000;
   vi.spyOn(Date, "now").mockImplementation(() => (now += 1_000));
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 async function setup() {
@@ -138,7 +140,8 @@ test("joining creates a pending client with the signup, links the person, and sa
 
   expect(await ada.query(api.members.status, {})).toMatchObject({
     kind: "member",
-    client: { name: "Bright Smiles Dental", membership: "pending" },
+    via: "signup",
+    client: { name: "Bright Smiles Dental", membership: "pending", declineReason: null },
     priceRequest: null,
   });
   const status = await ada.query(api.members.status, {});
@@ -306,14 +309,14 @@ test("staff approve or decline a pending membership, a repeat decision changes n
 
   await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "approve" });
   const approved = await membership();
-  expect(approved).toMatchObject({ status: "approved", basis: "staff" });
+  expect(approved).toMatchObject({ status: "approved", basis: "staff", by: "user_staff" });
   await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "approve" });
   expect(await membership()).toEqual(approved);
-  expect(await ada.query(api.members.status, {})).toMatchObject({ client: { membership: "approved" } });
+  expect(await ada.query(api.members.status, {})).toMatchObject({ client: { membership: "approved", declineReason: null } });
 
   await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "decline" });
   const declined = await membership();
-  expect(declined).toMatchObject({ status: "declined" });
+  expect(declined).toMatchObject({ status: "declined", by: "user_staff" });
   await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "decline" });
   expect(await membership()).toEqual(declined);
 
@@ -402,21 +405,478 @@ test("the review queue lists a pending membership and an open price request with
       kind: "membership",
       clientId,
       clientName: FORM.name,
+      place: "Austin, TX",
       license: { number: "D-12345", state: "TX" },
       possibleDuplicateOf: null,
       contact,
+      address: { ...FORM.address, country: "US" },
+      referral: FORM.referral,
+      salesperson: null,
+      savedCount: 1,
+      hasOpenPriceRequest: true,
     }),
-    expect.objectContaining({ kind: "pricing", clientId, products: 1, priced: 0, contact }),
+    expect.objectContaining({
+      kind: "pricing",
+      clientId,
+      place: "Austin, TX",
+      products: 1,
+      priced: 0,
+      membershipStatus: "pending",
+      contact,
+    }),
   ]);
   expect(queue[0].at).toBeLessThan(queue[1].at);
 
   await staff.mutation(internal.clients.setPrice, { actor, clientId, skuId: gloves, price: { kind: "staff", unitPrice: 9.5 } });
   await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "approve" });
   const pricing = await staff.query(api.clients.reviewQueue, {});
-  expect(pricing).toEqual([expect.objectContaining({ kind: "pricing", products: 1, priced: 1 })]);
+  expect(pricing).toEqual([
+    expect.objectContaining({ kind: "pricing", products: 1, priced: 1, membershipStatus: "approved" }),
+  ]);
 
   if (pricing[0].kind !== "pricing") throw new Error("expected a price request");
   await staff.mutation(internal.clients.closePriceRequest, { actor, requestId: pricing[0].requestId });
   expect(await staff.query(api.clients.reviewQueue, {})).toEqual([]);
   expect(await refusal(() => ada.query(api.clients.reviewQueue, {}))).toBeDefined();
+});
+
+test("join populates contactName, seeds missing customer addresses without overwriting existing ones, and shows place and contactName in reviewQueue", async () => {
+  const { base, staff, ada } = await setup();
+  const maria = await salesperson(staff, "Maria Lopez");
+  const { clientId } = await ada.mutation(api.members.join, {
+    signup: { ...FORM, contactName: "Dr. Ada Lovelace" },
+    salespersonId: maria,
+    savedSkuIds: [],
+  });
+
+  const customer = await ada.query(api.commerce.getCustomer, {});
+  expect(customer).toMatchObject({
+    firstName: "Dr.",
+    lastName: "Ada Lovelace",
+    shipping: {
+      firstName: "Dr.",
+      lastName: "Ada Lovelace",
+      company: FORM.name,
+      address1: "1 Main St",
+      city: "Austin",
+      state: "TX",
+      postcode: "78701",
+      country: "US",
+      email: "ada@bright.example",
+      phone: FORM.phone,
+    },
+    billing: {
+      firstName: "Dr.",
+      lastName: "Ada Lovelace",
+      company: FORM.name,
+      address1: "1 Main St",
+      city: "Austin",
+      state: "TX",
+      postcode: "78701",
+      country: "US",
+      email: "ada@bright.example",
+      phone: FORM.phone,
+    },
+  });
+
+  expect(await ada.query(api.members.status, {})).toMatchObject({
+    kind: "member",
+    via: "signup",
+    signup: { contactName: "Dr. Ada Lovelace" },
+  });
+
+  // Clearing customer name still shows signup.contactName as fallback in reviewQueue.
+  await staff.run(async (ctx) => {
+    await ctx.db.patch(customer!._id, { firstName: undefined, lastName: undefined });
+  });
+  const queue = await staff.query(api.clients.reviewQueue, {});
+  expect(queue).toEqual([
+    expect.objectContaining({
+      kind: "membership",
+      clientId,
+      place: "Austin, TX",
+      salesperson: { _id: maria, name: "Maria Lopez" },
+      contact: { name: "Dr. Ada Lovelace", email: "ada@bright.example", phone: FORM.phone },
+    }),
+  ]);
+
+  // Existing customer name and shipping address are never overwritten on join.
+  const bob = base.withIdentity({ subject: "user_bob", email: "bob@other.example", emailVerified: true });
+  await bob.mutation(api.commerce.ensureCustomer, { email: "bob@other.example", firstName: "Robert", lastName: "Smith" });
+  const existingShipping = {
+    firstName: "Robert",
+    lastName: "Smith",
+    address1: "99 Existing Way",
+    city: "Dallas",
+    state: "TX",
+    postcode: "75201",
+    country: "US",
+  };
+  await bob.mutation(api.commerce.saveAddresses, { shipping: existingShipping });
+  await bob.mutation(api.members.join, {
+    signup: { ...FORM, name: "North Clinic", contactName: "Bob Jones" },
+    savedSkuIds: [],
+  });
+  const bobCustomer = await bob.query(api.commerce.getCustomer, {});
+  expect(bobCustomer).toMatchObject({
+    firstName: "Robert",
+    lastName: "Smith",
+    shipping: existingShipping,
+    billing: {
+      firstName: "Bob",
+      lastName: "Jones",
+      company: "North Clinic",
+      address1: "1 Main St",
+      city: "Austin",
+      state: "TX",
+      postcode: "78701",
+      country: "US",
+      email: "bob@other.example",
+      phone: FORM.phone,
+    },
+  });
+});
+
+test("declined practices cannot save products or request prices, and editing or resubmitting transitions back to pending", async () => {
+  const { staff, ada } = await setup();
+  const gloves = await skuId(staff, "GLV-NIT-300");
+  const gauze = await skuId(staff, "GAU-4X4-100");
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [gloves] });
+
+  await staff.mutation(internal.clients.decideMembership, {
+    actor,
+    clientId,
+    decision: "decline",
+    reason: "  License number could not be verified.  ",
+  });
+  expect(await ada.query(api.members.status, {})).toMatchObject({
+    kind: "member",
+    client: { membership: "declined", declineReason: "License number could not be verified." },
+  });
+
+  expect(await refusal(() => ada.mutation(api.members.saveProduct, { skuId: gauze }))).toMatchObject({
+    code: "membership_declined",
+  });
+  expect(await refusal(() => ada.mutation(api.members.requestPrices, {}))).toMatchObject({
+    code: "membership_declined",
+  });
+
+  // Joining again with identical fields and no resubmit keeps it declined.
+  await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [] });
+  expect(await ada.query(api.members.status, {})).toMatchObject({
+    client: { membership: "declined", declineReason: "License number could not be verified." },
+  });
+
+  // Explicit resubmit transitions back to pending even if fields are unchanged.
+  await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], resubmit: true });
+  expect(await ada.query(api.members.status, {})).toMatchObject({
+    client: { membership: "pending", declineReason: null },
+  });
+
+  // Declining again, then changing a signup field also transitions back to pending.
+  await staff.mutation(internal.clients.decideMembership, {
+    actor,
+    clientId,
+    decision: "decline",
+    reason: "Wrong state",
+  });
+  await ada.mutation(api.members.join, {
+    signup: { ...FORM, licenseNumber: "D-99999" },
+    savedSkuIds: [],
+  });
+  expect(await ada.query(api.members.status, {})).toMatchObject({
+    client: { membership: "pending", declineReason: null },
+    signup: { licenseNumber: "D-99999" },
+  });
+
+  // Once pending again, saving and requesting prices work.
+  await ada.mutation(api.members.saveProduct, { skuId: gauze });
+  expect(await ada.mutation(api.members.requestPrices, {})).toEqual({ skuCount: 2 });
+});
+
+test("members.status, reviewQueue, and overview.totals surface domain join requests alongside membership and pricing requests", async () => {
+  const { base, staff, ada } = await setup();
+  const gloves = await skuId(staff, "GLV-NIT-300");
+
+  // Create and approve Bright Smiles Dental via Ada's signup.
+  const { clientId: brightId } = await ada.mutation(api.members.join, {
+    signup: { ...FORM, contactName: "Ada Lovelace" },
+    savedSkuIds: [gloves],
+  });
+  await staff.mutation(internal.clients.decideMembership, {
+    actor,
+    clientId: brightId,
+    decision: "approve",
+    reason: "Verified TX dental board",
+  });
+  expect((await staff.run((ctx) => ctx.db.get(brightId)))?.membership).toMatchObject({
+    status: "approved",
+    basis: "staff",
+    by: "user_staff",
+    note: "Verified TX dental board",
+  });
+
+  // Create a second pending practice and an open price request on Bright.
+  const carol = base.withIdentity({ subject: "user_carol", email: "carol@north.example", emailVerified: true });
+  const { clientId: northId } = await carol.mutation(api.members.join, {
+    signup: { ...FORM, name: "North Care Clinic" },
+    savedSkuIds: [],
+  });
+  await ada.mutation(api.members.requestPrices, {});
+
+  // Colleague Bob signs in on bright.example -> creates a domain join request.
+  const bob = base.withIdentity({ subject: "user_bob", email: "bob@bright.example", emailVerified: true });
+  await bob.mutation(api.commerce.ensureCustomer, { email: "bob@bright.example", firstName: "Bob", lastName: "Ng" });
+
+  expect(await bob.query(api.members.status, {})).toEqual({
+    kind: "join_requested",
+    practices: [{ clientId: brightId, name: FORM.name, requestedAt: expect.any(Number) }],
+  });
+
+  const queue = await staff.query(api.clients.reviewQueue, {});
+  expect(queue.map((item) => item.kind)).toEqual(["membership", "pricing", "join_request"]);
+  expect(queue[2]).toMatchObject({
+    kind: "join_request",
+    clientId: brightId,
+    clientName: FORM.name,
+    email: "bob@bright.example",
+    place: "Austin, TX",
+    contact: { name: "Bob Ng", email: "bob@bright.example", phone: null },
+  });
+
+  const overview = await staff.query(api.overview.totals, {});
+  expect(overview.requests).toEqual({
+    membership: 1,
+    pricing: 1,
+    joinRequest: 1,
+    total: 3,
+  });
+
+  // Approving Bob links him and drops join_request from reviewQueue and overview.
+  await staff.mutation(internal.clients.approveUser, { actor, clientId: brightId, email: "bob@bright.example" });
+  expect(await bob.query(api.members.status, {})).toMatchObject({
+    kind: "member",
+    via: "request",
+    client: { name: FORM.name, membership: "approved", declineReason: null },
+  });
+  expect((await staff.query(api.overview.totals, {})).requests).toEqual({
+    membership: 1,
+    pricing: 1,
+    joinRequest: 0,
+    total: 2,
+  });
+  expect(northId).toBeDefined();
+});
+
+test("mergeIntoExisting transfers users, saved products, and open price requests, and deletes zero-order duplicates", async () => {
+  const { staff, ada } = await setup();
+  const gloves = await skuId(staff, "GLV-NIT-300");
+  const gauze = await skuId(staff, "GAU-4X4-100");
+  const lido = await skuId(staff, "LIDO-2-50");
+
+  const acme = await existingClient(staff, "Acme Clinic", "acmeclinic");
+  // Seed one shared saved product and an open price request on Acme.
+  await staff.run(async (ctx) => {
+    await ctx.db.insert("savedProducts", { clientId: acme, skuId: gloves, savedAt: 100, savedBy: "owner@acme.example" });
+    await ctx.db.insert("priceRequests", {
+      clientId: acme,
+      requestedBy: "owner@acme.example",
+      requestedAt: 100,
+      skuIds: [gloves],
+      status: { kind: "open" },
+    });
+  });
+
+  // Ada signs up as a duplicate pending practice, saves gloves + gauze, and requests pricing.
+  const { clientId: pendingId } = await ada.mutation(api.members.join, {
+    signup: { ...FORM, name: "ACME Clinic, LLC" },
+    savedSkuIds: [gloves, gauze],
+  });
+  await ada.mutation(api.members.requestPrices, {});
+
+  // Guard checks.
+  expect(
+    await refusal(() =>
+      staff.mutation(internal.clients.mergeIntoExisting, { actor, pendingClientId: acme, targetClientId: acme }),
+    ),
+  ).toMatchObject({ code: "same_client" });
+  expect(
+    await refusal(() =>
+      staff.mutation(internal.clients.mergeIntoExisting, { actor, pendingClientId: acme, targetClientId: pendingId }),
+    ),
+  ).toMatchObject({ code: "already_approved" });
+
+  const merged = await staff.mutation(internal.clients.mergeIntoExisting, {
+    actor,
+    pendingClientId: pendingId,
+    targetClientId: acme,
+  });
+  expect(merged).toEqual({ mergedInto: acme, deletedPending: true });
+
+  // Pending duplicate is deleted; Ada is linked to Acme; saved products & open price request are merged cleanly.
+  expect(await staff.run((ctx) => ctx.db.get(pendingId))).toBeNull();
+  expect(await ada.query(api.members.status, {})).toMatchObject({
+    kind: "member",
+    via: "staff",
+    client: { name: "Acme Clinic", membership: "approved" },
+  });
+  const acmeSaved = await staff.run((ctx) =>
+    ctx.db.query("savedProducts").withIndex("by_client", (q) => q.eq("clientId", acme)).collect(),
+  );
+  expect(acmeSaved.map((r) => r.skuId).sort()).toEqual([gloves, gauze].sort());
+  const acmeRequests = await staff.run((ctx) =>
+    ctx.db.query("priceRequests").withIndex("by_client", (q) => q.eq("clientId", acme)).collect(),
+  );
+  expect(acmeRequests).toHaveLength(1);
+  expect(acmeRequests[0].skuIds).toEqual([gloves, gauze]);
+
+  // Merging when target has NO open price request patches pending's open price request to target.
+  // And if pending has a storefrontOrder, pending is declined (not deleted) and its linked users marked removed.
+  const { clientId: withOrderPendingId } = await staff.run(async (ctx) => {
+    const id = await ctx.db.insert("clients", {
+      slug: "acme-dup",
+      name: "Acme Dup",
+      status: "active",
+      listsOtc: true,
+      listsProviderOnly: false,
+      hideSupplierIdentity: false,
+      membership: { status: "pending", requestedAt: 200 },
+    });
+    await ctx.db.insert("clientUserLinks", {
+      email: "dup@acme.example",
+      clientId: id,
+      status: { kind: "linked", at: 200, by: "user_dup", via: "signup" },
+    });
+    await ctx.db.insert("priceRequests", {
+      clientId: id,
+      requestedBy: "dup@acme.example",
+      requestedAt: 200,
+      skuIds: [lido],
+      status: { kind: "open" },
+    });
+    const ths = (await ctx.db.query("storefronts").withIndex("by_slug", (q) => q.eq("slug", "ths")).unique())!;
+    const cust = await ctx.db.insert("storefrontCustomers", {
+      storefrontId: ths._id,
+      email: "dup@acme.example",
+      ordersCount: 1,
+      totalSpent: 10,
+    });
+    const addr = {
+      firstName: "Dup",
+      lastName: "User",
+      address1: "1 Main St",
+      city: "Austin",
+      state: "TX",
+      postcode: "78701",
+      country: "US",
+    };
+    await ctx.db.insert("storefrontOrders", {
+      storefrontId: ths._id,
+      customerId: cust,
+      clientId: id,
+      orderNumber: "ORD-DUP-1",
+      status: "completed",
+      email: "dup@acme.example",
+      total: 10,
+      currency: "USD",
+      billing: addr,
+      shipping: addr,
+      lineItems: [],
+      createdAt: 200,
+    });
+    return { clientId: id };
+  });
+
+  // Close Acme's existing open price request first so the patch-transfer branch is exercised too.
+  await staff.mutation(internal.clients.closePriceRequest, { actor, requestId: acmeRequests[0]._id });
+
+  const keptResult = await staff.mutation(internal.clients.mergeIntoExisting, {
+    actor,
+    pendingClientId: withOrderPendingId,
+    targetClientId: acme,
+  });
+  expect(keptResult).toEqual({ mergedInto: acme, deletedPending: false });
+
+  const keptPending = await staff.run((ctx) => ctx.db.get(withOrderPendingId));
+  expect(keptPending?.membership).toMatchObject({
+    status: "declined",
+    by: "user_staff",
+    reason: "Merged into Acme Clinic",
+  });
+  const pendingLinks = await staff.run((ctx) =>
+    ctx.db.query("clientUserLinks").withIndex("by_client", (q) => q.eq("clientId", withOrderPendingId)).collect(),
+  );
+  expect(pendingLinks).toEqual([
+    expect.objectContaining({ email: "dup@acme.example", status: expect.objectContaining({ kind: "removed", by: "user_staff" }) }),
+  ]);
+  const openOnAcme = await staff.run((ctx) =>
+    ctx.db
+      .query("priceRequests")
+      .withIndex("by_client", (q) => q.eq("clientId", acme))
+      .filter((q) => q.eq(q.field("status.kind"), "open"))
+      .collect(),
+  );
+  expect(openOnAcme).toHaveLength(1);
+  expect(openOnAcme[0].skuIds).toEqual([lido]);
+});
+
+test("lifecycle mutations schedule member emails once per transition and stay silent on idempotent repeats", async () => {
+  const { staff, ada } = await setup();
+  const gloves = await skuId(staff, "GLV-NIT-300");
+  const scheduledEvents = async () =>
+    await staff.run(async (ctx) => {
+      const jobs = await ctx.db.system.query("_scheduled_functions").collect();
+      return jobs.map((job) => (job.args[0] as { event: { kind: string } }).event);
+    });
+
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [gloves] });
+  expect((await scheduledEvents()).map((e) => e.kind)).toEqual([
+    "application_received",
+    "application_staff_alert",
+  ]);
+
+  // Repeating join with same answers schedules nothing.
+  await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [] });
+  expect(await scheduledEvents()).toHaveLength(2);
+
+  // Declining with reason schedules membership_declined; repeat schedules nothing.
+  await staff.mutation(internal.clients.decideMembership, {
+    actor,
+    clientId,
+    decision: "decline",
+    reason: "Incomplete license",
+  });
+  expect((await scheduledEvents()).map((e) => e.kind)).toEqual([
+    "application_received",
+    "application_staff_alert",
+    "membership_declined",
+  ]);
+  await staff.mutation(internal.clients.decideMembership, {
+    actor,
+    clientId,
+    decision: "decline",
+    reason: "Incomplete license",
+  });
+  expect(await scheduledEvents()).toHaveLength(3);
+
+  // Resubmitting schedules staff alert with resubmitted: true.
+  await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], resubmit: true });
+  const afterResubmit = await scheduledEvents();
+  expect(afterResubmit).toHaveLength(4);
+  expect(afterResubmit[3]).toMatchObject({ kind: "application_staff_alert", resubmitted: true });
+
+  // Approving schedules membership_approved; closing price request schedules pricing_ready once.
+  await ada.mutation(api.members.requestPrices, {});
+  await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "approve" });
+  const open = (await dump(staff)).requests[0];
+  await staff.mutation(internal.clients.closePriceRequest, { actor, requestId: open._id });
+  await staff.mutation(internal.clients.closePriceRequest, { actor, requestId: open._id });
+  expect((await scheduledEvents()).map((e) => e.kind)).toEqual([
+    "application_received",
+    "application_staff_alert",
+    "membership_declined",
+    "application_staff_alert",
+    "membership_approved",
+    "pricing_ready",
+  ]);
 });

@@ -1,6 +1,6 @@
 import { convexTest, type TestConvex } from "convex-test";
 import { ConvexError } from "convex/values";
-import { expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { STAFF } from "../testing";
 import { api, internal } from "./_generated/api";
@@ -9,6 +9,9 @@ import schema from "./schema";
 
 const modules = import.meta.glob("./**/!(*.*.*)*.*s");
 type Tester = TestConvex<typeof schema>;
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
 
 const actor = { userId: "user_staff", orgId: "org_admin" };
 

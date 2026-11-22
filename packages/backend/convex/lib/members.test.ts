@@ -1,6 +1,13 @@
 import { expect, test } from "vitest";
 
-import { joinPlan, parseSignup, sameSkuSet, type SignupInput } from "./members";
+import {
+  CONTACT_NAME_MAX,
+  joinPlan,
+  parseSignup,
+  sameSkuSet,
+  splitContactName,
+  type SignupInput,
+} from "./members";
 
 const form: SignupInput = {
   name: "  Bright Smiles Dental, PLLC ",
@@ -74,4 +81,26 @@ test("two SKU lists are the same set regardless of order", () => {
   expect(sameSkuSet(["a", "b"], ["b", "a"])).toBe(true);
   expect(sameSkuSet(["a", "b"], ["a"])).toBe(false);
   expect(sameSkuSet(["a"], ["a", "b"])).toBe(false);
+});
+
+test("contactName is optional, trimmed, omitted when blank, and capped at CONTACT_NAME_MAX", () => {
+  const withName = parseSignup(edited({ contactName: "  Dr. Ada Lovelace  " }));
+  expect(withName).toMatchObject({ ok: true, signup: { contactName: "Dr. Ada Lovelace" } });
+
+  const blank = parseSignup(edited({ contactName: "   " }));
+  expect(blank.ok && "contactName" in blank.signup).toBe(false);
+
+  const exactMax = parseSignup(edited({ contactName: "a".repeat(CONTACT_NAME_MAX) }));
+  expect(exactMax.ok).toBe(true);
+
+  const tooLong = parseSignup(edited({ contactName: "a".repeat(CONTACT_NAME_MAX + 1) }));
+  expect(tooLong).toMatchObject({ ok: false, field: "contactName" });
+});
+
+test("splitContactName splits on the first space and drops blank values", () => {
+  expect(splitContactName(undefined)).toEqual({});
+  expect(splitContactName("   ")).toEqual({});
+  expect(splitContactName("Ada")).toEqual({ firstName: "Ada" });
+  expect(splitContactName("Ada Lovelace")).toEqual({ firstName: "Ada", lastName: "Lovelace" });
+  expect(splitContactName("  Dr.   Ada Lovelace  ")).toEqual({ firstName: "Dr.", lastName: "Ada Lovelace" });
 });
