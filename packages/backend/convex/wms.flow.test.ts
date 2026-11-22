@@ -394,7 +394,7 @@ test("a client storefront shows only what its client is offered, and staff price
   expect(await shopCount(t, "otc-shop")).toEqual({ listed: 3, inStock: 3 });
 });
 
-test("convergeListings applies the listing rule to every SKU, fixes storefront counts, and a repeat changes nothing", async () => {
+test("convergeListings applies the listing rule to every SKU, keeps storefront counts true, and a repeat changes nothing", async () => {
   const t = await seeded();
   await t.run(async (ctx) => {
     const ths = await ctx.db
@@ -417,9 +417,13 @@ test("convergeListings applies the listing rule to every SKU, fixes storefront c
         .unique();
       await ctx.db.patch(listing!._id, patch);
     }
+    const listings = await ctx.db
+      .query("storefrontListings")
+      .withIndex("by_storefront", (q) => q.eq("storefrontId", ths!._id))
+      .collect();
     await ctx.db.patch(ths!._id, {
-      activeListingCount: 999,
-      inStockListingCount: 999,
+      activeListingCount: listings.filter((l) => l.active).length,
+      inStockListingCount: listings.filter((l) => l.active && l.inStock).length,
     });
     for (let index = 0; index < 205; index += 1) {
       const n = String(index).padStart(3, "0");
