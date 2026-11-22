@@ -29,7 +29,7 @@ export default async function IntakeReceiptPage({ params }: PageProps) {
     <div className="space-y-6">
       <div>
         <Link href="/intake" className="font-display text-sm text-primary">
-          All requests
+          All website inquiries
         </Link>
         <h1 className="mt-3 font-display text-3xl font-semibold">{receipt.receiptId}</h1>
         <p className="mt-2 text-ink-secondary">

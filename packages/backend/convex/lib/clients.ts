@@ -9,9 +9,16 @@ export const membershipV = v.union(
     status: v.literal("approved"),
     approvedAt: v.number(),
     basis: v.union(v.literal("order_history"), v.literal("staff")),
+    by: v.optional(v.string()),
+    note: v.optional(v.string()),
   }),
   v.object({ status: v.literal("pending"), requestedAt: v.number() }),
-  v.object({ status: v.literal("declined"), declinedAt: v.number() }),
+  v.object({
+    status: v.literal("declined"),
+    declinedAt: v.number(),
+    by: v.optional(v.string()),
+    reason: v.optional(v.string()),
+  }),
 );
 export type Membership = Infer<typeof membershipV>;
 
@@ -87,6 +94,7 @@ export const clientSignupV = v.object({
   at: v.number(),
   /** The joining person's verified email. */
   email: v.string(),
+  contactName: v.optional(v.string()),
   licenseNumber: v.string(),
   /** Two-letter US state code. */
   licenseState: v.string(),

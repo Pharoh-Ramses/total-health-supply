@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 
@@ -28,11 +29,20 @@ type PracticeFormProps = {
   salespeople: ReadonlyArray<{ _id: string; name: string }>;
   /** Set when a member reopens the form to edit the practice their signup created. */
   editing: NonNullable<Member["signup"]> | null;
+  defaultContactName?: string;
+  declinedReason?: string | null;
+  resubmit?: boolean;
 };
 
 const fieldId = (field: string) => `practice-${field.replace(".", "-")}`;
 
-export function PracticeForm({ salespeople, editing }: PracticeFormProps) {
+export function PracticeForm({
+  salespeople,
+  editing,
+  defaultContactName,
+  declinedReason,
+  resubmit = false,
+}: PracticeFormProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [refusal, setRefusal] = useState<Refusal | null>(null);
@@ -53,6 +63,11 @@ export function PracticeForm({ salespeople, editing }: PracticeFormProps) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const text = (field: string) => String(data.get(field) ?? "");
+    const contactName = text("contactName");
+    if (!contactName.trim()) {
+      setRefusal({ code: "invalid_signup", field: "contactName", message: "Enter your name." });
+      return;
+    }
     const referralSource = text("referral.source");
     if (!isReferralSource(referralSource)) {
       setRefusal({ code: "invalid_signup", field: "referral.source", message: "Choose where you heard about us." });
@@ -67,6 +82,7 @@ export function PracticeForm({ salespeople, editing }: PracticeFormProps) {
       const result = await joinAction({
         signup: {
           name: text("name"),
+          contactName,
           licenseNumber: text("licenseNumber"),
           licenseState: text("licenseState"),
           phone: text("phone"),
@@ -84,6 +100,7 @@ export function PracticeForm({ salespeople, editing }: PracticeFormProps) {
         },
         salespersonId: text("salespersonId") || null,
         savedSkuIds,
+        ...(resubmit ? { resubmit: true } : {}),
       });
 
       if (result.ok) {
@@ -93,7 +110,7 @@ export function PracticeForm({ salespeople, editing }: PracticeFormProps) {
         return;
       }
       if (result.refusal.code === "already_member") {
-        router.push("/welcome/products");
+        router.push("/account");
         return;
       }
       setRefusal(result.refusal);
@@ -104,6 +121,16 @@ export function PracticeForm({ salespeople, editing }: PracticeFormProps) {
 
   return (
     <form onSubmit={onSubmit} className="space-y-10">
+      {resubmit && declinedReason ? (
+        <div
+          role="status"
+          className="rounded-lg border border-danger/30 bg-danger-subtle px-4 py-3 text-sm"
+        >
+          <p className="font-display font-semibold text-danger">Previous review note</p>
+          <p className="mt-1 text-ink-secondary">{declinedReason}</p>
+        </div>
+      ) : null}
+
       {!editing && browserSaved.length > 0 ? (
         <p className="rounded-md border border-border bg-surface px-4 py-3 font-display text-sm text-ink-secondary">
           We&apos;ll bring your {browserSaved.length} saved{" "}
@@ -118,6 +145,24 @@ export function PracticeForm({ salespeople, editing }: PracticeFormProps) {
               {...inputProps("name", errorFor("name"))}
               defaultValue={editing?.name}
               autoComplete="organization"
+              required
+            />
+          </Field>
+          <Field field="contactName" label="Your name" error={errorFor("contactName")} className="sm:col-span-3">
+            <Input
+              {...inputProps("contactName", errorFor("contactName"))}
+              defaultValue={editing?.contactName ?? defaultContactName ?? ""}
+              autoComplete="name"
+              maxLength={120}
+              required
+            />
+          </Field>
+          <Field field="phone" label="Phone" error={errorFor("phone")} className="sm:col-span-3">
+            <Input
+              {...inputProps("phone", errorFor("phone"))}
+              defaultValue={editing?.phone}
+              type="tel"
+              autoComplete="tel"
               required
             />
           </Field>
@@ -143,15 +188,6 @@ export function PracticeForm({ salespeople, editing }: PracticeFormProps) {
             <StateSelect
               {...inputProps("licenseState", errorFor("licenseState"))}
               defaultValue={editing?.licenseState}
-            />
-          </Field>
-          <Field field="phone" label="Phone" error={errorFor("phone")} className="sm:col-span-3">
-            <Input
-              {...inputProps("phone", errorFor("phone"))}
-              defaultValue={editing?.phone}
-              type="tel"
-              autoComplete="tel"
-              required
             />
           </Field>
         </div>
@@ -283,11 +319,26 @@ export function PracticeForm({ salespeople, editing }: PracticeFormProps) {
 
       <div className="flex flex-wrap items-center gap-3 border-t border-border pt-6">
         <Button type="submit" size="lg" disabled={pending}>
-          {pending ? "Saving…" : editing ? "Save practice details" : "Continue"}
+          {pending
+            ? "Saving…"
+            : resubmit
+              ? "Save & reapply for review"
+              : editing
+                ? "Save practice details"
+                : "Continue"}
         </Button>
-        {!editing ? (
-          <p className="font-display text-xs text-muted">Membership is free. Our team reviews each practice.</p>
-        ) : null}
+        {editing ? (
+          <Link
+            href="/account/practice"
+            className="inline-flex h-12 items-center rounded-md px-4 font-display text-sm font-medium text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
+          >
+            Cancel
+          </Link>
+        ) : (
+          <p className="font-display text-xs text-muted">
+            Membership is free. Our team reviews each practice.
+          </p>
+        )}
       </div>
     </form>
   );

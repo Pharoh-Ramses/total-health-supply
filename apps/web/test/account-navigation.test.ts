@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { accountEntry, primaryNav } from "../lib/nav-config";
+import { footerAccountLinks } from "../lib/footer-config";
+import { accountEntry, becomeMemberEntry, primaryNav } from "../lib/nav-config";
 
 test("a signed-in shopper enters the dashboard directly", () => {
   expect(accountEntry("signed_in")).toEqual({
@@ -9,15 +10,28 @@ test("a signed-in shopper enters the dashboard directly", () => {
   });
 });
 
-test("a signed-out shopper gets one sign-in entry", () => {
+test("a signed-out shopper gets sign-in and member signup entries", () => {
   expect(accountEntry("signed_out")).toEqual({
     type: "link",
     label: "Sign in",
     href: "/sign-in",
   });
+  expect(becomeMemberEntry).toEqual({
+    type: "link",
+    label: "Become a member",
+    href: "/sign-up",
+  });
   expect(
     primaryNav.some((item) => item.type === "link" && item.href === "/sign-in"),
   ).toBe(false);
+});
+
+test("footer account links point shoppers to membership signup with no dead labels", () => {
+  expect(footerAccountLinks).toContainEqual({
+    label: "Become a member",
+    href: "/sign-up",
+  });
+  expect(footerAccountLinks.every((link) => Boolean(link.href))).toBe(true);
 });
 
 test("resolving authentication does not offer a signed-out destination", () => {

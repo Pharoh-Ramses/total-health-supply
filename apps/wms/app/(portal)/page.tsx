@@ -1,14 +1,17 @@
 "use client";
 
 import { usePaginatedQuery, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { useRef, useState } from "react";
 
 import { api } from "@ths/backend/api";
 import type { Id } from "@ths/backend/dataModel";
 
+import { waitingAge } from "@/components/membership-dialogs";
 import { Pager, usePagedQuery } from "@/components/paging";
 import {
+  Badge,
   Empty,
   Field,
   NoticeLine,
@@ -17,103 +20,177 @@ import {
   inputClass,
   linkClass,
   money,
+  primaryButton,
   secondaryButton,
   when,
 } from "@/components/ui";
 import { useCommand } from "@/components/use-command";
 
-type Counted = Extract<
-  NonNullable<ReturnType<typeof useTotals>>["totals"],
-  { kind: "counted" }
->["counts"];
+import { missingSetupLabels } from "./settings/setup-status";
 
-function useTotals() {
-  return useQuery(api.overview.totals, {});
-}
+type TotalsRead = FunctionReturnType<typeof api.overview.totals>;
+type Counted = Extract<TotalsRead["totals"], { kind: "counted" }>["counts"];
+type ReviewItem = FunctionReturnType<typeof api.clients.reviewQueue>[number];
 
-const QUEUES: Array<{
+type AttentionTone = "info" | "critical" | "caution";
+
+const ACTIVE_CARD_STYLES: Record<
+  AttentionTone,
+  { card: string; count: string }
+> = {
+  info: {
+    card: "border-primary/40 bg-primary-subtle/50 hover:border-primary",
+    count: "text-primary",
+  },
+  critical: {
+    card: "border-danger/40 bg-danger-subtle/50 hover:border-danger",
+    count: "text-danger",
+  },
+  caution: {
+    card: "border-warning-ink/35 bg-warning-bg/60 hover:border-warning-ink/60",
+    count: "text-warning-ink",
+  },
+};
+
+const PIPELINE: Array<{
   label: string;
-  detail: string;
   href: string;
   count: (c: Counted) => number;
 }> = [
   {
-    label: "Exceptions",
-    detail: "Orders that need a person",
-    href: "/orders?queue=exception",
-    count: (c) => c.order.exception,
-  },
-  {
-    label: "Ready to send",
-    detail: "Paid, reserved, weighed; going to ShipStation",
-    href: "/orders?queue=ready_to_send",
-    count: (c) => c.order.ready_to_send,
+    label: "Awaiting payment",
+    href: "/orders?queue=awaiting_payment",
+    count: (c) => c.order.awaiting_payment,
   },
   {
     label: "Awaiting stock",
-    detail: "Paid, some units still to arrive",
     href: "/orders?queue=awaiting_stock",
     count: (c) => c.order.awaiting_stock,
   },
   {
     label: "To purchase",
-    detail: "Open buys for paid orders",
     href: "/receiving/purchasing?status=open",
     count: (c) => c.task.open,
   },
   {
-    label: "Awaiting payment",
-    detail: "Units held, nothing bought or sent",
-    href: "/orders?queue=awaiting_payment",
-    count: (c) => c.order.awaiting_payment,
+    label: "Ready to send",
+    href: "/orders?queue=ready_to_send",
+    count: (c) => c.order.ready_to_send,
   },
   {
     label: "In ShipStation",
-    detail: "Sent; no label yet",
     href: "/orders?queue=in_shipstation",
     count: (c) => c.order.in_shipstation,
   },
   {
     label: "Label created",
-    detail: "Labelled; mark dispatched when it leaves",
     href: "/orders?queue=label_created",
     count: (c) => c.order.label_created,
   },
-  {
-    label: "QuickBooks blocked",
-    detail: "Waiting on setup or an item link",
-    href: "/settings/quickbooks-posting?state=blocked",
-    count: (c) => c.qbo.blocked,
-  },
-  {
-    label: "QuickBooks review",
-    detail: "No clear answer; check QuickBooks",
-    href: "/settings/quickbooks-posting?state=review",
-    count: (c) => c.qbo.review,
-  },
-  {
-    label: "QuickBooks rejected",
-    detail: "QuickBooks refused the change",
-    href: "/settings/quickbooks-posting?state=rejected",
-    count: (c) => c.qbo.rejected,
-  },
-  {
-    label: "Low stock",
-    detail: "Free is at or under the product's level",
-    href: "/inventory?view=low",
-    count: (c) => c.stock.low,
-  },
 ];
 
+function plural(n: number, one: string, many: string): string {
+  return `${n.toLocaleString()} ${n === 1 ? one : many}`;
+}
+
+function requestsSubtitle(read: TotalsRead | undefined): string {
+  if (!read) return "Loading…";
+  const { membership, pricing, joinRequest } = read.requests;
+  const parts = [
+    membership > 0 ? plural(membership, "membership", "memberships") : null,
+    pricing > 0 ? `${pricing.toLocaleString()} pricing` : null,
+    joinRequest > 0 ? plural(joinRequest, "team join", "team joins") : null,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" · ") : "Nothing waiting";
+}
+
+function exceptionsSubtitle(
+  read: TotalsRead | undefined,
+  counts: Counted | null,
+): string {
+  if (!read) return "Loading…";
+  if (!counts) return "Totals not counted yet";
+  const { exception } = counts.order;
+  const { held } = counts.checkout;
+  if (exception === 0 && held === 0) return "Nothing waiting";
+  const parts = [
+    exception > 0 ? plural(exception, "order", "orders") : null,
+    held > 0 ? plural(held, "held checkout", "held checkouts") : null,
+  ].filter(Boolean);
+  return parts.join(" · ");
+}
+
+function qboSubtitle(
+  read: TotalsRead | undefined,
+  counts: Counted | null,
+): string {
+  if (!read) return "Loading…";
+  if (!counts) return "Totals not counted yet";
+  const { blocked, review, rejected } = counts.qbo;
+  const parts = [
+    blocked > 0 ? `${blocked.toLocaleString()} blocked` : null,
+    review > 0 ? `${review.toLocaleString()} review` : null,
+    rejected > 0 ? `${rejected.toLocaleString()} rejected` : null,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" · ") : "Nothing waiting";
+}
+
 export default function OverviewPage() {
-  const read = useTotals();
+  const read = useQuery(api.overview.totals, {});
+  const queue = useQuery(api.clients.reviewQueue, {});
   const counts = read?.totals.kind === "counted" ? read.totals.counts : null;
+  const missingSetup = read ? missingSetupLabels(read.setup) : [];
+
+  const requestsTotal = read?.requests.total ?? 0;
+  const ordersAttention = counts
+    ? counts.order.exception + counts.checkout.held
+    : null;
+  const qboIssues = counts
+    ? counts.qbo.blocked + counts.qbo.review + counts.qbo.rejected
+    : null;
+  const lowStock = counts ? counts.stock.low : null;
 
   return (
-    <div className="space-y-10">
-      <PageHeader title="Overview">
-        Exact counts of the work waiting, each linked to its list.
+    <div className="space-y-8">
+      <PageHeader
+        title="Overview"
+        actions={
+          <>
+            <Link
+              href="/requests"
+              className={requestsTotal > 0 ? primaryButton : secondaryButton}
+            >
+              Review requests
+            </Link>
+            <Link href="/orders/new" className={secondaryButton}>
+              Manual order
+            </Link>
+            <Link href="/receiving" className={secondaryButton}>
+              Receive stock
+            </Link>
+          </>
+        }
+      >
+        Actionable approvals, exceptions, and fulfillment flow.
       </PageHeader>
+
+      {missingSetup.length > 0 ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning-ink/25 bg-warning-bg px-4 py-3 font-display text-sm text-warning-ink"
+        >
+          <p className="min-w-0">
+            <span className="font-semibold">Setup incomplete:</span>{" "}
+            {missingSetup.join(", ")}.
+          </p>
+          <Link
+            href="/settings"
+            className="shrink-0 font-medium underline underline-offset-2"
+          >
+            Open Settings
+          </Link>
+        </div>
+      ) : null}
 
       {read?.totals.kind === "uninitialized" ? (
         <p className="max-w-[65ch] rounded-md border border-border bg-surface p-4 text-sm text-ink-secondary">
@@ -123,97 +200,214 @@ export default function OverviewPage() {
         </p>
       ) : null}
 
-      <ul className="grid gap-x-8 border-y border-border sm:grid-cols-2">
-        {QUEUES.map((queue) => (
-          <li
-            key={queue.label}
-            className="border-b border-border last:border-b-0 sm:[&:nth-last-child(2)]:border-b-0"
-          >
+      <Section title="Needs attention">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <AttentionCard
+            label="Approvals & pricing"
+            href="/requests"
+            count={read === undefined ? "…" : read.requests.total}
+            active={requestsTotal > 0}
+            tone="info"
+            subtitle={requestsSubtitle(read)}
+          />
+          <AttentionCard
+            label="Order exceptions"
+            href="/orders?queue=exception"
+            count={
+              read === undefined
+                ? "…"
+                : ordersAttention !== null
+                  ? ordersAttention
+                  : "—"
+            }
+            active={(ordersAttention ?? 0) > 0}
+            tone="critical"
+            subtitle={exceptionsSubtitle(read, counts)}
+          />
+          <AttentionCard
+            label="QuickBooks issues"
+            href="/settings/quickbooks-posting?state=blocked"
+            count={
+              read === undefined ? "…" : qboIssues !== null ? qboIssues : "—"
+            }
+            active={(qboIssues ?? 0) > 0}
+            tone="critical"
+            subtitle={qboSubtitle(read, counts)}
+          />
+          <AttentionCard
+            label="Low stock"
+            href="/inventory?view=low"
+            count={
+              read === undefined ? "…" : lowStock !== null ? lowStock : "—"
+            }
+            active={(lowStock ?? 0) > 0}
+            tone="caution"
+            subtitle={
+              read === undefined
+                ? "Loading…"
+                : lowStock === null
+                  ? "Totals not counted yet"
+                  : lowStock > 0
+                    ? "At or under reorder level"
+                    : "Nothing low"
+            }
+          />
+        </div>
+      </Section>
+
+      <Section title="Fulfillment pipeline">
+        <ol className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
+          {PIPELINE.map((stage) => {
+            const value = counts ? stage.count(counts) : null;
+            return (
+              <li key={stage.label}>
+                <Link
+                  href={stage.href}
+                  className="flex h-full flex-col justify-between rounded-lg border border-border bg-surface px-4 py-3 font-display transition-colors hover:border-border-strong hover:bg-surface-raised"
+                >
+                  <span className="text-xs font-medium text-ink-secondary">
+                    {stage.label}
+                  </span>
+                  <span
+                    className={`mt-2 text-2xl font-semibold tabular-nums ${
+                      value && value > 0 ? "text-ink" : "text-muted"
+                    }`}
+                  >
+                    {read === undefined
+                      ? "…"
+                      : value !== null
+                        ? value.toLocaleString()
+                        : "—"}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ol>
+      </Section>
+
+      {queue && queue.length > 0 ? <PendingRequests queue={queue} /> : null}
+      <HeldCheckouts held={counts?.checkout.held ?? null} />
+      <OrderExceptions count={counts?.order.exception ?? null} />
+    </div>
+  );
+}
+
+function AttentionCard({
+  label,
+  href,
+  count,
+  active,
+  tone,
+  subtitle,
+}: {
+  label: string;
+  href: string;
+  count: number | string;
+  active: boolean;
+  tone: AttentionTone;
+  subtitle: string;
+}) {
+  const styles = active
+    ? ACTIVE_CARD_STYLES[tone]
+    : {
+        card: "border-border bg-bg hover:bg-surface",
+        count: "text-muted",
+      };
+  return (
+    <Link
+      href={href}
+      className={`flex flex-col justify-between rounded-lg border p-4 font-display transition-colors ${styles.card}`}
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-sm font-semibold text-ink">{label}</span>
+        <span className={`text-2xl font-semibold tabular-nums ${styles.count}`}>
+          {typeof count === "number" ? count.toLocaleString() : count}
+        </span>
+      </div>
+      <p className="mt-2 text-xs text-ink-secondary">{subtitle}</p>
+    </Link>
+  );
+}
+
+function requestKindBadge(kind: ReviewItem["kind"]) {
+  switch (kind) {
+    case "membership":
+      return <Badge tone="caution">Membership</Badge>;
+    case "pricing":
+      return <Badge tone="info">Price request</Badge>;
+    case "join_request":
+      return <Badge tone="neutral">Team join</Badge>;
+  }
+}
+
+function requestSummary(item: ReviewItem): string {
+  switch (item.kind) {
+    case "membership":
+      return item.place ?? "New practice application";
+    case "pricing":
+      return `${item.priced} of ${item.products} ${item.products === 1 ? "product" : "products"} priced`;
+    case "join_request":
+      return item.contact?.name
+        ? `${item.contact.name} (${item.email})`
+        : item.email;
+  }
+}
+
+function requestKey(item: ReviewItem): string {
+  switch (item.kind) {
+    case "membership":
+      return `membership:${item.clientId}`;
+    case "pricing":
+      return `pricing:${item.requestId}`;
+    case "join_request":
+      return `join:${item.clientId}:${item.email}`;
+  }
+}
+
+function PendingRequests({ queue }: { queue: ReviewItem[] }) {
+  const preview = queue.slice(0, 5);
+  return (
+    <Section
+      title={`Pending practice requests (${queue.length.toLocaleString()})`}
+      actions={
+        <Link href="/requests" className={`${linkClass} font-display text-sm`}>
+          Open queue
+        </Link>
+      }
+    >
+      <ul className="divide-y divide-border rounded-lg border border-border bg-bg font-display text-sm">
+        {preview.map((item) => (
+          <li key={requestKey(item)}>
             <Link
-              href={queue.href}
-              className="flex items-baseline justify-between gap-6 py-4 hover:text-primary"
+              href={`/requests?show=${item.kind}`}
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-4 py-3 hover:bg-surface"
             >
-              <span>
-                <span className="block font-display text-base font-semibold">
-                  {queue.label}
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                {requestKindBadge(item.kind)}
+                <span className="font-semibold text-ink">
+                  {item.clientName}
                 </span>
-                <span className="mt-1 block text-sm text-ink-secondary">
-                  {queue.detail}
+                <span className="truncate text-ink-secondary">
+                  {requestSummary(item)}
                 </span>
-              </span>
-              <span className="font-display text-lg font-semibold tabular-nums">
-                {read === undefined ? "…" : counts ? queue.count(counts) : "—"}
+              </div>
+              <span className="shrink-0 text-xs tabular-nums text-muted">
+                {waitingAge(item.at)}
               </span>
             </Link>
           </li>
         ))}
       </ul>
-
-      <HeldCheckouts held={counts?.checkout.held ?? null} />
-      <OrderExceptions />
-
-      <Section title="Setup">
-        {read === undefined ? (
-          <Empty>Loading…</Empty>
-        ) : (
-          <ul className="space-y-2 text-sm">
-            <SetupLine
-              ok={read.setup.wmsCommands}
-              label="Staff writes"
-              detail="Staff write service"
-            />
-            <SetupLine
-              ok={read.setup.storefrontCommands}
-              label="Website checkout writes"
-              detail="Website order handoff"
-            />
-            <SetupLine
-              ok={read.setup.shipstation}
-              label="ShipStation sending"
-              detail="Warehouse and shipping connection"
-            />
-            <SetupLine
-              ok={read.setup.qboPosting.kind === "configured"}
-              label="QuickBooks quantity posting"
-              detail={
-                read.setup.qboPosting.kind === "configured"
-                  ? `Policy set (${read.setup.qboPosting.environment})`
-                  : "No posting policy; changes wait as blocked"
-              }
-            />
-          </ul>
-        )}
-        <p className="text-sm">
-          <Link href="/settings" className={linkClass}>
-            Settings
-          </Link>{" "}
-          ·{" "}
-          <Link href="/intake" className={linkClass}>
-            Website requests
+      {queue.length > preview.length ? (
+        <p className="font-display text-xs text-muted">
+          Showing oldest {preview.length} of {queue.length.toLocaleString()}.{" "}
+          <Link href="/requests" className={linkClass}>
+            Open queue
           </Link>
         </p>
-      </Section>
-    </div>
-  );
-}
-
-function SetupLine({
-  ok,
-  label,
-  detail,
-}: {
-  ok: boolean;
-  label: string;
-  detail: string;
-}) {
-  return (
-    <li className="flex flex-wrap items-baseline gap-x-3">
-      <span className="font-display font-medium">{label}</span>
-      <span className={ok ? "text-ink-secondary" : "font-medium text-ink"}>
-        {ok ? "Set up" : "Not set up"}
-      </span>
-      <span className="text-muted">{detail}</span>
-    </li>
+      ) : null}
+    </Section>
   );
 }
 
@@ -229,6 +423,11 @@ function HeldCheckouts({ held }: { held: number | null }) {
     null,
   );
   const [note, setNote] = useState("");
+
+  const hasRows = (checkouts.rows?.length ?? 0) > 0;
+  if (!hasRows && (held ?? 0) === 0 && !command.notice) {
+    return null;
+  }
 
   return (
     <Section title={`Paid checkouts held${held === null ? "" : ` (${held})`}`}>
@@ -333,12 +532,17 @@ function HeldCheckouts({ held }: { held: number | null }) {
   );
 }
 
-function OrderExceptions() {
+function OrderExceptions({ count }: { count: number | null }) {
   const { results, status } = usePaginatedQuery(
     api.fulfillment.ordersPage,
     { queue: "exception" },
     { initialNumItems: 8 },
   );
+
+  if (results.length === 0 && (count ?? 0) === 0) {
+    return null;
+  }
+
   return (
     <Section
       title="Order exceptions"

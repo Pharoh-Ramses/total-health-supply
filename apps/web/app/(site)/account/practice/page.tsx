@@ -34,10 +34,18 @@ export default async function PracticePage() {
               href="/welcome?edit=1"
               className="text-sm text-primary hover:underline"
             >
-              Edit practice details →
+              {client.membership === "declined"
+                ? "Update details & reapply →"
+                : "Edit practice details →"}
             </Link>
           )}
         </div>
+        {client.membership === "declined" && client.declineReason ? (
+          <div className="mt-6 rounded-lg border border-danger/30 bg-danger-subtle p-4 text-sm">
+            <p className="font-semibold text-danger">Review note</p>
+            <p className="mt-1 text-ink-secondary">{client.declineReason}</p>
+          </div>
+        ) : null}
         {client.practice ? (
           <dl className="mt-8 grid gap-6 sm:grid-cols-2">
             <div>

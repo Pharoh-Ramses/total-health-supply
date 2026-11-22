@@ -1,11 +1,16 @@
 import Link from "next/link";
+
 import { PageHeader, Section, linkClass } from "@/components/ui";
+
+import { SetupStatus } from "./setup-status";
+
 export default function SettingsPage() {
   return (
     <div className="space-y-8">
       <PageHeader title="Settings">
-        Connections, accounting delivery, and secondary administration.
+        System setup health, integrations, and secondary administration.
       </PageHeader>
+      <SetupStatus />
       <Section title="Connections">
         <ul className="space-y-3">
           <li>
@@ -38,7 +43,7 @@ export default function SettingsPage() {
           </li>
           <li>
             <Link className={linkClass} href="/intake">
-              Website contact and quote requests
+              Website inquiries and recorded contact requests
             </Link>
           </li>
           <li>

@@ -1,9 +1,11 @@
 import { convexTest } from "convex-test";
-import { expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { STAFF } from "../testing";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
 const modules = import.meta.glob("./**/!(*.*.*)*.*s");
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
 const identity = (subject: string) => ({
   subject,
   email: `${subject}@practice.example`,
@@ -232,4 +234,65 @@ test("checkout links a client only from verified identity and invoice excludes d
     (await me.query(api.account.order, { orderId: linked.storefrontOrderId }))
       ?.invoice,
   ).toEqual({ number: "INV-123", issuedAt: 123, staffIssued: true });
+});
+
+test("portal returns join_requested for domain-matched colleagues and surfaces declineReason for declined clients", async () => {
+  const { t, me, clientId } = await setup();
+  const actor = { userId: "user_staff", orgId: "org_admin" };
+
+  // Declined practice exposes declineReason on portal.
+  await t.withIdentity(STAFF).mutation(internal.clients.decideMembership, {
+    actor,
+    clientId,
+    decision: "decline",
+    reason: "Expired state license",
+  });
+  expect(await me.query(api.account.portal, {})).toMatchObject({
+    kind: "client",
+    client: {
+      name: "Practice",
+      membership: "declined",
+      declineReason: "Expired state license",
+    },
+  });
+
+  // Approving clears declineReason and allows domain-matched colleague to see join_requested.
+  await t.withIdentity(STAFF).mutation(internal.clients.decideMembership, {
+    actor,
+    clientId,
+    decision: "approve",
+  });
+  expect(await me.query(api.account.portal, {})).toMatchObject({
+    kind: "client",
+    client: {
+      name: "Practice",
+      membership: "approved",
+      declineReason: null,
+    },
+  });
+
+  const colleague = t.withIdentity(identity("colleague"));
+  await colleague.mutation(api.commerce.ensureCustomer, {
+    email: "colleague@practice.example",
+    firstName: "Sam",
+  });
+  expect(await colleague.query(api.account.portal, {})).toEqual({
+    kind: "join_requested",
+    email: "colleague@practice.example",
+    practices: [{ clientId, name: "Practice", requestedAt: expect.any(Number) }],
+  });
+
+  // Unmatched email gets no_client.
+  const outsider = t.withIdentity({
+    subject: "outsider",
+    email: "outsider@gmail.com",
+    emailVerified: true,
+  });
+  await outsider.mutation(api.commerce.ensureCustomer, {
+    email: "outsider@gmail.com",
+  });
+  expect(await outsider.query(api.account.portal, {})).toEqual({
+    kind: "no_client",
+    email: "outsider@gmail.com",
+  });
 });

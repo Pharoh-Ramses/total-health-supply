@@ -14,7 +14,10 @@ export default async function ProductsPage() {
       title="Products & pricing"
       description="Manage your practice's supplies, negotiated prices, and pricing requests in one list."
     >
-      <ProductWorkspace catalog={catalog} />
+      <ProductWorkspace
+        catalog={catalog}
+        canEditPractice={portal.client.canEditPractice}
+      />
     </PortalFrame>
   );
 }

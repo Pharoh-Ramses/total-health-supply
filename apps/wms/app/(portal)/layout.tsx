@@ -8,8 +8,8 @@ export default async function PortalLayout({ children }: { children: ReactNode }
   await requireWmsAccess();
 
   return (
-    <WmsShell>
-      <ConvexClientProvider>{children}</ConvexClientProvider>
-    </WmsShell>
+    <ConvexClientProvider>
+      <WmsShell>{children}</WmsShell>
+    </ConvexClientProvider>
   );
 }

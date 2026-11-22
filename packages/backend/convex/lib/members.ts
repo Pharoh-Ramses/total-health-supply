@@ -11,6 +11,7 @@ export type PriceRequestStatus = Infer<typeof priceRequestStatusV>;
 /** The onboarding form as the shop sends it. `parseSignup` turns it into a trusted signup. */
 export const signupInputV = v.object({
   name: v.string(),
+  contactName: v.optional(v.string()),
   licenseNumber: v.string(),
   licenseState: v.string(),
   phone: v.string(),
@@ -25,10 +26,14 @@ export const signupInputV = v.object({
 });
 export type SignupInput = Infer<typeof signupInputV>;
 
-export type Signup = { name: string; key: CompanyKey } & Pick<ClientSignup, "licenseNumber" | "licenseState" | "phone" | "address" | "referral">;
+export type Signup = { name: string; key: CompanyKey } & Pick<
+  ClientSignup,
+  "contactName" | "licenseNumber" | "licenseState" | "phone" | "address" | "referral"
+>;
 
 export type SignupField =
   | "name"
+  | "contactName"
   | "licenseNumber"
   | "licenseState"
   | "phone"
@@ -40,6 +45,7 @@ export type SignupField =
 
 export type SignupRefusal = { field: SignupField; message: string };
 
+export const CONTACT_NAME_MAX = 120;
 export const REFERRAL_DETAIL_MAX = 200;
 
 const US_STATES = new Set(
@@ -51,9 +57,19 @@ const US_STATES = new Set(
 
 const US_ZIP = /^\d{5}(-\d{4})?$/;
 
+export function splitContactName(name: string | undefined): { firstName?: string; lastName?: string } {
+  const trimmed = name?.trim() ?? "";
+  if (!trimmed) return {};
+  const space = trimmed.indexOf(" ");
+  if (space === -1) return { firstName: trimmed };
+  const lastName = trimmed.slice(space + 1).trim();
+  return { firstName: trimmed.slice(0, space), ...(lastName ? { lastName } : {}) };
+}
+
 export function parseSignup(input: SignupInput): { ok: true; signup: Signup } | ({ ok: false } & SignupRefusal) {
   const refuse = (field: SignupField, message: string) => ({ ok: false as const, field, message });
   const name = input.name.trim();
+  const contactName = input.contactName?.trim() ?? "";
   const licenseNumber = input.licenseNumber.trim();
   const licenseState = input.licenseState.trim().toUpperCase();
   const phone = input.phone.trim();
@@ -67,6 +83,9 @@ export function parseSignup(input: SignupInput): { ok: true; signup: Signup } | 
 
   const key = companyKey(name);
   if (key === null) return refuse("name", "Enter the practice name.");
+  if (contactName.length > CONTACT_NAME_MAX) {
+    return refuse("contactName", `Keep this under ${CONTACT_NAME_MAX} characters.`);
+  }
   if (licenseNumber === "") return refuse("licenseNumber", "Enter the practice's license number.");
   if (!US_STATES.has(licenseState)) return refuse("licenseState", "Choose the state that issued the license.");
   if (phone === "") return refuse("phone", "Enter a phone number.");
@@ -83,6 +102,7 @@ export function parseSignup(input: SignupInput): { ok: true; signup: Signup } | 
     signup: {
       name,
       key,
+      ...(contactName ? { contactName } : {}),
       licenseNumber,
       licenseState,
       phone,

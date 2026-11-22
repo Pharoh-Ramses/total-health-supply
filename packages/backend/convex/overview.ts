@@ -6,13 +6,43 @@ function present(name: string): boolean {
   return Boolean(process.env[name]?.trim());
 }
 
-/** Exact queue totals from the transactional counters, plus which integrations are set up. Never secret values. */
+/** Exact queue totals from the transactional counters, plus pending review requests and integration setup. Never secret values. */
 export const totals = staffQuery({
   args: {},
   handler: async (ctx) => {
-    const policy = await postingPolicy(ctx);
+    const [policy, totals, pendingClients, openPricing, requestedLinks] = await Promise.all([
+      postingPolicy(ctx),
+      readTotals(ctx),
+      ctx.db
+        .query("clients")
+        .withIndex("by_membership", (q) => q.eq("membership.status", "pending"))
+        .collect(),
+      ctx.db
+        .query("priceRequests")
+        .withIndex("by_status", (q) => q.eq("status.kind", "open"))
+        .collect(),
+      ctx.db
+        .query("clientUserLinks")
+        .withIndex("by_status", (q) => q.eq("status.kind", "requested"))
+        .collect(),
+    ]);
+    const joinClients = await Promise.all(
+      [...new Set(requestedLinks.map((row) => row.clientId))].map(async (id) => [id, await ctx.db.get(id)] as const),
+    );
+    const approvedClients = new Set(
+      joinClients.filter(([, client]) => client?.membership?.status === "approved").map(([id]) => id),
+    );
+    const membership = pendingClients.length;
+    const pricing = openPricing.length;
+    const joinRequest = requestedLinks.filter((row) => approvedClients.has(row.clientId)).length;
     return {
-      totals: await readTotals(ctx),
+      totals,
+      requests: {
+        membership,
+        pricing,
+        joinRequest,
+        total: membership + pricing + joinRequest,
+      },
       setup: {
         shipstation: present("SHIPSTATION_API_KEY") && present("SHIPSTATION_WAREHOUSE_ID"),
         wmsCommands: present("WMS_COMMAND_BEARER"),

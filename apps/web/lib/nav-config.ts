@@ -39,6 +39,12 @@ export function accountEntry(
     : { type: "link", label: "Sign in", href: "/sign-in" };
 }
 
+export const becomeMemberEntry: Extract<NavItem, { type: "link" }> = {
+  type: "link",
+  label: "Become a member",
+  href: "/sign-up",
+};
+
 export const primaryNav: NavItem[] = [
   productsLink,
   departmentsLink,

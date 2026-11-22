@@ -24,13 +24,20 @@ const filters: Array<{ id: ProductFilter; label: string }> = [
   { id: "unpriced", label: "Needs pricing" },
 ];
 
-export function ProductWorkspace({ catalog }: { catalog: AccountCatalog }) {
+export function ProductWorkspace({
+  catalog,
+  canEditPractice = true,
+}: {
+  catalog: AccountCatalog;
+  canEditPractice?: boolean;
+}) {
   const router = useRouter();
   const searchId = useId();
   const [query, setQuery] = useState("");
   const searchParams = useSearchParams();
   const filter =
     filters.find((item) => item.id === searchParams.get("filter"))?.id ?? "all";
+  const declined = catalog.pricing === "declined";
   const savedCount = catalog.rows.filter((row) => row.saved).length;
   const unpriced = catalog.rows.filter(
     (row) => row.saved && row.price.kind === "none",
@@ -66,23 +73,45 @@ export function ProductWorkspace({ catalog }: { catalog: AccountCatalog }) {
       >
         <div className="max-w-xl">
           <h2 id="pricing-heading" className="text-base font-semibold">
-            {catalog.request?.status === "open"
-              ? "Pricing request in review"
-              : "Practice pricing"}
+            {declined
+              ? "Practice pricing paused"
+              : catalog.request?.status === "open"
+                ? "Pricing request in review"
+                : "Practice pricing"}
           </h2>
           <p className="mt-2 text-sm leading-6 text-ink-secondary">
-            {catalog.request
-              ? `${catalog.request.status === "open" ? "Our team is reviewing" : "Our team has reviewed"} your request for ${catalog.request.skuCount} ${catalog.request.skuCount === 1 ? "product" : "products"}, sent ${new Date(catalog.request.requestedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}. We'll reach out by email or phone.`
-              : "Save the products your practice uses, then send your list to our team for negotiated pricing."}
+            {declined
+              ? "Requesting pricing and saving new products are paused while your membership is declined. Update your practice details to reapply or contact customer care."
+              : catalog.request
+                ? `${catalog.request.status === "open" ? "Our team is reviewing" : "Our team has reviewed"} your request for ${catalog.request.skuCount} ${catalog.request.skuCount === 1 ? "product" : "products"}, sent ${new Date(catalog.request.requestedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}. We'll reach out by email or phone.`
+                : "Save the products your practice uses, then send your list to our team for negotiated pricing."}
           </p>
-          {catalog.pricing !== "approved" ? (
+          {catalog.pricing === "pending" ? (
             <p className="mt-2 text-xs leading-5 text-muted">
-              Negotiated pricing is available after practice approval.
+              You can request pricing now while your membership is in review.
+              Negotiated prices apply once approved.
             </p>
           ) : null}
         </div>
         <div className="shrink-0">
-          {catalog.pricing === "approved" && unpriced > 0 ? (
+          {declined ? (
+            <div className="flex flex-wrap items-center gap-3">
+              {canEditPractice ? (
+                <Link
+                  href="/welcome?edit=1"
+                  className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-bg transition-colors hover:bg-primary-hover"
+                >
+                  Update practice details
+                </Link>
+              ) : null}
+              <Link
+                href="/contact"
+                className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm font-semibold text-ink transition-colors hover:bg-surface"
+              >
+                Contact customer care
+              </Link>
+            </div>
+          ) : unpriced > 0 ? (
             <RequestPricing count={savedCount} />
           ) : (
             <a
@@ -145,6 +174,7 @@ export function ProductWorkspace({ catalog }: { catalog: AccountCatalog }) {
               <ProductRow
                 key={row.skuId}
                 row={row}
+                declined={declined}
                 onChanged={() => router.refresh()}
               />
             ))}
@@ -163,7 +193,9 @@ export function ProductWorkspace({ catalog }: { catalog: AccountCatalog }) {
             <p className="mt-2 text-sm leading-6 text-ink-secondary">
               {catalog.rows.length
                 ? "Try a different filter or search term."
-                : "Search below to save the supplies you buy and request your practice's prices."}
+                : declined
+                  ? "Update your practice details to reapply or contact customer care before adding products."
+                  : "Search below to save the supplies you buy and request your practice's prices."}
             </p>
             {catalog.rows.length ? (
               <button
@@ -180,18 +212,22 @@ export function ProductWorkspace({ catalog }: { catalog: AccountCatalog }) {
           </div>
         )}
       </section>
-      <div className="rounded-xl border border-border bg-bg p-5 sm:p-6">
-        <AddProductsSearch onSaved={() => router.refresh()} />
-      </div>
+      {!declined ? (
+        <div className="rounded-xl border border-border bg-bg p-5 sm:p-6">
+          <AddProductsSearch onSaved={() => router.refresh()} />
+        </div>
+      ) : null}
     </div>
   );
 }
 
 function ProductRow({
   row,
+  declined,
   onChanged,
 }: {
   row: CatalogRow;
+  declined: boolean;
   onChanged: () => void;
 }) {
   const { ready, toggle } = useSavedProducts();
@@ -277,7 +313,7 @@ function ProductRow({
             variant="ghost"
             size="sm"
             className="min-h-11"
-            disabled={!ready || pending || (!row.saved && !row.slug)}
+            disabled={!ready || pending || (!row.saved && (!row.slug || declined))}
             onClick={changeSaved}
             aria-label={`${row.saved ? "Remove" : "Save"} ${row.title}`}
           >

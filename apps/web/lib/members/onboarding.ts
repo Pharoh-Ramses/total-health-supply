@@ -3,6 +3,7 @@ import type { FunctionReturnType } from "convex/server";
 
 export type MemberStatus = FunctionReturnType<typeof api.members.status>;
 export type Member = Extract<MemberStatus, { kind: "member" }>;
+export type JoinRequested = Extract<MemberStatus, { kind: "join_requested" }>;
 
 export type WelcomeStep = "practice" | "products" | "pricing";
 
@@ -12,6 +13,11 @@ export const WELCOME_STEPS: ReadonlyArray<{ step: WelcomeStep; label: string; hr
   { step: "pricing", label: "Pricing", href: "/welcome/pricing" },
 ];
 
+export type WelcomeRedirectOptions = {
+  edit?: boolean;
+  startNew?: boolean;
+};
+
 /**
  * Where a shopper on an onboarding step belongs instead, or null to stay.
  * Membership alone decides it, so no step needs a stored "done" flag.
@@ -19,10 +25,15 @@ export const WELCOME_STEPS: ReadonlyArray<{ step: WelcomeStep; label: string; hr
 export function welcomeRedirect(
   step: WelcomeStep,
   status: MemberStatus,
-  options: { edit: boolean } = { edit: false },
+  options: WelcomeRedirectOptions = { edit: false, startNew: false },
 ): string | null {
-  if (status.kind === "none") return step === "practice" ? null : "/welcome";
-  if (step === "practice" && !(options.edit && status.signup !== null)) return "/welcome/products";
+  if (status.kind === "none" || status.kind === "join_requested") {
+    return step === "practice" ? null : "/welcome";
+  }
+  if (status.via !== "signup") return "/account";
+  const editingPractice = step === "practice" && Boolean(options.edit) && status.signup !== null;
+  if (status.client.membership === "approved" && !editingPractice) return "/account";
+  if (step === "practice" && !editingPractice) return "/welcome/products";
   return null;
 }
 

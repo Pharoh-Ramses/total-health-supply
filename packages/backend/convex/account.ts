@@ -10,6 +10,7 @@ import {
   linkEmail,
   linksFor,
   mailbox,
+  pendingJoinPractices,
   unlinkEmail,
 } from "./clients";
 import { shopperClientId, shopperMemberships, thsAccount } from "./commerce";
@@ -93,10 +94,22 @@ export const portal = shopperQuery({
     v.object({ kind: v.literal("signed_out_of_shop") }),
     v.object({ kind: v.literal("no_client"), email: v.string() }),
     v.object({
+      kind: v.literal("join_requested"),
+      email: v.string(),
+      practices: v.array(
+        v.object({
+          clientId: v.id("clients"),
+          name: v.string(),
+          requestedAt: v.number(),
+        }),
+      ),
+    }),
+    v.object({
       kind: v.literal("client"),
       client: v.object({
         name: v.string(),
         membership,
+        declineReason: v.union(v.string(), v.null()),
         practice: v.union(
           v.null(),
           v.object({
@@ -115,7 +128,13 @@ export const portal = shopperQuery({
     const { found, client } = await scope(ctx);
     if (!found?.customer) return { kind: "signed_out_of_shop" as const };
     const email = ctx.shopper.verifiedEmail ?? found.customer.email;
-    if (!client) return { kind: "no_client" as const, email };
+    if (!client) {
+      const practices = await pendingJoinPractices(ctx, ctx.shopper.verifiedEmail);
+      if (practices.length > 0) {
+        return { kind: "join_requested" as const, email, practices };
+      }
+      return { kind: "no_client" as const, email };
+    }
     const [member] = await shopperMemberships(ctx, ctx.shopper, found.customer);
     const signup = client.signup;
     return {
@@ -123,6 +142,10 @@ export const portal = shopperQuery({
       client: {
         name: client.name,
         membership: client.membership?.status ?? "pending",
+        declineReason:
+          client.membership?.status === "declined"
+            ? (client.membership.reason ?? null)
+            : null,
         canEditPractice: member?.via === "signup",
         practice: signup
           ? {

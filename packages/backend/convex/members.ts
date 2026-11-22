@@ -1,13 +1,14 @@
 import { ConvexError, v } from "convex/values";
 
-import type { Id } from "./_generated/dataModel";
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { freeSlug, namesForKey, openPriceRequest } from "./clients";
+import { customerName, freeSlug, namesForKey, openPriceRequest, pendingJoinPractices } from "./clients";
 import { ensureThsCustomer, shopperMemberships, thsAccount } from "./commerce";
 import { shopperMutation, shopperQuery, type Shopper } from "./lib/access";
 import { isStaffEmail, type ClientSignup } from "./lib/clients";
 import { refuse } from "./lib/command";
-import { joinPlan, parseSignup, sameSkuSet, signupInputV } from "./lib/members";
+import { joinPlan, parseSignup, sameSkuSet, signupInputV, splitContactName } from "./lib/members";
 import { sameValue } from "./lib/sameValue";
 
 function requireVerifiedEmail(shopper: Shopper): string {
@@ -63,6 +64,7 @@ export const salespeople = shopperQuery({
 /** The answers a practice gave when it joined, in the shape `join` takes. Present only to a person whose signup created the client, who alone may edit them. */
 const signupAnswersV = v.object({
   name: v.string(),
+  contactName: v.optional(v.string()),
   licenseNumber: v.string(),
   licenseState: v.string(),
   phone: v.string(),
@@ -71,11 +73,34 @@ const signupAnswersV = v.object({
   salespersonId: v.optional(v.id("salespeople")),
 });
 
+const membershipViaV = v.union(
+  v.literal("invite"),
+  v.literal("request"),
+  v.literal("staff"),
+  v.literal("signup"),
+  v.literal("order_history"),
+);
+
 const statusV = v.union(
   v.object({ kind: v.literal("none") }),
   v.object({
+    kind: v.literal("join_requested"),
+    practices: v.array(
+      v.object({
+        clientId: v.id("clients"),
+        name: v.string(),
+        requestedAt: v.number(),
+      }),
+    ),
+  }),
+  v.object({
     kind: v.literal("member"),
-    client: v.object({ name: v.string(), membership: v.union(v.literal("pending"), v.literal("approved"), v.literal("declined")) }),
+    via: membershipViaV,
+    client: v.object({
+      name: v.string(),
+      membership: v.union(v.literal("pending"), v.literal("approved"), v.literal("declined")),
+      declineReason: v.union(v.string(), v.null()),
+    }),
     signup: v.union(v.null(), signupAnswersV),
     saved: v.array(v.object({ skuId: v.id("skus"), savedAt: v.number() })),
     priceRequest: v.union(
@@ -89,6 +114,7 @@ function signupAnswers(name: string, signup: ClientSignup) {
   const { address1, address2, city, state, postcode } = signup.address;
   return {
     name,
+    ...(signup.contactName ? { contactName: signup.contactName } : {}),
     licenseNumber: signup.licenseNumber,
     licenseState: signup.licenseState,
     phone: signup.phone,
@@ -105,9 +131,16 @@ export const status = shopperQuery({
   handler: async (ctx) => {
     const found = await thsAccount(ctx);
     if (!found) return { kind: "none" as const };
-    const [member] = await shopperMemberships(ctx, ctx.shopper, found.customer);
+    const memberships = await shopperMemberships(ctx, ctx.shopper, found.customer);
+    const [member] = memberships;
     const client = member ? await ctx.db.get(member.clientId) : null;
-    if (!member || !client?.membership) return { kind: "none" as const };
+    if (!member || !client?.membership) {
+      if (memberships.length === 0) {
+        const practices = await pendingJoinPractices(ctx, ctx.shopper.verifiedEmail);
+        if (practices.length > 0) return { kind: "join_requested" as const, practices };
+      }
+      return { kind: "none" as const };
+    }
 
     const [saved, requests] = await Promise.all([
       savedOf(ctx, client._id),
@@ -120,7 +153,12 @@ export const status = shopperQuery({
       requests.find((row) => row.status.kind === "open") ?? requests.sort((a, b) => b.requestedAt - a.requestedAt)[0];
     return {
       kind: "member" as const,
-      client: { name: client.name, membership: client.membership.status },
+      via: member.via,
+      client: {
+        name: client.name,
+        membership: client.membership.status,
+        declineReason: client.membership.status === "declined" ? (client.membership.reason ?? null) : null,
+      },
       signup: member.via === "signup" && client.signup ? signupAnswers(client.name, client.signup) : null,
       saved: saved.sort((a, b) => b.savedAt - a.savedAt).map((row) => ({ skuId: row.skuId, savedAt: row.savedAt })),
       priceRequest: latest
@@ -141,6 +179,7 @@ export const join = shopperMutation({
     signup: signupInputV,
     salespersonId: v.optional(v.id("salespeople")),
     savedSkuIds: v.array(v.string()),
+    resubmit: v.optional(v.boolean()),
   },
   returns: v.object({ clientId: v.id("clients"), saved: v.number() }),
   handler: async (ctx, args) => {
@@ -151,11 +190,45 @@ export const join = shopperMutation({
     if (args.salespersonId && !(await ctx.db.get(args.salespersonId))) refuse("not_found", "Salesperson not found.");
 
     const found = await thsAccount(ctx);
-    const customer = found?.customer ?? (await ensureThsCustomer(ctx, ctx.shopper, { email }));
+    const parsedName = splitContactName(parsed.signup.contactName);
+    const existingCustomer = found?.customer ?? null;
+    const customer =
+      existingCustomer ??
+      (await ensureThsCustomer(ctx, ctx.shopper, {
+        email,
+      }));
     const plan = joinPlan(await shopperMemberships(ctx, ctx.shopper, customer));
     if (plan.kind === "refuse") refuse("already_member", "You already order for a client.");
 
     const { name, key, ...answers } = parsed.signup;
+    const customerPatch: Partial<
+      Pick<Doc<"storefrontCustomers">, "firstName" | "lastName" | "shipping" | "billing">
+    > = {};
+    if (!customer.firstName && !customer.lastName && parsedName.firstName) {
+      customerPatch.firstName = parsedName.firstName;
+      if (parsedName.lastName) customerPatch.lastName = parsedName.lastName;
+    }
+    if (!customer.shipping || !customer.billing) {
+      const seededAddress = {
+        firstName: parsedName.firstName ?? customer.firstName ?? "",
+        lastName: parsedName.firstName ? (parsedName.lastName ?? "") : (customer.lastName ?? ""),
+        company: name,
+        address1: answers.address.address1,
+        ...(answers.address.address2 ? { address2: answers.address.address2 } : {}),
+        city: answers.address.city,
+        state: answers.address.state,
+        postcode: answers.address.postcode,
+        country: answers.address.country,
+        email,
+        phone: answers.phone,
+      };
+      if (!customer.shipping) customerPatch.shipping = seededAddress;
+      if (!customer.billing) customerPatch.billing = seededAddress;
+    }
+    if (Object.keys(customerPatch).length > 0) {
+      await ctx.db.patch(customer._id, customerPatch);
+    }
+
     const now = Date.now();
     const signup = (at: number): ClientSignup => ({
       at,
@@ -163,6 +236,7 @@ export const join = shopperMutation({
       ...answers,
       ...(args.salespersonId ? { salespersonId: args.salespersonId } : {}),
     });
+    const contactName = answers.contactName ?? (customerName(customer) || undefined);
 
     let clientId: Id<"clients">;
     if (plan.kind === "update") {
@@ -170,7 +244,29 @@ export const join = shopperMutation({
       const client = await ctx.db.get(clientId);
       if (!client) refuse("not_found", "Client not found.");
       const fields = { name, signup: signup(client.signup?.at ?? now) };
-      if (!sameValue({ name: client.name, signup: client.signup }, fields)) await ctx.db.patch(clientId, fields);
+      const changed = !sameValue({ name: client.name, signup: client.signup }, fields);
+      const reapply = client.membership?.status === "declined" && (args.resubmit === true || changed);
+      if (reapply) {
+        await ctx.db.patch(clientId, {
+          ...fields,
+          membership: { status: "pending", requestedAt: now },
+        });
+        await ctx.scheduler.runAfter(0, internal.memberMail.send, {
+          event: {
+            kind: "application_staff_alert",
+            clientName: name,
+            applicantEmail: email,
+            ...(contactName ? { contactName } : {}),
+            licenseNumber: answers.licenseNumber,
+            licenseState: answers.licenseState,
+            city: answers.address.city,
+            state: answers.address.state,
+            resubmitted: true,
+          },
+        });
+      } else if (changed) {
+        await ctx.db.patch(clientId, fields);
+      }
     } else {
       clientId = await ctx.db.insert("clients", {
         slug: await freeSlug(ctx, key),
@@ -187,6 +283,26 @@ export const join = shopperMutation({
         clientId,
         status: { kind: "linked", at: now, by: ctx.shopper.clerkUserId, via: "signup" },
       });
+      await ctx.scheduler.runAfter(0, internal.memberMail.send, {
+        event: {
+          kind: "application_received",
+          to: email,
+          clientName: name,
+          ...(contactName ? { contactName } : {}),
+        },
+      });
+      await ctx.scheduler.runAfter(0, internal.memberMail.send, {
+        event: {
+          kind: "application_staff_alert",
+          clientName: name,
+          applicantEmail: email,
+          ...(contactName ? { contactName } : {}),
+          licenseNumber: answers.licenseNumber,
+          licenseState: answers.licenseState,
+          city: answers.address.city,
+          state: answers.address.state,
+        },
+      });
     }
     if ((await namesForKey(ctx, key)).length === 0) await ctx.db.insert("clientCompanyNames", { key, name, clientId });
 
@@ -202,11 +318,22 @@ export const join = shopperMutation({
   },
 });
 
+async function refuseIfDeclined(ctx: MutationCtx, clientId: Id<"clients">) {
+  const client = await ctx.db.get(clientId);
+  if (client?.membership?.status === "declined") {
+    refuse(
+      "membership_declined",
+      "Your practice membership was declined. Update your practice details to reapply or contact customer care.",
+    );
+  }
+}
+
 export const saveProduct = shopperMutation({
   args: { skuId: v.id("skus") },
   returns: v.null(),
   handler: async (ctx, { skuId }) => {
     const { clientId, email, storefrontId } = await requireMember(ctx);
+    await refuseIfDeclined(ctx, clientId);
     if (!(await isActiveListing(ctx, storefrontId, skuId))) refuse("not_listed", "This product is not for sale.");
     await saveSku(ctx, clientId, skuId, email);
     return null;
@@ -233,6 +360,7 @@ export const requestPrices = shopperMutation({
   returns: v.object({ skuCount: v.number() }),
   handler: async (ctx) => {
     const { clientId, email } = await requireMember(ctx);
+    await refuseIfDeclined(ctx, clientId);
     const skuIds = (await savedOf(ctx, clientId)).sort((a, b) => a.savedAt - b.savedAt).map((row) => row.skuId);
     if (skuIds.length === 0) refuse("nothing_saved", "Save at least one product before requesting pricing.");
     const open = await openPriceRequest(ctx, clientId);
