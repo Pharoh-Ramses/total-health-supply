@@ -34,9 +34,9 @@ export const footerSolutionLinks: FooterLink[] = marketingPracticePages.map(
 
 export const footerAccountLinks: FooterLink[] = [
   { label: "Contact Us", href: "/contact" },
+  { label: "Become a member", href: "/sign-up" },
   { label: "Member Login", href: "/sign-in" },
   { label: "My Order Guide", href: "/account" },
-  { label: "Credit Application" },
   {
     label: "Fulfillment & Return Policy",
     href: "/fulfillment-policy-page",

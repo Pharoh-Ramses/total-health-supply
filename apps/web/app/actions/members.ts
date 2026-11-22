@@ -10,6 +10,7 @@ export type JoinInput = {
   signup: FunctionArgs<typeof api.members.join>["signup"];
   salespersonId: string | null;
   savedSkuIds: string[];
+  resubmit?: boolean;
 };
 
 export async function joinAction(input: JoinInput): Promise<MemberResult<{ saved: number }>> {
@@ -18,6 +19,7 @@ export async function joinAction(input: JoinInput): Promise<MemberResult<{ saved
       signup: input.signup,
       ...(input.salespersonId ? { salespersonId: input.salespersonId as Id<"salespeople"> } : {}),
       savedSkuIds: input.savedSkuIds,
+      ...(input.resubmit !== undefined ? { resubmit: input.resubmit } : {}),
     });
     return { saved };
   });

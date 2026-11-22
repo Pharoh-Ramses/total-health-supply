@@ -11,13 +11,15 @@ type RequestPricingProps = {
   count: number;
   /** Onboarding offers a way past this step. The account page does not. */
   notNowHref?: string;
+  /** Onboarding offers a way back to saved products. */
+  backHref?: string;
 };
 
 function products(count: number) {
   return `${count} ${count === 1 ? "product" : "products"}`;
 }
 
-export function RequestPricing({ count, notNowHref }: RequestPricingProps) {
+export function RequestPricing({ count, notNowHref, backHref }: RequestPricingProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<{ kind: "sent"; skuCount: number } | { kind: "failed"; message: string } | null>(
@@ -47,12 +49,22 @@ export function RequestPricing({ count, notNowHref }: RequestPricingProps) {
           again to add them.
         </p>
         {notNowHref ? (
-          <Link
-            href="/account/practice"
-            className="mt-3 inline-flex font-display text-sm font-medium text-primary hover:underline"
-          >
-            Go to your practice
-          </Link>
+          <div className="mt-3 flex flex-wrap items-center gap-4">
+            <Link
+              href={notNowHref}
+              className="inline-flex font-display text-sm font-medium text-primary hover:underline"
+            >
+              Go to your account
+            </Link>
+            {backHref ? (
+              <Link
+                href={backHref}
+                className="inline-flex font-display text-sm font-medium text-ink-secondary hover:text-ink hover:underline"
+              >
+                Edit saved products
+              </Link>
+            ) : null}
+          </div>
         ) : null}
       </div>
     );
@@ -70,6 +82,14 @@ export function RequestPricing({ count, notNowHref }: RequestPricingProps) {
             className="inline-flex h-12 items-center rounded-md px-4 font-display text-sm font-medium text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
           >
             Not now
+          </Link>
+        ) : null}
+        {backHref ? (
+          <Link
+            href={backHref}
+            className="inline-flex h-12 items-center rounded-md px-4 font-display text-sm font-medium text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
+          >
+            Back to saved products
           </Link>
         ) : null}
       </div>
