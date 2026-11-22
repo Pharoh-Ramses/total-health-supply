@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
 import { staffQuery } from "./lib/access";
-import { brandSlug, searchTextForSku } from "./lib/listings";
+import { brandSlug, clientOffers, searchTextForSku } from "./lib/listings";
 
 const STITCH_PAGE_SIZE = 40;
 
@@ -61,6 +61,7 @@ export const linkCategoryParents = internalMutation({
     await ctx.scheduler.runAfter(0, internal.importWoo.stitchPage, {
       cursor: null,
       processed: 0,
+      listed: 0,
     });
     return { patched };
   },
@@ -70,6 +71,7 @@ export const stitchPage = internalMutation({
   args: {
     cursor: v.union(v.string(), v.null()),
     processed: v.number(),
+    listed: v.number(),
   },
   returns: v.object({
     processed: v.number(),
@@ -83,6 +85,7 @@ export const stitchPage = internalMutation({
     if (!storefront) {
       throw new Error("THS storefront is missing. Run seed.demo before importing.");
     }
+    const client = await ctx.db.get(storefront.clientId);
 
     const page = await ctx.db
       .query("skus")
@@ -90,6 +93,7 @@ export const stitchPage = internalMutation({
       .order("asc")
       .paginate({ numItems: STITCH_PAGE_SIZE, cursor: args.cursor });
 
+    let listed = args.listed;
     for (const sku of page.page) {
       if (sku.importListIndex == null || sku.wooRetailPrice == null) continue;
       if (!(sku.wooRetailPrice >= 0)) continue;
@@ -148,8 +152,12 @@ export const stitchPage = internalMutation({
         inStock: false,
         listIndex: sku.importListIndex,
         categories: listingCategories,
-        active: true,
+        active:
+          client !== null &&
+          clientOffers(client, sku) &&
+          sku.wooRetailPrice > 0,
       };
+      if (snapshot.active) listed += 1;
 
       if (existingListing) {
         await ctx.db.patch(existingListing._id, snapshot);
@@ -164,16 +172,17 @@ export const stitchPage = internalMutation({
 
     const processed = args.processed + page.page.length;
     await ctx.db.patch(storefront._id, {
-      activeListingCount: processed,
+      activeListingCount: listed,
       inStockListingCount: 0,
       nextListIndex: processed,
     });
     if (page.isDone) {
-      console.log(`Woo stitch complete: ${processed} SKUs listed on THS`);
+      console.log(`Woo stitch complete: ${listed} of ${processed} SKUs listed on THS`);
     } else {
       await ctx.scheduler.runAfter(0, internal.importWoo.stitchPage, {
         cursor: page.continueCursor,
         processed,
+        listed,
       });
       if (processed % 400 === 0) {
         console.log(`Woo stitch progress: ${processed} SKUs`);

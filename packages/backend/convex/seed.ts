@@ -221,12 +221,7 @@ export const demo = internalMutation({
       if (!storefront || !sku) {
         throw new Error("Missing storefront or SKU while seeding listings.");
       }
-      await writeListing(ctx, {
-        storefront,
-        sku,
-        retailPrice,
-        active: true,
-      });
+      await writeListing(ctx, { storefront, sku, retailPrice });
     }
 
     await listing(thsStore, gloves, 12.85);

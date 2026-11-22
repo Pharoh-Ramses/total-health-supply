@@ -15,7 +15,6 @@ import {
   inputClass,
   linkClass,
   money,
-  primaryButton,
   ProductStatusBadge,
   secondaryButton,
   textareaClass,
@@ -66,7 +65,7 @@ export default function ProductDetailPage() {
     );
   const p = data.product;
   const archived = p.status === "archived";
-  const published = data.listing?.published ?? false;
+  const listed = data.listing?.listed ?? false;
   return (
     <div className="space-y-6">
       <header>
@@ -80,8 +79,8 @@ export default function ProductDetailPage() {
             ·
           </span>
           <ProductStatusBadge status={p.status} />
-          <Badge tone={published ? "info" : "neutral"}>
-            {published ? "On THS website" : "Not on website"}
+          <Badge tone={listed ? "info" : "neutral"}>
+            {listed ? "On THS website" : "Not on website"}
           </Badge>
         </div>
       </header>
@@ -95,7 +94,7 @@ export default function ProductDetailPage() {
           <QuickBooksPanel product={p} archived={archived} />
         </div>
         <aside className="space-y-6" aria-label="Product status">
-          <WebsiteCard data={data} archived={archived} />
+          <WebsiteCard data={data} />
           <StockCard data={data} />
           <PhotoCard product={p} archived={archived} />
           {archived ? null : <ArchiveCard skuId={p._id} />}
@@ -572,22 +571,19 @@ function QuickBooksForm({
   );
 }
 
-function WebsiteCard({ data, archived }: { data: Detail; archived: boolean }) {
-  const command = useCommand();
-  const skuId = data.product._id;
-  const published = data.listing?.published ?? false;
-  const blocked = data.publishBlocks.length > 0;
+function WebsiteCard({ data }: { data: Detail }) {
+  const listed = data.listing?.listed ?? false;
   return (
     <Card title="THS website">
       <dl className="grid grid-cols-2 gap-3 font-display text-sm">
-        <Stat label="Listing" value={published ? "Published" : "Hidden"} />
+        <Stat label="Listing" value={listed ? "On website" : "Hidden"} />
         <Stat label="Retail price" value={money(data.listing?.retailPrice)} />
       </dl>
-      {!published && blocked ? (
+      {!listed && data.listingBlocks.length > 0 ? (
         <div className="mt-4 rounded-md bg-surface p-3 font-display text-sm">
-          <p className="font-medium text-ink">Before it can be published</p>
+          <p className="font-medium text-ink">Hidden because</p>
           <ul className="mt-1.5 space-y-1 text-ink-secondary">
-            {data.publishBlocks.map((b) => (
+            {data.listingBlocks.map((b) => (
               <li key={b.block} className="flex gap-2">
                 <span
                   aria-hidden="true"
@@ -599,40 +595,6 @@ function WebsiteCard({ data, archived }: { data: Detail; archived: boolean }) {
           </ul>
         </div>
       ) : null}
-      <div className="mt-4">
-        {published ? (
-          <button
-            type="button"
-            className={`${secondaryButton} w-full justify-center`}
-            disabled={command.busy}
-            onClick={() =>
-              command.run(
-                "product.unpublish",
-                { skuId },
-                () => "Hidden from the website. History is preserved.",
-              )
-            }
-          >
-            Remove from website
-          </button>
-        ) : (
-          <button
-            type="button"
-            className={`${primaryButton} w-full justify-center disabled:cursor-not-allowed`}
-            disabled={command.busy || archived || blocked}
-            onClick={() =>
-              command.run("product.publish", { skuId }, (r) =>
-                r.kind === "blocked"
-                  ? r.blocks.map((b) => b.message).join(" ")
-                  : "Published on THS.",
-              )
-            }
-          >
-            Publish on THS
-          </button>
-        )}
-      </div>
-      <CardNotice notice={command.notice} />
     </Card>
   );
 }

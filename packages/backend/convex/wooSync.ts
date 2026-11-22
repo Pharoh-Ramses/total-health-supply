@@ -4,9 +4,9 @@ import { flattenProduct, isCatalogVisible, normalizeTitle, slugify, type WooExpo
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalMutation, type MutationCtx } from "./_generated/server";
-import { syncListingsForSku, writeListing } from "./lib/listings";
+import { syncListingsForSku } from "./lib/listings";
 import { fetchProduct, fetchProductPage, fetchVariations, parseProduct, wooConfigFromEnv } from "./lib/woo";
-import { setCategories, ths, uniqueSlug } from "./skus";
+import { setCategories, uniqueSlug } from "./skus";
 import { recordPage } from "./syncs";
 
 const wooUnitV = v.object({
@@ -209,11 +209,7 @@ async function apply(ctx: MutationCtx, unit: WooUnit): Promise<"created" | "upda
         wooListed: true,
       });
       await setCategories(ctx, skuId, await categorySlugs(ctx, unit.wooCategoryIds));
-      const site = await ths(ctx);
-      const created = await ctx.db.get(skuId);
-      if (site && created) {
-        await writeListing(ctx, { storefront: site.storefront, sku: created, retailPrice: unit.wooRetailPrice, active: false });
-      }
+      await syncListingsForSku(ctx, skuId);
       return "created";
     }
   }

@@ -13,7 +13,7 @@ test("a staff command refuses to run without the bearer and makes no request", a
   const fetchImpl = vi.fn();
   const result = await wmsCommand(
     actor,
-    "product.publish",
+    "product.archive",
     { skuId: "x" as never },
     { NEXT_PUBLIC_CONVEX_SITE_URL: "https://x.convex.site" },
     fetchImpl,

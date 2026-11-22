@@ -176,8 +176,30 @@ async function refused(promise: Promise<unknown>): Promise<string | undefined> {
   throw new Error("expected a refusal");
 }
 
-test("editing a product keeps unsupplied fields and the slug; unpublish and archive keep history", async () => {
+async function onShop(t: Tester, slug: string, storefrontSlug = "ths") {
+  return await t.query(api.storefronts.getListingBySlug, {
+    storefrontSlug,
+    slug,
+    now: Date.now(),
+  });
+}
+
+async function shopCount(t: Tester, storefrontSlug = "ths") {
+  const stats = await t.query(api.storefronts.stats, { storefrontSlug });
+  return { listed: stats.listingCount, inStock: stats.inStockCount };
+}
+
+async function brandCount(t: Tester, slug: string) {
+  const facets = await t.query(api.storefronts.facets, {
+    storefrontSlug: "ths",
+    now: Date.now(),
+  });
+  return facets.brands.find((brand) => brand.slug === slug)?.productCount ?? 0;
+}
+
+test("a product is on the THS shop once it has a price, with no publish step; draft and archive hide it and keep history", async () => {
   const t = await seeded();
+  const start = await shopCount(t);
   const created = await t.mutation(internal.skus.createProduct, {
     actor,
     sku: "SYR-10",
@@ -188,8 +210,31 @@ test("editing a product keeps unsupplied fields and the slug; unpublish and arch
   const before = await t.query(api.skus.productDetail, {
     skuId: created.skuId,
   });
-  expect(before?.listing).toEqual({ published: false, retailPrice: 0 });
+  expect(before?.listing).toEqual({ listed: false, retailPrice: 0 });
+  expect(before?.listingBlocks).toEqual([
+    { block: "missing_price", message: "Set a retail price above zero." },
+  ]);
   expect(before?.product.slug).toBe("syringe-10-ml");
+  expect(await onShop(t, "syringe-10-ml")).toBeNull();
+  expect(await shopCount(t)).toEqual(start);
+
+  await t.mutation(internal.skus.setListing, {
+    actor,
+    skuId: created.skuId,
+    retailPrice: 9.5,
+    categorySlugs: ["wound-care"],
+  });
+  expect(await onShop(t, "syringe-10-ml")).toMatchObject({
+    sku: "SYR-10",
+    retailPrice: 9.5,
+  });
+  const listed = await t.query(api.skus.productDetail, {
+    skuId: created.skuId,
+  });
+  expect(listed?.listing).toEqual({ listed: true, retailPrice: 9.5 });
+  expect(listed?.listingBlocks).toEqual([]);
+  expect(await shopCount(t)).toEqual({ ...start, listed: start.listed + 1 });
+  expect(await brandCount(t, "acme")).toBe(1);
 
   await t.mutation(internal.skus.editProduct, {
     actor,
@@ -212,30 +257,7 @@ test("editing a product keeps unsupplied fields and the slug; unpublish and arch
     qboItemId: "77",
     distributionClass: "otc",
   });
-
-  const blocked = await t.mutation(internal.skus.publish, {
-    actor,
-    skuId: created.skuId,
-  });
-  expect(blocked).toMatchObject({
-    kind: "blocked",
-    blocks: [{ block: "missing_price" }],
-  });
-  await t.mutation(internal.skus.setListing, {
-    actor,
-    skuId: created.skuId,
-    retailPrice: 9.5,
-    categorySlugs: ["wound-care"],
-  });
-  expect(
-    await t.mutation(internal.skus.publish, { actor, skuId: created.skuId }),
-  ).toEqual({ kind: "published" });
-  const live = await t.query(api.storefronts.getListingBySlug, {
-    storefrontSlug: "ths",
-    slug: "syringe-10-ml",
-    now: Date.now(),
-  });
-  expect(live).toMatchObject({ sku: "SYR-10", retailPrice: 9.5 });
+  expect(await brandCount(t, "acme")).toBe(0);
 
   await t.mutation(internal.inventory.setCount, {
     actor,
@@ -243,21 +265,37 @@ test("editing a product keeps unsupplied fields and the slug; unpublish and arch
     onHand: 4,
     reason: "first count",
   });
-  await t.mutation(internal.skus.unpublish, { actor, skuId: created.skuId });
+  expect(await shopCount(t)).toEqual({
+    listed: start.listed + 1,
+    inStock: start.inStock + 1,
+  });
+
+  await t.mutation(internal.skus.editProduct, {
+    actor,
+    skuId: created.skuId,
+    changes: { status: "draft" },
+  });
+  expect(await onShop(t, "syringe-10-ml")).toBeNull();
   expect(
-    await t.query(api.storefronts.getListingBySlug, {
-      storefrontSlug: "ths",
-      slug: "syringe-10-ml",
-      now: Date.now(),
-    }),
-  ).toBeNull();
+    (await t.query(api.skus.productDetail, { skuId: created.skuId }))
+      ?.listingBlocks,
+  ).toMatchObject([{ block: "archived_or_draft" }]);
+  expect(await shopCount(t)).toEqual(start);
+  await t.mutation(internal.skus.editProduct, {
+    actor,
+    skuId: created.skuId,
+    changes: { status: "active" },
+  });
+  expect(await onShop(t, "syringe-10-ml")).toMatchObject({ retailPrice: 9.5 });
+
+  await t.mutation(internal.skus.archive, { actor, skuId: created.skuId });
+  expect(await onShop(t, "syringe-10-ml")).toBeNull();
+  expect(await shopCount(t)).toEqual(start);
   const history = await t.query(api.inventory.movementsPage, {
     skuId: created.skuId,
     paginationOpts: { numItems: 10, cursor: null },
   });
   expect(history.page.map((row) => row.type)).toEqual(["adjust"]);
-
-  await t.mutation(internal.skus.archive, { actor, skuId: created.skuId });
   const active = await t.query(api.skus.productsPage, {
     paginationOpts: { numItems: 50, cursor: null },
   });
@@ -268,6 +306,32 @@ test("editing a product keeps unsupplied fields and the slug; unpublish and arch
   });
   expect(archived.page.map((row) => row.sku)).toEqual(["SYR-10"]);
   expect(await level(t, "SYR-10")).toEqual({ onHand: 4, reserved: 0 });
+
+  await t.mutation(internal.skus.restore, { actor, skuId: created.skuId });
+  expect(await onShop(t, "syringe-10-ml")).toMatchObject({ retailPrice: 9.5 });
+  expect(await shopCount(t)).toEqual({
+    listed: start.listed + 1,
+    inStock: start.inStock + 1,
+  });
+});
+
+test("setting a listed product's price to zero takes it off the shop", async () => {
+  const t = await seeded();
+  const start = await shopCount(t);
+  const gauze = await skuIdOf(t, "GAU-4X4-100");
+  await t.mutation(internal.skus.setListing, {
+    actor,
+    skuId: gauze,
+    retailPrice: 0,
+  });
+  expect(await onShop(t, "gauze-sponges-4x4")).toBeNull();
+  expect(
+    (await t.query(api.skus.productDetail, { skuId: gauze }))?.listingBlocks,
+  ).toMatchObject([{ block: "missing_price" }]);
+  expect(await shopCount(t)).toEqual({
+    listed: start.listed - 1,
+    inStock: start.inStock - 1,
+  });
 });
 
 test("a photo upload replaces the old file and removal clears the uploaded and legacy photo", async () => {
@@ -408,9 +472,6 @@ test("the product list filters by website, stock, category, distribution, and ph
     retailPrice: 5,
     categorySlugs: ["wound-care"],
   });
-  expect(
-    await t.mutation(internal.skus.publish, { actor, skuId: live }),
-  ).toEqual({ kind: "published" });
   await setStock(t, "FLT-1", 10);
   const pictured = await make("FLT-2", "provider_only");
   await t.run(async (ctx) =>
@@ -457,7 +518,7 @@ test("the product list filters by website, stock, category, distribution, and ph
   expect(await productSkus(t, { category: "no-such-category" })).toEqual([]);
 });
 
-test("catalog import changes only filled columns, creates unpublished listings, and never touches stock", async () => {
+test("catalog import changes only filled columns, leaves new products hidden until priced, and never touches stock", async () => {
   const t = await seeded();
   const glovesId = await skuIdOf(t, "GLV-NIT-300");
   await t.mutation(internal.skus.editProduct, {
@@ -485,7 +546,7 @@ test("catalog import changes only filled columns, creates unpublished listings, 
   const created = await t.query(api.skus.productDetail, {
     skuId: await skuIdOf(t, "NEW-1"),
   });
-  expect(created?.listing).toEqual({ published: false, retailPrice: 0 });
+  expect(created?.listing).toEqual({ listed: false, retailPrice: 0 });
 
   const failed = await refused(
     t.mutation(internal.skus.importRows, {
@@ -954,7 +1015,11 @@ test("cancelling after ShipStation created the shipment asks for a void and keep
 test("a paid checkout with an unlisted line is kept as a held storefront order and recovered from Overview", async () => {
   const t = await seeded();
   const lido = await skuIdOf(t, "LIDO-2-50");
-  await t.mutation(internal.skus.unpublish, { actor, skuId: lido });
+  await t.mutation(internal.skus.editProduct, {
+    actor,
+    skuId: lido,
+    changes: { status: "draft" },
+  });
   const held = await checkout(t, "pay_held", [
     { sku: "LIDO-2-50", quantity: 1 },
   ]);
@@ -970,7 +1035,11 @@ test("a paid checkout with an unlisted line is kept as a held storefront order a
     { squarePaymentId: "pay_held", hold: { reason: "not_listed" } },
   ]);
 
-  await t.mutation(internal.skus.publish, { actor, skuId: lido });
+  await t.mutation(internal.skus.editProduct, {
+    actor,
+    skuId: lido,
+    changes: { status: "active" },
+  });
   const retried = await t.mutation(internal.fulfillment.retryHeldCheckout, {
     actor,
     storefrontOrderId: held.storefrontOrderId,
@@ -1311,9 +1380,9 @@ test("receipt correction retries return the original result and conflicting refe
   expect(await level(t, "GAU-4X4-100")).toEqual(after);
 });
 
-test("a new published THS product accepts retail checkout without a wholesale client price", async () => {
+test("a new THS product with a price accepts retail checkout with no publish step or wholesale client price", async () => {
   const t = await seeded();
-  const product = await t.mutation(internal.skus.createProduct, {
+  await t.mutation(internal.skus.createProduct, {
     actor,
     sku: "NEW-STAFF",
     title: "New staff product",
@@ -1321,9 +1390,6 @@ test("a new published THS product accepts retail checkout without a wholesale cl
     retailPrice: 10,
     changes: { weightOz: 1 },
   });
-  expect(
-    await t.mutation(internal.skus.publish, { actor, skuId: product.skuId }),
-  ).toMatchObject({ kind: "published" });
   const order = await checkout(t, "NEW-PRODUCT-CHECKOUT", [
     { sku: "NEW-STAFF", quantity: 1 },
   ]);

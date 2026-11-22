@@ -433,7 +433,7 @@ function HeldCheckouts({ held }: { held: number | null }) {
     <Section title={`Paid checkouts held${held === null ? "" : ` (${held})`}`}>
       <p className="max-w-[65ch] text-sm text-ink-secondary">
         The shopper paid and the website order is saved, but the warehouse order
-        could not be made. Fix the cause (publish the product, add its wholesale
+        could not be made. Fix the cause (list the product, add its wholesale
         price), then retry.
       </p>
       <NoticeLine notice={command.notice} />

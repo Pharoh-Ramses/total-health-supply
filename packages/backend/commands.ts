@@ -10,8 +10,6 @@ export const WMS_COMMANDS = {
   "product.create": internal.skus.createProduct,
   "product.edit": internal.skus.editProduct,
   "product.setListing": internal.skus.setListing,
-  "product.publish": internal.skus.publish,
-  "product.unpublish": internal.skus.unpublish,
   "product.archive": internal.skus.archive,
   "product.restore": internal.skus.restore,
   "product.photoUploadUrl": internal.skus.generatePhotoUploadUrl,

@@ -142,10 +142,9 @@ test("a full run creates new products, follows Woo on untouched ones, keeps staf
 
   const created = await sku(t, "NEW 1");
   expect(created).toMatchObject({ title: "New product", status: "active", wooCommerceId: 50, wooListed: true, imageUrl: "https://shop.example/wp/new-1.jpg" });
-  const listing = await t.run(async (ctx) =>
-    ctx.db.query("storefrontListings").withIndex("by_sku", (q) => q.eq("skuId", created!._id)).unique(),
-  );
-  expect(listing).toMatchObject({ active: false, retailPrice: 3 });
+  expect(
+    await t.query(api.storefronts.getListingBySlug, { storefrontSlug: "ths", slug: created!.slug, now: Date.now() }),
+  ).toMatchObject({ sku: "NEW 1", retailPrice: 3 });
 
   const again = await run(t, "full");
   expect(again.status.last).toMatchObject({ outcome: "ok", created: 0, updated: 0 });

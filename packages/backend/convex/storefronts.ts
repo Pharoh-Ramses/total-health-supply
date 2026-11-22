@@ -16,7 +16,6 @@ import {
   searchListingsPage,
   stockFilterValidator,
 } from "./lib/catalog";
-import { canListDistributionClass } from "./lib/domain";
 import { writeListing } from "./lib/listings";
 
 const facetItemValidator = v.object({
@@ -113,12 +112,12 @@ export const upsert = staffMutation({
   },
 });
 
+/** Sets a SKU's retail price on one storefront. The listing shows only when the storefront's client is offered the SKU. */
 export const upsertListing = staffMutation({
   args: {
     storefrontSlug: v.string(),
     sku: v.string(),
     retailPrice: v.number(),
-    active: v.boolean(),
   },
   handler: async (ctx, args) => {
     if (!(args.retailPrice >= 0)) {
@@ -134,29 +133,16 @@ export const upsertListing = staffMutation({
     if (!storefront)
       throw new Error(`Unknown storefront ${args.storefrontSlug}`);
 
-    const client = await ctx.db.get(storefront.clientId);
-    if (!client) throw new Error("Storefront is missing a wholesale client.");
-
     const sku = await ctx.db
       .query("skus")
       .withIndex("by_sku", (q) => q.eq("sku", args.sku.trim()))
       .unique();
     if (!sku) throw new Error(`Unknown SKU ${args.sku}`);
 
-    const allowed = canListDistributionClass(sku.distributionClass, {
-      listsOtc: client.listsOtc,
-      listsProviderOnly: client.listsProviderOnly,
-      kind: "client_storefront",
-    });
-    if (!allowed.ok) {
-      throw new Error(allowed.reason);
-    }
-
     return await writeListing(ctx, {
       storefront,
       sku,
       retailPrice: args.retailPrice,
-      active: args.active,
     });
   },
 });
