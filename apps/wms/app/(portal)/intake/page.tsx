@@ -12,7 +12,9 @@ export default async function IntakeRequestsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-semibold">Requests</h1>
+        <h1 className="font-display text-3xl font-semibold">
+          Website Inquiries
+        </h1>
         <p className="mt-2 max-w-2xl text-ink-secondary">
           Recorded contact and pricing requests. A record is not an order, a
           reserved quantity, or an agreed price. Provider acceptance is not delivery.

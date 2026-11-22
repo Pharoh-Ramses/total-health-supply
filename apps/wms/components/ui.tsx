@@ -9,6 +9,8 @@ export const primaryButton =
   "inline-flex h-10 items-center rounded-md bg-primary px-4 font-display text-sm font-medium text-bg hover:bg-primary-hover disabled:opacity-60";
 export const secondaryButton =
   "inline-flex h-10 items-center rounded-md border border-border bg-bg px-4 font-display text-sm font-medium hover:bg-surface disabled:opacity-60";
+export const dangerButton =
+  "inline-flex h-10 items-center rounded-md bg-danger px-4 font-display text-sm font-medium text-bg hover:opacity-90 disabled:opacity-60";
 export const linkClass = "text-primary underline-offset-2 hover:underline";
 
 export function PageHeader({

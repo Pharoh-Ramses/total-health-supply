@@ -26,20 +26,41 @@ function day(at: number): string {
   return new Date(at).toLocaleDateString("en-US", { dateStyle: "medium" });
 }
 
-/** A new member waiting on a decision, or a client waiting on prices. */
+/** A practice waiting on a membership decision, negotiated prices, or a team join request. */
 function needsAttention(row: Row): boolean {
-  return row.membership?.status === "pending" || row.openPriceRequest;
+  return (
+    row.membership?.status === "pending" ||
+    row.openPriceRequest ||
+    row.requests > 0
+  );
 }
 
 const SHOWS = {
   all: { label: "All clients", keep: () => true },
   attention: { label: "Needs attention", keep: needsAttention },
+  pending: {
+    label: "Pending",
+    keep: (row: Row) => row.membership?.status === "pending",
+  },
+  approved: {
+    label: "Approved",
+    keep: (row: Row) => row.membership?.status === "approved",
+  },
+  declined: {
+    label: "Declined",
+    keep: (row: Row) => row.membership?.status === "declined",
+  },
 } satisfies Record<string, { label: string; keep: (row: Row) => boolean }>;
 
 type Show = keyof typeof SHOWS;
 
 function showOf(raw: string | null): Show {
-  return raw === "attention" ? raw : "all";
+  return raw === "attention" ||
+    raw === "pending" ||
+    raw === "approved" ||
+    raw === "declined"
+    ? raw
+    : "all";
 }
 
 function hrefFor(show: Show, q: string): string {
@@ -77,8 +98,8 @@ export default function ClientsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Clients">
-        Every business THS has sold to on the THS website, read from WooCommerce
-        order history, and every client that runs its own storefront.
+        Practices that applied on the shop, historical buyers from WooCommerce
+        order history, and clients that run their own storefront.
       </PageHeader>
 
       <Tabs
@@ -167,7 +188,12 @@ export default function ClientsPage() {
           {words.length > 0 ? (
             <>
               <p className="text-ink">
-                No clients{show === "attention" ? " that need attention" : ""}{" "}
+                No{" "}
+                {show === "all"
+                  ? "clients"
+                  : show === "attention"
+                    ? "clients that need attention"
+                    : `${SHOWS[show].label.toLowerCase()} clients`}{" "}
                 match “{query.trim()}”.
               </p>
               <p className="mt-1 text-ink-secondary">
@@ -184,14 +210,19 @@ export default function ClientsPage() {
             </>
           ) : show === "attention" ? (
             <p className="text-ink">
-              No client is waiting on a membership decision or prices.
+              No client is waiting on a membership decision, prices, or a team
+              join request.
+            </p>
+          ) : show !== "all" ? (
+            <p className="text-ink">
+              No {SHOWS[show].label.toLowerCase()} clients.
             </p>
           ) : (
             <>
               <p className="text-ink">No clients yet.</p>
               <p className="mt-1 text-ink-secondary">
-                A client appears when a WooCommerce order that names a company
-                is synced.
+                A client appears when a practice applies on the shop or a
+                WooCommerce order that names a company is synced.
               </p>
             </>
           )}

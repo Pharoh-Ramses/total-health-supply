@@ -1,8 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useRef, type ReactNode } from "react";
+import {
+  DeclineMembershipDialog,
+  MergeDuplicateDialog,
+  REFERRAL_LABELS,
+} from "@/components/membership-dialogs";
 import { usePagedRows } from "@/components/paging";
 import { Panel } from "@/components/panels";
 import {
@@ -29,15 +34,6 @@ import {
 type Signup = NonNullable<Detail["signup"]>;
 type Request = Detail["priceRequests"][number];
 
-const REFERRAL: Record<Signup["referral"]["source"], string> = {
-  search: "Search engine",
-  social: "Social media",
-  colleague: "A colleague",
-  salesperson: "A THS salesperson",
-  event: "An event",
-  other: "Other",
-};
-
 function Term({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
@@ -54,30 +50,71 @@ export function JoinedPanel({
   data: Detail;
   signup: Signup;
 }) {
+  const router = useRouter();
+  const mergeCommand = useCommand();
+  const mergeDialog = useRef<HTMLDialogElement>(null);
   const { address, referral } = signup;
   const duplicate = data.possibleDuplicateOf;
+  const canLink = Boolean(
+    duplicate?.canMerge && data.membership?.status !== "approved",
+  );
+
+  async function onMerge(): Promise<boolean> {
+    if (!duplicate) return false;
+    const outcome = await mergeCommand.run(
+      "client.mergeIntoExisting",
+      { pendingClientId: data._id, targetClientId: duplicate._id },
+      (result) =>
+        result.deletedPending
+          ? `Linked ${data.name} to ${duplicate.name}.`
+          : `Linked ${data.name} to ${duplicate.name}. This record stayed because it has order or storefront history.`,
+    );
+    if (outcome.ok && outcome.result.deletedPending) {
+      router.push(`/clients/${duplicate._id}`);
+    }
+    return outcome.ok;
+  }
+
   return (
     <Panel
       title="Joined on the shop"
       description={`What the practice told us when it joined on ${day(signup.at)}.`}
     >
       {duplicate ? (
-        <p
+        <div
           role="note"
-          className="mx-5 mb-4 rounded-md bg-warning-bg px-3 py-2 font-display text-sm text-warning-ink"
+          className="mx-5 mb-4 space-y-2 rounded-md bg-warning-bg px-3 py-2 font-display text-sm text-warning-ink"
         >
-          May be the same business as{" "}
-          <Link
-            href={`/clients/${duplicate._id}`}
-            className="font-medium underline underline-offset-2"
-          >
-            {duplicate.name}
-          </Link>
-          . Joining never attaches a person to an existing client.
-          {data.membership?.status === "pending"
-            ? " Check before approving."
-            : null}
-        </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="min-w-0">
+              May be the same business as{" "}
+              <Link
+                href={`/clients/${duplicate._id}`}
+                className="font-medium underline underline-offset-2"
+              >
+                {duplicate.name}
+              </Link>
+              . Joining never attaches a person to an existing client.
+              {data.membership?.status === "pending"
+                ? " Check before approving."
+                : null}
+            </p>
+            {canLink ? (
+              <button
+                type="button"
+                className="inline-flex h-8 shrink-0 items-center rounded-md border border-warning-ink/30 bg-bg px-3 font-display text-xs font-medium text-ink hover:bg-surface disabled:opacity-60"
+                disabled={mergeCommand.busy}
+                onClick={() => {
+                  mergeCommand.setNotice(null);
+                  mergeDialog.current?.showModal();
+                }}
+              >
+                Link to existing…
+              </button>
+            ) : null}
+          </div>
+          <NoticeLine notice={mergeCommand.notice} />
+        </div>
       ) : null}
       <dl className="grid gap-x-6 gap-y-4 px-5 pb-5 font-display text-sm sm:grid-cols-2">
         <Term label="License">
@@ -115,7 +152,7 @@ export function JoinedPanel({
           </address>
         </Term>
         <Term label="Heard about THS from">
-          {REFERRAL[referral.source]}
+          {REFERRAL_LABELS[referral.source]}
           {referral.detail ? (
             <span className="block text-ink-secondary">{referral.detail}</span>
           ) : null}
@@ -127,16 +164,40 @@ export function JoinedPanel({
         </Term>
       </dl>
       <MembershipBar data={data} />
+      {canLink && duplicate ? (
+        <MergeDuplicateDialog
+          dialogRef={mergeDialog}
+          pendingName={data.name}
+          targetName={duplicate.name}
+          busy={mergeCommand.busy}
+          notice={mergeCommand.notice}
+          onConfirm={onMerge}
+        />
+      ) : null}
     </Panel>
   );
 }
 
 function MembershipBar({ data }: { data: Detail }) {
   const command = useCommand();
+  const declineDialog = useRef<HTMLDialogElement>(null);
   const { label, tone } = standing(data);
-  const status = data.membership?.status;
+  const membership = data.membership;
+  const status = membership?.status;
   const pending = status === "pending";
+  const approved = status === "approved";
   const clientId = data._id;
+
+  async function onDecline(reason: string | undefined): Promise<boolean> {
+    const outcome = await command.run(
+      "client.decideMembership",
+      { clientId, decision: "decline", ...(reason ? { reason } : {}) },
+      () =>
+        approved ? `Revoked ${data.name}'s membership.` : `Declined ${data.name}.`,
+    );
+    return outcome.ok;
+  }
+
   return (
     <div className="space-y-2 rounded-b-lg border-t border-border bg-surface px-5 py-3 font-display text-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -151,15 +212,12 @@ function MembershipBar({ data }: { data: Detail }) {
                 type="button"
                 className={secondaryButton}
                 disabled={command.busy}
-                onClick={() =>
-                  command.run(
-                    "client.decideMembership",
-                    { clientId, decision: "decline" },
-                    () => `Declined ${data.name}.`,
-                  )
-                }
+                onClick={() => {
+                  command.setNotice(null);
+                  declineDialog.current?.showModal();
+                }}
               >
-                Decline
+                Decline…
               </button>
             ) : null}
             <button
@@ -177,14 +235,44 @@ function MembershipBar({ data }: { data: Detail }) {
               Approve membership
             </button>
           </div>
+        ) : approved ? (
+          <button
+            type="button"
+            className="inline-flex h-9 items-center rounded-md border border-border bg-bg px-3 font-display text-xs font-medium text-ink-secondary hover:bg-surface-raised hover:text-danger disabled:opacity-60"
+            disabled={command.busy}
+            onClick={() => {
+              command.setNotice(null);
+              declineDialog.current?.showModal();
+            }}
+          >
+            Revoke membership…
+          </button>
         ) : null}
       </div>
+      {membership?.status === "declined" && membership.reason ? (
+        <p className="text-ink-secondary">
+          Decline reason: {membership.reason}
+        </p>
+      ) : null}
+      {membership?.status === "approved" && membership.note ? (
+        <p className="text-ink-secondary">Approval note: {membership.note}</p>
+      ) : null}
       {pending ? (
         <p className="text-xs text-muted">
           Invites and requests to join open once the membership is approved.
         </p>
       ) : null}
       <NoticeLine notice={command.notice} />
+      {pending || approved ? (
+        <DeclineMembershipDialog
+          dialogRef={declineDialog}
+          clientName={data.name}
+          mode={approved ? "revoke" : "decline"}
+          busy={command.busy}
+          notice={command.notice}
+          onConfirm={onDecline}
+        />
+      ) : null}
     </div>
   );
 }
