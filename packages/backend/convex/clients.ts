@@ -59,6 +59,17 @@ export const upsert = internalMutation({
 
     if (existing) {
       await ctx.db.patch(existing._id, fields);
+      const offerChanged =
+        existing.listsOtc !== fields.listsOtc ||
+        existing.listsProviderOnly !== fields.listsProviderOnly;
+      const hasStorefront =
+        offerChanged &&
+        (await ctx.db
+          .query("storefronts")
+          .withIndex("by_client", (q) => q.eq("clientId", existing._id))
+          .first()) !== null;
+      if (hasStorefront)
+        await ctx.scheduler.runAfter(0, internal.migrations.convergeListings, {});
       return existing._id;
     }
 

@@ -1,7 +1,9 @@
 import { v } from "convex/values";
 
+import { internal } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
 import { assignOrderClient, refreshClient } from "./clients";
+import { syncListingsForSku } from "./lib/listings";
 import { linesFromItems, writeOrderLines } from "./lib/orderLines";
 import { loadOrderFacts } from "./lib/orderFlow";
 import { countsAsSale } from "./lib/orderStatus";
@@ -209,5 +211,75 @@ export const backfillClients = internalMutation({
       tally[(await assignOrderClient(ctx, order, !dryRun)).choice.kind] += 1;
     }
     return { phase: args.phase, dryRun, tally, continueCursor: page.continueCursor, isDone: page.isDone };
+  },
+});
+
+const LISTING_PAGE = 200;
+const listingTallyV = v.array(
+  v.object({
+    storefrontId: v.id("storefronts"),
+    active: v.number(),
+    inStock: v.number(),
+  }),
+);
+
+/**
+ * Brings every SKU's storefront listings to the derived rule with
+ * `syncListingsForSku`, one page of SKUs per call, and schedules the next
+ * page itself. Start it with `{}`. The last page sets each storefront's
+ * listing counts to what the run tallied, so a count that moves on a SKU the
+ * run already passed is put right by the next run. A repeat writes nothing.
+ * Running it on production needs approval.
+ */
+export const convergeListings = internalMutation({
+  args: {
+    next: v.optional(v.object({ cursor: v.string(), tally: listingTallyV })),
+  },
+  handler: async (ctx, args) => {
+    const page = await ctx.db
+      .query("skus")
+      .paginate({ numItems: LISTING_PAGE, cursor: args.next?.cursor ?? null });
+    const tally = new Map(
+      (args.next?.tally ?? []).map((row) => [row.storefrontId, row]),
+    );
+    for (const sku of page.page) {
+      await syncListingsForSku(ctx, sku._id);
+      const listings = await ctx.db
+        .query("storefrontListings")
+        .withIndex("by_sku", (q) => q.eq("skuId", sku._id))
+        .take(64);
+      for (const listing of listings) {
+        if (!listing.active) continue;
+        const row = tally.get(listing.storefrontId) ?? {
+          storefrontId: listing.storefrontId,
+          active: 0,
+          inStock: 0,
+        };
+        row.active += 1;
+        if (listing.inStock) row.inStock += 1;
+        tally.set(listing.storefrontId, row);
+      }
+    }
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.migrations.convergeListings, {
+        next: { cursor: page.continueCursor, tally: [...tally.values()] },
+      });
+      return { isDone: false, skus: page.page.length };
+    }
+    for (const storefront of await ctx.db.query("storefronts").take(64)) {
+      const counts = {
+        activeListingCount: tally.get(storefront._id)?.active ?? 0,
+        inStockListingCount: tally.get(storefront._id)?.inStock ?? 0,
+      };
+      console.log(
+        `convergeListings ${storefront.slug}: ${counts.activeListingCount} listed, ${counts.inStockListingCount} in stock`,
+      );
+      if (
+        storefront.activeListingCount !== counts.activeListingCount ||
+        storefront.inStockListingCount !== counts.inStockListingCount
+      )
+        await ctx.db.patch(storefront._id, counts);
+    }
+    return { isDone: true, skus: page.page.length };
   },
 });

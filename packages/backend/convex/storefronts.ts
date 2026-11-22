@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 
+import { internal } from "./_generated/api";
 import { publicQuery, staffMutation, staffQuery } from "./lib/access";
 import {
   catalogItemValidator,
@@ -100,15 +101,19 @@ export const upsert = staffMutation({
 
     if (existing) {
       await ctx.db.patch(existing._id, fields);
+      if (existing.clientId !== client._id)
+        await ctx.scheduler.runAfter(0, internal.migrations.convergeListings, {});
       return existing._id;
     }
 
-    return await ctx.db.insert("storefronts", {
+    const storefrontId = await ctx.db.insert("storefronts", {
       ...fields,
       activeListingCount: 0,
       inStockListingCount: 0,
       nextListIndex: 0,
     });
+    await ctx.scheduler.runAfter(0, internal.migrations.convergeListings, {});
+    return storefrontId;
   },
 });
 

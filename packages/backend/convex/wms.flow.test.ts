@@ -334,6 +334,136 @@ test("setting a listed product's price to zero takes it off the shop", async () 
   });
 });
 
+test("a client storefront shows only what its client is offered, and staff prices on other SKUs stay hidden", async () => {
+  const t = await seeded();
+  const gauze = await skuIdOf(t, "GAU-4X4-100");
+  await t.run(async (ctx) => ctx.db.patch(gauze, { wooRetailPrice: 5 }));
+  await t.mutation(internal.clients.upsert, {
+    actor,
+    slug: "otc-clinic",
+    name: "OTC Clinic",
+    listsOtc: true,
+    listsProviderOnly: false,
+    hideSupplierIdentity: true,
+  });
+  await t.mutation(api.storefronts.upsert, {
+    slug: "otc-shop",
+    name: "OTC Clinic shop",
+    clientSlug: "otc-clinic",
+  });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+  expect(await onShop(t, "gauze-sponges-4x4", "otc-shop")).toMatchObject({
+    sku: "GAU-4X4-100",
+    retailPrice: 5,
+  });
+  expect(await onShop(t, "nitrile-exam-gloves-300", "otc-shop")).toBeNull();
+  await t.mutation(api.storefronts.upsertListing, {
+    storefrontSlug: "otc-shop",
+    sku: "GLV-NIT-300",
+    retailPrice: 11,
+  });
+  await t.mutation(api.storefronts.upsertListing, {
+    storefrontSlug: "otc-shop",
+    sku: "LIDO-2-50",
+    retailPrice: 30,
+  });
+  expect(await onShop(t, "nitrile-exam-gloves-300", "otc-shop")).toMatchObject({
+    retailPrice: 11,
+  });
+  expect(
+    await onShop(t, "lidocaine-2-epinephrine-50ml", "otc-shop"),
+  ).toBeNull();
+  expect(await onShop(t, "lidocaine-2-epinephrine-50ml")).toMatchObject({
+    sku: "LIDO-2-50",
+  });
+  expect(await shopCount(t, "otc-shop")).toEqual({ listed: 2, inStock: 2 });
+
+  await t.mutation(internal.clients.upsert, {
+    actor,
+    slug: "otc-clinic",
+    name: "OTC Clinic",
+    listsOtc: true,
+    listsProviderOnly: true,
+    hideSupplierIdentity: true,
+  });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(
+    await onShop(t, "lidocaine-2-epinephrine-50ml", "otc-shop"),
+  ).toMatchObject({ retailPrice: 30 });
+  expect(await shopCount(t, "otc-shop")).toEqual({ listed: 3, inStock: 3 });
+});
+
+test("convergeListings applies the listing rule to every SKU, fixes storefront counts, and a repeat changes nothing", async () => {
+  const t = await seeded();
+  await t.run(async (ctx) => {
+    const ths = await ctx.db
+      .query("storefronts")
+      .withIndex("by_slug", (q) => q.eq("slug", "ths"))
+      .unique();
+    for (const [sku, patch] of [
+      ["GAU-4X4-100", { active: false }],
+      ["GLV-NIT-300", { active: true, retailPrice: 0 }],
+    ] as const) {
+      const row = await ctx.db
+        .query("skus")
+        .withIndex("by_sku", (q) => q.eq("sku", sku))
+        .unique();
+      const listing = await ctx.db
+        .query("storefrontListings")
+        .withIndex("by_storefront_sku", (q) =>
+          q.eq("storefrontId", ths!._id).eq("skuId", row!._id),
+        )
+        .unique();
+      await ctx.db.patch(listing!._id, patch);
+    }
+    await ctx.db.patch(ths!._id, {
+      activeListingCount: 999,
+      inStockListingCount: 999,
+    });
+    for (let index = 0; index < 205; index += 1) {
+      const n = String(index).padStart(3, "0");
+      await ctx.db.insert("skus", {
+        sku: `CONV-${n}`,
+        title: `Converge item ${n}`,
+        slug: `conv-${n}`,
+        distributionClass: index === 0 ? "unclassified" : "otc",
+        status: "active",
+        wooRetailPrice: 7,
+      });
+    }
+  });
+
+  await t.mutation(internal.migrations.convergeListings, {});
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+  expect(await onShop(t, "gauze-sponges-4x4")).toMatchObject({
+    retailPrice: 6.5,
+  });
+  expect(await onShop(t, "nitrile-exam-gloves-300")).toBeNull();
+  expect(await onShop(t, "conv-204")).toMatchObject({ retailPrice: 7 });
+  expect(await onShop(t, "conv-204", "northside")).toMatchObject({
+    retailPrice: 7,
+  });
+  expect(await onShop(t, "conv-000")).toBeNull();
+  expect(await shopCount(t)).toEqual({ listed: 2 + 204, inStock: 2 });
+  expect(await shopCount(t, "northside")).toEqual({
+    listed: 3 + 204,
+    inStock: 3,
+  });
+
+  const everything = () =>
+    t.run(async (ctx) => ({
+      storefronts: await ctx.db.query("storefronts").collect(),
+      listings: await ctx.db.query("storefrontListings").collect(),
+      brands: await ctx.db.query("brands").collect(),
+    }));
+  const once = await everything();
+  await t.mutation(internal.migrations.convergeListings, {});
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(await everything()).toEqual(once);
+});
+
 test("a photo upload replaces the old file and removal clears the uploaded and legacy photo", async () => {
   const t = await seeded();
   const skuId = await skuIdOf(t, "GLV-NIT-300");
