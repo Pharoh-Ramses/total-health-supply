@@ -38,6 +38,20 @@ const CODE_ROUTES: IndexEntry[] = [
     label: "How ordering works",
     noIndex: false,
   },
+  {
+    path: "/individual-supplies",
+    kind: "individual",
+    title: "Individual supplies",
+    label: "Individual supplies",
+    noIndex: false,
+  },
+  {
+    path: "/credit-application",
+    kind: "credit",
+    title: "Credit application",
+    label: "Credit application",
+    noIndex: false,
+  },
 ];
 
 const codePaths = new Set(CODE_ROUTES.map((entry) => entry.path));

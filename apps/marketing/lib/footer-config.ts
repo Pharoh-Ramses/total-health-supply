@@ -25,6 +25,8 @@ export const FOOTER_ADDRESS = {
 
 export const footerAccountLinks: FooterLink[] = [
   { label: "Request pricing", href: "/request-a-quote" },
+  { label: "Individual supplies", href: "/individual-supplies" },
+  { label: "Credit application", href: "/credit-application" },
   { label: "How ordering works", href: "/how-ordering-works" },
   { label: "Contact Us", href: "/contact" },
   { label: "Member Login", href: "/sign-in" },

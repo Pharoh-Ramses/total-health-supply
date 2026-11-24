@@ -348,10 +348,16 @@ assert.deepEqual(urls, [
   marketingCanonical("/contact", defaultMarketingOrigin),
   marketingCanonical("/request-a-quote", defaultMarketingOrigin),
   marketingCanonical("/how-ordering-works", defaultMarketingOrigin),
+  marketingCanonical("/individual-supplies", defaultMarketingOrigin),
+  marketingCanonical("/credit-application", defaultMarketingOrigin),
 ]);
 assert.equal(indexed.filter((entry) => entry.path === "/request-a-quote").length, 1);
 assert.equal(indexed.find((entry) => entry.path === "/request-a-quote")?.title, "Request pricing");
 assert.equal(indexed.find((entry) => entry.path === "/request-a-quote")?.kind, "quote");
+assert.equal(indexed.find((entry) => entry.path === "/individual-supplies")?.title, "Individual supplies");
+assert.equal(indexed.find((entry) => entry.path === "/individual-supplies")?.kind, "individual");
+assert.equal(indexed.find((entry) => entry.path === "/credit-application")?.title, "Credit application");
+assert.equal(indexed.find((entry) => entry.path === "/credit-application")?.kind, "credit");
 assert.equal(urls.some((url) => url.includes(SYNTHETIC_SLUG)), false);
 
 const directoryIndex = {

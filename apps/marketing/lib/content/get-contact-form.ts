@@ -3,11 +3,12 @@ import { CONTACT_EMAIL } from "@/lib/contact-config";
 export const CONTACT_FORM_SLUG = "contact";
 
 export type SiteFormField = {
-  blockType: "text" | "email" | "textarea";
+  blockType: "text" | "email" | "tel" | "textarea";
   name: string;
   label: string;
   required: boolean;
   width: 50 | 100;
+  autoComplete?: string;
   id?: string | null;
 };
 
@@ -33,6 +34,7 @@ export const defaultContactForm: SiteForm = {
       label: "Name",
       required: true,
       width: 50,
+      autoComplete: "name",
     },
     {
       blockType: "email",
@@ -40,20 +42,30 @@ export const defaultContactForm: SiteForm = {
       label: "Email",
       required: true,
       width: 50,
+      autoComplete: "email",
     },
     {
       blockType: "text",
+      name: "company",
+      label: "Company or practice",
+      required: false,
+      width: 50,
+      autoComplete: "organization",
+    },
+    {
+      blockType: "tel",
       name: "phone",
       label: "Phone",
       required: false,
       width: 50,
+      autoComplete: "tel",
     },
     {
       blockType: "text",
       name: "subject",
       label: "Subject",
       required: false,
-      width: 50,
+      width: 100,
     },
     {
       blockType: "textarea",
