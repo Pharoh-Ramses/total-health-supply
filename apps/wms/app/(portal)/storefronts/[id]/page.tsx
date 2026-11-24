@@ -13,6 +13,7 @@ import {
   linkClass,
   secondaryButton,
 } from "@/components/ui";
+import { ApiTab } from "./api-tab";
 import { CatalogTab } from "./catalog-tab";
 import { OverviewTab } from "./overview-tab";
 import { PricingTab } from "./pricing-tab";
@@ -22,6 +23,7 @@ const STOREFRONT_TABS = [
   { id: "overview", label: "Overview & Settings" },
   { id: "catalog", label: "Catalog" },
   { id: "pricing", label: "Pricing" },
+  { id: "api", label: "API & Webhooks" },
 ] as const;
 
 type StorefrontTabId = (typeof STOREFRONT_TABS)[number]["id"];
@@ -145,8 +147,10 @@ export default function StorefrontDetailPage() {
         <OverviewTab data={workspaceData} />
       ) : currentTab === "catalog" ? (
         <CatalogTab data={workspaceData} />
-      ) : (
+      ) : currentTab === "pricing" ? (
         <PricingTab data={workspaceData} />
+      ) : (
+        <ApiTab data={workspaceData} />
       )}
     </div>
   );

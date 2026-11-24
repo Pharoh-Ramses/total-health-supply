@@ -2,6 +2,7 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 import { clientCompanyV, clientPriceV, clientSignupV, clientUserLinkStatusV, membershipV, orderStatsV } from "./lib/clients";
+import { clientApiScopeV } from "./lib/clientApi";
 import { catalogRuleV, convergenceStateV, overrideDecisionV, priceSourceV, pricingRuleV } from "./lib/clientCatalog";
 import { priceRequestStatusV } from "./lib/members";
 import { orderQueueV, storedExceptionV } from "./lib/orders";
@@ -81,6 +82,7 @@ export const orderChannel = v.union(
   v.literal("manual"),
   v.literal("amazon"),
   v.literal("walmart"),
+  v.literal("api"),
 );
 
 export const paymentStatus = v.union(v.literal("unpaid"), v.literal("paid"));
@@ -487,9 +489,47 @@ export default defineSchema({
     nextProductListIndex: v.optional(v.number()),
     convergenceGeneration: v.optional(v.number()),
     convergenceState: v.optional(convergenceStateV),
+    webhookUrl: v.optional(v.string()),
+    webhookSecret: v.optional(v.string()),
+    webhookEnabled: v.optional(v.boolean()),
   })
     .index("by_slug", ["slug"])
     .index("by_client", ["clientId"]),
+
+  clientApiKeys: defineTable({
+    storefrontId: v.id("storefronts"),
+    clientId: v.id("clients"),
+    label: v.string(),
+    prefix: v.string(),
+    keyHash: v.string(),
+    scopes: v.array(clientApiScopeV),
+    createdAt: v.number(),
+    createdBy: v.string(),
+    lastUsedAt: v.optional(v.number()),
+    revokedAt: v.optional(v.number()),
+  })
+    .index("by_key_hash", ["keyHash"])
+    .index("by_storefront", ["storefrontId"]),
+
+  clientWebhookDeliveries: defineTable({
+    storefrontId: v.id("storefronts"),
+    orderId: v.id("fulfillmentOrders"),
+    event: v.literal("order.shipped"),
+    url: v.string(),
+    payload: v.string(),
+    state: v.union(
+      v.literal("pending"),
+      v.literal("delivered"),
+      v.literal("failed"),
+    ),
+    attempts: v.number(),
+    lastStatus: v.optional(v.number()),
+    lastError: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_storefront_created", ["storefrontId", "createdAt"])
+    .index("by_order_event", ["orderId", "event"]),
 
   clientCatalogOverrides: defineTable({
     clientId: v.id("clients"),

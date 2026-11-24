@@ -4,9 +4,13 @@ The warehouse sells medical supplies to clients. Most clients buy on the THS sto
 
 ## Language
 
+**Product**:
+A grouped parent record that combines one or more variant SKUs into one shoppable listing.
+_Avoid_: SKU, item
+
 **SKU**:
-A product the warehouse can buy, stock, and ship. Adding a product creates a SKU. Removing a product archives it, and that archive keeps existing orders' reserved units and procurement tasks.
-_Avoid_: item
+A single sellable variant that the warehouse buys, stocks, and ships under a product. Archiving a SKU keeps existing orders' reserved units and procurement tasks.
+_Avoid_: item, parent product
 
 **Listed**:
 A SKU shown for sale on a storefront. A SKU is listed when the storefront's client is offered it and its listing has a retail price above zero. Staff do not publish products one at a time. A listed SKU is shown as in stock.
@@ -122,3 +126,7 @@ _Avoid_: margin (use "margin" only for profit as a percent of the price)
 
 **Wholesale price**:
 What the warehouse bills a client that runs its own storefront for one SKU. It is never shown to shoppers.
+
+**Storefront API key**:
+A scoped credential that lets an external storefront read its offered catalog, submit orders, and check fulfillment status.
+_Avoid_: bearer token, admin secret

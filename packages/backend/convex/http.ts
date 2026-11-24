@@ -2,7 +2,7 @@ import { httpRouter, type FunctionReference } from "convex/server";
 import { ConvexError } from "convex/values";
 
 import { internal } from "./_generated/api";
-import { httpAction } from "./_generated/server";
+import { httpAction, type ActionCtx } from "./_generated/server";
 import { STOREFRONT_COMMANDS, WMS_COMMANDS } from "../commands";
 import {
   INTAKE_BODY_LIMIT,
@@ -12,6 +12,11 @@ import {
   parseAttemptId,
   parseRateKey,
 } from "./intakePayload";
+import {
+  parseApiOrderPayload,
+  sha256Hex,
+  type ClientApiScope,
+} from "./lib/clientApi";
 import { QBO_BRIDGE_PATH } from "./lib/qbo/protocol";
 import { wooSignatureMatches } from "./lib/woo";
 import { handle } from "./qboBridge";
@@ -165,6 +170,252 @@ http.route({
   handler: commandRoute("STOREFRONT_COMMAND_BEARER", STOREFRONT_COMMANDS, false),
 });
 
+const CLIENT_API_ORDER_BODY_LIMIT = 256 * 1024;
+
+function parseOptionalPositiveInt(
+  raw: string | null,
+): { ok: true; value: number | undefined } | { ok: false } {
+  if (raw === null || raw.trim() === "") return { ok: true, value: undefined };
+  const trimmed = raw.trim();
+  if (!/^[1-9]\d*$/.test(trimmed)) return { ok: false };
+  const value = Number(trimmed);
+  if (!Number.isSafeInteger(value)) return { ok: false };
+  return { ok: true, value };
+}
+
+function clientApiError(
+  status: number,
+  code: string,
+  message: string,
+): Response {
+  return json({ error: { code, message } }, status);
+}
+
+function handleClientApiFailure(error: unknown, fallbackLabel: string): Response {
+  const data = error instanceof ConvexError ? errorData(error.data) : null;
+  if (isRecord(data) && typeof data.code === "string") {
+    const message =
+      typeof data.message === "string" ? data.message : "Request rejected.";
+    const status =
+      data.code === "invalid_cursor" || data.code === "invalid_request"
+        ? 400
+        : data.code === "forbidden"
+          ? 403
+          : 422;
+    return clientApiError(status, data.code, message);
+  }
+  const name = error instanceof Error ? error.name : "Error";
+  console.error("[client-api] failed", fallbackLabel, name);
+  return clientApiError(500, "internal_error", "Internal server error.");
+}
+
+async function authenticateClientApi(
+  ctx: ActionCtx,
+  request: Request,
+  requiredScope: ClientApiScope,
+) {
+  const header = request.headers.get("authorization") ?? "";
+  const prefix = "Bearer ";
+  if (!header.startsWith(prefix)) {
+    return {
+      ok: false as const,
+      response: clientApiError(401, "unauthorized", "Missing Bearer API key."),
+    };
+  }
+  const rawKey = header.slice(prefix.length).trim();
+  if (!rawKey) {
+    return {
+      ok: false as const,
+      response: clientApiError(401, "unauthorized", "Missing Bearer API key."),
+    };
+  }
+  const keyHash = await sha256Hex(rawKey);
+  const auth = await ctx.runMutation(internal.clientApi.authenticate, {
+    keyHash,
+    requiredScope,
+  });
+  if (!auth.ok) {
+    return {
+      ok: false as const,
+      response: clientApiError(auth.status, auth.code, auth.message),
+    };
+  }
+  return { ok: true as const, auth };
+}
+
+http.route({
+  path: "/api/v1/catalog",
+  method: "GET",
+  handler: httpAction(async (ctx, request) => {
+    const check = await authenticateClientApi(ctx, request, "catalog:read");
+    if (!check.ok) return check.response;
+    const url = new URL(request.url);
+    const limit = parseOptionalPositiveInt(url.searchParams.get("limit"));
+    if (!limit.ok) {
+      return clientApiError(
+        400,
+        "invalid_request",
+        "limit must be a positive integer.",
+      );
+    }
+    try {
+      const page = await ctx.runQuery(internal.clientApi.catalogPage, {
+        storefrontId: check.auth.storefrontId,
+        ...(limit.value !== undefined ? { limit: limit.value } : {}),
+        ...(url.searchParams.get("cursor")
+          ? { cursor: url.searchParams.get("cursor") }
+          : {}),
+        ...(url.searchParams.get("brand")
+          ? { brand: url.searchParams.get("brand")! }
+          : {}),
+        ...(url.searchParams.get("category")
+          ? { category: url.searchParams.get("category")! }
+          : {}),
+        ...(url.searchParams.get("q") ? { q: url.searchParams.get("q")! } : {}),
+      });
+      return json(page, 200);
+    } catch (error) {
+      return handleClientApiFailure(error, "GET /api/v1/catalog");
+    }
+  }),
+});
+
+http.route({
+  path: "/api/v1/catalog/skus",
+  method: "GET",
+  handler: httpAction(async (ctx, request) => {
+    const check = await authenticateClientApi(ctx, request, "catalog:read");
+    if (!check.ok) return check.response;
+    const url = new URL(request.url);
+    const limit = parseOptionalPositiveInt(url.searchParams.get("limit"));
+    if (!limit.ok) {
+      return clientApiError(
+        400,
+        "invalid_request",
+        "limit must be a positive integer.",
+      );
+    }
+    try {
+      const page = await ctx.runQuery(internal.clientApi.catalogSkusPage, {
+        storefrontId: check.auth.storefrontId,
+        ...(limit.value !== undefined ? { limit: limit.value } : {}),
+        ...(url.searchParams.get("cursor")
+          ? { cursor: url.searchParams.get("cursor") }
+          : {}),
+        ...(url.searchParams.get("brand")
+          ? { brand: url.searchParams.get("brand")! }
+          : {}),
+        ...(url.searchParams.get("category")
+          ? { category: url.searchParams.get("category")! }
+          : {}),
+        ...(url.searchParams.get("q") ? { q: url.searchParams.get("q")! } : {}),
+      });
+      return json(page, 200);
+    } catch (error) {
+      return handleClientApiFailure(error, "GET /api/v1/catalog/skus");
+    }
+  }),
+});
+
+http.route({
+  path: "/api/v1/catalog/product",
+  method: "GET",
+  handler: httpAction(async (ctx, request) => {
+    const check = await authenticateClientApi(ctx, request, "catalog:read");
+    if (!check.ok) return check.response;
+    const url = new URL(request.url);
+    const slug = url.searchParams.get("slug")?.trim() || undefined;
+    const sku = url.searchParams.get("sku")?.trim() || undefined;
+    if (!slug && !sku) {
+      return clientApiError(
+        400,
+        "invalid_request",
+        "Provide a slug or sku query parameter.",
+      );
+    }
+    try {
+      const product = await ctx.runQuery(internal.clientApi.catalogProduct, {
+        storefrontId: check.auth.storefrontId,
+        ...(slug ? { slug } : {}),
+        ...(sku ? { sku } : {}),
+      });
+      if (!product) {
+        return clientApiError(404, "not_found", "Product not found.");
+      }
+      return json(product, 200);
+    } catch (error) {
+      return handleClientApiFailure(error, "GET /api/v1/catalog/product");
+    }
+  }),
+});
+
+http.route({
+  path: "/api/v1/orders",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const check = await authenticateClientApi(ctx, request, "orders:write");
+    if (!check.ok) return check.response;
+    const body = await readJson(request, CLIENT_API_ORDER_BODY_LIMIT);
+    if (body.ok === false) {
+      if (body.reason === "too_large") {
+        return clientApiError(
+          413,
+          "payload_too_large",
+          "Request body exceeds 256 KB.",
+        );
+      }
+      return clientApiError(
+        400,
+        "invalid_request",
+        "Request body must be valid JSON.",
+      );
+    }
+    const parsed = parseApiOrderPayload(body.value);
+    if (!parsed.ok) {
+      return clientApiError(400, parsed.code, parsed.message);
+    }
+    try {
+      const result = await ctx.runMutation(internal.clientApi.submitOrder, {
+        storefrontId: check.auth.storefrontId,
+        ...parsed.value,
+      });
+      return json(result, result.kind === "created" ? 201 : 200);
+    } catch (error) {
+      return handleClientApiFailure(error, "POST /api/v1/orders");
+    }
+  }),
+});
+
+http.route({
+  path: "/api/v1/orders",
+  method: "GET",
+  handler: httpAction(async (ctx, request) => {
+    const check = await authenticateClientApi(ctx, request, "orders:read");
+    if (!check.ok) return check.response;
+    const url = new URL(request.url);
+    const externalOrderId = url.searchParams.get("externalOrderId")?.trim() ?? "";
+    if (!externalOrderId || externalOrderId.length > 120) {
+      return clientApiError(
+        400,
+        "invalid_request",
+        "Provide a valid externalOrderId query parameter.",
+      );
+    }
+    try {
+      const order = await ctx.runQuery(internal.clientApi.getOrder, {
+        storefrontId: check.auth.storefrontId,
+        externalOrderId,
+      });
+      if (!order) {
+        return clientApiError(404, "not_found", "Order not found.");
+      }
+      return json(order, 200);
+    } catch (error) {
+      return handleClientApiFailure(error, "GET /api/v1/orders");
+    }
+  }),
+});
+
 export default http;
 
 /** Constant-time compare against a server-only secret. An unset secret refuses every caller. */
@@ -211,9 +462,12 @@ function positiveInt(raw: string | undefined, fallback: number): number {
   return Number.isSafeInteger(value) ? value : fallback;
 }
 
-async function readText(request: Request, limit: number): Promise<{ ok: true; value: string } | { ok: false }> {
+async function readText(
+  request: Request,
+  limit: number,
+): Promise<{ ok: true; value: string } | { ok: false; reason: "too_large" }> {
   const declared = request.headers.get("content-length");
-  if (declared && Number(declared) > limit) return { ok: false };
+  if (declared && Number(declared) > limit) return { ok: false, reason: "too_large" };
   const reader = request.body?.getReader();
   if (!reader) return { ok: true, value: "" };
   const chunks: Uint8Array[] = [];
@@ -224,7 +478,7 @@ async function readText(request: Request, limit: number): Promise<{ ok: true; va
     total += next.value.byteLength;
     if (total > limit) {
       await reader.cancel();
-      return { ok: false };
+      return { ok: false, reason: "too_large" };
     }
     chunks.push(next.value);
   }
@@ -240,13 +494,16 @@ async function readText(request: Request, limit: number): Promise<{ ok: true; va
 async function readJson(
   request: Request,
   limit: number,
-): Promise<{ ok: true; value: unknown } | { ok: false }> {
+): Promise<
+  { ok: true; value: unknown } | { ok: false; reason: "too_large" | "invalid" }
+> {
   const read = await readText(request, limit);
-  if (read.ok === false || read.value === "") return { ok: false };
+  if (read.ok === false) return read;
+  if (read.value === "") return { ok: false, reason: "invalid" };
   try {
     return { ok: true, value: JSON.parse(read.value) };
   } catch {
-    return { ok: false };
+    return { ok: false, reason: "invalid" };
   }
 }
 

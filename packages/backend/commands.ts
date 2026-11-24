@@ -59,6 +59,9 @@ export const WMS_COMMANDS = {
   "storefront.setCatalogOverride": internal.storefronts.setCatalogOverride,
   "storefront.setPricingRule": internal.storefronts.setPricingRule,
   "storefront.setSkuPriceOverride": internal.storefronts.setSkuPriceOverride,
+  "storefront.createApiKey": internal.clientApi.createKey,
+  "storefront.revokeApiKey": internal.clientApi.revokeKey,
+  "storefront.updateWebhook": internal.clientApi.updateWebhook,
 } as const satisfies Record<string, FunctionReference<"mutation", "internal">>;
 
 /** Storefront server writes, reached only through `/storefront/command` with the storefront bearer. */

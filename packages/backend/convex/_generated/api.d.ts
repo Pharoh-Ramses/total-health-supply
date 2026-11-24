@@ -11,6 +11,7 @@
 import type * as account from "../account.js";
 import type * as categories from "../categories.js";
 import type * as channels from "../channels.js";
+import type * as clientApi from "../clientApi.js";
 import type * as clients from "../clients.js";
 import type * as commerce from "../commerce.js";
 import type * as crons from "../crons.js";
@@ -24,6 +25,7 @@ import type * as invoices from "../invoices.js";
 import type * as lib_access from "../lib/access.js";
 import type * as lib_catalog from "../lib/catalog.js";
 import type * as lib_catalogQuery from "../lib/catalogQuery.js";
+import type * as lib_clientApi from "../lib/clientApi.js";
 import type * as lib_clientCatalog from "../lib/clientCatalog.js";
 import type * as lib_clients from "../lib/clients.js";
 import type * as lib_command from "../lib/command.js";
@@ -93,6 +95,7 @@ declare const fullApi: ApiFromModules<{
   account: typeof account;
   categories: typeof categories;
   channels: typeof channels;
+  clientApi: typeof clientApi;
   clients: typeof clients;
   commerce: typeof commerce;
   crons: typeof crons;
@@ -106,6 +109,7 @@ declare const fullApi: ApiFromModules<{
   "lib/access": typeof lib_access;
   "lib/catalog": typeof lib_catalog;
   "lib/catalogQuery": typeof lib_catalogQuery;
+  "lib/clientApi": typeof lib_clientApi;
   "lib/clientCatalog": typeof lib_clientCatalog;
   "lib/clients": typeof lib_clients;
   "lib/command": typeof lib_command;

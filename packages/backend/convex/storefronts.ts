@@ -88,9 +88,10 @@ export const list = staffQuery({
     const storefronts = await ctx.db.query("storefronts").take(64);
     const rows = await Promise.all(
       storefronts.map(async (storefront) => {
+        const { webhookSecret: _webhookSecret, ...safeStorefront } = storefront;
         const client = await ctx.db.get(storefront.clientId);
         return {
-          ...storefront,
+          ...safeStorefront,
           clientSlug: client?.slug ?? "unknown",
           clientName: client?.name ?? "Unknown client",
         };
@@ -108,8 +109,9 @@ export const getBySlug = staffQuery({
       .withIndex("by_slug", (q) => q.eq("slug", args.slug.trim().toLowerCase()))
       .unique();
     if (!storefront) return null;
+    const { webhookSecret: _webhookSecret, ...safeStorefront } = storefront;
     const client = await ctx.db.get(storefront.clientId);
-    return { ...storefront, client };
+    return { ...safeStorefront, client };
   },
 });
 

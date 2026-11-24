@@ -1,6 +1,7 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { shopperClientId } from "./commerce";
@@ -71,7 +72,7 @@ async function storefrontBySlug(ctx: MutationCtx, slug: string) {
   return { storefront, client };
 }
 
-async function resolveItems(
+export async function resolveItems(
   ctx: MutationCtx,
   storefront: Doc<"storefronts">,
   client: Doc<"clients">,
@@ -176,7 +177,7 @@ async function resolveItems(
 }
 
 /** Inserts the order and reserves each line's ship quantity from free, paid or not. */
-async function insertOrder(
+export async function insertOrder(
   ctx: MutationCtx,
   input: {
     storefront: Doc<"storefronts">;
@@ -766,7 +767,7 @@ export const markDispatched = internalMutation({
       refuse("cancelled", "A cancelled order cannot be dispatched.");
     if (order.paymentStatus !== "paid")
       refuse("unpaid", "Only paid orders can be dispatched.");
-    const { lines, job } = await loadOrderFacts(ctx, order);
+    const { lines, job, shipments } = await loadOrderFacts(ctx, order);
     if (job?.state.kind === "sending" || job?.state.kind === "unknown") {
       refuse(
         "shipstation_in_flight",
@@ -805,6 +806,50 @@ export const markDispatched = internalMutation({
       lines: consumed,
     });
     await refreshOrder(ctx, order._id);
+    const storefront = await ctx.db.get(order.storefrontId);
+    if (
+      storefront?.webhookEnabled &&
+      storefront.webhookUrl &&
+      storefront.webhookSecret
+    ) {
+      const existingDelivery = await ctx.db
+        .query("clientWebhookDeliveries")
+        .withIndex("by_order_event", (q) =>
+          q.eq("orderId", order._id).eq("event", "order.shipped"),
+        )
+        .unique();
+      if (!existingDelivery) {
+        const activeShipments = shipments
+          .filter((shipment) => !shipment.voided && shipment.state !== "voided")
+          .map((shipment) => ({
+            carrierCode: shipment.carrierCode ?? null,
+            trackingNumber: shipment.trackingNumber ?? null,
+            shipDate: shipment.shipDate ?? null,
+          }));
+        const payload = JSON.stringify({
+          event: "order.shipped",
+          storefrontSlug: storefront.slug,
+          externalOrderId: order.externalOrderId,
+          orderId: order._id,
+          dispatchedAt: now,
+          shipments: activeShipments,
+        });
+        const deliveryId = await ctx.db.insert("clientWebhookDeliveries", {
+          storefrontId: storefront._id,
+          orderId: order._id,
+          event: "order.shipped",
+          url: storefront.webhookUrl,
+          payload,
+          state: "pending",
+          attempts: 0,
+          createdAt: now,
+          updatedAt: now,
+        });
+        await ctx.scheduler.runAfter(0, internal.clientApi.deliverWebhook, {
+          deliveryId,
+        });
+      }
+    }
     return { kind: "dispatched" as const };
   },
 });
