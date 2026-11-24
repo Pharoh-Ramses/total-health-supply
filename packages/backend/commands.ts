@@ -10,8 +10,6 @@ export const WMS_COMMANDS = {
   "product.create": internal.skus.createProduct,
   "product.edit": internal.skus.editProduct,
   "product.setListing": internal.skus.setListing,
-  "product.publish": internal.skus.publish,
-  "product.unpublish": internal.skus.unpublish,
   "product.archive": internal.skus.archive,
   "product.restore": internal.skus.restore,
   "product.photoUploadUrl": internal.skus.generatePhotoUploadUrl,
@@ -55,6 +53,15 @@ export const WMS_COMMANDS = {
   "sync.woo": internal.syncs.requestWoo,
   "sync.wooOrders": internal.syncs.requestWooOrders,
   "sync.qbo": internal.syncs.requestQbo,
+  "storefront.create": internal.storefronts.createConnection,
+  "storefront.updateSettings": internal.storefronts.updateSettings,
+  "storefront.setCatalogRule": internal.storefronts.setCatalogRule,
+  "storefront.setCatalogOverride": internal.storefronts.setCatalogOverride,
+  "storefront.setPricingRule": internal.storefronts.setPricingRule,
+  "storefront.setSkuPriceOverride": internal.storefronts.setSkuPriceOverride,
+  "storefront.createApiKey": internal.clientApi.createKey,
+  "storefront.revokeApiKey": internal.clientApi.revokeKey,
+  "storefront.updateWebhook": internal.clientApi.updateWebhook,
 } as const satisfies Record<string, FunctionReference<"mutation", "internal">>;
 
 /** Storefront server writes, reached only through `/storefront/command` with the storefront bearer. */

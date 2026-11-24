@@ -19,9 +19,20 @@ import {
   syncListingsForSku,
   writeListing,
 } from "./lib/listings";
-import { catalogFilterArgs, catalogPage } from "./lib/catalogQuery";
+import {
+  catalogFilterArgs,
+  catalogPage,
+  groupedCatalogPage,
+} from "./lib/catalogQuery";
+import { ensureProductForSku, syncProduct } from "./lib/products";
 import { productViewV, searchByV } from "./lib/skuSearch";
-import { available, mainLevel, refreshLowStock } from "./lib/stock";
+import {
+  available,
+  levelAt,
+  mainLevel,
+  mainLocationId,
+  refreshLowStock,
+} from "./lib/stock";
 import { distributionClass } from "./schema";
 
 const THS = "ths";
@@ -36,6 +47,8 @@ const changesV = v.object({
   title: v.optional(v.string()),
   description: nullableText,
   brand: nullableText,
+  variantLabel: nullableText,
+  gtin: nullableText,
   distributionClass: v.optional(distributionClass),
   weightOz: nullableNumber,
   lowStockThreshold: nullableNumber,
@@ -44,11 +57,11 @@ const changesV = v.object({
 });
 type Changes = Infer<typeof changesV>;
 
-export type PublishBlock =
+export type ListingBlock =
   | "archived_or_draft"
-  | "missing_title"
   | "missing_price"
   | "distribution_class"
+  | "paused"
   | "no_storefront";
 
 export async function ths(ctx: QueryCtx | MutationCtx) {
@@ -74,26 +87,36 @@ async function thsListing(
     .unique();
 }
 
-/** Pure publish gate. An empty list means the product may go on the THS site. */
-export function publishBlocks(input: {
+/**
+ * Why a product is not on the THS website, in the terms of `clientOffers`
+ * and the price rule. Empty exactly when the product is listed.
+ */
+export function listingBlocks(input: {
   status: Doc<"skus">["status"];
-  title: string;
   retailPrice: number;
   distributionClass: Doc<"skus">["distributionClass"];
-  client: { listsOtc: boolean; listsProviderOnly: boolean } | null;
-}): Array<{ block: PublishBlock; message: string }> {
-  const blocks: Array<{ block: PublishBlock; message: string }> = [];
+  storefrontStatus?: Doc<"storefronts">["status"];
+  client: {
+    status: Doc<"clients">["status"];
+    listsOtc: boolean;
+    listsProviderOnly: boolean;
+  } | null;
+}): Array<{ block: ListingBlock; message: string }> {
+  const blocks: Array<{ block: ListingBlock; message: string }> = [];
   if (!input.client)
     return [
       { block: "no_storefront", message: "The THS storefront is not set up." },
     ];
+  if (input.storefrontStatus === "paused" || input.client.status === "paused")
+    blocks.push({
+      block: "paused",
+      message: "The storefront or its client is paused.",
+    });
   if (input.status !== "active")
     blocks.push({
       block: "archived_or_draft",
-      message: "Only an active product can be published.",
+      message: "Only an active product is shown.",
     });
-  if (input.title.trim() === "")
-    blocks.push({ block: "missing_title", message: "Add a title." });
   if (!(input.retailPrice > 0))
     blocks.push({
       block: "missing_price",
@@ -150,14 +173,19 @@ function patchFrom(changes: Changes): Partial<Doc<"skus">> {
     if (title === "") refuse("missing_title", "A product needs a title.");
     patch.title = title.slice(0, 200);
   }
-  for (const key of ["description", "brand", "qboItemId"] as const) {
+  for (const key of [
+    "description",
+    "brand",
+    "qboItemId",
+    "variantLabel",
+    "gtin",
+  ] as const) {
     const value = changes[key];
     if (value === undefined) continue;
     const text = value?.trim() ?? "";
-    patch[key] =
-      text === ""
-        ? undefined
-        : text.slice(0, key === "description" ? 5000 : 120);
+    const limit =
+      key === "description" ? 5000 : key === "gtin" ? 64 : 120;
+    patch[key] = text === "" ? undefined : text.slice(0, limit);
   }
   if (changes.weightOz !== undefined)
     patch.weightOz =
@@ -185,6 +213,9 @@ async function createProductRow(
     title: string;
     distributionClass: Doc<"skus">["distributionClass"];
     retailPrice?: number;
+    productId?: Id<"products">;
+    variantLabel?: string;
+    gtin?: string;
     changes?: Changes;
   },
 ): Promise<Id<"skus">> {
@@ -199,11 +230,20 @@ async function createProductRow(
     .withIndex("by_sku", (q) => q.eq("sku", sku))
     .unique();
   if (existing) refuse("sku_taken", `SKU ${sku} already exists.`);
+  if (input.productId) {
+    const parent = await ctx.db.get(input.productId);
+    if (!parent) refuse("not_found", "Parent product not found.");
+  }
   const title = input.title.trim();
   if (title === "") refuse("missing_title", "A product needs a title.");
   const patch = patchFrom(input.changes ?? {});
+  const explicitVariantLabel = input.variantLabel?.trim().slice(0, 120);
+  const explicitGtin = input.gtin?.trim().slice(0, 64);
   const skuId = await ctx.db.insert("skus", {
     ...patch,
+    ...(input.productId ? { productId: input.productId } : {}),
+    ...(explicitVariantLabel ? { variantLabel: explicitVariantLabel } : {}),
+    ...(explicitGtin ? { gtin: explicitGtin } : {}),
     sku,
     title: title.slice(0, 200),
     slug: await uniqueSlug(ctx, slugify(title) || slugify(sku)),
@@ -211,6 +251,11 @@ async function createProductRow(
     status: patch.status ?? "active",
     updatedAt: Date.now(),
   });
+  const inserted = await ctx.db.get(skuId);
+  if (inserted) {
+    const product = await ensureProductForSku(ctx, inserted);
+    await syncProduct(ctx, product._id);
+  }
   const site = await ths(ctx);
   const created = await ctx.db.get(skuId);
   if (site && created) {
@@ -218,9 +263,9 @@ async function createProductRow(
       storefront: site.storefront,
       sku: created,
       retailPrice: cleanNumber(input.retailPrice ?? 0, "Retail price"),
-      active: false,
     });
   }
+  await syncListingsForSku(ctx, skuId);
   return skuId;
 }
 
@@ -231,6 +276,9 @@ export const createProduct = internalMutation({
     title: v.string(),
     distributionClass,
     retailPrice: v.optional(v.number()),
+    productId: v.optional(v.id("products")),
+    variantLabel: v.optional(v.string()),
+    gtin: v.optional(v.string()),
     changes: v.optional(changesV),
   },
   handler: async (ctx, args) => {
@@ -302,35 +350,8 @@ async function applyChanges(
 ) {
   const patch = patchFrom(changes);
   await bindItemCompany(ctx, sku._id, actor, changes.qboItemId);
-  if (
-    patch.distributionClass &&
-    patch.distributionClass !== sku.distributionClass
-  ) {
-    const site = await ths(ctx);
-    const listing = site
-      ? await thsListing(ctx, site.storefront._id, sku._id)
-      : null;
-    if (site && listing?.active) {
-      const allowed = canListDistributionClass(patch.distributionClass, {
-        ...site.client,
-        kind: "client_storefront",
-      });
-      if (!allowed.ok)
-        refuse(
-          "distribution_class",
-          `${allowed.reason} Unpublish the product first.`,
-        );
-    }
-  }
-  if (patch.status && patch.status !== "active") {
-    const site = await ths(ctx);
-    const listing = site
-      ? await thsListing(ctx, site.storefront._id, sku._id)
-      : null;
-    if (listing?.active)
-      refuse("published", "Unpublish the product before making it a draft.");
-  }
   await ctx.db.patch(sku._id, { ...patch, updatedAt: Date.now() });
+  if (sku.productId) await syncProduct(ctx, sku.productId);
   await syncListingsForSku(ctx, sku._id);
   if ("lowStockThreshold" in patch) await refreshLowStock(ctx, sku._id);
   if ("weightOz" in patch) await refreshProductOrders(ctx, sku._id, null);
@@ -396,7 +417,7 @@ export async function setCategories(
   }
 }
 
-/** Price and categories for the THS listing. Publication is separate. */
+/** Price and categories for the THS listing. A price of zero hides the product. */
 export const setListing = internalMutation({
   args: {
     actor: actorV,
@@ -409,70 +430,31 @@ export const setListing = internalMutation({
     if (!sku) refuse("not_found", "Product not found.");
     const site = await ths(ctx);
     if (!site) refuse("no_storefront", "The THS storefront is not set up.");
-    if (args.categorySlugs)
+    if (args.categorySlugs) {
       await setCategories(ctx, sku._id, args.categorySlugs);
+      if (sku.productId) await syncProduct(ctx, sku.productId);
+    }
     const listing = await thsListing(ctx, site.storefront._id, sku._id);
     const retailPrice =
       args.retailPrice === undefined
         ? (listing?.retailPrice ?? 0)
         : cleanNumber(args.retailPrice, "Retail price");
-    if (listing?.active && !(retailPrice > 0))
-      refuse("missing_price", "A published product needs a price above zero.");
-    await writeListing(ctx, {
-      storefront: site.storefront,
-      sku,
-      retailPrice,
-      active: listing?.active ?? false,
-    });
+    await writeListing(ctx, { storefront: site.storefront, sku, retailPrice });
+    if (args.categorySlugs !== undefined || args.retailPrice !== undefined)
+      await syncListingsForSku(ctx, sku._id);
     return { kind: "saved" as const };
   },
 });
 
-async function setPublished(
-  ctx: MutationCtx,
-  skuId: Id<"skus">,
-  active: boolean,
-) {
-  const sku = await ctx.db.get(skuId);
-  if (!sku) refuse("not_found", "Product not found.");
-  const site = await ths(ctx);
-  if (!site) refuse("no_storefront", "The THS storefront is not set up.");
-  const listing = await thsListing(ctx, site.storefront._id, sku._id);
-  const retailPrice = listing?.retailPrice ?? 0;
-  if (active) {
-    const blocks = publishBlocks({ ...sku, retailPrice, client: site.client });
-    if (blocks.length > 0) return { kind: "blocked" as const, blocks };
-  }
-  await writeListing(ctx, {
-    storefront: site.storefront,
-    sku,
-    retailPrice,
-    active,
-  });
-  return { kind: active ? ("published" as const) : ("unpublished" as const) };
-}
-
-export const publish = internalMutation({
-  args: { actor: actorV, skuId: v.id("skus") },
-  handler: async (ctx, args) => await setPublished(ctx, args.skuId, true),
-});
-
-/** Takes the product off the site. Orders, stock, and history stay. */
-export const unpublish = internalMutation({
-  args: { actor: actorV, skuId: v.id("skus") },
-  handler: async (ctx, args) => await setPublished(ctx, args.skuId, false),
-});
-
-/** Unpublishes and hides from the default product view. Reservations and purchasing stay. */
+/** Hides the product from the default product view and every storefront. Reservations and purchasing stay. */
 export const archive = internalMutation({
   args: { actor: actorV, skuId: v.id("skus") },
   handler: async (ctx, args) => {
-    await setPublished(ctx, args.skuId, false);
-    await ctx.db.patch(args.skuId, {
-      status: "archived",
-      updatedAt: Date.now(),
-    });
-    await syncListingsForSku(ctx, args.skuId);
+    const sku = await ctx.db.get(args.skuId);
+    if (!sku) refuse("not_found", "Product not found.");
+    await ctx.db.patch(sku._id, { status: "archived", updatedAt: Date.now() });
+    if (sku.productId) await syncProduct(ctx, sku.productId);
+    await syncListingsForSku(ctx, sku._id);
     return { kind: "archived" as const };
   },
 });
@@ -482,7 +464,8 @@ export const restore = internalMutation({
   handler: async (ctx, args) => {
     const sku = await ctx.db.get(args.skuId);
     if (!sku) refuse("not_found", "Product not found.");
-    await ctx.db.patch(sku._id, { status: "active", updatedAt: Date.now() });
+    await ctx.db.patch(sku._id, { status: "draft", updatedAt: Date.now() });
+    if (sku.productId) await syncProduct(ctx, sku.productId);
     await syncListingsForSku(ctx, sku._id);
     return { kind: "restored" as const };
   },
@@ -495,7 +478,10 @@ export const setCost = internalMutation({
     const sku = await ctx.db.get(args.skuId);
     if (!sku) refuse("not_found", "Product not found.");
     const cost = args.cost === null ? undefined : requireMoney(args.cost, "Cost");
-    if (sku.cost !== cost) await ctx.db.patch(sku._id, { cost });
+    if (sku.cost !== cost) {
+      await ctx.db.patch(sku._id, { cost });
+      await syncListingsForSku(ctx, sku._id);
+    }
     return null;
   },
 });
@@ -547,6 +533,7 @@ export const attachPhoto = internalMutation({
       },
       updatedAt: Date.now(),
     });
+    if (sku.productId) await syncProduct(ctx, sku.productId);
     await syncListingsForSku(ctx, sku._id);
     if (previous && previous.storageId !== args.storageId)
       await ctx.storage.delete(previous.storageId);
@@ -566,6 +553,7 @@ export const removePhoto = internalMutation({
       imageUrl: undefined,
       updatedAt: Date.now(),
     });
+    if (sku.productId) await syncProduct(ctx, sku.productId);
     await syncListingsForSku(ctx, sku._id);
     if (sku.photo) await ctx.storage.delete(sku.photo.storageId);
     return { kind: "removed" as const };
@@ -584,7 +572,7 @@ const importRowV = v.object({
 
 /**
  * Catalog CSV. Existing products change only in the columns the file fills;
- * new products get an unpublished listing. Stock is never touched. The batch
+ * new products are listed once they have a retail price. Stock is never touched. The batch
  * is all or nothing.
  */
 export const importRows = internalMutation({
@@ -672,6 +660,33 @@ export const productsPage = staffQuery({
   },
 });
 
+export const groupedProductsPage = staffQuery({
+  args: {
+    view: v.optional(productViewV),
+    search: v.optional(v.string()),
+    searchBy: v.optional(searchByV),
+    ...catalogFilterArgs,
+    paginationOpts: paginationOptsValidator,
+  },
+  handler: async (
+    ctx,
+    { paginationOpts, view, search, searchBy, ...filters },
+  ) => {
+    const site = await ths(ctx);
+    return await groupedCatalogPage(
+      ctx,
+      {
+        ...filters,
+        view: view ?? "active",
+        search: search?.trim() ?? "",
+        searchBy: searchBy ?? "name",
+      },
+      site?.storefront._id ?? null,
+      paginationOpts,
+    );
+  },
+});
+
 export const productDetail = staffQuery({
   args: { skuId: v.id("skus") },
   handler: async (ctx, args) => {
@@ -682,12 +697,61 @@ export const productDetail = staffQuery({
       ? await thsListing(ctx, site.storefront._id, sku._id)
       : null;
     const level = await mainLevel(ctx, sku._id);
+    const group = sku.productId ? await ctx.db.get(sku.productId) : null;
+    const [siblings, groupListings, mainId] = group
+      ? await Promise.all([
+          ctx.db
+            .query("skus")
+            .withIndex("by_product", (q) => q.eq("productId", group._id))
+            .take(1024),
+          site
+            ? ctx.db
+                .query("storefrontListings")
+                .withIndex("by_storefront_product", (q) =>
+                  q
+                    .eq("storefrontId", site.storefront._id)
+                    .eq("productId", group._id),
+                )
+                .take(1024)
+            : Promise.resolve([]),
+          mainLocationId(ctx),
+        ])
+      : [[], [], null];
+    const listingBySku = new Map(
+      groupListings.map((entry) => [entry.skuId, entry]),
+    );
+    const variants = (
+      await Promise.all(
+        siblings.map(async (sibling) => {
+          const sibListing =
+            listingBySku.get(sibling._id) ??
+            (site
+              ? await thsListing(ctx, site.storefront._id, sibling._id)
+              : null);
+          const sibLevel = mainId
+            ? await levelAt(ctx, sibling._id, mainId)
+            : null;
+          return {
+            _id: sibling._id,
+            sku: sibling.sku,
+            variantLabel: sibling.variantLabel ?? sibling.sku,
+            status: sibling.status,
+            listed: sibListing?.active ?? false,
+            retailPrice: sibListing?.retailPrice ?? null,
+            available: available(sibLevel ?? { onHand: 0, reserved: 0 }),
+          };
+        }),
+      )
+    ).sort((a, b) => a.sku.localeCompare(b.sku));
+
     return {
       product: {
         _id: sku._id,
         sku: sku.sku,
         title: sku.title,
         slug: sku.slug,
+        variantLabel: sku.variantLabel ?? null,
+        gtin: sku.gtin ?? null,
         description: sku.description ?? null,
         brand: sku.brand ?? null,
         status: sku.status,
@@ -699,14 +763,24 @@ export const productDetail = staffQuery({
         legacyImageUrl: sku.imageUrl ?? null,
         legacyQbOnHand: sku.qbOnHand ?? null,
       },
+      productGroup: group
+        ? {
+            _id: group._id,
+            title: group.title,
+            slug: group.slug,
+            variantCount: group.variantCount,
+          }
+        : null,
+      variants,
       listing: listing
-        ? { published: listing.active, retailPrice: listing.retailPrice }
+        ? { listed: listing.active, retailPrice: listing.retailPrice }
         : null,
       categories: await categoriesForSku(ctx, sku._id),
       stock: { ...level, available: available(level) },
-      publishBlocks: publishBlocks({
+      listingBlocks: listingBlocks({
         ...sku,
         retailPrice: listing?.retailPrice ?? 0,
+        storefrontStatus: site?.storefront.status,
         client: site?.client ?? null,
       }),
     };

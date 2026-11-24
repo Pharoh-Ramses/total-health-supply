@@ -31,11 +31,23 @@ type ProductDetailExperienceProps = {
   product: ProductDetail;
 };
 
+function variantKey(variation: ProductVariation): string {
+  return variation.skuId ?? String(variation.wooCommerceId);
+}
+
 function pickDefaultVariation(
   variations: ProductVariation[],
+  selectedSkuId?: string | null,
 ): ProductVariation | null {
   if (variations.length === 0) {
     return null;
+  }
+
+  if (selectedSkuId) {
+    const matched = variations.find(
+      (variation) => variation.skuId === selectedSkuId,
+    );
+    if (matched) return matched;
   }
 
   const inStock = variations.find(
@@ -49,8 +61,14 @@ export function ProductDetailExperience({
   product,
 }: ProductDetailExperienceProps) {
   const hasVariations = isVariableProduct(product);
-  const [selectedVariationId, setSelectedVariationId] = useState<number | null>(
-    () => pickDefaultVariation(product.variations)?.wooCommerceId ?? null,
+  const [selectedVariationKey, setSelectedVariationKey] = useState<string | null>(
+    () => {
+      const initial = pickDefaultVariation(
+        product.variations,
+        product.selectedSkuId,
+      );
+      return initial ? variantKey(initial) : null;
+    },
   );
   const [quantity, setQuantity] = useState(1);
   const [optionFilter, setOptionFilter] = useState("");
@@ -66,10 +84,15 @@ export function ProductDetailExperience({
 
     return (
       product.variations.find(
-        (variation) => variation.wooCommerceId === selectedVariationId,
-      ) ?? pickDefaultVariation(product.variations)
+        (variation) => variantKey(variation) === selectedVariationKey,
+      ) ?? pickDefaultVariation(product.variations, product.selectedSkuId)
     );
-  }, [hasVariations, product.variations, selectedVariationId]);
+  }, [
+    hasVariations,
+    product.selectedSkuId,
+    product.variations,
+    selectedVariationKey,
+  ]);
 
   const activePrice = selectedVariation?.price ?? product.price;
   const activeRegularPrice =
@@ -81,6 +104,32 @@ export function ProductDetailExperience({
   const activeImageUrl = selectedVariation?.imageUrl ?? product.imageUrl;
   const activeImageAlt =
     selectedVariation?.imageAlt ?? product.imageAlt ?? product.title;
+  const activePackaging = selectedVariation?.packaging ?? product.packaging;
+  const variantDescriptionHtml =
+    selectedVariation?.descriptionHtml &&
+    selectedVariation.descriptionHtml.trim() !==
+      (product.descriptionHtml ?? "").trim()
+      ? selectedVariation.descriptionHtml
+      : null;
+
+  const saveableProduct = selectedVariation?.skuId
+    ? {
+        ...product,
+        _id: selectedVariation.skuId,
+        sku: selectedVariation.sku,
+        slug: selectedVariation.slug ?? product.slug,
+        price: selectedVariation.price,
+        imageUrl: selectedVariation.imageUrl ?? product.imageUrl,
+      }
+    : product;
+
+  const cartProductId = selectedVariation?.skuId ?? product._id;
+  const cartSlug = selectedVariation?.skuId
+    ? (selectedVariation.slug ?? product.slug)
+    : product.slug;
+  const cartVariationWooCommerceId = selectedVariation?.skuId
+    ? null
+    : (selectedVariation?.wooCommerceId ?? null);
 
   const subscribePrice =
     activePrice != null ? applySubscribeAndSaveDiscount(activePrice) : null;
@@ -111,6 +160,10 @@ export function ProductDetailExperience({
   }, [optionFilter, product.variations]);
 
   const useCompactPicker = product.variations.length > 8;
+  const selectedKey = selectedVariation ? variantKey(selectedVariation) : "";
+  const selectedInFiltered =
+    selectedKey !== "" &&
+    filteredVariations.some((variation) => variantKey(variation) === selectedKey);
   const outOfStock = activeStockStatus === "outofstock";
 
   return (
@@ -148,7 +201,11 @@ export function ProductDetailExperience({
               options
             </span>
           )}
-          <SaveButton product={product} variant="labeled" className="relative ml-auto" />
+          <SaveButton
+            product={saveableProduct}
+            variant="labeled"
+            className="relative ml-auto"
+          />
         </div>
 
         <h1 className="mt-4 font-display text-[clamp(1.75rem,3vw,2.25rem)] font-semibold leading-tight text-ink">
@@ -210,29 +267,36 @@ export function ProductDetailExperience({
                 />
                 <select
                   id="product-option"
-                  value={selectedVariation?.wooCommerceId ?? ""}
+                  value={selectedInFiltered ? selectedKey : ""}
                   onChange={(event) =>
-                    setSelectedVariationId(Number(event.target.value))
+                    setSelectedVariationKey(event.target.value || null)
                   }
                   className="h-11 w-full rounded-md border border-border bg-bg px-4 font-display text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                 >
                   {filteredVariations.length === 0 ? (
                     <option value="">No options match your search</option>
                   ) : (
-                    filteredVariations.map((variation) => (
-                      <option
-                        key={variation.wooCommerceId}
-                        value={variation.wooCommerceId}
-                      >
-                        {getVariationOptionLabel(variation)}
-                        {variation.price != null
-                          ? ` · ${formatPrice(variation.price)}`
-                          : ""}
-                        {variation.stockStatus === "outofstock"
-                          ? " · Out of stock"
-                          : ""}
-                      </option>
-                    ))
+                    <>
+                      {!selectedInFiltered && (
+                        <option value="" disabled>
+                          Select from {filteredVariations.length.toLocaleString()} matching options…
+                        </option>
+                      )}
+                      {filteredVariations.map((variation) => {
+                        const key = variantKey(variation);
+                        return (
+                          <option key={key} value={key}>
+                            {getVariationOptionLabel(variation)}
+                            {variation.price != null
+                              ? ` · ${formatPrice(variation.price)}`
+                              : ""}
+                            {variation.stockStatus === "outofstock"
+                              ? " · Out of stock"
+                              : ""}
+                          </option>
+                        );
+                      })}
+                    </>
                   )}
                 </select>
               </div>
@@ -244,20 +308,19 @@ export function ProductDetailExperience({
                 className="flex flex-wrap gap-2"
               >
                 {product.variations.map((variation) => {
+                  const key = variantKey(variation);
                   const selected =
-                    variation.wooCommerceId ===
-                    selectedVariation?.wooCommerceId;
+                    selectedVariation != null &&
+                    key === variantKey(selectedVariation);
                   const label = getVariationOptionLabel(variation);
 
                   return (
                     <button
-                      key={variation.wooCommerceId}
+                      key={key}
                       type="button"
                       role="radio"
                       aria-checked={selected}
-                      onClick={() =>
-                        setSelectedVariationId(variation.wooCommerceId)
-                      }
+                      onClick={() => setSelectedVariationKey(key)}
                       className={[
                         "rounded-md border px-3 py-2 font-display text-sm transition-colors",
                         selected
@@ -282,9 +345,21 @@ export function ProductDetailExperience({
           </div>
         )}
 
+        {variantDescriptionHtml && (
+          <div className="mt-4 rounded-md border border-border bg-surface/60 px-4 py-3">
+            <p className="font-display text-xs font-medium uppercase tracking-wide text-muted">
+              Selected option details
+            </p>
+            <div
+              className="prose-product mt-1.5 text-sm text-ink-secondary"
+              dangerouslySetInnerHTML={{ __html: variantDescriptionHtml }}
+            />
+          </div>
+        )}
+
         <p className="mt-3 text-sm text-ink-secondary">
-          {product.packaging
-            ? `Packaging: ${product.packaging}. `
+          {activePackaging
+            ? `Packaging: ${activePackaging}. `
             : "Selling unit is not specified. "}
           <ZoneLink href="/contact" className="text-primary underline">
             Confirm the selling unit with customer care
@@ -394,32 +469,28 @@ export function ProductDetailExperience({
         </fieldset>
 
         <div className="mt-8 flex flex-wrap items-center gap-3">
-          {!hasVariations && (
-            <>
-              <label className="sr-only" htmlFor="product-quantity">
-                Quantity
-              </label>
-              <Input
-                id="product-quantity"
-                type="number"
-                min={1}
-                max={999}
-                value={quantity}
-                onChange={(event) =>
-                  setQuantity(Math.max(1, Number(event.target.value) || 1))
-                }
-                inputSize="md"
-                className="w-20 text-center"
-                disabled={outOfStock}
-              />
-            </>
-          )}
+          <label className="sr-only" htmlFor="product-quantity">
+            Quantity
+          </label>
+          <Input
+            id="product-quantity"
+            type="number"
+            min={1}
+            max={999}
+            value={quantity}
+            onChange={(event) =>
+              setQuantity(Math.max(1, Number(event.target.value) || 1))
+            }
+            inputSize="md"
+            className="w-20 text-center"
+            disabled={outOfStock}
+          />
           <AddToCartButton
-            productId={product._id}
-            slug={product.slug}
+            productId={cartProductId}
+            slug={cartSlug}
             title={product.title}
             sku={activeSku}
-            variationWooCommerceId={selectedVariation?.wooCommerceId ?? null}
+            variationWooCommerceId={cartVariationWooCommerceId}
             quantity={quantity}
             purchaseType={purchaseType}
             subscriptionFrequency={

@@ -1,10 +1,18 @@
 import { v } from "convex/values";
 
-import { internalMutation } from "./_generated/server";
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import { internalMutation, type MutationCtx } from "./_generated/server";
 import { assignOrderClient, refreshClient } from "./clients";
+import { syncListingsForSku } from "./lib/listings";
 import { linesFromItems, writeOrderLines } from "./lib/orderLines";
 import { loadOrderFacts } from "./lib/orderFlow";
 import { countsAsSale } from "./lib/orderStatus";
+import {
+  ensureProductForSku,
+  syncProduct,
+  syncStorefrontProduct,
+} from "./lib/products";
 import { markInitialized, moveCounted } from "./lib/queues";
 
 const phaseV = v.union(
@@ -209,5 +217,216 @@ export const backfillClients = internalMutation({
       tally[(await assignOrderClient(ctx, order, !dryRun)).choice.kind] += 1;
     }
     return { phase: args.phase, dryRun, tally, continueCursor: page.continueCursor, isDone: page.isDone };
+  },
+});
+
+const LISTING_PAGE = 50;
+
+export async function scheduleStorefrontConvergence(
+  ctx: MutationCtx,
+  storefrontId: Id<"storefronts">,
+): Promise<number> {
+  const storefront = await ctx.db.get(storefrontId);
+  if (!storefront) return 0;
+  const generation = (storefront.convergenceGeneration ?? 0) + 1;
+  await ctx.db.patch(storefrontId, {
+    convergenceGeneration: generation,
+    convergenceState: "running",
+  });
+  await ctx.scheduler.runAfter(0, internal.migrations.convergeListings, {
+    storefrontId,
+    generation,
+  });
+  return generation;
+}
+
+/**
+ * Brings storefront listings to the derived offer and pricing rules with
+ * `syncListingsForSku`, one page of SKUs per call, and schedules the next
+ * page itself. When `storefrontId` and `generation` are given, stale runs
+ * superseded by a newer generation exit cleanly without writing.
+ */
+export const convergeListings = internalMutation({
+  args: {
+    cursor: v.optional(v.string()),
+    storefrontId: v.optional(v.id("storefronts")),
+    generation: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    let storefronts: Doc<"storefronts">[];
+    if (args.storefrontId !== undefined) {
+      const target = await ctx.db.get(args.storefrontId);
+      if (!target) {
+        return { isDone: true, skus: 0, skipped: true as const };
+      }
+      if (
+        args.generation !== undefined &&
+        (target.convergenceGeneration ?? 0) !== args.generation
+      ) {
+        return { isDone: true, skus: 0, skipped: true as const };
+      }
+      storefronts = [target];
+    } else {
+      storefronts = await ctx.db.query("storefronts").take(64);
+    }
+
+    const clientsById = new Map<Id<"clients">, Doc<"clients">>();
+    for (const storefront of storefronts) {
+      if (clientsById.has(storefront.clientId)) continue;
+      const client = await ctx.db.get(storefront.clientId);
+      if (client) clientsById.set(client._id, client);
+    }
+
+    const thsInList = storefronts.find((s) => s.slug === "ths");
+    const thsStorefrontId = thsInList
+      ? thsInList._id
+      : ((
+          await ctx.db
+            .query("storefronts")
+            .withIndex("by_slug", (q) => q.eq("slug", "ths"))
+            .unique()
+        )?._id ?? null);
+
+    const page = await ctx.db
+      .query("skus")
+      .paginate({ numItems: LISTING_PAGE, cursor: args.cursor ?? null });
+
+    const touchedByStorefront = new Map<
+      Id<"storefronts">,
+      Set<Id<"products">>
+    >();
+    for (const sku of page.page) {
+      const touchedStorefronts = await syncListingsForSku(ctx, sku._id, {
+        storefronts,
+        clientsById,
+        thsStorefrontId,
+        skipProductSync: true,
+      });
+      if (sku.productId && touchedStorefronts.length > 0) {
+        for (const sfId of touchedStorefronts) {
+          let productsForStorefront = touchedByStorefront.get(sfId);
+          if (!productsForStorefront) {
+            productsForStorefront = new Set();
+            touchedByStorefront.set(sfId, productsForStorefront);
+          }
+          productsForStorefront.add(sku.productId);
+        }
+      }
+    }
+
+    const storefrontsById = new Map(storefronts.map((s) => [s._id, s]));
+    for (const [sfId, productIds] of touchedByStorefront) {
+      const storefront = storefrontsById.get(sfId);
+      if (!storefront) continue;
+      for (const productId of productIds) {
+        await syncStorefrontProduct(ctx, storefront, productId);
+      }
+    }
+
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.migrations.convergeListings, {
+        cursor: page.continueCursor,
+        ...(args.storefrontId !== undefined
+          ? { storefrontId: args.storefrontId }
+          : {}),
+        ...(args.generation !== undefined
+          ? { generation: args.generation }
+          : {}),
+      });
+    } else if (args.storefrontId !== undefined) {
+      const latest = await ctx.db.get(args.storefrontId);
+      if (
+        latest &&
+        (args.generation === undefined ||
+          (latest.convergenceGeneration ?? 0) === args.generation) &&
+        latest.convergenceState !== "idle"
+      ) {
+        await ctx.db.patch(args.storefrontId, { convergenceState: "idle" });
+      }
+    }
+
+    return { isDone: page.isDone, skus: page.page.length };
+  },
+});
+
+const GROUP_PAGE = 25;
+
+/**
+ * Groups SKUs into parent `products`, populates `productCategories`, backfills
+ * `productId`/`variantLabel` onto existing `storefrontListings`, and rolls up
+ * `storefrontProducts` per storefront. Start with `{}`. Self-schedules until
+ * done; a repeat run writes nothing. Running on production needs approval.
+ */
+export const groupProducts = internalMutation({
+  args: { cursor: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const page = await ctx.db
+      .query("skus")
+      .paginate({ numItems: GROUP_PAGE, cursor: args.cursor ?? null });
+
+    const touchedProducts = new Set<Id<"products">>();
+    const touchedStorefrontsByProduct = new Map<
+      Id<"products">,
+      Set<Id<"storefronts">>
+    >();
+
+    for (const sku of page.page) {
+      const product = await ensureProductForSku(ctx, sku);
+      const updatedSku = (await ctx.db.get(sku._id)) ?? sku;
+      touchedProducts.add(product._id);
+
+      const listings = await ctx.db
+        .query("storefrontListings")
+        .withIndex("by_sku", (q) => q.eq("skuId", sku._id))
+        .take(64);
+      for (const listing of listings) {
+        const patch: Partial<Doc<"storefrontListings">> = {};
+        if (listing.productId !== product._id) patch.productId = product._id;
+        if (listing.variantLabel !== updatedSku.variantLabel) {
+          patch.variantLabel = updatedSku.variantLabel;
+        }
+        if (Object.keys(patch).length > 0) {
+          await ctx.db.patch(listing._id, patch);
+        }
+        let storefrontsForProduct = touchedStorefrontsByProduct.get(
+          product._id,
+        );
+        if (!storefrontsForProduct) {
+          storefrontsForProduct = new Set();
+          touchedStorefrontsByProduct.set(product._id, storefrontsForProduct);
+        }
+        storefrontsForProduct.add(listing.storefrontId);
+      }
+    }
+
+    const storefronts = await ctx.db.query("storefronts").take(64);
+    for (const productId of touchedProducts) {
+      await syncProduct(ctx, productId);
+      const touchedStorefronts = touchedStorefrontsByProduct.get(productId);
+      for (const storefront of storefronts) {
+        const hadListingInPage = touchedStorefronts?.has(storefront._id) ?? false;
+        if (!hadListingInPage) {
+          const existingRollup = await ctx.db
+            .query("storefrontProducts")
+            .withIndex("by_storefront_product", (q) =>
+              q.eq("storefrontId", storefront._id).eq("productId", productId),
+            )
+            .unique();
+          if (!existingRollup) continue;
+        }
+        await syncStorefrontProduct(ctx, storefront, productId);
+      }
+    }
+
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.migrations.groupProducts, {
+        cursor: page.continueCursor,
+      });
+    }
+    return {
+      isDone: page.isDone,
+      skus: page.page.length,
+      products: touchedProducts.size,
+    };
   },
 });

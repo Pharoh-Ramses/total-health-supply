@@ -7,6 +7,7 @@ import {
   ensureCategory,
   writeListing,
 } from "./lib/listings";
+import { ensureProductForSku, syncProduct } from "./lib/products";
 import { mainLevel, moveStock } from "./lib/stock";
 
 export const demo = internalMutation({
@@ -211,6 +212,13 @@ export const demo = internalMutation({
     await ensureBrand(ctx, { title: "THS" });
     await ensureBrand(ctx, { title: "Hospira" });
 
+    for (const skuId of [gloves, gauze, lido]) {
+      const sku = await ctx.db.get(skuId);
+      if (!sku) continue;
+      const product = await ensureProductForSku(ctx, sku);
+      await syncProduct(ctx, product._id);
+    }
+
     async function listing(
       storefrontId: typeof thsStore,
       skuId: typeof gloves,
@@ -221,12 +229,7 @@ export const demo = internalMutation({
       if (!storefront || !sku) {
         throw new Error("Missing storefront or SKU while seeding listings.");
       }
-      await writeListing(ctx, {
-        storefront,
-        sku,
-        retailPrice,
-        active: true,
-      });
+      await writeListing(ctx, { storefront, sku, retailPrice });
     }
 
     await listing(thsStore, gloves, 12.85);

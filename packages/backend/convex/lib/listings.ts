@@ -1,23 +1,21 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import {
+  evaluateClientOffer,
+  resolveStorefrontPrice,
+  type OfferDecision,
+  type OverrideDecision,
+  type PriceSource,
+} from "./clientCatalog";
 import { availableQuantity } from "./domain";
+import { brandSlug, slugify } from "./productGrouping";
+import { syncStorefrontProduct } from "./products";
+import { sameValue } from "./sameValue";
+
+export { brandSlug, slugify };
 
 export const MAX_LISTING_CATEGORIES = 16;
 const MAX_SEARCH_TEXT = 500;
-
-export function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/&/g, "and")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
-}
-
-export function brandSlug(brand: string | undefined | null): string {
-  if (!brand?.trim()) return "";
-  return slugify(brand);
-}
 
 export function searchTextForSku(
   sku: Pick<Doc<"skus">, "sku" | "title" | "slug" | "brand">,
@@ -67,7 +65,9 @@ export async function categoriesForSku(
   return categories;
 }
 
-type ListingSnapshot = {
+export type ListingSnapshot = {
+  productId: Id<"products"> | undefined;
+  variantLabel: string | undefined;
   sku: string;
   slug: string;
   title: string;
@@ -90,6 +90,8 @@ async function listingSnapshot(
   const categories = await categoriesForSku(ctx, sku._id);
   const stock = await stockForSku(ctx, sku._id);
   return {
+    productId: sku.productId,
+    variantLabel: sku.variantLabel,
     sku: sku.sku,
     slug: sku.slug,
     title: sku.title,
@@ -106,18 +108,18 @@ async function listingSnapshot(
 async function bumpStorefrontCounts(
   ctx: MutationCtx,
   storefrontId: Id<"storefronts">,
-  delta: { active?: number; inStock?: number },
+  delta: { active: number; inStock: number },
 ) {
   const storefront = await ctx.db.get(storefrontId);
   if (!storefront) return;
   await ctx.db.patch(storefrontId, {
     activeListingCount: Math.max(
       0,
-      (storefront.activeListingCount ?? 0) + (delta.active ?? 0),
+      (storefront.activeListingCount ?? 0) + delta.active,
     ),
     inStockListingCount: Math.max(
       0,
-      (storefront.inStockListingCount ?? 0) + (delta.inStock ?? 0),
+      (storefront.inStockListingCount ?? 0) + delta.inStock,
     ),
   });
 }
@@ -148,61 +150,319 @@ async function bumpBrandCount(
   });
 }
 
-function listedInStockDelta(
-  wasActive: boolean,
-  wasInStock: boolean,
-  isActive: boolean,
-  isInStock: boolean,
-) {
-  return {
-    active: (isActive ? 1 : 0) - (wasActive ? 1 : 0),
-    inStock:
-      (isActive && isInStock ? 1 : 0) - (wasActive && wasInStock ? 1 : 0),
-  };
+/**
+ * Whether the WMS offers a SKU to a client connection. Delegates to
+ * `evaluateClientOffer` while keeping 2-arg calls backward compatible.
+ */
+export function clientOffers(
+  client: Pick<
+    Doc<"clients">,
+    "status" | "listsOtc" | "listsProviderOnly" | "catalogRule"
+  >,
+  sku: Pick<Doc<"skus">, "status" | "distributionClass">,
+  context?: {
+    skuBrandSlug?: string;
+    skuCategorySlugs?: readonly string[];
+    productOverride?: OverrideDecision | null;
+    skuOverride?: OverrideDecision | null;
+  },
+): boolean {
+  return evaluateClientOffer({
+    client,
+    sku,
+    skuBrandSlug: context?.skuBrandSlug,
+    skuCategorySlugs: context?.skuCategorySlugs,
+    productOverride: context?.productOverride,
+    skuOverride: context?.skuOverride,
+  }).offered;
 }
 
+/** Loads any SKU and product overrides for a client and evaluates the offer rule. */
+export async function loadClientOfferDecision(
+  ctx: QueryCtx | MutationCtx,
+  client: Doc<"clients">,
+  sku: Doc<"skus">,
+  snapshot: Pick<ListingSnapshot, "brandSlug" | "categories">,
+): Promise<OfferDecision> {
+  const [skuOverrideRow, productOverrideRow] = await Promise.all([
+    ctx.db
+      .query("clientCatalogOverrides")
+      .withIndex("by_client_sku", (q) =>
+        q.eq("clientId", client._id).eq("skuId", sku._id),
+      )
+      .unique(),
+    sku.productId
+      ? ctx.db
+          .query("clientCatalogOverrides")
+          .withIndex("by_client_product", (q) =>
+            q.eq("clientId", client._id).eq("productId", sku.productId),
+          )
+          .unique()
+      : Promise.resolve(null),
+  ]);
+  return evaluateClientOffer({
+    client,
+    sku,
+    skuBrandSlug: snapshot.brandSlug,
+    skuCategorySlugs: snapshot.categories.map((category) => category.slug),
+    productOverride: productOverrideRow?.decision ?? null,
+    skuOverride: skuOverrideRow?.decision ?? null,
+  });
+}
+
+export async function loadThsRetailPriceForSku(
+  ctx: QueryCtx | MutationCtx,
+  sku: Pick<Doc<"skus">, "_id" | "wooRetailPrice">,
+  thsStorefrontId: Id<"storefronts"> | null,
+  preloadedListings?: readonly Doc<"storefrontListings">[],
+): Promise<number | null> {
+  if (thsStorefrontId) {
+    const thsListing =
+      preloadedListings?.find(
+        (listing) => listing.storefrontId === thsStorefrontId,
+      ) ??
+      (await ctx.db
+        .query("storefrontListings")
+        .withIndex("by_storefront_sku", (q) =>
+          q.eq("storefrontId", thsStorefrontId).eq("skuId", sku._id),
+        )
+        .unique());
+    if (thsListing !== null) {
+      return thsListing.retailPrice > 0 ? thsListing.retailPrice : null;
+    }
+  }
+  return sku.wooRetailPrice != null && sku.wooRetailPrice > 0
+    ? sku.wooRetailPrice
+    : null;
+}
+
+type Counted = Pick<
+  Doc<"storefrontListings">,
+  "active" | "inStock" | "brand" | "brandSlug"
+>;
+
+/** Moves the storefront counts, and the THS brand counts, from one listing state to the next. */
+async function recount(
+  ctx: MutationCtx,
+  storefront: Doc<"storefronts">,
+  before: Counted | null,
+  after: Counted,
+) {
+  const wasActive = before?.active ?? false;
+  const delta = {
+    active: Number(after.active) - Number(wasActive),
+    inStock:
+      Number(after.active && after.inStock) -
+      Number(wasActive && (before?.inStock ?? false)),
+  };
+  if (delta.active !== 0 || delta.inStock !== 0)
+    await bumpStorefrontCounts(ctx, storefront._id, delta);
+  if (storefront.slug !== "ths") return;
+  const sameBrand = before?.brandSlug === after.brandSlug;
+  if (before?.active && !(after.active && sameBrand))
+    await bumpBrandCount(ctx, before.brandSlug, before.brand, -1);
+  if (after.active && !(wasActive && sameBrand))
+    await bumpBrandCount(ctx, after.brandSlug, after.brand, 1);
+}
+
+/** Writes one listing from the SKU as it is now, with `active` derived from the client and the price. */
+async function putListing(
+  ctx: MutationCtx,
+  input: {
+    storefront: Doc<"storefronts">;
+    client: Doc<"clients"> | null;
+    sku: Doc<"skus">;
+    snapshot: ListingSnapshot;
+    existing: Doc<"storefrontListings"> | null;
+    retailPrice: number;
+    manualRetailPrice: number | undefined;
+    priceSource: PriceSource;
+    offer?: OfferDecision | null;
+    skipProductSync?: boolean;
+  },
+): Promise<Id<"storefrontListings">> {
+  const { storefront, client, sku, existing, retailPrice } = input;
+  const offer =
+    input.offer !== undefined
+      ? input.offer
+      : client
+        ? await loadClientOfferDecision(ctx, client, sku, input.snapshot)
+        : null;
+  const fields = {
+    ...input.snapshot,
+    retailPrice,
+    manualRetailPrice: input.manualRetailPrice,
+    priceSource: input.priceSource,
+    active:
+      storefront.status === "active" &&
+      client !== null &&
+      (offer?.offered ?? false) &&
+      retailPrice > 0,
+  };
+  await recount(ctx, storefront, existing, fields);
+  let listingId: Id<"storefrontListings">;
+  if (existing) {
+    const changed = Object.entries(fields).some(
+      ([key, value]) => !sameValue(existing[key as keyof typeof fields], value),
+    );
+    if (changed) await ctx.db.patch(existing._id, fields);
+    listingId = existing._id;
+  } else {
+    const listIndex = (await ctx.db.get(storefront._id))?.nextListIndex ?? 0;
+    await ctx.db.patch(storefront._id, { nextListIndex: listIndex + 1 });
+    listingId = await ctx.db.insert("storefrontListings", {
+      storefrontId: storefront._id,
+      skuId: sku._id,
+      listIndex,
+      ...fields,
+    });
+  }
+  if (!input.skipProductSync && sku.productId) {
+    await syncStorefrontProduct(ctx, storefront, sku.productId);
+  }
+  return listingId;
+}
+
+export type SyncListingsOptions = {
+  storefronts?: Doc<"storefronts">[];
+  clientsById?: Map<Id<"clients">, Doc<"clients">>;
+  thsStorefrontId?: Id<"storefronts"> | null;
+  skipProductSync?: boolean;
+};
+
+/**
+ * Brings storefronts' listings of one SKU up to date. Returns the storefront IDs
+ * where a listing was written or evaluated against an existing row.
+ */
 export async function syncListingsForSku(
   ctx: MutationCtx,
   skuId: Id<"skus">,
-) {
+  options?: SyncListingsOptions,
+): Promise<Id<"storefronts">[]> {
   const sku = await ctx.db.get(skuId);
-  if (!sku) return;
+  if (!sku) return [];
   const snapshot = await listingSnapshot(ctx, sku);
-  const listings = await ctx.db
-    .query("storefrontListings")
-    .withIndex("by_sku", (q) => q.eq("skuId", skuId))
-    .take(32);
+  const storefronts =
+    options?.storefronts ?? (await ctx.db.query("storefronts").take(64));
 
-  for (const listing of listings) {
-    const counts = listedInStockDelta(
-      listing.active,
-      listing.inStock,
-      listing.active,
-      snapshot.inStock,
-    );
-    if (counts.active !== 0 || counts.inStock !== 0) {
-      await bumpStorefrontCounts(ctx, listing.storefrontId, counts);
-    }
-    if (listing.active && listing.brandSlug !== snapshot.brandSlug) {
-      const storefront = await ctx.db.get(listing.storefrontId);
-      if (storefront?.slug === "ths") {
-        await bumpBrandCount(ctx, listing.brandSlug, listing.brand, -1);
-        await bumpBrandCount(ctx, snapshot.brandSlug, snapshot.brand, 1);
-      }
-    }
-    await ctx.db.patch(listing._id, snapshot);
+  let listings: Doc<"storefrontListings">[] | undefined;
+  let singleListing: Doc<"storefrontListings"> | null | undefined;
+  if (storefronts.length === 1) {
+    const only = storefronts[0]!;
+    singleListing = await ctx.db
+      .query("storefrontListings")
+      .withIndex("by_storefront_sku", (q) =>
+        q.eq("storefrontId", only._id).eq("skuId", skuId),
+      )
+      .unique();
+  } else {
+    listings = await ctx.db
+      .query("storefrontListings")
+      .withIndex("by_sku", (q) => q.eq("skuId", skuId))
+      .take(64);
   }
+
+  let thsStorefrontIdResolved = options !== undefined && "thsStorefrontId" in options;
+  let thsStorefrontId: Id<"storefronts"> | null = options?.thsStorefrontId ?? null;
+  let thsRetailLoaded = false;
+  let thsRetailPrice: number | null = null;
+
+  const getThsRetailPrice = async (): Promise<number | null> => {
+    if (thsRetailLoaded) return thsRetailPrice;
+    if (!thsStorefrontIdResolved) {
+      const thsInList = storefronts.find((s) => s.slug === "ths");
+      if (thsInList) {
+        thsStorefrontId = thsInList._id;
+      } else {
+        const thsDoc = await ctx.db
+          .query("storefronts")
+          .withIndex("by_slug", (q) => q.eq("slug", "ths"))
+          .unique();
+        thsStorefrontId = thsDoc?._id ?? null;
+      }
+      thsStorefrontIdResolved = true;
+    }
+    thsRetailPrice = await loadThsRetailPriceForSku(
+      ctx,
+      sku,
+      thsStorefrontId,
+      listings,
+    );
+    thsRetailLoaded = true;
+    return thsRetailPrice;
+  };
+
+  const touchedStorefronts: Id<"storefronts">[] = [];
+
+  for (const storefront of storefronts) {
+    const client = options?.clientsById
+      ? (options.clientsById.get(storefront.clientId) ?? null)
+      : await ctx.db.get(storefront.clientId);
+    const existing =
+      storefronts.length === 1
+        ? (singleListing ?? null)
+        : (listings?.find((listing) => listing.storefrontId === storefront._id) ??
+          null);
+    const offer = client
+      ? await loadClientOfferDecision(ctx, client, sku, snapshot)
+      : null;
+    const offered =
+      storefront.status === "active" && client !== null && (offer?.offered ?? false);
+    if (!existing && !offered) continue;
+
+    const rule = client?.pricingRule ?? { kind: "manual" as const };
+    let manualOverride: number | undefined = existing?.manualRetailPrice;
+    if (
+      rule.kind === "manual" &&
+      existing !== null &&
+      manualOverride !== undefined &&
+      existing.retailPrice !== manualOverride
+    ) {
+      manualOverride = undefined;
+    }
+
+    const needsThsRetail =
+      manualOverride === undefined &&
+      storefront.slug !== "ths" &&
+      (rule.kind === "retail_discount" || rule.kind === "match_ths_retail");
+    const resolved = resolveStorefrontPrice({
+      pricingRule: rule,
+      manualOverride,
+      cost: sku.cost,
+      thsRetailPrice: needsThsRetail ? await getThsRetailPrice() : null,
+      fallbackPrice: existing?.retailPrice ?? sku.wooRetailPrice ?? 0,
+    });
+
+    await putListing(ctx, {
+      storefront,
+      client,
+      sku,
+      snapshot,
+      existing,
+      retailPrice: resolved.price,
+      manualRetailPrice:
+        resolved.source === "override" ? resolved.price : undefined,
+      priceSource: resolved.source,
+      offer,
+      skipProductSync: options?.skipProductSync,
+    });
+    touchedStorefronts.push(storefront._id);
+  }
+
+  return touchedStorefronts;
 }
 
+/** Sets the retail price of a SKU's listing on one storefront, creating the listing if there is none. */
 export async function writeListing(
   ctx: MutationCtx,
   args: {
     storefront: Doc<"storefronts">;
     sku: Doc<"skus">;
     retailPrice: number;
-    active: boolean;
+    clearManualRetailPrice?: boolean;
   },
 ) {
+  const client = await ctx.db.get(args.storefront.clientId);
   const snapshot = await listingSnapshot(ctx, args.sku);
   const existing = await ctx.db
     .query("storefrontListings")
@@ -210,59 +470,61 @@ export async function writeListing(
       q.eq("storefrontId", args.storefront._id).eq("skuId", args.sku._id),
     )
     .unique();
+  const offer = client
+    ? await loadClientOfferDecision(ctx, client, args.sku, snapshot)
+    : null;
 
-  if (existing) {
-    const counts = listedInStockDelta(
-      existing.active,
-      existing.inStock,
-      args.active,
-      snapshot.inStock,
-    );
-    if (counts.active !== 0 || counts.inStock !== 0) {
-      await bumpStorefrontCounts(ctx, args.storefront._id, counts);
+  if (args.clearManualRetailPrice) {
+    const rule = client?.pricingRule ?? { kind: "manual" as const };
+    let thsRetailPrice: number | null = null;
+    if (
+      args.storefront.slug !== "ths" &&
+      (rule.kind === "retail_discount" || rule.kind === "match_ths_retail")
+    ) {
+      const thsDoc = await ctx.db
+        .query("storefronts")
+        .withIndex("by_slug", (q) => q.eq("slug", "ths"))
+        .unique();
+      thsRetailPrice = await loadThsRetailPriceForSku(
+        ctx,
+        args.sku,
+        thsDoc?._id ?? null,
+      );
     }
-    if (existing.active && !args.active) {
-      if (args.storefront.slug === "ths") {
-        await bumpBrandCount(ctx, existing.brandSlug, existing.brand, -1);
-      }
-    } else if (!existing.active && args.active) {
-      if (args.storefront.slug === "ths") {
-        await bumpBrandCount(ctx, snapshot.brandSlug, snapshot.brand, 1);
-      }
-    } else if (args.active && existing.brandSlug !== snapshot.brandSlug) {
-      if (args.storefront.slug === "ths") {
-        await bumpBrandCount(ctx, existing.brandSlug, existing.brand, -1);
-        await bumpBrandCount(ctx, snapshot.brandSlug, snapshot.brand, 1);
-      }
-    }
-    await ctx.db.patch(existing._id, {
-      ...snapshot,
-      retailPrice: args.retailPrice,
-      active: args.active,
+    const resolved = resolveStorefrontPrice({
+      pricingRule: rule,
+      manualOverride: undefined,
+      cost: args.sku.cost,
+      thsRetailPrice,
+      fallbackPrice: args.retailPrice,
     });
-    return existing._id;
+    return await putListing(ctx, {
+      storefront: args.storefront,
+      client,
+      sku: args.sku,
+      snapshot,
+      existing,
+      retailPrice: resolved.price,
+      manualRetailPrice: undefined,
+      priceSource: resolved.source,
+      offer,
+    });
   }
 
-  const storefront = await ctx.db.get(args.storefront._id);
-  const listIndex = storefront?.nextListIndex ?? 0;
-  await ctx.db.patch(args.storefront._id, { nextListIndex: listIndex + 1 });
-  if (args.active) {
-    await bumpStorefrontCounts(ctx, args.storefront._id, {
-      active: 1,
-      inStock: snapshot.inStock ? 1 : 0,
-    });
-    if (args.storefront.slug === "ths") {
-      await bumpBrandCount(ctx, snapshot.brandSlug, snapshot.brand, 1);
-    }
-  }
-
-  return await ctx.db.insert("storefrontListings", {
-    storefrontId: args.storefront._id,
-    skuId: args.sku._id,
-    retailPrice: args.retailPrice,
-    active: args.active,
-    listIndex,
-    ...snapshot,
+  const resolved = resolveStorefrontPrice({
+    pricingRule: client?.pricingRule,
+    manualOverride: args.retailPrice,
+  });
+  return await putListing(ctx, {
+    storefront: args.storefront,
+    client,
+    sku: args.sku,
+    snapshot,
+    existing,
+    retailPrice: resolved.price,
+    manualRetailPrice: resolved.price,
+    priceSource: "override",
+    offer,
   });
 }
 

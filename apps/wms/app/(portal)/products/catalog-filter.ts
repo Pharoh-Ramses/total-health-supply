@@ -1,3 +1,8 @@
+export const CATALOG_MODES = [
+  { id: "products", label: "Products" },
+  { id: "skus", label: "All SKUs" },
+] as const;
+
 export const CATALOG_VIEWS = [
   { id: "active", label: "Active" },
   { id: "draft", label: "Drafts" },
@@ -10,7 +15,7 @@ export const FACETS = {
     param: "website",
     label: "Website",
     options: [
-      { id: "published", label: "Published" },
+      { id: "listed", label: "On website" },
       { id: "hidden", label: "Hidden" },
     ],
   },
@@ -49,9 +54,11 @@ export type FacetKey = keyof Facets;
 type FacetValue<K extends FacetKey> = Facets[K]["options"][number]["id"];
 export const FACET_KEYS = Object.keys(FACETS) as FacetKey[];
 
+export type CatalogMode = (typeof CATALOG_MODES)[number]["id"];
 export type CatalogView = (typeof CATALOG_VIEWS)[number]["id"];
 
 export type CatalogFilter = {
+  mode: CatalogMode;
   search: string;
   searchBy: "name" | "sku";
   view: CatalogView;
@@ -74,13 +81,18 @@ function facet<K extends FacetKey>(key: K, raw: string): FacetValue<K> | null {
 export function parseCatalogFilter(params: RawParams): CatalogFilter {
   const view = CATALOG_VIEWS.find((entry) => entry.id === first(params.view));
   const size = PAGE_SIZES.find((entry) => String(entry) === first(params.size));
+  const rawWebsite = first(params[FACETS.website.param]);
   return {
+    mode: first(params.mode) === "skus" ? "skus" : "products",
     search: first(params.q),
     searchBy: first(params.by) === "sku" ? "sku" : "name",
     view: view?.id ?? "active",
     category: first(params.category) || null,
     size: size ?? 50,
-    website: facet("website", first(params[FACETS.website.param])),
+    website: facet(
+      "website",
+      rawWebsite === "published" ? "listed" : rawWebsite,
+    ),
     stock: facet("stock", first(params[FACETS.stock.param])),
     distribution: facet(
       "distribution",
@@ -92,6 +104,7 @@ export function parseCatalogFilter(params: RawParams): CatalogFilter {
 
 export function catalogHref(filter: CatalogFilter): string {
   const params = new URLSearchParams();
+  if (filter.mode === "skus") params.set("mode", "skus");
   if (filter.search.trim() !== "") params.set("q", filter.search);
   if (filter.searchBy === "sku") params.set("by", "sku");
   if (filter.view !== "active") params.set("view", filter.view);

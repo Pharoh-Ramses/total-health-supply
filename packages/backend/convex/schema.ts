@@ -2,6 +2,8 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 import { clientCompanyV, clientPriceV, clientSignupV, clientUserLinkStatusV, membershipV, orderStatsV } from "./lib/clients";
+import { clientApiScopeV } from "./lib/clientApi";
+import { catalogRuleV, convergenceStateV, overrideDecisionV, priceSourceV, pricingRuleV } from "./lib/clientCatalog";
 import { priceRequestStatusV } from "./lib/members";
 import { orderQueueV, storedExceptionV } from "./lib/orders";
 import { qboAuthorizationFields, qboConnectionFields } from "./lib/qbo/model";
@@ -80,6 +82,7 @@ export const orderChannel = v.union(
   v.literal("manual"),
   v.literal("amazon"),
   v.literal("walmart"),
+  v.literal("api"),
 );
 
 export const paymentStatus = v.union(v.literal("unpaid"), v.literal("paid"));
@@ -175,10 +178,107 @@ export default defineSchema({
     isDefault: v.boolean(),
   }).index("by_code", ["code"]),
 
+  products: defineTable({
+    groupKey: v.string(),
+    slug: v.string(),
+    title: v.string(),
+    brand: v.optional(v.string()),
+    brandSlug: v.string(),
+    description: v.optional(v.string()),
+    imageUrl: v.optional(v.string()),
+    distributionClass: distributionClass,
+    status: skuStatus,
+    wooParentId: v.optional(v.number()),
+    variantCount: v.number(),
+    updatedAt: v.optional(v.number()),
+  })
+    .index("by_group_key", ["groupKey"])
+    .index("by_slug", ["slug"])
+    .index("by_status_title", ["status", "title"])
+    .index("by_status_brand_slug", ["status", "brandSlug"])
+    .index("by_woo_parent_id", ["wooParentId"])
+    .searchIndex("search_title", {
+      searchField: "title",
+      filterFields: ["status"],
+    }),
+
+  productCategories: defineTable({
+    productId: v.id("products"),
+    categoryId: v.id("categories"),
+    listIndex: v.number(),
+  })
+    .index("by_product", ["productId"])
+    .index("by_category_id", ["categoryId"])
+    .index("by_product_and_category", ["productId", "categoryId"])
+    .index("by_category_id_and_list_index", ["categoryId", "listIndex"]),
+
+  storefrontProducts: defineTable({
+    storefrontId: v.id("storefronts"),
+    productId: v.id("products"),
+    slug: v.string(),
+    title: v.string(),
+    brand: v.optional(v.string()),
+    brandSlug: v.string(),
+    imageUrl: v.optional(v.string()),
+    distributionClass: distributionClass,
+    searchText: v.string(),
+    categories: v.array(
+      v.object({
+        slug: v.string(),
+        title: v.string(),
+      }),
+    ),
+    active: v.boolean(),
+    inStock: v.boolean(),
+    variantCount: v.number(),
+    minRetailPrice: v.number(),
+    maxRetailPrice: v.number(),
+    defaultSkuId: v.id("skus"),
+    defaultSku: v.string(),
+    defaultPackaging: v.optional(v.string()),
+    listIndex: v.number(),
+  })
+    .index("by_storefront_product", ["storefrontId", "productId"])
+    .index("by_storefront_slug", ["storefrontId", "slug"])
+    .index("by_storefront_active_list_index", [
+      "storefrontId",
+      "active",
+      "listIndex",
+    ])
+    .index("by_storefront_active_min_price", [
+      "storefrontId",
+      "active",
+      "minRetailPrice",
+    ])
+    .index("by_storefront_active_max_price", [
+      "storefrontId",
+      "active",
+      "maxRetailPrice",
+    ])
+    .index("by_storefront_brand_list_index", [
+      "storefrontId",
+      "brandSlug",
+      "listIndex",
+    ])
+    .index("by_storefront_active_in_stock_list_index", [
+      "storefrontId",
+      "active",
+      "inStock",
+      "listIndex",
+    ])
+    .searchIndex("search_products", {
+      searchField: "searchText",
+      filterFields: ["storefrontId", "active"],
+    }),
+
   skus: defineTable({
     sku: v.string(),
     title: v.string(),
     slug: v.string(),
+    productId: v.optional(v.id("products")),
+    variantLabel: v.optional(v.string()),
+    wooParentId: v.optional(v.number()),
+    gtin: v.optional(v.string()),
     description: v.optional(v.string()),
     brand: v.optional(v.string()),
     distributionClass: distributionClass,
@@ -219,6 +319,7 @@ export default defineSchema({
     .index("by_sku", ["sku"])
     .index("by_status_sku", ["status", "sku"])
     .index("by_slug", ["slug"])
+    .index("by_product", ["productId"])
     .index("by_distribution_class", ["distributionClass"])
     .index("by_brand", ["brand"])
     .index("by_woo_commerce_id", ["wooCommerceId"])
@@ -310,6 +411,8 @@ export default defineSchema({
     listsProviderOnly: v.boolean(),
     packingSlipName: v.optional(v.string()),
     hideSupplierIdentity: v.boolean(),
+    catalogRule: v.optional(catalogRuleV),
+    pricingRule: v.optional(pricingRuleV),
     /** Absent on a client that only runs a storefront. */
     membership: v.optional(membershipV),
     company: v.optional(clientCompanyV),
@@ -381,9 +484,75 @@ export default defineSchema({
     activeListingCount: v.optional(v.number()),
     inStockListingCount: v.optional(v.number()),
     nextListIndex: v.optional(v.number()),
+    activeProductCount: v.optional(v.number()),
+    inStockProductCount: v.optional(v.number()),
+    nextProductListIndex: v.optional(v.number()),
+    convergenceGeneration: v.optional(v.number()),
+    convergenceState: v.optional(convergenceStateV),
+    webhookUrl: v.optional(v.string()),
+    webhookSecret: v.optional(v.string()),
+    webhookEnabled: v.optional(v.boolean()),
   })
     .index("by_slug", ["slug"])
     .index("by_client", ["clientId"]),
+
+  clientApiKeys: defineTable({
+    storefrontId: v.id("storefronts"),
+    clientId: v.id("clients"),
+    label: v.string(),
+    prefix: v.string(),
+    keyHash: v.string(),
+    scopes: v.array(clientApiScopeV),
+    createdAt: v.number(),
+    createdBy: v.string(),
+    lastUsedAt: v.optional(v.number()),
+    revokedAt: v.optional(v.number()),
+  })
+    .index("by_key_hash", ["keyHash"])
+    .index("by_storefront", ["storefrontId"]),
+
+  clientWebhookDeliveries: defineTable({
+    storefrontId: v.id("storefronts"),
+    orderId: v.id("fulfillmentOrders"),
+    event: v.literal("order.shipped"),
+    url: v.string(),
+    payload: v.string(),
+    state: v.union(
+      v.literal("pending"),
+      v.literal("delivered"),
+      v.literal("failed"),
+    ),
+    attempts: v.number(),
+    lastStatus: v.optional(v.number()),
+    lastError: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_storefront_created", ["storefrontId", "createdAt"])
+    .index("by_order_event", ["orderId", "event"]),
+
+  clientCatalogOverrides: defineTable({
+    clientId: v.id("clients"),
+    targetKind: v.union(v.literal("product"), v.literal("sku")),
+    productId: v.optional(v.id("products")),
+    skuId: v.optional(v.id("skus")),
+    decision: overrideDecisionV,
+    updatedAt: v.number(),
+    updatedBy: v.optional(v.string()),
+  })
+    .index("by_client", ["clientId"])
+    .index("by_client_product", ["clientId", "productId"])
+    .index("by_client_sku", ["clientId", "skuId"]),
+
+  storefrontFacets: defineTable({
+    storefrontId: v.id("storefronts"),
+    kind: v.union(v.literal("brand"), v.literal("category")),
+    slug: v.string(),
+    title: v.string(),
+    productCount: v.number(),
+  })
+    .index("by_storefront_kind", ["storefrontId", "kind"])
+    .index("by_storefront_kind_slug", ["storefrontId", "kind", "slug"]),
 
   wholesalePrices: defineTable({
     clientId: v.id("clients"),
@@ -397,6 +566,8 @@ export default defineSchema({
   storefrontListings: defineTable({
     storefrontId: v.id("storefronts"),
     skuId: v.id("skus"),
+    productId: v.optional(v.id("products")),
+    variantLabel: v.optional(v.string()),
     sku: v.string(),
     slug: v.string(),
     title: v.string(),
@@ -406,6 +577,8 @@ export default defineSchema({
     distributionClass: distributionClass,
     searchText: v.string(),
     retailPrice: v.number(),
+    manualRetailPrice: v.optional(v.number()),
+    priceSource: v.optional(priceSourceV),
     onHand: v.number(),
     reserved: v.number(),
     available: v.number(),
@@ -422,6 +595,7 @@ export default defineSchema({
     .index("by_storefront", ["storefrontId"])
     .index("by_sku", ["skuId"])
     .index("by_storefront_sku", ["storefrontId", "skuId"])
+    .index("by_storefront_product", ["storefrontId", "productId"])
     .index("by_storefront_and_slug", ["storefrontId", "slug"])
     .index("by_storefront_and_active_and_list_index", [
       "storefrontId",
@@ -458,6 +632,7 @@ export default defineSchema({
     wooCommerceId: v.optional(v.number()),
     parentWooCommerceId: v.optional(v.number()),
     productCount: v.number(),
+    groupedProductCount: v.optional(v.number()),
   })
     .index("by_slug", ["slug"])
     .index("by_parent_id", ["parentId"])
@@ -479,6 +654,7 @@ export default defineSchema({
     title: v.string(),
     wooCommerceId: v.optional(v.number()),
     productCount: v.number(),
+    groupedProductCount: v.optional(v.number()),
   })
     .index("by_slug", ["slug"])
     .index("by_woo_commerce_id", ["wooCommerceId"]),

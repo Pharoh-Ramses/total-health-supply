@@ -136,16 +136,21 @@ test("a full run creates new products, follows Woo on untouched ones, keeps staf
   expect(await sku(t, "C-1")).toMatchObject({ wooListed: false, status: "active" });
   expect(await sku(t, "D-1")).toMatchObject({ mergedWooCommerceIds: [40, 41] });
   expect(await sku(t, "A-1__60")).toMatchObject({ title: "Different product", wooCommerceId: 60 });
-  expect(await sku(t, "VAR-EA")).toMatchObject({ title: "Var – Each", wooRetailPrice: 1 });
-  expect(await sku(t, "VAR-BX")).toMatchObject({ title: "Var – Box", wooRetailPrice: 10 });
+  expect(await sku(t, "VAR-EA")).toMatchObject({ title: "Var – Each", wooRetailPrice: 1, wooParentId: 70, variantLabel: "Each" });
+  expect(await sku(t, "VAR-BX")).toMatchObject({ title: "Var – Box", wooRetailPrice: 10, wooParentId: 70, variantLabel: "Box" });
+  const varEa = await sku(t, "VAR-EA");
+  const varBx = await sku(t, "VAR-BX");
+  expect(varEa?.productId).toBeDefined();
+  expect(varEa?.productId).toBe(varBx?.productId);
+  const varGroup = await t.run((ctx) => ctx.db.get(varEa!.productId!));
+  expect(varGroup).toMatchObject({ groupKey: "woo:70", title: "Var", variantCount: 2 });
   expect(await sku(t, "H-1")).toBeNull();
 
   const created = await sku(t, "NEW 1");
   expect(created).toMatchObject({ title: "New product", status: "active", wooCommerceId: 50, wooListed: true, imageUrl: "https://shop.example/wp/new-1.jpg" });
-  const listing = await t.run(async (ctx) =>
-    ctx.db.query("storefrontListings").withIndex("by_sku", (q) => q.eq("skuId", created!._id)).unique(),
-  );
-  expect(listing).toMatchObject({ active: false, retailPrice: 3 });
+  expect(
+    await t.query(api.storefronts.getListingBySlug, { storefrontSlug: "ths", slug: created!.slug, now: Date.now() }),
+  ).toMatchObject({ sku: "NEW 1", retailPrice: 3 });
 
   const again = await run(t, "full");
   expect(again.status.last).toMatchObject({ outcome: "ok", created: 0, updated: 0 });

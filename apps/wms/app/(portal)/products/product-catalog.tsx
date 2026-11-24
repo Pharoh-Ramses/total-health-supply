@@ -5,7 +5,7 @@ import type { FunctionReturnType } from "convex/server";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { api } from "@ths/backend/api";
 import {
   CategorySearch,
@@ -17,6 +17,7 @@ import {
   PageHeader,
   ProductStatusBadge,
   inputClass,
+  linkClass,
   money,
   primaryButton,
   secondaryButton,
@@ -32,6 +33,7 @@ import { SyncPanel } from "@/components/sync-panel";
 import { useCommand } from "@/components/use-command";
 
 import {
+  CATALOG_MODES,
   CATALOG_VIEWS,
   FACETS,
   FACET_KEYS,
@@ -43,35 +45,63 @@ import {
   type CatalogFilter,
 } from "./catalog-filter";
 
-type Result = FunctionReturnType<typeof api.skus.productsPage>;
-type Row = Result["page"][number];
+type SkuResult = FunctionReturnType<typeof api.skus.productsPage>;
+type SkuRow = SkuResult["page"][number];
+type GroupedResult = FunctionReturnType<typeof api.skus.groupedProductsPage>;
+type GroupedRow = GroupedResult["page"][number];
 
-const DISTRIBUTION: Record<Row["distributionClass"], string> = {
+const DISTRIBUTION: Record<SkuRow["distributionClass"], string> = {
   otc: "OTC",
   provider_only: "Provider only",
   unclassified: "Unclassified",
 };
+
+function formatPriceRange(
+  min: number | null,
+  max: number | null,
+): string {
+  if (min === null && max === null) return "—";
+  if (min === null) return money(max);
+  if (max === null || min === max) return money(min);
+  return `${money(min)} – ${money(max)}`;
+}
 
 export function ProductCatalog() {
   const params = useSearchParams();
   const filter = parseCatalogFilter(Object.fromEntries(params));
   const [draft, setDraft] = useUrlDraft("q");
   const [creating, setCreating] = useState(false);
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const categories = useQuery(api.skus.categoryOptions, {});
-  const list = usePagedQuery(
+  const showFlatSkus =
+    filter.mode === "skus" ||
+    (filter.searchBy === "sku" && filter.search.trim() !== "");
+
+  const queryArgs = {
+    view: filter.view,
+    search: filter.search,
+    searchBy: filter.searchBy,
+    website: filter.website ?? undefined,
+    stock: filter.stock ?? undefined,
+    distribution: filter.distribution ?? undefined,
+    photo: filter.photo ?? undefined,
+    category: filter.category ?? undefined,
+  };
+
+  const groupedList = usePagedQuery(
+    api.skus.groupedProductsPage,
+    showFlatSkus ? "skip" : queryArgs,
+    { size: filter.size, scope: "grouped-products" },
+  );
+  const flatList = usePagedQuery(
     api.skus.productsPage,
-    {
-      view: filter.view,
-      search: filter.search,
-      searchBy: filter.searchBy,
-      website: filter.website ?? undefined,
-      stock: filter.stock ?? undefined,
-      distribution: filter.distribution ?? undefined,
-      photo: filter.photo ?? undefined,
-      category: filter.category ?? undefined,
-    },
+    showFlatSkus ? queryArgs : "skip",
     { size: filter.size, scope: "products" },
   );
+
+  const list = showFlatSkus ? flatList : groupedList;
   const loading = list.status === "loading";
   const top = useRef<HTMLDivElement>(null);
 
@@ -81,9 +111,20 @@ export function ProductCatalog() {
     window.history.replaceState(null, "", catalogHref(next));
   }
 
-  const rows = list.rows ?? [];
-  const empty = list.rows !== undefined && rows.length === 0;
+  function toggleExpanded(productId: string) {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(productId)) next.delete(productId);
+      else next.add(productId);
+      return next;
+    });
+  }
+
+  const empty = list.rows !== undefined && list.rows.length === 0;
   const next = list.status === "ready" ? list.next : null;
+  const noun = showFlatSkus
+    ? (["SKU", "SKUs"] as const)
+    : (["product", "products"] as const);
 
   return (
     <div className="space-y-6">
@@ -111,13 +152,21 @@ export function ProductCatalog() {
       {creating ? <NewProduct onClose={() => setCreating(false)} /> : null}
 
       <div ref={top} className="scroll-mt-6 space-y-3">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <Segmented
-            label="Product status"
-            options={CATALOG_VIEWS}
-            value={filter.view}
-            onChange={(view) => update({ view })}
-          />
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented
+              label="Catalog mode"
+              options={CATALOG_MODES}
+              value={filter.mode}
+              onChange={(mode) => update({ mode })}
+            />
+            <Segmented
+              label="Product status"
+              options={CATALOG_VIEWS}
+              value={filter.view}
+              onChange={(view) => update({ view })}
+            />
+          </div>
           <SearchBox filter={{ ...filter, search: draft }} onChange={update} />
         </div>
         <FilterBar filter={filter} categories={categories} onChange={update} />
@@ -129,7 +178,9 @@ export function ProductCatalog() {
           className={`overflow-x-auto transition-opacity duration-150 ${loading && list.rows ? "opacity-60" : ""}`}
         >
           <table className="w-full text-left font-display text-sm">
-            <caption className="sr-only">Products</caption>
+            <caption className="sr-only">
+              {showFlatSkus ? "All SKUs" : "Products"}
+            </caption>
             <thead className="border-b border-border text-xs text-muted">
               <tr>
                 <th scope="col" className="py-2.5 pr-4 font-medium">
@@ -139,7 +190,7 @@ export function ProductCatalog() {
                   scope="col"
                   className="hidden py-2.5 pr-4 font-medium sm:table-cell"
                 >
-                  SKU
+                  {showFlatSkus ? "SKU" : "SKU / Variants"}
                 </th>
                 <th
                   scope="col"
@@ -161,12 +212,22 @@ export function ProductCatalog() {
             <tbody>
               {list.rows === undefined ? (
                 <SkeletonRows />
-              ) : (
-                rows.map((row) => (
+              ) : showFlatSkus ? (
+                (flatList.rows ?? []).map((row) => (
                   <ProductRow
                     key={row._id}
                     row={row}
                     showStatus={filter.view === "all"}
+                  />
+                ))
+              ) : (
+                (groupedList.rows ?? []).map((row) => (
+                  <GroupedProductRow
+                    key={row._id}
+                    row={row}
+                    showStatus={filter.view === "all"}
+                    expanded={expanded.has(row._id)}
+                    onToggle={() => toggleExpanded(row._id)}
                   />
                 ))
               )}
@@ -184,7 +245,7 @@ export function ProductCatalog() {
       )}
 
       {empty && list.number === 1 && next === null ? null : (
-        <Pager list={list} noun={["product", "products"]} top={top}>
+        <Pager list={list} noun={noun} top={top}>
           <PageSize size={filter.size} onSize={(size) => update({ size })} />
         </Pager>
       )}
@@ -313,46 +374,217 @@ function PageSize({
   );
 }
 
-function ProductRow({ row, showStatus }: { row: Row; showStatus: boolean }) {
+function Thumbnail({ imageUrl }: { imageUrl: string | null }) {
+  if (imageUrl) {
+    return (
+      <div className="relative size-11 shrink-0 overflow-hidden rounded-sm border border-border bg-white">
+        <Image
+          unoptimized
+          fill
+          sizes="44px"
+          src={imageUrl}
+          alt=""
+          loading="lazy"
+          className="object-contain p-0.5"
+        />
+      </div>
+    );
+  }
+  return (
+    <div className="grid size-11 shrink-0 place-items-center rounded-sm bg-surface text-border-strong">
+      <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
+        <rect
+          x="3"
+          y="4"
+          width="14"
+          height="12"
+          rx="2"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+        />
+        <path
+          d="M3.5 13.5l4-4 3.5 3.5 2-2 3.5 3.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </div>
+  );
+}
+
+function GroupedProductRow({
+  row,
+  showStatus,
+  expanded,
+  onToggle,
+}: {
+  row: GroupedRow;
+  showStatus: boolean;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const multi = row.variantCount > 1;
+  const anyListed = row.listedVariantCount > 0;
+  const websiteLabel = !anyListed
+    ? "Hidden"
+    : multi && row.listedVariantCount < row.variantCount
+      ? `${row.listedVariantCount} of ${row.variantCount} listed`
+      : "On website";
+
+  return (
+    <Fragment>
+      <tr className="relative border-b border-border hover:bg-surface">
+        <td className="py-2.5 pr-4">
+          <div className="flex items-center gap-3">
+            {multi ? (
+              <button
+                type="button"
+                aria-expanded={expanded}
+                aria-label={`${expanded ? "Collapse" : "Expand"} variants for ${row.title}`}
+                onClick={onToggle}
+                className="relative z-10 grid size-7 shrink-0 place-items-center rounded-sm border border-border bg-bg text-ink-secondary hover:border-border-strong hover:text-ink"
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  className={`size-3.5 transition-transform duration-150 ${expanded ? "rotate-90" : ""}`}
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M6 3.5L10.5 8 6 12.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            ) : null}
+            <Thumbnail imageUrl={row.imageUrl} />
+            <div className="min-w-0">
+              <Link
+                href={`/products/${row.primarySkuId}`}
+                className={`line-clamp-2 font-medium text-ink hover:text-primary ${multi ? "" : "after:absolute after:inset-0"}`}
+              >
+                {row.title}
+              </Link>
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                {multi ? (
+                  <button
+                    type="button"
+                    onClick={onToggle}
+                    className="relative z-10 inline-flex items-center gap-1 rounded-sm bg-primary-subtle px-1.5 py-0.5 font-medium text-primary hover:underline"
+                  >
+                    {row.variantCount} variants
+                  </button>
+                ) : (
+                  <span className="tabular-nums sm:hidden">{row.primarySku}</span>
+                )}
+                {row.brand ? <span>{row.brand}</span> : null}
+                <span>{DISTRIBUTION[row.distributionClass]}</span>
+                {showStatus || row.status !== "active" ? (
+                  <ProductStatusBadge status={row.status} />
+                ) : null}
+              </div>
+            </div>
+          </div>
+        </td>
+        <td className="hidden whitespace-nowrap pr-4 tabular-nums text-ink-secondary sm:table-cell">
+          {multi ? `${row.variantCount} SKUs` : row.primarySku}
+        </td>
+        <td className="hidden pr-4 md:table-cell">
+          <span
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap ${anyListed ? "text-ink-secondary" : "text-muted"}`}
+          >
+            <span
+              aria-hidden="true"
+              className={`size-1.5 rounded-full ${anyListed ? "bg-accent" : "border border-muted"}`}
+            />
+            {websiteLabel}
+          </span>
+        </td>
+        <td
+          className={`whitespace-nowrap pr-4 text-right tabular-nums ${row.minRetailPrice === null ? "text-muted" : "text-ink"}`}
+        >
+          {formatPriceRange(row.minRetailPrice, row.maxRetailPrice)}
+        </td>
+        <td
+          className={`text-right tabular-nums ${row.totalAvailable > 0 ? "font-medium text-ink" : "text-muted"}`}
+        >
+          {row.totalAvailable.toLocaleString()}
+        </td>
+      </tr>
+      {multi && expanded ? (
+        <tr className="border-b border-border bg-surface/60">
+          <td colSpan={5} className="px-4 py-2 sm:pl-14">
+            <ul className="divide-y divide-border/70">
+              {row.variants.map((variant) => (
+                <li
+                  key={variant._id}
+                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-xs"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Link
+                      href={`/products/${variant._id}`}
+                      className="truncate font-medium text-ink hover:text-primary hover:underline"
+                    >
+                      {variant.variantLabel}
+                    </Link>
+                    <span className="shrink-0 tabular-nums text-muted">
+                      {variant.sku}
+                    </span>
+                    {variant.status !== "active" ? (
+                      <ProductStatusBadge status={variant.status} />
+                    ) : null}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-4 tabular-nums">
+                    <span
+                      className={`inline-flex items-center gap-1.5 ${variant.listed ? "text-ink-secondary" : "text-muted"}`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`size-1.5 rounded-full ${variant.listed ? "bg-accent" : "border border-muted"}`}
+                      />
+                      {variant.listed ? "On website" : "Hidden"}
+                    </span>
+                    <span className="w-16 text-right text-ink">
+                      {money(variant.retailPrice)}
+                    </span>
+                    <span
+                      className={`w-12 text-right ${variant.available > 0 ? "font-medium text-ink" : "text-muted"}`}
+                    >
+                      {variant.available.toLocaleString()}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {row.hasMoreVariants ? (
+              <div className="border-t border-border/70 pt-2 text-xs">
+                <Link
+                  href={`/products/${row.primarySkuId}`}
+                  className={linkClass}
+                >
+                  View all {row.variantCount} variants
+                </Link>
+              </div>
+            ) : null}
+          </td>
+        </tr>
+      ) : null}
+    </Fragment>
+  );
+}
+
+function ProductRow({ row, showStatus }: { row: SkuRow; showStatus: boolean }) {
   return (
     <tr className="relative border-b border-border hover:bg-surface">
       <td className="py-2.5 pr-4">
         <div className="flex items-center gap-3">
-          {row.imageUrl ? (
-            <div className="relative size-11 shrink-0 overflow-hidden rounded-sm border border-border bg-white">
-              <Image
-                unoptimized
-                fill
-                sizes="44px"
-                src={row.imageUrl}
-                alt=""
-                loading="lazy"
-                className="object-contain p-0.5"
-              />
-            </div>
-          ) : (
-            <div className="grid size-11 shrink-0 place-items-center rounded-sm bg-surface text-border-strong">
-              <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
-                <rect
-                  x="3"
-                  y="4"
-                  width="14"
-                  height="12"
-                  rx="2"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
-                <path
-                  d="M3.5 13.5l4-4 3.5 3.5 2-2 3.5 3.5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </div>
-          )}
+          <Thumbnail imageUrl={row.imageUrl} />
           <div className="min-w-0">
             <Link
               href={`/products/${row._id}`}
@@ -379,13 +611,13 @@ function ProductRow({ row, showStatus }: { row: Row; showStatus: boolean }) {
       </td>
       <td className="hidden pr-4 md:table-cell">
         <span
-          className={`inline-flex items-center gap-1.5 whitespace-nowrap ${row.published ? "text-ink-secondary" : "text-muted"}`}
+          className={`inline-flex items-center gap-1.5 whitespace-nowrap ${row.listed ? "text-ink-secondary" : "text-muted"}`}
         >
           <span
             aria-hidden="true"
-            className={`size-1.5 rounded-full ${row.published ? "bg-accent" : "border border-muted"}`}
+            className={`size-1.5 rounded-full ${row.listed ? "bg-accent" : "border border-muted"}`}
           />
-          {row.published ? "Published" : "Hidden"}
+          {row.listed ? "On website" : "Hidden"}
         </span>
       </td>
       <td

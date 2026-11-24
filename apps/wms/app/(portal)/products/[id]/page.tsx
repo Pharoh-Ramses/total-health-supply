@@ -15,7 +15,6 @@ import {
   inputClass,
   linkClass,
   money,
-  primaryButton,
   ProductStatusBadge,
   secondaryButton,
   textareaClass,
@@ -66,7 +65,7 @@ export default function ProductDetailPage() {
     );
   const p = data.product;
   const archived = p.status === "archived";
-  const published = data.listing?.published ?? false;
+  const listed = data.listing?.listed ?? false;
   return (
     <div className="space-y-6">
       <header>
@@ -76,13 +75,24 @@ export default function ProductDetailPage() {
         </h1>
         <div className="mt-3 flex flex-wrap items-center gap-2 font-display text-sm">
           <span className="tabular-nums text-ink-secondary">SKU {p.sku}</span>
+          {p.variantLabel && data.variants.length > 1 ? (
+            <>
+              <span className="text-border-strong" aria-hidden="true">
+                ·
+              </span>
+              <span className="text-ink-secondary">{p.variantLabel}</span>
+            </>
+          ) : null}
           <span className="text-border-strong" aria-hidden="true">
             ·
           </span>
           <ProductStatusBadge status={p.status} />
-          <Badge tone={published ? "info" : "neutral"}>
-            {published ? "On THS website" : "Not on website"}
+          <Badge tone={listed ? "info" : "neutral"}>
+            {listed ? "On THS website" : "Not on website"}
           </Badge>
+          {data.variants.length > 1 ? (
+            <Badge tone="neutral">{data.variants.length} variants</Badge>
+          ) : null}
         </div>
       </header>
 
@@ -90,18 +100,128 @@ export default function ProductDetailPage() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
+          {data.variants.length > 1 ? (
+            <VariantsPanel
+              groupTitle={data.productGroup?.title ?? p.title}
+              currentSkuId={p._id}
+              variants={data.variants}
+            />
+          ) : null}
           <DetailsPanel product={p} archived={archived} />
           <ListingPanel data={data} options={categories} archived={archived} />
           <QuickBooksPanel product={p} archived={archived} />
         </div>
         <aside className="space-y-6" aria-label="Product status">
-          <WebsiteCard data={data} archived={archived} />
+          <WebsiteCard data={data} />
           <StockCard data={data} />
           <PhotoCard product={p} archived={archived} />
           {archived ? null : <ArchiveCard skuId={p._id} />}
         </aside>
       </div>
     </div>
+  );
+}
+
+function VariantsPanel({
+  groupTitle,
+  currentSkuId,
+  variants,
+}: {
+  groupTitle: string;
+  currentSkuId: Id<"skus">;
+  variants: Detail["variants"];
+}) {
+  return (
+    <Panel
+      title={`Variants (${variants.length})`}
+      description={`Sibling SKUs grouped under ${groupTitle}.`}
+    >
+      <div className="max-h-80 overflow-x-auto overflow-y-auto border-t border-border">
+        <table className="w-full text-left font-display text-sm">
+          <thead className="sticky top-0 border-b border-border bg-surface text-xs text-muted">
+            <tr>
+              <th scope="col" className="py-2 pl-5 pr-4 font-medium">
+                Variant
+              </th>
+              <th scope="col" className="py-2 pr-4 font-medium">
+                SKU
+              </th>
+              <th scope="col" className="py-2 pr-4 font-medium">
+                Status
+              </th>
+              <th scope="col" className="py-2 pr-4 font-medium">
+                Website
+              </th>
+              <th scope="col" className="py-2 pr-4 text-right font-medium">
+                Price
+              </th>
+              <th
+                scope="col"
+                className="whitespace-nowrap py-2 pr-5 text-right font-medium"
+              >
+                Free stock
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {variants.map((variant) => {
+              const current = variant._id === currentSkuId;
+              return (
+                <tr
+                  key={variant._id}
+                  className={
+                    current ? "bg-primary-subtle/50" : "hover:bg-surface"
+                  }
+                >
+                  <td className="py-2.5 pl-5 pr-4">
+                    <div className="flex items-center gap-2">
+                      {current ? (
+                        <span className="font-medium text-ink">
+                          {variant.variantLabel}
+                        </span>
+                      ) : (
+                        <Link
+                          href={`/products/${variant._id}`}
+                          className="font-medium text-primary underline-offset-2 hover:underline"
+                        >
+                          {variant.variantLabel}
+                        </Link>
+                      )}
+                      {current ? <Badge tone="info">Current</Badge> : null}
+                    </div>
+                  </td>
+                  <td className="whitespace-nowrap py-2.5 pr-4 tabular-nums text-ink-secondary">
+                    {variant.sku}
+                  </td>
+                  <td className="py-2.5 pr-4">
+                    <ProductStatusBadge status={variant.status} />
+                  </td>
+                  <td className="whitespace-nowrap py-2.5 pr-4">
+                    <span
+                      className={`inline-flex items-center gap-1.5 ${variant.listed ? "text-ink-secondary" : "text-muted"}`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`size-1.5 rounded-full ${variant.listed ? "bg-accent" : "border border-muted"}`}
+                      />
+                      {variant.listed ? "On website" : "Hidden"}
+                    </span>
+                  </td>
+                  <td className="whitespace-nowrap py-2.5 pr-4 text-right tabular-nums text-ink">
+                    {money(variant.retailPrice)}
+                  </td>
+                  <td
+                    className={`whitespace-nowrap py-2.5 pr-5 text-right tabular-nums ${variant.available > 0 ? "font-medium text-ink" : "text-muted"}`}
+                  >
+                    {variant.available.toLocaleString()}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
   );
 }
 
@@ -116,6 +236,8 @@ function DetailsPanel({
   const saved = [
     p.title,
     p.brand,
+    p.variantLabel,
+    p.gtin,
     p.description,
     p.distributionClass,
     p.status,
@@ -172,6 +294,8 @@ function DetailsForm({
               title: String(f.get("title")),
               description: description || null,
               brand: String(f.get("brand")) || null,
+              variantLabel: String(f.get("variantLabel")) || null,
+              gtin: String(f.get("gtin")) || null,
               distributionClass,
               status,
               weightOz:
@@ -234,6 +358,33 @@ function DetailsForm({
               <option value="draft">Draft</option>
               <option value="active">Active</option>
             </select>
+          </Field>
+        </div>
+        <div className="sm:col-span-3">
+          <Field
+            label="Variant label"
+            hint="Distinguishes this SKU among sibling variants."
+          >
+            <input
+              className={inputClass}
+              name="variantLabel"
+              defaultValue={p.variantLabel ?? ""}
+              placeholder="e.g. Small, 30mL Vial, Box of 100"
+            />
+          </Field>
+        </div>
+        <div className="sm:col-span-3">
+          <Field
+            label="UPC / GTIN"
+            hint="Optional barcode identifier for this SKU."
+          >
+            <input
+              className={`${inputClass} tabular-nums`}
+              name="gtin"
+              inputMode="numeric"
+              defaultValue={p.gtin ?? ""}
+              placeholder="e.g. 00382903284125"
+            />
           </Field>
         </div>
         <div className="sm:col-span-6">
@@ -572,22 +723,19 @@ function QuickBooksForm({
   );
 }
 
-function WebsiteCard({ data, archived }: { data: Detail; archived: boolean }) {
-  const command = useCommand();
-  const skuId = data.product._id;
-  const published = data.listing?.published ?? false;
-  const blocked = data.publishBlocks.length > 0;
+function WebsiteCard({ data }: { data: Detail }) {
+  const listed = data.listing?.listed ?? false;
   return (
     <Card title="THS website">
       <dl className="grid grid-cols-2 gap-3 font-display text-sm">
-        <Stat label="Listing" value={published ? "Published" : "Hidden"} />
+        <Stat label="Listing" value={listed ? "On website" : "Hidden"} />
         <Stat label="Retail price" value={money(data.listing?.retailPrice)} />
       </dl>
-      {!published && blocked ? (
+      {!listed && data.listingBlocks.length > 0 ? (
         <div className="mt-4 rounded-md bg-surface p-3 font-display text-sm">
-          <p className="font-medium text-ink">Before it can be published</p>
+          <p className="font-medium text-ink">Hidden because</p>
           <ul className="mt-1.5 space-y-1 text-ink-secondary">
-            {data.publishBlocks.map((b) => (
+            {data.listingBlocks.map((b) => (
               <li key={b.block} className="flex gap-2">
                 <span
                   aria-hidden="true"
@@ -599,40 +747,6 @@ function WebsiteCard({ data, archived }: { data: Detail; archived: boolean }) {
           </ul>
         </div>
       ) : null}
-      <div className="mt-4">
-        {published ? (
-          <button
-            type="button"
-            className={`${secondaryButton} w-full justify-center`}
-            disabled={command.busy}
-            onClick={() =>
-              command.run(
-                "product.unpublish",
-                { skuId },
-                () => "Hidden from the website. History is preserved.",
-              )
-            }
-          >
-            Remove from website
-          </button>
-        ) : (
-          <button
-            type="button"
-            className={`${primaryButton} w-full justify-center disabled:cursor-not-allowed`}
-            disabled={command.busy || archived || blocked}
-            onClick={() =>
-              command.run("product.publish", { skuId }, (r) =>
-                r.kind === "blocked"
-                  ? r.blocks.map((b) => b.message).join(" ")
-                  : "Published on THS.",
-              )
-            }
-          >
-            Publish on THS
-          </button>
-        )}
-      </div>
-      <CardNotice notice={command.notice} />
     </Card>
   );
 }

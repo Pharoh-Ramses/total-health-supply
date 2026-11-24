@@ -30,7 +30,7 @@ export const revalidate = 3600;
 
 const CATALOG_TITLE = "Medical product catalog";
 const CATALOG_DESCRIPTION =
-  "Browse 68,000+ medical and surgical SKUs for clinics and care facilities. Filter by department and brand with published pricing.";
+  "Browse grouped medical and surgical products across 68,000+ SKUs for clinics and care facilities. Filter by department and brand with published pricing.";
 
 type PageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

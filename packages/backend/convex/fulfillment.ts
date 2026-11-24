@@ -1,12 +1,15 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { shopperClientId } from "./commerce";
 import { staffQuery } from "./lib/access";
+import { resolveStorefrontPrice } from "./lib/clientCatalog";
 import { actorV, refuse, requireNote } from "./lib/command";
 import { packingSlipName } from "./lib/domain";
+import { loadThsRetailPriceForSku } from "./lib/listings";
 import {
   applyPayment,
   loadOrderFacts,
@@ -69,7 +72,7 @@ async function storefrontBySlug(ctx: MutationCtx, slug: string) {
   return { storefront, client };
 }
 
-async function resolveItems(
+export async function resolveItems(
   ctx: MutationCtx,
   storefront: Doc<"storefronts">,
   client: Doc<"clients">,
@@ -82,6 +85,19 @@ async function resolveItems(
       detail: "The order has no lines with a SKU.",
     };
   const rows: Resolved[] = [];
+  let thsStorefrontLoaded = false;
+  let thsStorefrontId: Id<"storefronts"> | null = null;
+  const getThsStorefrontId = async (): Promise<Id<"storefronts"> | null> => {
+    if (thsStorefrontLoaded) return thsStorefrontId;
+    const thsDoc = await ctx.db
+      .query("storefronts")
+      .withIndex("by_slug", (q) => q.eq("slug", THS_STOREFRONT_SLUG))
+      .unique();
+    thsStorefrontId = thsDoc?._id ?? null;
+    thsStorefrontLoaded = true;
+    return thsStorefrontId;
+  };
+
   for (const item of items) {
     if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) {
       return {
@@ -110,7 +126,7 @@ async function resolveItems(
       return {
         ok: false,
         reason: "not_listed",
-        detail: `${sku.sku} is not published on ${storefront.name}.`,
+        detail: `${sku.sku} is not listed on ${storefront.name}.`,
       };
     const wholesale = await ctx.db
       .query("wholesalePrices")
@@ -118,14 +134,38 @@ async function resolveItems(
         q.eq("clientId", client._id).eq("skuId", sku._id),
       )
       .unique();
-    if (!wholesale && storefront.slug !== THS_STOREFRONT_SLUG)
+    let resolvedWholesale: number | null = wholesale
+      ? wholesale.unitPrice
+      : null;
+    if (
+      resolvedWholesale === null &&
+      storefront.slug !== THS_STOREFRONT_SLUG &&
+      client.pricingRule &&
+      client.pricingRule.kind !== "manual"
+    ) {
+      const needsThsRetail =
+        client.pricingRule.kind === "retail_discount" ||
+        client.pricingRule.kind === "match_ths_retail";
+      const thsRetailPrice = needsThsRetail
+        ? await loadThsRetailPriceForSku(ctx, sku, await getThsStorefrontId())
+        : null;
+      const computed = resolveStorefrontPrice({
+        pricingRule: client.pricingRule,
+        cost: sku.cost,
+        thsRetailPrice,
+      });
+      if (computed.price > 0) {
+        resolvedWholesale = computed.price;
+      }
+    }
+    if (resolvedWholesale === null && storefront.slug !== THS_STOREFRONT_SLUG)
       return {
         ok: false,
         reason: "no_wholesale_price",
         detail: `${sku.sku} has no wholesale price for ${client.name}.`,
       };
     const unitPrice =
-      wholesale?.unitPrice ?? item.sellUnitPrice ?? listing.retailPrice;
+      resolvedWholesale ?? item.sellUnitPrice ?? listing.retailPrice;
     rows.push({
       sku,
       quantity: item.quantity,
@@ -137,7 +177,7 @@ async function resolveItems(
 }
 
 /** Inserts the order and reserves each line's ship quantity from free, paid or not. */
-async function insertOrder(
+export async function insertOrder(
   ctx: MutationCtx,
   input: {
     storefront: Doc<"storefronts">;
@@ -727,7 +767,7 @@ export const markDispatched = internalMutation({
       refuse("cancelled", "A cancelled order cannot be dispatched.");
     if (order.paymentStatus !== "paid")
       refuse("unpaid", "Only paid orders can be dispatched.");
-    const { lines, job } = await loadOrderFacts(ctx, order);
+    const { lines, job, shipments } = await loadOrderFacts(ctx, order);
     if (job?.state.kind === "sending" || job?.state.kind === "unknown") {
       refuse(
         "shipstation_in_flight",
@@ -766,6 +806,50 @@ export const markDispatched = internalMutation({
       lines: consumed,
     });
     await refreshOrder(ctx, order._id);
+    const storefront = await ctx.db.get(order.storefrontId);
+    if (
+      storefront?.webhookEnabled &&
+      storefront.webhookUrl &&
+      storefront.webhookSecret
+    ) {
+      const existingDelivery = await ctx.db
+        .query("clientWebhookDeliveries")
+        .withIndex("by_order_event", (q) =>
+          q.eq("orderId", order._id).eq("event", "order.shipped"),
+        )
+        .unique();
+      if (!existingDelivery) {
+        const activeShipments = shipments
+          .filter((shipment) => !shipment.voided && shipment.state !== "voided")
+          .map((shipment) => ({
+            carrierCode: shipment.carrierCode ?? null,
+            trackingNumber: shipment.trackingNumber ?? null,
+            shipDate: shipment.shipDate ?? null,
+          }));
+        const payload = JSON.stringify({
+          event: "order.shipped",
+          storefrontSlug: storefront.slug,
+          externalOrderId: order.externalOrderId,
+          orderId: order._id,
+          dispatchedAt: now,
+          shipments: activeShipments,
+        });
+        const deliveryId = await ctx.db.insert("clientWebhookDeliveries", {
+          storefrontId: storefront._id,
+          orderId: order._id,
+          event: "order.shipped",
+          url: storefront.webhookUrl,
+          payload,
+          state: "pending",
+          attempts: 0,
+          createdAt: now,
+          updatedAt: now,
+        });
+        await ctx.scheduler.runAfter(0, internal.clientApi.deliverWebhook, {
+          deliveryId,
+        });
+      }
+    }
     return { kind: "dispatched" as const };
   },
 });

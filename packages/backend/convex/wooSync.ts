@@ -4,9 +4,10 @@ import { flattenProduct, isCatalogVisible, normalizeTitle, slugify, type WooExpo
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalMutation, type MutationCtx } from "./_generated/server";
-import { syncListingsForSku, writeListing } from "./lib/listings";
+import { syncListingsForSku } from "./lib/listings";
+import { ensureProductForSku, syncProduct } from "./lib/products";
 import { fetchProduct, fetchProductPage, fetchVariations, parseProduct, wooConfigFromEnv } from "./lib/woo";
-import { setCategories, ths, uniqueSlug } from "./skus";
+import { setCategories, uniqueSlug } from "./skus";
 import { recordPage } from "./syncs";
 
 const wooUnitV = v.object({
@@ -17,6 +18,8 @@ const wooUnitV = v.object({
   brand: v.optional(v.string()),
   imageUrl: v.optional(v.string()),
   wooCommerceId: v.number(),
+  wooParentId: v.optional(v.number()),
+  variantLabel: v.optional(v.string()),
   wooRetailPrice: v.number(),
   wooCategoryIds: v.array(v.number()),
   distributionClass: v.union(v.literal("otc"), v.literal("provider_only")),
@@ -116,7 +119,7 @@ export function planUnit(unit: WooUnit, byId: Doc<"skus"> | null, bySku: Doc<"sk
 /**
  * Woo fields always follow Woo. Copy (title, description, brand, class,
  * categories) follows Woo only until staff change the product in the WMS,
- * which sets `updatedAt`. Price and publication on the THS site stay with staff. An
+ * which sets `updatedAt`. Retail price on the THS site stays with staff. An
  * existing image stays: the import points it at a mirrored copy, not WordPress.
  */
 export function updateFor(sku: Doc<"skus">, unit: WooUnit): Partial<Doc<"skus">> {
@@ -124,6 +127,9 @@ export function updateFor(sku: Doc<"skus">, unit: WooUnit): Partial<Doc<"skus">>
     wooRetailPrice: unit.wooRetailPrice,
     wooCategoryIds: unit.wooCategoryIds,
   };
+  if (unit.wooParentId !== undefined) {
+    wanted.wooParentId = unit.wooParentId;
+  }
   if (followsWoo(sku)) {
     Object.assign(wanted, {
       title: unit.title,
@@ -131,6 +137,9 @@ export function updateFor(sku: Doc<"skus">, unit: WooUnit): Partial<Doc<"skus">>
       brand: unit.brand,
       distributionClass: unit.distributionClass,
     });
+    if (unit.variantLabel !== undefined) {
+      wanted.variantLabel = unit.variantLabel;
+    }
   }
   const patch: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(wanted)) {
@@ -187,7 +196,16 @@ async function apply(ctx: MutationCtx, unit: WooUnit): Promise<"created" | "upda
       if ("wooCategoryIds" in patch) {
         await setCategories(ctx, plan.sku._id, await categorySlugs(ctx, unit.wooCategoryIds));
       }
-      if (["title", "brand", "distributionClass", "wooCategoryIds"].some((key) => key in patch)) {
+      if (
+        ["title", "brand", "description", "distributionClass", "wooCategoryIds", "wooParentId", "variantLabel"].some(
+          (key) => key in patch,
+        )
+      ) {
+        const refreshed = await ctx.db.get(plan.sku._id);
+        if (refreshed) {
+          const product = await ensureProductForSku(ctx, refreshed);
+          await syncProduct(ctx, product._id);
+        }
         await syncListingsForSku(ctx, plan.sku._id);
       }
       return "updated";
@@ -203,17 +221,20 @@ async function apply(ctx: MutationCtx, unit: WooUnit): Promise<"created" | "upda
         distributionClass: unit.distributionClass,
         status: "active",
         wooCommerceId: unit.wooCommerceId,
+        wooParentId: unit.wooParentId,
+        variantLabel: unit.variantLabel,
         wooRetailPrice: unit.wooRetailPrice,
         wooCategoryIds: unit.wooCategoryIds,
         mergedWooCommerceIds: [unit.wooCommerceId],
         wooListed: true,
       });
       await setCategories(ctx, skuId, await categorySlugs(ctx, unit.wooCategoryIds));
-      const site = await ths(ctx);
       const created = await ctx.db.get(skuId);
-      if (site && created) {
-        await writeListing(ctx, { storefront: site.storefront, sku: created, retailPrice: unit.wooRetailPrice, active: false });
+      if (created) {
+        const product = await ensureProductForSku(ctx, created);
+        await syncProduct(ctx, product._id);
       }
+      await syncListingsForSku(ctx, skuId);
       return "created";
     }
   }

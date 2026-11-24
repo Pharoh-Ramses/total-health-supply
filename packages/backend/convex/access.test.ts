@@ -42,6 +42,45 @@ const staffReads = [
   ],
   ["qboStock.policy", (t: TestConvex<typeof schema>) => t.query(api.qboStock.policy, {})],
   ["salespeople.list", (t: TestConvex<typeof schema>) => t.query(api.salespeople.list, {})],
+  ["storefronts.directory", (t: TestConvex<typeof schema>) => t.query(api.storefronts.directory, {})],
+  [
+    "storefronts.detail",
+    async (t: TestConvex<typeof schema>) =>
+      t.query(api.storefronts.detail, {
+        storefrontId: await t.run(async (ctx) => (await ctx.db.query("storefronts").first())!._id),
+      }),
+  ],
+  [
+    "storefronts.catalogSelectionPage",
+    async (t: TestConvex<typeof schema>) =>
+      t.query(api.storefronts.catalogSelectionPage, {
+        storefrontId: await t.run(async (ctx) => (await ctx.db.query("storefronts").first())!._id),
+        ...firstPage,
+      }),
+  ],
+  [
+    "storefronts.productVariantsForSelection",
+    async (t: TestConvex<typeof schema>) =>
+      t.query(api.storefronts.productVariantsForSelection, {
+        storefrontId: await t.run(async (ctx) => (await ctx.db.query("storefronts").first())!._id),
+        productId: await t.run(async (ctx) => (await ctx.db.query("products").first())!._id),
+      }),
+  ],
+  [
+    "storefronts.pricingPage",
+    async (t: TestConvex<typeof schema>) =>
+      t.query(api.storefronts.pricingPage, {
+        storefrontId: await t.run(async (ctx) => (await ctx.db.query("storefronts").first())!._id),
+        ...firstPage,
+      }),
+  ],
+  [
+    "clientApi.connectionInfo",
+    async (t: TestConvex<typeof schema>) =>
+      t.query(api.clientApi.connectionInfo, {
+        storefrontId: await t.run(async (ctx) => (await ctx.db.query("storefronts").first())!._id),
+      }),
+  ],
 ] as const;
 
 test("staff reads refuse anonymous callers and members of another organization", async () => {

@@ -100,28 +100,40 @@ export default function ClientDetail() {
   const people = peopleOf(data);
   return (
     <div className="space-y-6">
-      <header>
-        <BackLink href="/clients">Clients</BackLink>
-        <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight [text-wrap:balance]">
-          {data.name}
-        </h1>
-        <div className="mt-3 flex flex-wrap items-center gap-2 font-display text-sm text-ink-secondary">
-          <Badge tone={tone}>{label}</Badge>
-          {data.membership ? (
-            <>
-              <Dot />
-              <span className="tabular-nums">{joined(data.membership)}</span>
-            </>
-          ) : null}
-          {stats ? (
-            <>
-              <Dot />
-              <span className="tabular-nums">
-                Ordering since {day(stats.firstOrderAt)}
-              </span>
-            </>
-          ) : null}
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <BackLink href="/clients">Clients</BackLink>
+          <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight [text-wrap:balance]">
+            {data.name}
+          </h1>
+          <div className="mt-3 flex flex-wrap items-center gap-2 font-display text-sm text-ink-secondary">
+            <Badge tone={tone}>{label}</Badge>
+            {data.membership ? (
+              <>
+                <Dot />
+                <span className="tabular-nums">{joined(data.membership)}</span>
+              </>
+            ) : null}
+            {stats ? (
+              <>
+                <Dot />
+                <span className="tabular-nums">
+                  Ordering since {day(stats.firstOrderAt)}
+                </span>
+              </>
+            ) : null}
+          </div>
         </div>
+        {data.storefront ? (
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href={`/storefronts/${data.storefront._id}`}
+              className={primaryButton}
+            >
+              Open storefront workspace
+            </Link>
+          </div>
+        ) : null}
       </header>
 
       {stats ? (

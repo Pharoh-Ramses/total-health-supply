@@ -30,7 +30,13 @@ describe("WMS_NAV_GROUPS", () => {
       ["Overview"],
       ["Orders", "Purchasing", "Receiving"],
       ["Products", "Inventory"],
-      ["Approvals & Pricing", "Clients", "Shop Users", "Website Inquiries"],
+      [
+        "Approvals & Pricing",
+        "Clients",
+        "Storefronts",
+        "Shop Users",
+        "Website Inquiries",
+      ],
       ["QuickBooks", "Settings"],
     ]);
   });
@@ -56,6 +62,8 @@ describe("isNavItemActive", () => {
       ["/requests", "Approvals & Pricing"],
       ["/clients", "Clients"],
       ["/clients/cl_9", "Clients"],
+      ["/storefronts", "Storefronts"],
+      ["/storefronts/sf_1", "Storefronts"],
       ["/users", "Shop Users"],
       ["/users/usr_7", "Shop Users"],
       ["/intake", "Website Inquiries"],
@@ -79,6 +87,7 @@ describe("isNavItemActive", () => {
     expect(activeLabels("/receiving-extra")).toEqual([]);
     expect(activeLabels("/settings-extra")).toEqual([]);
     expect(activeLabels("/orders-archive")).toEqual([]);
+    expect(activeLabels("/storefronts-extra")).toEqual([]);
   });
 });
 

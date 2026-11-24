@@ -15,10 +15,23 @@ test("search continues beyond 48 active matches without dropping or repeating pr
       .unique();
     if (!storefront) throw new Error("Missing storefront");
     for (let i = 0; i < 55; i++) {
+      const productId = await ctx.db.insert("products", {
+        groupKey: `title:searchprobe syringe ${i}::unbranded`,
+        slug: `search-${i}`,
+        title: `Searchprobe syringe ${i}`,
+        brandSlug: "unbranded",
+        description:
+          "<table><tr><td>Packaging</td><td>Box of 100</td></tr></table>",
+        distributionClass: "otc",
+        status: "active",
+        variantCount: 1,
+      });
       const skuId = await ctx.db.insert("skus", {
         sku: `SEARCH-${i}`,
         slug: `search-${i}`,
         title: `Searchprobe syringe ${i}`,
+        productId,
+        variantLabel: `SEARCH-${i}`,
         description:
           "<table><tr><td>Packaging</td><td>Box of 100</td></tr></table>",
         distributionClass: "otc",
@@ -27,10 +40,12 @@ test("search continues beyond 48 active matches without dropping or repeating pr
       await ctx.db.insert("storefrontListings", {
         storefrontId: storefront._id,
         skuId,
+        productId,
+        variantLabel: `SEARCH-${i}`,
         sku: `SEARCH-${i}`,
         slug: `search-${i}`,
         title: `Searchprobe syringe ${i}`,
-        searchText: `Searchprobe syringe SEARCH-${i}`,
+        searchText: `searchprobe syringe SEARCH-${i}`,
         distributionClass: "otc",
         active: true,
         brandSlug: "unbranded",
@@ -40,6 +55,25 @@ test("search continues beyond 48 active matches without dropping or repeating pr
         available: 0,
         inStock: false,
         categories: [],
+        listIndex: i + 100,
+      });
+      await ctx.db.insert("storefrontProducts", {
+        storefrontId: storefront._id,
+        productId,
+        slug: `search-${i}`,
+        title: `Searchprobe syringe ${i}`,
+        brandSlug: "unbranded",
+        distributionClass: "otc",
+        searchText: `searchprobe syringe ${i} search-${i}`,
+        categories: [],
+        active: true,
+        inStock: false,
+        variantCount: 1,
+        minRetailPrice: 10,
+        maxRetailPrice: 10,
+        defaultSkuId: skuId,
+        defaultSku: `SEARCH-${i}`,
+        defaultPackaging: "Box of 100",
         listIndex: i + 100,
       });
     }

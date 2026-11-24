@@ -22,7 +22,7 @@ const PRODUCT_FIELDS = [
   "short_description",
   "variations",
 ].join(",");
-const VARIATION_FIELDS = "id,sku,name,price,regular_price,image";
+const VARIATION_FIELDS = "id,sku,name,price,regular_price,image,attributes";
 const ORDER_FIELDS = [
   "id",
   "number",
@@ -340,6 +340,15 @@ export function parseProduct(raw: unknown): WooExportProduct | null {
 
 function parseVariation(raw: unknown): WooExportVariation | null {
   if (!isRecord(raw) || !isWooId(raw.id)) return null;
+  const attributes = Array.isArray(raw.attributes)
+    ? raw.attributes
+        .filter(isRecord)
+        .map((attr) => ({
+          name: text(attr.name) ?? "",
+          option: text(attr.option) ?? "",
+        }))
+        .filter((attr) => attr.option.trim() !== "")
+    : undefined;
   return {
     wooCommerceId: raw.id,
     sku: text(raw.sku),
@@ -347,6 +356,7 @@ function parseVariation(raw: unknown): WooExportVariation | null {
     price: price(raw.price),
     regularPrice: price(raw.regular_price),
     image: isRecord(raw.image) ? { sourceUrl: text(raw.image.src) } : null,
+    ...(attributes && attributes.length > 0 ? { attributes } : {}),
   };
 }
 

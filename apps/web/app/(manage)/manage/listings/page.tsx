@@ -26,7 +26,6 @@ export default function ListingsPage() {
         storefrontSlug: "ths",
         sku: String(form.get("sku") ?? ""),
         retailPrice: Number(form.get("retailPrice")),
-        active: true,
       });
       setStatus("Listing saved. Wholesale cost still comes from the WMS.");
       event.currentTarget.reset();
