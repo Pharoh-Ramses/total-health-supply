@@ -71,7 +71,7 @@ export const WMS_NAV_GROUPS: readonly NavGroup[] = [
       { href: "/clients", label: "Clients" },
       { href: "/storefronts", label: "Storefronts" },
       { href: "/users", label: "Shop Users" },
-      { href: "/intake", label: "Website Inquiries" },
+      { href: "/intake", label: "Form Submissions" },
     ],
   },
   {

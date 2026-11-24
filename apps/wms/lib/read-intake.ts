@@ -1,5 +1,6 @@
 import {
   INTAKE_RECENT_LIMIT,
+  isIntakeKind,
   type IntakeHeader,
   type NoticeState,
   type StoredIntake,
@@ -95,7 +96,7 @@ function parseHeader(value: unknown): IntakeHeader[] {
   if ("email" in value || "message" in value || "canonical" in value) return [];
   if (
     typeof value.receiptId !== "string" ||
-    (value.kind !== "contact" && value.kind !== "quote") ||
+    !isIntakeKind(value.kind) ||
     typeof value.recordedAt !== "number" ||
     typeof value.notice !== "string" ||
     typeof value.label !== "string"
@@ -116,7 +117,7 @@ function parseHeader(value: unknown): IntakeHeader[] {
 function parseReceipt(value: unknown): StoredIntake | null {
   if (!isRecord(value) || !isRecord(value.intake)) return null;
   if (typeof value.receiptId !== "string" || typeof value.notice !== "string") return null;
-  if (value.intake.kind !== "contact" && value.intake.kind !== "quote") return null;
+  if (!isIntakeKind(value.intake.kind)) return null;
   return value as StoredIntake;
 }
 
