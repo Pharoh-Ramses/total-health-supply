@@ -115,6 +115,13 @@ export const adapterOwner = v.union(
   v.literal("storefront"),
 );
 
+export const intakeKind = v.union(
+  v.literal("contact"),
+  v.literal("quote"),
+  v.literal("individual"),
+  v.literal("credit_application"),
+);
+
 export const storefrontAddress = v.object({
   firstName: v.string(),
   lastName: v.string(),
@@ -956,7 +963,7 @@ export default defineSchema({
     attemptId: v.string(),
     digest: v.string(),
     canonical: v.string(),
-    kind: v.union(v.literal("contact"), v.literal("quote")),
+    kind: intakeKind,
     notice: v.union(
       v.literal("pending"),
       v.literal("unconfigured"),
@@ -971,7 +978,8 @@ export default defineSchema({
     label: v.string(),
   })
     .index("by_attempt", ["attemptId"])
-    .index("by_recorded", ["recordedAt"]),
+    .index("by_recorded", ["recordedAt"])
+    .index("by_kind_recorded", ["kind", "recordedAt"]),
 
   intakeBuckets: defineTable({
     rateKey: v.string(),

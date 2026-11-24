@@ -15,6 +15,7 @@ import type * as clientApi from "../clientApi.js";
 import type * as clients from "../clients.js";
 import type * as commerce from "../commerce.js";
 import type * as crons from "../crons.js";
+import type * as formSubmissions from "../formSubmissions.js";
 import type * as fulfillment from "../fulfillment.js";
 import type * as http from "../http.js";
 import type * as importWoo from "../importWoo.js";
@@ -99,6 +100,7 @@ declare const fullApi: ApiFromModules<{
   clients: typeof clients;
   commerce: typeof commerce;
   crons: typeof crons;
+  formSubmissions: typeof formSubmissions;
   fulfillment: typeof fulfillment;
   http: typeof http;
   importWoo: typeof importWoo;

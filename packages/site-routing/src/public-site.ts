@@ -97,6 +97,8 @@ export const marketingPolicyPages = [
 export const marketingCodePaths = [
   "/contact",
   "/request-a-quote",
+  "/individual-supplies",
+  "/credit-application",
   "/how-ordering-works",
   ...marketingPracticePages.map(({ slug }) => `/${slug}`),
   ...marketingPolicyPages.map(({ slug }) => `/${slug}`),

@@ -10,6 +10,7 @@ import {
 import {
   INTAKE_RECENT_LIMIT,
   digestCanonical,
+  intakeContact,
   intakeLabel,
   intakeMail,
   parseAttemptId,
@@ -183,9 +184,10 @@ export const notify = internalAction({
     try {
       const parsed = parseIntake(JSON.parse(claim.canonical));
       if (!parsed.ok) throw new Error("stored intake is invalid");
+      const contact = intakeContact(parsed.intake);
       mail = {
         ...intakeMail(parsed.intake, claim.receiptId),
-        replyTo: { email: parsed.intake.email, name: parsed.intake.name },
+        replyTo: { email: contact.email, name: contact.name },
       };
     } catch {
       await ctx.runMutation(internal.intake.recordNotice, {
