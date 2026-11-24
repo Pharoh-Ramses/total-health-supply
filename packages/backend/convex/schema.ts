@@ -2,6 +2,7 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 import { clientCompanyV, clientPriceV, clientSignupV, clientUserLinkStatusV, membershipV, orderStatsV } from "./lib/clients";
+import { catalogRuleV, convergenceStateV, overrideDecisionV, priceSourceV, pricingRuleV } from "./lib/clientCatalog";
 import { priceRequestStatusV } from "./lib/members";
 import { orderQueueV, storedExceptionV } from "./lib/orders";
 import { qboAuthorizationFields, qboConnectionFields } from "./lib/qbo/model";
@@ -192,6 +193,7 @@ export default defineSchema({
     .index("by_group_key", ["groupKey"])
     .index("by_slug", ["slug"])
     .index("by_status_title", ["status", "title"])
+    .index("by_status_brand_slug", ["status", "brandSlug"])
     .index("by_woo_parent_id", ["wooParentId"])
     .searchIndex("search_title", {
       searchField: "title",
@@ -407,6 +409,8 @@ export default defineSchema({
     listsProviderOnly: v.boolean(),
     packingSlipName: v.optional(v.string()),
     hideSupplierIdentity: v.boolean(),
+    catalogRule: v.optional(catalogRuleV),
+    pricingRule: v.optional(pricingRuleV),
     /** Absent on a client that only runs a storefront. */
     membership: v.optional(membershipV),
     company: v.optional(clientCompanyV),
@@ -481,9 +485,34 @@ export default defineSchema({
     activeProductCount: v.optional(v.number()),
     inStockProductCount: v.optional(v.number()),
     nextProductListIndex: v.optional(v.number()),
+    convergenceGeneration: v.optional(v.number()),
+    convergenceState: v.optional(convergenceStateV),
   })
     .index("by_slug", ["slug"])
     .index("by_client", ["clientId"]),
+
+  clientCatalogOverrides: defineTable({
+    clientId: v.id("clients"),
+    targetKind: v.union(v.literal("product"), v.literal("sku")),
+    productId: v.optional(v.id("products")),
+    skuId: v.optional(v.id("skus")),
+    decision: overrideDecisionV,
+    updatedAt: v.number(),
+    updatedBy: v.optional(v.string()),
+  })
+    .index("by_client", ["clientId"])
+    .index("by_client_product", ["clientId", "productId"])
+    .index("by_client_sku", ["clientId", "skuId"]),
+
+  storefrontFacets: defineTable({
+    storefrontId: v.id("storefronts"),
+    kind: v.union(v.literal("brand"), v.literal("category")),
+    slug: v.string(),
+    title: v.string(),
+    productCount: v.number(),
+  })
+    .index("by_storefront_kind", ["storefrontId", "kind"])
+    .index("by_storefront_kind_slug", ["storefrontId", "kind", "slug"]),
 
   wholesalePrices: defineTable({
     clientId: v.id("clients"),
@@ -508,6 +537,8 @@ export default defineSchema({
     distributionClass: distributionClass,
     searchText: v.string(),
     retailPrice: v.number(),
+    manualRetailPrice: v.optional(v.number()),
+    priceSource: v.optional(priceSourceV),
     onHand: v.number(),
     reserved: v.number(),
     available: v.number(),

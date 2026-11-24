@@ -279,9 +279,46 @@ async function bumpBrandGroupedCount(
   });
 }
 
+async function bumpStorefrontFacet(
+  ctx: MutationCtx,
+  storefrontId: Id<"storefronts">,
+  kind: "brand" | "category",
+  slug: string,
+  title: string | undefined,
+  delta: number,
+) {
+  if (!slug || delta === 0) return;
+  const existing = await ctx.db
+    .query("storefrontFacets")
+    .withIndex("by_storefront_kind_slug", (q) =>
+      q.eq("storefrontId", storefrontId).eq("kind", kind).eq("slug", slug),
+    )
+    .unique();
+  if (!existing) {
+    if (delta > 0) {
+      await ctx.db.insert("storefrontFacets", {
+        storefrontId,
+        kind,
+        slug,
+        title: title?.trim() || slug,
+        productCount: delta,
+      });
+    }
+    return;
+  }
+  const nextCount = Math.max(0, existing.productCount + delta);
+  const nextTitle = title?.trim() || existing.title;
+  if (nextCount !== existing.productCount || nextTitle !== existing.title) {
+    await ctx.db.patch(existing._id, {
+      productCount: nextCount,
+      title: nextTitle,
+    });
+  }
+}
+
 type CountedProduct = Pick<
   Doc<"storefrontProducts">,
-  "active" | "inStock" | "brand" | "brandSlug"
+  "active" | "inStock" | "brand" | "brandSlug" | "categories"
 >;
 
 async function recountStorefrontProduct(
@@ -300,8 +337,61 @@ async function recountStorefrontProduct(
   if (delta.active !== 0 || delta.inStock !== 0) {
     await bumpStorefrontProductCounts(ctx, storefront._id, delta);
   }
-  if (storefront.slug !== "ths") return;
+
   const sameBrand = before?.brandSlug === after.brandSlug;
+  if (before?.active && !(after.active && sameBrand)) {
+    await bumpStorefrontFacet(
+      ctx,
+      storefront._id,
+      "brand",
+      before.brandSlug,
+      before.brand,
+      -1,
+    );
+  }
+  if (after.active && !(wasActive && sameBrand)) {
+    await bumpStorefrontFacet(
+      ctx,
+      storefront._id,
+      "brand",
+      after.brandSlug,
+      after.brand,
+      1,
+    );
+  }
+
+  const beforeCategories = new Map(
+    (before?.active ? before.categories : []).map((c) => [c.slug, c.title]),
+  );
+  const afterCategories = new Map(
+    (after.active ? after.categories : []).map((c) => [c.slug, c.title]),
+  );
+  for (const [slug, title] of beforeCategories) {
+    if (!afterCategories.has(slug)) {
+      await bumpStorefrontFacet(
+        ctx,
+        storefront._id,
+        "category",
+        slug,
+        title,
+        -1,
+      );
+    }
+  }
+  for (const [slug, title] of afterCategories) {
+    if (!beforeCategories.has(slug)) {
+      await bumpStorefrontFacet(
+        ctx,
+        storefront._id,
+        "category",
+        slug,
+        title,
+        1,
+      );
+    }
+  }
+
+  if (storefront.slug !== "ths") return;
   if (before?.active && !(after.active && sameBrand)) {
     await bumpBrandGroupedCount(ctx, before.brandSlug, before.brand, -1);
   }

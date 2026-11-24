@@ -440,7 +440,7 @@ export const setListing = internalMutation({
         ? (listing?.retailPrice ?? 0)
         : cleanNumber(args.retailPrice, "Retail price");
     await writeListing(ctx, { storefront: site.storefront, sku, retailPrice });
-    if (args.categorySlugs !== undefined)
+    if (args.categorySlugs !== undefined || args.retailPrice !== undefined)
       await syncListingsForSku(ctx, sku._id);
     return { kind: "saved" as const };
   },
@@ -478,7 +478,10 @@ export const setCost = internalMutation({
     const sku = await ctx.db.get(args.skuId);
     if (!sku) refuse("not_found", "Product not found.");
     const cost = args.cost === null ? undefined : requireMoney(args.cost, "Cost");
-    if (sku.cost !== cost) await ctx.db.patch(sku._id, { cost });
+    if (sku.cost !== cost) {
+      await ctx.db.patch(sku._id, { cost });
+      await syncListingsForSku(ctx, sku._id);
+    }
     return null;
   },
 });

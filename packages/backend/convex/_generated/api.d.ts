@@ -24,6 +24,7 @@ import type * as invoices from "../invoices.js";
 import type * as lib_access from "../lib/access.js";
 import type * as lib_catalog from "../lib/catalog.js";
 import type * as lib_catalogQuery from "../lib/catalogQuery.js";
+import type * as lib_clientCatalog from "../lib/clientCatalog.js";
 import type * as lib_clients from "../lib/clients.js";
 import type * as lib_command from "../lib/command.js";
 import type * as lib_domain from "../lib/domain.js";
@@ -105,6 +106,7 @@ declare const fullApi: ApiFromModules<{
   "lib/access": typeof lib_access;
   "lib/catalog": typeof lib_catalog;
   "lib/catalogQuery": typeof lib_catalogQuery;
+  "lib/clientCatalog": typeof lib_clientCatalog;
   "lib/clients": typeof lib_clients;
   "lib/command": typeof lib_command;
   "lib/domain": typeof lib_domain;

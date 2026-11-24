@@ -53,6 +53,12 @@ export const WMS_COMMANDS = {
   "sync.woo": internal.syncs.requestWoo,
   "sync.wooOrders": internal.syncs.requestWooOrders,
   "sync.qbo": internal.syncs.requestQbo,
+  "storefront.create": internal.storefronts.createConnection,
+  "storefront.updateSettings": internal.storefronts.updateSettings,
+  "storefront.setCatalogRule": internal.storefronts.setCatalogRule,
+  "storefront.setCatalogOverride": internal.storefronts.setCatalogOverride,
+  "storefront.setPricingRule": internal.storefronts.setPricingRule,
+  "storefront.setSkuPriceOverride": internal.storefronts.setSkuPriceOverride,
 } as const satisfies Record<string, FunctionReference<"mutation", "internal">>;
 
 /** Storefront server writes, reached only through `/storefront/command` with the storefront bearer. */

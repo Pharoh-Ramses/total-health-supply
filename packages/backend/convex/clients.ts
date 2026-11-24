@@ -25,6 +25,7 @@ import {
 import { actorV, refuse, requireMoney, type Actor } from "./lib/command";
 import { countsAsSale, describeOrderStatus } from "./lib/orderStatus";
 import { sameValue } from "./lib/sameValue";
+import { scheduleStorefrontConvergence } from "./migrations";
 import { ths } from "./skus";
 
 export const upsert = internalMutation({
@@ -63,14 +64,15 @@ export const upsert = internalMutation({
         existing.status !== fields.status ||
         existing.listsOtc !== fields.listsOtc ||
         existing.listsProviderOnly !== fields.listsProviderOnly;
-      const hasStorefront =
-        offerChanged &&
-        (await ctx.db
+      if (offerChanged) {
+        const clientStorefronts = await ctx.db
           .query("storefronts")
           .withIndex("by_client", (q) => q.eq("clientId", existing._id))
-          .first()) !== null;
-      if (hasStorefront)
-        await ctx.scheduler.runAfter(0, internal.migrations.convergeListings, {});
+          .take(64);
+        for (const storefront of clientStorefronts) {
+          await scheduleStorefrontConvergence(ctx, storefront._id);
+        }
+      }
       return existing._id;
     }
 
@@ -1042,7 +1044,9 @@ export const directory = staffQuery({
           place: place(client),
           companyNames: names.map((row) => row.name),
           membership: client.membership ?? null,
-          storefront: storefront ? { name: storefront.name, slug: storefront.slug } : null,
+          storefront: storefront
+            ? { _id: storefront._id, name: storefront.name, slug: storefront.slug }
+            : null,
           users: users.length,
           requests: requests.length,
           orderCount: client.orderStats?.orderCount ?? 0,
@@ -1209,7 +1213,9 @@ export const detail = staffQuery({
       company: client.company ?? null,
       orderStats: client.orderStats ?? null,
       companyNames: names.map((row) => row.name).sort((a, b) => a.localeCompare(b)),
-      storefront: storefront ? { name: storefront.name, slug: storefront.slug } : null,
+      storefront: storefront
+        ? { _id: storefront._id, name: storefront.name, slug: storefront.slug }
+        : null,
       users,
       requests,
       contacts: [...contacts.values()],

@@ -5,8 +5,10 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { shopperClientId } from "./commerce";
 import { staffQuery } from "./lib/access";
+import { resolveStorefrontPrice } from "./lib/clientCatalog";
 import { actorV, refuse, requireNote } from "./lib/command";
 import { packingSlipName } from "./lib/domain";
+import { loadThsRetailPriceForSku } from "./lib/listings";
 import {
   applyPayment,
   loadOrderFacts,
@@ -82,6 +84,19 @@ async function resolveItems(
       detail: "The order has no lines with a SKU.",
     };
   const rows: Resolved[] = [];
+  let thsStorefrontLoaded = false;
+  let thsStorefrontId: Id<"storefronts"> | null = null;
+  const getThsStorefrontId = async (): Promise<Id<"storefronts"> | null> => {
+    if (thsStorefrontLoaded) return thsStorefrontId;
+    const thsDoc = await ctx.db
+      .query("storefronts")
+      .withIndex("by_slug", (q) => q.eq("slug", THS_STOREFRONT_SLUG))
+      .unique();
+    thsStorefrontId = thsDoc?._id ?? null;
+    thsStorefrontLoaded = true;
+    return thsStorefrontId;
+  };
+
   for (const item of items) {
     if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) {
       return {
@@ -118,14 +133,38 @@ async function resolveItems(
         q.eq("clientId", client._id).eq("skuId", sku._id),
       )
       .unique();
-    if (!wholesale && storefront.slug !== THS_STOREFRONT_SLUG)
+    let resolvedWholesale: number | null = wholesale
+      ? wholesale.unitPrice
+      : null;
+    if (
+      resolvedWholesale === null &&
+      storefront.slug !== THS_STOREFRONT_SLUG &&
+      client.pricingRule &&
+      client.pricingRule.kind !== "manual"
+    ) {
+      const needsThsRetail =
+        client.pricingRule.kind === "retail_discount" ||
+        client.pricingRule.kind === "match_ths_retail";
+      const thsRetailPrice = needsThsRetail
+        ? await loadThsRetailPriceForSku(ctx, sku, await getThsStorefrontId())
+        : null;
+      const computed = resolveStorefrontPrice({
+        pricingRule: client.pricingRule,
+        cost: sku.cost,
+        thsRetailPrice,
+      });
+      if (computed.price > 0) {
+        resolvedWholesale = computed.price;
+      }
+    }
+    if (resolvedWholesale === null && storefront.slug !== THS_STOREFRONT_SLUG)
       return {
         ok: false,
         reason: "no_wholesale_price",
         detail: `${sku.sku} has no wholesale price for ${client.name}.`,
       };
     const unitPrice =
-      wholesale?.unitPrice ?? item.sellUnitPrice ?? listing.retailPrice;
+      resolvedWholesale ?? item.sellUnitPrice ?? listing.retailPrice;
     rows.push({
       sku,
       quantity: item.quantity,
