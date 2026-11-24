@@ -75,7 +75,13 @@ const result = transformWooCatalog({
         },
       ],
       variations: [
-        { wooCommerceId: 31, sku: "BAC-30ML", name: "30mL Vial", price: 8.55 },
+        {
+          wooCommerceId: 31,
+          sku: "BAC-30ML",
+          name: "30mL Vial",
+          attributes: [{ name: "Size", option: "30mL Vial" }],
+          price: 8.55,
+        },
         { wooCommerceId: 32, sku: "BAC-10ML", name: "10mL Vial", price: 5.85 },
       ],
     },
@@ -126,6 +132,11 @@ assert.equal(result.stats.skippedNoPrice, 1);
 assert.equal(result.skus.some((row) => row.sku === "WON WETG-300" && row.wooRetailPrice === 23.31), true);
 assert.equal(result.skus.some((row) => row.sku === "BAC-30ML"), true);
 assert.equal(result.skus.some((row) => row.sku === "BAC-10ML"), true);
+assert.equal(result.skus.find((row) => row.sku === "BAC-30ML")?.wooParentId, 30);
+assert.equal(result.skus.find((row) => row.sku === "BAC-30ML")?.variantLabel, "30mL Vial");
+assert.equal(result.skus.find((row) => row.sku === "BAC-10ML")?.wooParentId, 30);
+assert.equal(result.skus.find((row) => row.sku === "BAC-10ML")?.variantLabel, "10mL Vial");
+assert.equal(result.skus.find((row) => row.sku === "WON WETG-300")?.wooParentId, undefined);
 assert.equal(
   result.skus.find((row) => row.sku === "BAC-30ML")?.distributionClass,
   "provider_only",

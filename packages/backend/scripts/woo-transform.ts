@@ -9,6 +9,7 @@ export type WooExportVariation = {
   wooCommerceId: number;
   sku?: string | null;
   name?: string | null;
+  attributes?: Array<{ name?: string | null; option?: string | null }>;
   price?: number | null;
   regularPrice?: number | null;
   image?: WooExportImage | null;
@@ -68,6 +69,8 @@ export type ImportSku = {
   status: "active";
   imageUrl?: string;
   wooCommerceId: number;
+  wooParentId?: number;
+  variantLabel?: string;
   wooRetailPrice: number;
   wooCategoryIds: number[];
   mergedWooCommerceIds: number[];
@@ -195,6 +198,8 @@ export type Flattened = {
   brand?: string;
   imageUrl?: string;
   wooCommerceId: number;
+  wooParentId?: number;
+  variantLabel?: string;
   wooRetailPrice: number;
   wooCategoryIds: number[];
   distributionClass: "otc" | "provider_only";
@@ -203,6 +208,19 @@ export type Flattened = {
 function brandTitle(product: WooExportProduct): string | undefined {
   const title = product.brands?.[0]?.title?.trim();
   return title ? decodeEntities(title) : undefined;
+}
+
+function variationLabelFor(variation: WooExportVariation): string | undefined {
+  const fromAttrs = (variation.attributes ?? [])
+    .map((attr) => attr.option?.trim())
+    .filter((opt): opt is string => Boolean(opt))
+    .map((opt) => decodeEntities(opt))
+    .join(" / ");
+  const fallback = variation.name?.trim()
+    ? decodeEntities(variation.name.trim())
+    : undefined;
+  const label = (fromAttrs || fallback)?.trim();
+  return label ? label.slice(0, 100) : undefined;
 }
 
 export function flattenProduct(product: WooExportProduct): Flattened[] {
@@ -225,6 +243,7 @@ export function flattenProduct(product: WooExportProduct): Flattened[] {
       const title = variationName
         ? `${decodeEntities(product.title)} – ${decodeEntities(variationName)}`
         : decodeEntities(product.title);
+      const variantLabel = variationLabelFor(variation);
       rows.push({
         sku,
         title,
@@ -233,6 +252,8 @@ export function flattenProduct(product: WooExportProduct): Flattened[] {
         brand: brandTitle(product),
         imageUrl: imageUrlFor(product, variation),
         wooCommerceId: variation.wooCommerceId,
+        wooParentId: product.wooCommerceId,
+        ...(variantLabel ? { variantLabel } : {}),
         wooRetailPrice: price,
         wooCategoryIds: categoryIdsFor(product),
         distributionClass: isProviderOnly(product) ? "provider_only" : "otc",
@@ -392,6 +413,8 @@ export function transformWooCatalog(input: {
       status: "active",
       imageUrl: row.imageUrl,
       wooCommerceId: row.wooCommerceId,
+      ...(row.wooParentId !== undefined ? { wooParentId: row.wooParentId } : {}),
+      ...(row.variantLabel ? { variantLabel: row.variantLabel } : {}),
       wooRetailPrice: row.wooRetailPrice,
       wooCategoryIds: row.wooCategoryIds,
       mergedWooCommerceIds: row.mergedWooCommerceIds,

@@ -76,6 +76,7 @@ export const ACCESS = {
   "skuHistory:sales": "staff",
   "skuHistory:stockTimeline": "staff",
   "skus:categoryOptions": "staff",
+  "skus:groupedProductsPage": "staff",
   "skus:productDetail": "staff",
   "skus:productsPage": "staff",
   "storefronts:getBySlug": "staff",

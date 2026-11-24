@@ -7,6 +7,7 @@ import {
   ensureCategory,
   writeListing,
 } from "./lib/listings";
+import { ensureProductForSku, syncProduct } from "./lib/products";
 import { mainLevel, moveStock } from "./lib/stock";
 
 export const demo = internalMutation({
@@ -210,6 +211,13 @@ export const demo = internalMutation({
 
     await ensureBrand(ctx, { title: "THS" });
     await ensureBrand(ctx, { title: "Hospira" });
+
+    for (const skuId of [gloves, gauze, lido]) {
+      const sku = await ctx.db.get(skuId);
+      if (!sku) continue;
+      const product = await ensureProductForSku(ctx, sku);
+      await syncProduct(ctx, product._id);
+    }
 
     async function listing(
       storefrontId: typeof thsStore,

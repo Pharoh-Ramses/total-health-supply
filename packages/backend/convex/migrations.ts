@@ -1,12 +1,18 @@
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation } from "./_generated/server";
 import { assignOrderClient, refreshClient } from "./clients";
 import { syncListingsForSku } from "./lib/listings";
 import { linesFromItems, writeOrderLines } from "./lib/orderLines";
 import { loadOrderFacts } from "./lib/orderFlow";
 import { countsAsSale } from "./lib/orderStatus";
+import {
+  ensureProductForSku,
+  syncProduct,
+  syncStorefrontProduct,
+} from "./lib/products";
 import { markInitialized, moveCounted } from "./lib/queues";
 
 const phaseV = v.union(
@@ -235,5 +241,87 @@ export const convergeListings = internalMutation({
         cursor: page.continueCursor,
       });
     return { isDone: page.isDone, skus: page.page.length };
+  },
+});
+
+const GROUP_PAGE = 25;
+
+/**
+ * Groups SKUs into parent `products`, populates `productCategories`, backfills
+ * `productId`/`variantLabel` onto existing `storefrontListings`, and rolls up
+ * `storefrontProducts` per storefront. Start with `{}`. Self-schedules until
+ * done; a repeat run writes nothing. Running on production needs approval.
+ */
+export const groupProducts = internalMutation({
+  args: { cursor: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const page = await ctx.db
+      .query("skus")
+      .paginate({ numItems: GROUP_PAGE, cursor: args.cursor ?? null });
+
+    const touchedProducts = new Set<Id<"products">>();
+    const touchedStorefrontsByProduct = new Map<
+      Id<"products">,
+      Set<Id<"storefronts">>
+    >();
+
+    for (const sku of page.page) {
+      const product = await ensureProductForSku(ctx, sku);
+      const updatedSku = (await ctx.db.get(sku._id)) ?? sku;
+      touchedProducts.add(product._id);
+
+      const listings = await ctx.db
+        .query("storefrontListings")
+        .withIndex("by_sku", (q) => q.eq("skuId", sku._id))
+        .take(64);
+      for (const listing of listings) {
+        const patch: Partial<Doc<"storefrontListings">> = {};
+        if (listing.productId !== product._id) patch.productId = product._id;
+        if (listing.variantLabel !== updatedSku.variantLabel) {
+          patch.variantLabel = updatedSku.variantLabel;
+        }
+        if (Object.keys(patch).length > 0) {
+          await ctx.db.patch(listing._id, patch);
+        }
+        let storefrontsForProduct = touchedStorefrontsByProduct.get(
+          product._id,
+        );
+        if (!storefrontsForProduct) {
+          storefrontsForProduct = new Set();
+          touchedStorefrontsByProduct.set(product._id, storefrontsForProduct);
+        }
+        storefrontsForProduct.add(listing.storefrontId);
+      }
+    }
+
+    const storefronts = await ctx.db.query("storefronts").take(64);
+    for (const productId of touchedProducts) {
+      await syncProduct(ctx, productId);
+      const touchedStorefronts = touchedStorefrontsByProduct.get(productId);
+      for (const storefront of storefronts) {
+        const hadListingInPage = touchedStorefronts?.has(storefront._id) ?? false;
+        if (!hadListingInPage) {
+          const existingRollup = await ctx.db
+            .query("storefrontProducts")
+            .withIndex("by_storefront_product", (q) =>
+              q.eq("storefrontId", storefront._id).eq("productId", productId),
+            )
+            .unique();
+          if (!existingRollup) continue;
+        }
+        await syncStorefrontProduct(ctx, storefront, productId);
+      }
+    }
+
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.migrations.groupProducts, {
+        cursor: page.continueCursor,
+      });
+    }
+    return {
+      isDone: page.isDone,
+      skus: page.page.length,
+      products: touchedProducts.size,
+    };
   },
 });

@@ -1,24 +1,14 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { availableQuantity, canListDistributionClass } from "./domain";
+import { brandSlug, slugify } from "./productGrouping";
+import { syncStorefrontProduct } from "./products";
 import { sameValue } from "./sameValue";
+
+export { brandSlug, slugify };
 
 export const MAX_LISTING_CATEGORIES = 16;
 const MAX_SEARCH_TEXT = 500;
-
-export function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/&/g, "and")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
-}
-
-export function brandSlug(brand: string | undefined | null): string {
-  if (!brand?.trim()) return "";
-  return slugify(brand);
-}
 
 export function searchTextForSku(
   sku: Pick<Doc<"skus">, "sku" | "title" | "slug" | "brand">,
@@ -69,6 +59,8 @@ export async function categoriesForSku(
 }
 
 type ListingSnapshot = {
+  productId: Id<"products"> | undefined;
+  variantLabel: string | undefined;
   sku: string;
   slug: string;
   title: string;
@@ -91,6 +83,8 @@ async function listingSnapshot(
   const categories = await categoriesForSku(ctx, sku._id);
   const stock = await stockForSku(ctx, sku._id);
   return {
+    productId: sku.productId,
+    variantLabel: sku.variantLabel,
     sku: sku.sku,
     slug: sku.slug,
     title: sku.title,
@@ -208,6 +202,7 @@ async function putListing(
     snapshot: ListingSnapshot;
     existing: Doc<"storefrontListings"> | null;
     retailPrice: number;
+    skipProductSync?: boolean;
   },
 ): Promise<Id<"storefrontListings">> {
   const { storefront, client, sku, existing, retailPrice } = input;
@@ -221,21 +216,27 @@ async function putListing(
       retailPrice > 0,
   };
   await recount(ctx, storefront, existing, fields);
+  let listingId: Id<"storefrontListings">;
   if (existing) {
     const changed = Object.entries(fields).some(
       ([key, value]) => !sameValue(existing[key as keyof typeof fields], value),
     );
     if (changed) await ctx.db.patch(existing._id, fields);
-    return existing._id;
+    listingId = existing._id;
+  } else {
+    const listIndex = (await ctx.db.get(storefront._id))?.nextListIndex ?? 0;
+    await ctx.db.patch(storefront._id, { nextListIndex: listIndex + 1 });
+    listingId = await ctx.db.insert("storefrontListings", {
+      storefrontId: storefront._id,
+      skuId: sku._id,
+      listIndex,
+      ...fields,
+    });
   }
-  const listIndex = (await ctx.db.get(storefront._id))?.nextListIndex ?? 0;
-  await ctx.db.patch(storefront._id, { nextListIndex: listIndex + 1 });
-  return await ctx.db.insert("storefrontListings", {
-    storefrontId: storefront._id,
-    skuId: sku._id,
-    listIndex,
-    ...fields,
-  });
+  if (!input.skipProductSync && sku.productId) {
+    await syncStorefrontProduct(ctx, storefront, sku.productId);
+  }
+  return listingId;
 }
 
 /**

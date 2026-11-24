@@ -17,4 +17,16 @@ describe("parseCatalogFilter", () => {
     expect(parseCatalogFilter({ website: "hidden" }).website).toBe("hidden");
     expect(parseCatalogFilter({ website: "unknown" }).website).toBeNull();
   });
+
+  it("defaults to grouped products mode and persists mode=skus in the URL", () => {
+    const defaultFilter = parseCatalogFilter({});
+    expect(defaultFilter.mode).toBe("products");
+    expect(catalogHref(defaultFilter)).toBe("/products");
+
+    const skusFilter = parseCatalogFilter({ mode: "skus" });
+    expect(skusFilter.mode).toBe("skus");
+    expect(catalogHref(skusFilter)).toBe("/products?mode=skus");
+
+    expect(parseCatalogFilter({ mode: "invalid" }).mode).toBe("products");
+  });
 });
