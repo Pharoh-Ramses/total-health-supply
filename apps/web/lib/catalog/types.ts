@@ -10,9 +10,12 @@ export type ProductAttribute = {
 
 export type ProductVariation = {
   wooCommerceId: number;
+  skuId?: string | null;
+  slug?: string | null;
   sku: string | null;
   name: string | null;
   descriptionHtml?: string | null;
+  packaging?: string | null;
   attributes: Array<{ name: string; option: string }>;
   price: number | null;
   regularPrice: number | null;
@@ -45,6 +48,7 @@ export type ProductListItem = {
 };
 
 export type ProductDetail = ProductListItem & {
+  selectedSkuId?: string | null;
   shortDescriptionHtml: string | null;
   descriptionHtml: string | null;
   productType: string;

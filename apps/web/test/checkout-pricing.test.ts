@@ -267,6 +267,41 @@ test("a variation keeps its own price when the parent SKU has a company price", 
   expect(missing.subtotalCents).toBe(0);
 });
 
+test("a leaf-SKU variant item receives company negotiated pricing when variationWooCommerceId is null", async () => {
+  deps.products.mockResolvedValue([
+    listing({ _id: "sku-variant-cs", sku: "SYR-CS", price: 110 }),
+  ]);
+  approved([{ skuId: "sku-variant-cs", unitPrice: 88.5 }]);
+
+  const summary = await getCheckoutSummary(
+    cartOf(
+      cartItem({
+        productId: "sku-variant-cs",
+        slug: "tuberculin-syringe-cs",
+        title: "Tuberculin Syringe 1mL",
+        sku: "SYR-CS",
+        variationWooCommerceId: null,
+        quantity: 2,
+      }),
+    ),
+  );
+
+  expect(summary.items).toHaveLength(1);
+  expect(summary.items[0]).toMatchObject({
+    productId: "sku-variant-cs",
+    sku: "SYR-CS",
+    variationWooCommerceId: null,
+    unitListPriceCents: 11000,
+    unitPriceCents: 8850,
+    lineTotalCents: 17700,
+    priceKind: "company",
+    discountPercent: 0,
+  });
+  expect(summary.subtotalCents).toBe(17700);
+  expect(summary.companySavingsCents).toBe(4300);
+  expect(summary.amount).toBe("177.00");
+});
+
 test("subscribe uses the lower of the company price and 5% off catalog price", async () => {
   deps.products.mockResolvedValue([
     listing({ _id: "sku-id-1", sku: "GLV", price: 10 }),

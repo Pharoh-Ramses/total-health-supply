@@ -11,6 +11,40 @@ export const listingCategoryValidator = v.object({
   title: v.string(),
 });
 
+export const catalogVariantValidator = v.object({
+  skuId: v.id("skus"),
+  sku: v.string(),
+  slug: v.string(),
+  label: v.string(),
+  wooCommerceId: v.optional(v.number()),
+  description: v.union(v.string(), v.null()),
+  packaging: v.union(v.string(), v.null()),
+  imageUrl: v.union(v.string(), v.null()),
+  retailPrice: v.number(),
+  advertisedPrice: v.number(),
+  onHand: v.number(),
+  reserved: v.number(),
+  available: v.number(),
+  inStock: v.boolean(),
+});
+
+export type CatalogVariant = {
+  skuId: Id<"skus">;
+  sku: string;
+  slug: string;
+  label: string;
+  wooCommerceId?: number;
+  description: string | null;
+  packaging: string | null;
+  imageUrl: string | null;
+  retailPrice: number;
+  advertisedPrice: number;
+  onHand: number;
+  reserved: number;
+  available: number;
+  inStock: boolean;
+};
+
 export const catalogItemValidator = v.object({
   skuId: v.id("skus"),
   sku: v.string(),
@@ -29,6 +63,14 @@ export const catalogItemValidator = v.object({
   available: v.number(),
   inStock: v.boolean(),
   categories: v.array(listingCategoryValidator),
+  productId: v.optional(v.id("products")),
+  variantCount: v.optional(v.number()),
+  minRetailPrice: v.optional(v.number()),
+  maxRetailPrice: v.optional(v.number()),
+  minAdvertisedPrice: v.optional(v.number()),
+  maxAdvertisedPrice: v.optional(v.number()),
+  selectedSkuId: v.optional(v.id("skus")),
+  variants: v.optional(v.array(catalogVariantValidator)),
 });
 
 export type CatalogItem = {
@@ -49,6 +91,14 @@ export type CatalogItem = {
   available: number;
   inStock: boolean;
   categories: Array<{ slug: string; title: string }>;
+  productId?: Id<"products">;
+  variantCount?: number;
+  minRetailPrice?: number;
+  maxRetailPrice?: number;
+  minAdvertisedPrice?: number;
+  maxAdvertisedPrice?: number;
+  selectedSkuId?: Id<"skus">;
+  variants?: CatalogVariant[];
 };
 
 export type CatalogSort =
@@ -96,6 +146,10 @@ type PromoInput = {
   endsAt?: number | null;
 };
 
+export function hasGroupedProducts(storefront: Doc<"storefronts">): boolean {
+  return (storefront.nextProductListIndex ?? 0) > 0;
+}
+
 export async function getStorefrontBySlug(ctx: QueryCtx, slug: string) {
   return await ctx.db
     .query("storefronts")
@@ -134,7 +188,11 @@ export function listingToCatalogItem(
   listing: Doc<"storefrontListings">,
   promoInputs: PromoInput[],
   now: number,
-  extras?: { description?: string | null; wholesalePrice?: number | null },
+  extras?: {
+    description?: string | null;
+    packaging?: string | null;
+    wholesalePrice?: number | null;
+  },
 ): CatalogItem {
   return {
     skuId: listing.skuId,
@@ -142,6 +200,7 @@ export function listingToCatalogItem(
     title: listing.title,
     slug: listing.slug,
     description: extras?.description ?? null,
+    ...(extras?.packaging !== undefined ? { packaging: extras.packaging } : {}),
     brand: listing.brand ?? null,
     distributionClass: listing.distributionClass,
     imageUrl: listing.imageUrl ?? null,
@@ -158,6 +217,72 @@ export function listingToCatalogItem(
     available: listing.available,
     inStock: listing.inStock,
     categories: listing.categories,
+  };
+}
+
+export function storefrontProductToCatalogItem(
+  sp: Doc<"storefrontProducts">,
+  promoInputs: PromoInput[],
+  now: number,
+  extras?: {
+    description?: string | null;
+    packaging?: string | null;
+    onHand?: number;
+    reserved?: number;
+    available?: number;
+    inStock?: boolean;
+    selectedSkuId?: Id<"skus">;
+    variants?: CatalogVariant[];
+    minRetailPrice?: number;
+    maxRetailPrice?: number;
+    minAdvertisedPrice?: number;
+    maxAdvertisedPrice?: number;
+  },
+): CatalogItem {
+  const promoSkuId = sp.variantCount <= 1 ? sp.defaultSkuId : "";
+  const minRetailPrice = extras?.minRetailPrice ?? sp.minRetailPrice;
+  const maxRetailPrice = extras?.maxRetailPrice ?? sp.maxRetailPrice;
+  const rawMinAdvertised =
+    extras?.minAdvertisedPrice ??
+    advertisedRetailPrice(minRetailPrice, promoInputs, promoSkuId, now);
+  const rawMaxAdvertised =
+    extras?.maxAdvertisedPrice ??
+    advertisedRetailPrice(maxRetailPrice, promoInputs, promoSkuId, now);
+  const minAdvertisedPrice = Math.min(rawMinAdvertised, rawMaxAdvertised);
+  const maxAdvertisedPrice = Math.max(rawMinAdvertised, rawMaxAdvertised);
+  const inStock = extras?.inStock ?? sp.inStock;
+
+  return {
+    skuId: sp.defaultSkuId,
+    sku: sp.defaultSku,
+    title: sp.title,
+    slug: sp.slug,
+    description: extras?.description ?? null,
+    packaging:
+      extras?.packaging !== undefined
+        ? extras.packaging
+        : (sp.defaultPackaging ?? null),
+    brand: sp.brand ?? null,
+    distributionClass: sp.distributionClass,
+    imageUrl: sp.imageUrl ?? null,
+    wholesalePrice: null,
+    retailPrice: minRetailPrice,
+    advertisedPrice: minAdvertisedPrice,
+    onHand: extras?.onHand ?? (inStock ? 1 : 0),
+    reserved: extras?.reserved ?? 0,
+    available: extras?.available ?? (inStock ? 1 : 0),
+    inStock,
+    categories: sp.categories,
+    productId: sp.productId,
+    variantCount: sp.variantCount,
+    minRetailPrice,
+    maxRetailPrice,
+    minAdvertisedPrice,
+    maxAdvertisedPrice,
+    ...(extras?.selectedSkuId !== undefined
+      ? { selectedSkuId: extras.selectedSkuId }
+      : {}),
+    ...(extras?.variants !== undefined ? { variants: extras.variants } : {}),
   };
 }
 
@@ -223,6 +348,28 @@ function listingMatchesFilters(
   return true;
 }
 
+function productMatchesFilters(
+  sp: Doc<"storefrontProducts">,
+  filters: {
+    brandSlug?: string;
+    stock?: StockFilter | null;
+    categorySlug?: string;
+  },
+) {
+  if (!sp.active) return false;
+  if (filters.brandSlug && sp.brandSlug !== filters.brandSlug) return false;
+  if (filters.stock === "instock" && !sp.inStock) return false;
+  if (filters.stock === "outofstock" && sp.inStock) return false;
+  if (filters.stock === "onbackorder") return false;
+  if (
+    filters.categorySlug &&
+    !sp.categories.some((category) => category.slug === filters.categorySlug)
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export async function loadCatalogPage(
   ctx: QueryCtx,
   args: {
@@ -280,9 +427,6 @@ export async function loadCatalogPage(
     : null;
   if (args.brandSlug && !brand) return empty;
 
-  const total = estimateTotal(storefront, category, brand, args.stock);
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-
   const filters = {
     brandSlug: args.brandSlug,
     stock: args.stock,
@@ -294,6 +438,113 @@ export async function loadCatalogPage(
     Boolean(args.categorySlug) ||
     Boolean(args.brandSlug) ||
     Boolean(args.stock);
+
+  if (!includeWholesale && hasGroupedProducts(storefront)) {
+    const total = estimateProductTotal(storefront, category, brand, args.stock);
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
+    let groupedRows: Doc<"storefrontProducts">[] = [];
+    let continueCursor: string | null = null;
+    let isDone = true;
+
+    if (isPriceSort) {
+      const result =
+        args.sort === "price-desc"
+          ? await ctx.db
+              .query("storefrontProducts")
+              .withIndex("by_storefront_active_max_price", (q) =>
+                q.eq("storefrontId", storefront._id).eq("active", true),
+              )
+              .order("desc")
+              .paginate({
+                numItems: extraFilters
+                  ? Math.min(pageSize * 4, MAX_PAGE_SIZE * 4)
+                  : pageSize,
+                cursor: args.cursor ?? null,
+              })
+          : await ctx.db
+              .query("storefrontProducts")
+              .withIndex("by_storefront_active_min_price", (q) =>
+                q.eq("storefrontId", storefront._id).eq("active", true),
+              )
+              .order("asc")
+              .paginate({
+                numItems: extraFilters
+                  ? Math.min(pageSize * 4, MAX_PAGE_SIZE * 4)
+                  : pageSize,
+                cursor: args.cursor ?? null,
+              });
+      groupedRows = result.page
+        .filter((sp) => productMatchesFilters(sp, filters))
+        .slice(0, pageSize);
+      continueCursor = result.isDone ? null : result.continueCursor;
+      isDone = result.isDone;
+    } else if (category && !args.brandSlug && !args.stock) {
+      groupedRows = await productsForCategoryPage(
+        ctx,
+        storefront._id,
+        category._id,
+        skip,
+        pageSize,
+      );
+      isDone = skip + groupedRows.length >= (category.groupedProductCount ?? 0);
+    } else if (!extraFilters) {
+      groupedRows = await productsByListIndex(
+        ctx,
+        storefront,
+        skip,
+        pageSize,
+        args.sort === "title-desc" ? "desc" : "asc",
+      );
+      isDone = skip + groupedRows.length >= (storefront.activeProductCount ?? 0);
+    } else if (category) {
+      groupedRows = await scanProductCategoryPage(
+        ctx,
+        storefront._id,
+        category._id,
+        skip,
+        pageSize,
+        filters,
+      );
+      isDone = groupedRows.length < pageSize;
+    } else if (args.brandSlug) {
+      groupedRows = await scanProductBrandPage(
+        ctx,
+        storefront._id,
+        args.brandSlug,
+        skip,
+        pageSize,
+        filters,
+      );
+      isDone = groupedRows.length < pageSize;
+    } else {
+      groupedRows = await scanProductStockPage(
+        ctx,
+        storefront._id,
+        args.stock === "instock",
+        skip,
+        pageSize,
+      );
+      isDone = groupedRows.length < pageSize;
+    }
+
+    const promoInputs = await loadPromoInputs(ctx, storefront._id);
+    const products = groupedRows.map((sp) =>
+      storefrontProductToCatalogItem(sp, promoInputs, args.now),
+    );
+
+    return {
+      products,
+      total,
+      totalPages,
+      page,
+      continueCursor,
+      isDone,
+    };
+  }
+
+  const total = estimateTotal(storefront, category, brand, args.stock);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   let listings: Doc<"storefrontListings">[] = [];
   let continueCursor: string | null = null;
@@ -382,6 +633,30 @@ export async function loadCatalogPage(
     continueCursor,
     isDone,
   };
+}
+
+function estimateProductTotal(
+  storefront: Doc<"storefronts">,
+  category: Doc<"categories"> | null,
+  brand: Doc<"brands"> | null,
+  stock?: StockFilter | null,
+): number {
+  if (category && !brand && !stock) return category.groupedProductCount ?? 0;
+  if (brand && !category && !stock) return brand.groupedProductCount ?? 0;
+  if (stock === "instock" && !category && !brand) {
+    return storefront.inStockProductCount ?? 0;
+  }
+  if (stock === "outofstock" && !category && !brand) {
+    return Math.max(
+      0,
+      (storefront.activeProductCount ?? 0) -
+        (storefront.inStockProductCount ?? 0),
+    );
+  }
+  if (stock === "onbackorder") return 0;
+  if (category) return category.groupedProductCount ?? 0;
+  if (brand) return brand.groupedProductCount ?? 0;
+  return storefront.activeProductCount ?? 0;
 }
 
 function estimateTotal(
@@ -611,6 +886,335 @@ async function scanStockPage(
   return collected;
 }
 
+async function productsByListIndex(
+  ctx: QueryCtx,
+  storefront: Doc<"storefronts">,
+  skip: number,
+  pageSize: number,
+  order: "asc" | "desc",
+) {
+  if (order === "asc") {
+    return await ctx.db
+      .query("storefrontProducts")
+      .withIndex("by_storefront_active_list_index", (q) =>
+        q
+          .eq("storefrontId", storefront._id)
+          .eq("active", true)
+          .gte("listIndex", skip),
+      )
+      .take(pageSize);
+  }
+
+  const lastIndex = (storefront.nextProductListIndex ?? 0) - 1 - skip;
+  if (lastIndex < 0) return [];
+  return await ctx.db
+    .query("storefrontProducts")
+    .withIndex("by_storefront_active_list_index", (q) =>
+      q
+        .eq("storefrontId", storefront._id)
+        .eq("active", true)
+        .lte("listIndex", lastIndex),
+    )
+    .order("desc")
+    .take(pageSize);
+}
+
+async function productsForMemberships(
+  ctx: QueryCtx,
+  storefrontId: Id<"storefronts">,
+  memberships: Doc<"productCategories">[],
+) {
+  const products: Doc<"storefrontProducts">[] = [];
+  for (const membership of memberships) {
+    const sp = await ctx.db
+      .query("storefrontProducts")
+      .withIndex("by_storefront_product", (q) =>
+        q
+          .eq("storefrontId", storefrontId)
+          .eq("productId", membership.productId),
+      )
+      .unique();
+    if (sp?.active) products.push(sp);
+  }
+  return products;
+}
+
+async function productsForCategoryPage(
+  ctx: QueryCtx,
+  storefrontId: Id<"storefronts">,
+  categoryId: Id<"categories">,
+  skip: number,
+  pageSize: number,
+) {
+  const collected: Doc<"storefrontProducts">[] = [];
+  let reads = 0;
+  let cursor = skip;
+
+  while (collected.length < pageSize && reads < MAX_SCAN) {
+    const batchSize = Math.min(SCAN_BATCH, pageSize - collected.length + 8);
+    const memberships = await ctx.db
+      .query("productCategories")
+      .withIndex("by_category_id_and_list_index", (q) =>
+        q.eq("categoryId", categoryId).gte("listIndex", cursor),
+      )
+      .take(batchSize);
+    if (memberships.length === 0) break;
+    reads += memberships.length;
+    const last = memberships[memberships.length - 1];
+    cursor = (last?.listIndex ?? cursor) + 1;
+
+    const products = await productsForMemberships(
+      ctx,
+      storefrontId,
+      memberships,
+    );
+    for (const sp of products) {
+      collected.push(sp);
+      if (collected.length >= pageSize) break;
+    }
+    if (memberships.length < batchSize) break;
+  }
+
+  return collected;
+}
+
+async function scanProductCategoryPage(
+  ctx: QueryCtx,
+  storefrontId: Id<"storefronts">,
+  categoryId: Id<"categories">,
+  skip: number,
+  pageSize: number,
+  filters: {
+    brandSlug?: string;
+    stock?: StockFilter | null;
+    categorySlug?: string;
+  },
+) {
+  const collected: Doc<"storefrontProducts">[] = [];
+  let skipped = 0;
+  let reads = 0;
+  let cursor = 0;
+
+  while (collected.length < pageSize && reads < MAX_SCAN) {
+    const memberships = await ctx.db
+      .query("productCategories")
+      .withIndex("by_category_id_and_list_index", (q) =>
+        q.eq("categoryId", categoryId).gte("listIndex", cursor),
+      )
+      .take(SCAN_BATCH);
+    if (memberships.length === 0) break;
+    reads += memberships.length;
+    const last = memberships[memberships.length - 1];
+    cursor = (last?.listIndex ?? cursor) + 1;
+
+    const products = await productsForMemberships(
+      ctx,
+      storefrontId,
+      memberships,
+    );
+    for (const sp of products) {
+      if (!productMatchesFilters(sp, filters)) continue;
+      if (skipped < skip) {
+        skipped += 1;
+        continue;
+      }
+      collected.push(sp);
+      if (collected.length >= pageSize) break;
+    }
+    if (memberships.length < SCAN_BATCH) break;
+  }
+
+  return collected;
+}
+
+async function scanProductBrandPage(
+  ctx: QueryCtx,
+  storefrontId: Id<"storefronts">,
+  brandSlug: string,
+  skip: number,
+  pageSize: number,
+  filters: {
+    brandSlug?: string;
+    stock?: StockFilter | null;
+    categorySlug?: string;
+  },
+) {
+  const collected: Doc<"storefrontProducts">[] = [];
+  let skipped = 0;
+  let reads = 0;
+  let cursor = 0;
+
+  while (collected.length < pageSize && reads < MAX_SCAN) {
+    const batch = await ctx.db
+      .query("storefrontProducts")
+      .withIndex("by_storefront_brand_list_index", (q) =>
+        q
+          .eq("storefrontId", storefrontId)
+          .eq("brandSlug", brandSlug)
+          .gte("listIndex", cursor),
+      )
+      .take(SCAN_BATCH);
+    if (batch.length === 0) break;
+    reads += batch.length;
+    const last = batch[batch.length - 1];
+    cursor = (last?.listIndex ?? cursor) + 1;
+    for (const sp of batch) {
+      if (!productMatchesFilters(sp, filters)) continue;
+      if (skipped < skip) {
+        skipped += 1;
+        continue;
+      }
+      collected.push(sp);
+      if (collected.length >= pageSize) break;
+    }
+    if (batch.length < SCAN_BATCH) break;
+  }
+
+  return collected;
+}
+
+async function scanProductStockPage(
+  ctx: QueryCtx,
+  storefrontId: Id<"storefronts">,
+  inStock: boolean,
+  skip: number,
+  pageSize: number,
+) {
+  const collected: Doc<"storefrontProducts">[] = [];
+  let skipped = 0;
+  let reads = 0;
+  let cursor = 0;
+
+  while (collected.length < pageSize && reads < MAX_SCAN) {
+    const batch = await ctx.db
+      .query("storefrontProducts")
+      .withIndex("by_storefront_active_in_stock_list_index", (q) =>
+        q
+          .eq("storefrontId", storefrontId)
+          .eq("active", true)
+          .eq("inStock", inStock)
+          .gte("listIndex", cursor),
+      )
+      .take(SCAN_BATCH);
+    if (batch.length === 0) break;
+    reads += batch.length;
+    const last = batch[batch.length - 1];
+    cursor = (last?.listIndex ?? cursor) + 1;
+    for (const sp of batch) {
+      if (skipped < skip) {
+        skipped += 1;
+        continue;
+      }
+      collected.push(sp);
+      if (collected.length >= pageSize) break;
+    }
+    if (batch.length < SCAN_BATCH) break;
+  }
+
+  return collected;
+}
+
+async function hydrateStorefrontProductDetail(
+  ctx: QueryCtx,
+  storefront: Doc<"storefronts">,
+  sp: Doc<"storefrontProducts">,
+  now: number,
+  selectedSkuId?: Id<"skus">,
+): Promise<CatalogItem | null> {
+  const [product, rawListings, promoInputs] = await Promise.all([
+    ctx.db.get(sp.productId),
+    ctx.db
+      .query("storefrontListings")
+      .withIndex("by_storefront_product", (q) =>
+        q.eq("storefrontId", storefront._id).eq("productId", sp.productId),
+      )
+      .take(1024),
+    loadPromoInputs(ctx, storefront._id),
+  ]);
+
+  const activeListings = rawListings.filter((listing) => listing.active);
+  if (activeListings.length === 0) return null;
+
+  const variants: CatalogVariant[] = await Promise.all(
+    activeListings.map(async (listing) => {
+      const skuDoc = await ctx.db.get(listing.skuId);
+      const description = skuDoc?.description ?? null;
+      const packaging = packagingFromDescription(description);
+      const label =
+        listing.variantLabel?.trim() ||
+        skuDoc?.variantLabel?.trim() ||
+        listing.sku;
+      return {
+        skuId: listing.skuId,
+        sku: listing.sku,
+        slug: listing.slug,
+        label,
+        ...(skuDoc?.wooCommerceId !== undefined
+          ? { wooCommerceId: skuDoc.wooCommerceId }
+          : {}),
+        description,
+        packaging,
+        imageUrl: listing.imageUrl ?? null,
+        retailPrice: listing.retailPrice,
+        advertisedPrice: advertisedRetailPrice(
+          listing.retailPrice,
+          promoInputs,
+          listing.skuId,
+          now,
+        ),
+        onHand: listing.onHand,
+        reserved: listing.reserved,
+        available: listing.available,
+        inStock: listing.inStock,
+      };
+    }),
+  );
+
+  variants.sort((a, b) => {
+    const byLabel = a.label.localeCompare(b.label, undefined, { numeric: true });
+    if (byLabel !== 0) return byLabel;
+    if (a.retailPrice !== b.retailPrice) return a.retailPrice - b.retailPrice;
+    return a.sku.localeCompare(b.sku);
+  });
+
+  const minRetailPrice = Math.min(...variants.map((v) => v.retailPrice));
+  const maxRetailPrice = Math.max(...variants.map((v) => v.retailPrice));
+  const minAdvertisedPrice = Math.min(
+    ...variants.map((v) => v.advertisedPrice),
+  );
+  const maxAdvertisedPrice = Math.max(
+    ...variants.map((v) => v.advertisedPrice),
+  );
+  const onHand = variants.reduce((sum, v) => sum + v.onHand, 0);
+  const reserved = variants.reduce((sum, v) => sum + v.reserved, 0);
+  const available = variants.reduce((sum, v) => sum + v.available, 0);
+  const defaultVariant =
+    variants.find((v) => v.skuId === sp.defaultSkuId) ?? variants[0]!;
+  const description =
+    variants.length === 1
+      ? (variants[0]!.description ?? product?.description ?? null)
+      : (product?.description ?? defaultVariant.description ?? null);
+  const packaging =
+    variants.length === 1
+      ? (variants[0]!.packaging ?? sp.defaultPackaging ?? null)
+      : (sp.defaultPackaging ?? defaultVariant.packaging ?? null);
+
+  return storefrontProductToCatalogItem(sp, promoInputs, now, {
+    description,
+    packaging,
+    onHand,
+    reserved,
+    available,
+    inStock: variants.some((v) => v.inStock),
+    minRetailPrice,
+    maxRetailPrice,
+    minAdvertisedPrice,
+    maxAdvertisedPrice,
+    selectedSkuId,
+    variants,
+  });
+}
+
 export async function loadListingBySlug(
   ctx: QueryCtx,
   storefrontSlug: string,
@@ -620,6 +1224,23 @@ export async function loadListingBySlug(
   const storefront = await getActivePublicStorefront(ctx, storefrontSlug);
   if (!storefront) return null;
 
+  const sp = await ctx.db
+    .query("storefrontProducts")
+    .withIndex("by_storefront_slug", (q) =>
+      q.eq("storefrontId", storefront._id).eq("slug", slug),
+    )
+    .first();
+  if (sp?.active) {
+    const detail = await hydrateStorefrontProductDetail(
+      ctx,
+      storefront,
+      sp,
+      now,
+      undefined,
+    );
+    if (detail) return detail;
+  }
+
   const listing = await ctx.db
     .query("storefrontListings")
     .withIndex("by_storefront_and_slug", (q) =>
@@ -628,6 +1249,27 @@ export async function loadListingBySlug(
     .unique();
   if (!listing?.active) return null;
 
+  if (listing.productId) {
+    const parentSp = await ctx.db
+      .query("storefrontProducts")
+      .withIndex("by_storefront_product", (q) =>
+        q
+          .eq("storefrontId", storefront._id)
+          .eq("productId", listing.productId!),
+      )
+      .unique();
+    if (parentSp?.active) {
+      const detail = await hydrateStorefrontProductDetail(
+        ctx,
+        storefront,
+        parentSp,
+        now,
+        listing.skuId,
+      );
+      if (detail) return detail;
+    }
+  }
+
   const [sku, promoInputs] = await Promise.all([
     ctx.db.get(listing.skuId),
     loadPromoInputs(ctx, storefront._id),
@@ -635,6 +1277,7 @@ export async function loadListingBySlug(
 
   return listingToCatalogItem(listing, promoInputs, now, {
     description: sku?.description ?? null,
+    packaging: packagingFromDescription(sku?.description ?? null),
   });
 }
 
@@ -678,6 +1321,39 @@ export async function loadListingsByIds(
   return rows;
 }
 
+async function findExactSkuStorefrontProduct(
+  ctx: QueryCtx,
+  storefrontId: Id<"storefronts">,
+  needle: string,
+): Promise<Doc<"storefrontProducts"> | null> {
+  const upper = needle.toUpperCase();
+  const candidates = upper === needle ? [needle] : [needle, upper];
+  for (const candidate of candidates) {
+    const sku = await ctx.db
+      .query("skus")
+      .withIndex("by_sku", (q) => q.eq("sku", candidate))
+      .first();
+    if (!sku) continue;
+    const listing = await ctx.db
+      .query("storefrontListings")
+      .withIndex("by_storefront_sku", (q) =>
+        q.eq("storefrontId", storefrontId).eq("skuId", sku._id),
+      )
+      .unique();
+    if (!listing?.active || !listing.productId) continue;
+    const sp = await ctx.db
+      .query("storefrontProducts")
+      .withIndex("by_storefront_product", (q) =>
+        q
+          .eq("storefrontId", storefrontId)
+          .eq("productId", listing.productId!),
+      )
+      .unique();
+    if (sp?.active) return sp;
+  }
+  return null;
+}
+
 export async function searchListings(
   ctx: QueryCtx,
   storefrontSlug: string,
@@ -692,6 +1368,30 @@ export async function searchListings(
   if (!storefront) return [];
 
   const take = Math.min(Math.max(limit, 1), MAX_PAGE_SIZE);
+
+  if (hasGroupedProducts(storefront)) {
+    const [matches, exactSp, promoInputs] = await Promise.all([
+      ctx.db
+        .query("storefrontProducts")
+        .withSearchIndex("search_products", (q) =>
+          q
+            .search("searchText", needle)
+            .eq("storefrontId", storefront._id)
+            .eq("active", true),
+        )
+        .take(take),
+      findExactSkuStorefrontProduct(ctx, storefront._id, needle),
+      loadPromoInputs(ctx, storefront._id),
+    ]);
+    const rows =
+      exactSp && !matches.some((row) => row.productId === exactSp.productId)
+        ? [exactSp, ...matches].slice(0, take)
+        : matches;
+    return rows.map((sp) =>
+      storefrontProductToCatalogItem(sp, promoInputs, now),
+    );
+  }
+
   const listings = await ctx.db
     .query("storefrontListings")
     .withSearchIndex("search_listings", (q) =>
@@ -714,15 +1414,50 @@ export async function searchListingsPage(
     now: number;
   },
 ) {
+  const needle = args.query.trim();
   const storefront = await getActivePublicStorefront(ctx, args.storefrontSlug);
-  if (!storefront || args.query.trim().length < 2) {
+  if (!storefront || needle.length < 2) {
     return { products: [], isDone: true, continueCursor: "" };
   }
+
+  if (hasGroupedProducts(storefront)) {
+    const [page, exactSp, promoInputs] = await Promise.all([
+      ctx.db
+        .query("storefrontProducts")
+        .withSearchIndex("search_products", (q) =>
+          q
+            .search("searchText", needle)
+            .eq("storefrontId", storefront._id)
+            .eq("active", true),
+        )
+        .paginate({ numItems: 48, cursor: args.cursor }),
+      findExactSkuStorefrontProduct(ctx, storefront._id, needle),
+      loadPromoInputs(ctx, storefront._id),
+    ]);
+
+    let rows = page.page;
+    if (args.cursor === null) {
+      if (exactSp && !rows.some((row) => row.productId === exactSp.productId)) {
+        rows = [exactSp, ...rows];
+      }
+    } else if (exactSp) {
+      rows = rows.filter((row) => row.productId !== exactSp.productId);
+    }
+
+    return {
+      products: rows.map((sp) =>
+        storefrontProductToCatalogItem(sp, promoInputs, args.now),
+      ),
+      isDone: page.isDone,
+      continueCursor: page.continueCursor,
+    };
+  }
+
   const page = await ctx.db
     .query("storefrontListings")
     .withSearchIndex("search_listings", (q) =>
       q
-        .search("searchText", args.query.trim())
+        .search("searchText", needle)
         .eq("storefrontId", storefront._id)
         .eq("active", true),
     )
@@ -749,22 +1484,33 @@ export async function loadFacets(ctx: QueryCtx) {
     ctx.db.query("brands").take(128),
   ]);
 
+  const useGroupedCategories = roots.some(
+    (category) => category.groupedProductCount !== undefined,
+  );
+  const useGroupedBrands = brands.some(
+    (brand) => brand.groupedProductCount !== undefined,
+  );
+
   return {
     categories: roots
-      .filter((category) => category.productCount > 0)
       .map((category) => ({
         slug: category.slug,
         title: category.title,
-        productCount: category.productCount,
+        productCount: useGroupedCategories
+          ? (category.groupedProductCount ?? 0)
+          : category.productCount,
       }))
+      .filter((category) => category.productCount > 0)
       .sort((a, b) => a.title.localeCompare(b.title)),
     brands: brands
-      .filter((brand) => brand.productCount > 0)
       .map((brand) => ({
         slug: brand.slug,
         title: brand.title,
-        productCount: brand.productCount,
+        productCount: useGroupedBrands
+          ? (brand.groupedProductCount ?? 0)
+          : brand.productCount,
       }))
+      .filter((brand) => brand.productCount > 0)
       .sort((a, b) => a.title.localeCompare(b.title)),
   };
 }
@@ -778,6 +1524,35 @@ export async function loadFeaturedListings(
   const storefront = await getActivePublicStorefront(ctx, storefrontSlug);
   if (!storefront) return [];
   const take = Math.min(Math.max(limit, 1), 24);
+
+  if (hasGroupedProducts(storefront)) {
+    const [inStock, promoInputs] = await Promise.all([
+      ctx.db
+        .query("storefrontProducts")
+        .withIndex("by_storefront_active_in_stock_list_index", (q) =>
+          q
+            .eq("storefrontId", storefront._id)
+            .eq("active", true)
+            .eq("inStock", true),
+        )
+        .take(take),
+      loadPromoInputs(ctx, storefront._id),
+    ]);
+
+    const rows =
+      inStock.length > 0
+        ? inStock
+        : await ctx.db
+            .query("storefrontProducts")
+            .withIndex("by_storefront_active_list_index", (q) =>
+              q.eq("storefrontId", storefront._id).eq("active", true),
+            )
+            .take(take);
+
+    return rows.map((sp) =>
+      storefrontProductToCatalogItem(sp, promoInputs, now),
+    );
+  }
 
   const inStock = await ctx.db
     .query("storefrontListings")
@@ -812,6 +1587,20 @@ export async function loadSitemapListings(
   if (!storefront) return [];
   const size = Math.min(Math.max(pageSize, 1), 4000);
   const start = Math.max(0, pageIndex) * size;
+
+  if (hasGroupedProducts(storefront)) {
+    const products = await ctx.db
+      .query("storefrontProducts")
+      .withIndex("by_storefront_active_list_index", (q) =>
+        q
+          .eq("storefrontId", storefront._id)
+          .eq("active", true)
+          .gte("listIndex", start),
+      )
+      .take(size);
+    return products.map((product) => ({ slug: product.slug }));
+  }
+
   const listings = await ctx.db
     .query("storefrontListings")
     .withIndex("by_storefront_and_active_and_list_index", (q) =>
@@ -830,6 +1619,14 @@ export async function loadCatalogStats(ctx: QueryCtx, storefrontSlug: string) {
     return { listingCount: 0, inStockCount: 0, brandCount: 0 };
   }
   const brands = await ctx.db.query("brands").take(128);
+  if (hasGroupedProducts(storefront)) {
+    return {
+      listingCount: storefront.activeProductCount ?? 0,
+      inStockCount: storefront.inStockProductCount ?? 0,
+      brandCount: brands.filter((brand) => (brand.groupedProductCount ?? 0) > 0)
+        .length,
+    };
+  }
   return {
     listingCount: storefront.activeListingCount ?? 0,
     inStockCount: storefront.inStockListingCount ?? 0,

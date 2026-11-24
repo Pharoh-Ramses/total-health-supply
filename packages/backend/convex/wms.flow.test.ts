@@ -670,11 +670,23 @@ test("convergeListings applies the listing rule to every SKU, keeps storefront c
     });
     for (let index = 0; index < 205; index += 1) {
       const n = String(index).padStart(3, "0");
+      const distributionClass = index === 0 ? "unclassified" : "otc";
+      const productId = await ctx.db.insert("products", {
+        groupKey: `title:converge item ${n}::`,
+        slug: `conv-${n}`,
+        title: `Converge item ${n}`,
+        brandSlug: "",
+        distributionClass,
+        status: "active",
+        variantCount: 1,
+      });
       await ctx.db.insert("skus", {
         sku: `CONV-${n}`,
         title: `Converge item ${n}`,
         slug: `conv-${n}`,
-        distributionClass: index === 0 ? "unclassified" : "otc",
+        productId,
+        variantLabel: `CONV-${n}`,
+        distributionClass,
         status: "active",
         wooRetailPrice: 7,
       });

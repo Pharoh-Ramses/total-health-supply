@@ -4,7 +4,11 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Input } from "@/components/ui/input";
-import { formatPrice } from "@/lib/utils";
+import {
+  formatListPrice,
+  formatVariationCountLabel,
+  isVariableProduct,
+} from "@/lib/catalog/product-variants";
 import type { SearchResult } from "@/lib/catalog/types";
 
 type ProductSearchProps = {
@@ -185,14 +189,18 @@ export function ProductSearch({
                       <p className="truncate font-display text-sm font-medium text-ink">
                         {result.title}
                       </p>
-                      {result.sku && (
+                      {isVariableProduct(result) ? (
+                        <p className="font-display text-xs text-muted">
+                          {formatVariationCountLabel(result.variationCount ?? 0)}
+                        </p>
+                      ) : result.sku ? (
                         <p className="font-display text-xs text-muted">
                           SKU {result.sku}
                         </p>
-                      )}
+                      ) : null}
                     </div>
                     <span className="shrink-0 font-display text-sm font-semibold text-ink">
-                      {formatPrice(result.price)}
+                      {formatListPrice(result)}
                     </span>
                   </button>
                 </li>
