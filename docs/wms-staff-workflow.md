@@ -5,7 +5,7 @@ The WMS manages the THS website catalog, actual warehouse stock, incoming delive
 ## Work each day
 
 1. Open Overview. Resolve held website checkouts and order exceptions before retrying integration jobs.
-2. Open Products to create a draft or edit a product. Save details, price, categories, and a photo. Activate and publish when ready. Removing a product from the website preserves its SKU and history. Archive also hides it from the default product list.
+2. Open Products to create a draft or edit a product. Save details, price, categories, and a photo. Set the product to Active with a retail price above zero to list it on the website. Setting the price to zero or returning the product to Draft hides it while preserving its SKU and history. Archive also hides it from the default product list.
 3. Confirm a QuickBooks item mapping separately from product copy. Verify the item in the currently connected company's saved read. An old company's mapping cannot post into a different company.
 4. Open Receiving when a supplier delivery arrives. Enter a unique delivery reference and lines, preview the quantities, then confirm once. Reusing the same reference and contents returns the original receipt. Different contents under that reference are rejected.
 5. Receive partial deliveries as separate receipts. Received stock covers the oldest paid unmet demand first. Purchasing shows the remaining quantities. An unpaid order cannot authorize a purchase or a shipment.
@@ -63,9 +63,9 @@ Provision secrets through the deployment's secret settings. Do not put values in
 
 Products shows the WooCommerce catalog sync. WooCommerce webhooks apply a product change within seconds. Because WooCommerce never resends a missed delivery, changes also sync every hour, and the whole catalog syncs daily at 10:00 UTC. **Sync changes** and **Full sync** start a run now. A changes run re-reads the 10 minutes before the last success and misses an edit made only to a variation. The daily full run catches it. If a run stops responding for 15 minutes, the panel says so and the next run replaces it.
 
-- A new WooCommerce product becomes an active SKU with an unpublished THS listing at the WooCommerce price. Staff publish it.
+- A new WooCommerce product becomes an active SKU and is listed on the THS site at the WooCommerce price when that price is above zero.
 - An existing product takes the WooCommerce price, categories, and listed state on every sync. Its title, description, brand, class, and categories follow WooCommerce only until staff change it in the WMS. An edit, a photo, an archive, or a restore counts as a change. Its image and THS price never change.
-- A product that WooCommerce hides, unpublishes, trashes, or leaves without a price shows "not on WooCommerce" in Products. It is not archived or unpublished automatically. A product deleted permanently in WooCommerce is never seen again, so it keeps its last state.
+- A product that WooCommerce hides, unpublishes, trashes, or leaves without a price shows "not on WooCommerce" in Products. It is not archived or hidden automatically. A product deleted permanently in WooCommerce is never seen again, so it keeps its last state.
 - A product under an existing SKU string merges into it when the titles match. Otherwise it gets its own `SKU__id`, as the catalog import did.
 
 Every WooCommerce order is copied into the WMS as a storefront order with its lines, so a product's page can show what it sold. Order changes sync every hour and every order syncs daily at 10:30 UTC. An order webhook applies a change within seconds, and an order deleted in WooCommerce stays here as Deleted. Imported orders never reserve or move stock, never become fulfillment orders, and never send to ShipStation or QuickBooks. Completed, Processing, and On hold orders count as sales. Failed, Cancelled, Refunded, Pending payment, and Deleted orders do not.

@@ -103,6 +103,14 @@ export async function getStorefrontBySlug(ctx: QueryCtx, slug: string) {
     .unique();
 }
 
+export async function getActivePublicStorefront(ctx: QueryCtx, slug: string) {
+  const storefront = await getStorefrontBySlug(ctx, slug);
+  if (!storefront || storefront.status !== "active") return null;
+  const client = await ctx.db.get(storefront.clientId);
+  if (!client || client.status !== "active") return null;
+  return storefront;
+}
+
 export async function loadPromoInputs(
   ctx: QueryCtx,
   storefrontId: Id<"storefronts">,
@@ -246,13 +254,15 @@ export async function loadCatalogPage(
     isDone: true,
   };
 
-  const storefront = await getStorefrontBySlug(ctx, args.storefrontSlug);
+  const includeWholesale = args.includeWholesale ?? false;
+  const storefront = includeWholesale
+    ? await getStorefrontBySlug(ctx, args.storefrontSlug)
+    : await getActivePublicStorefront(ctx, args.storefrontSlug);
   if (!storefront) return empty;
 
   const pageSize = Math.min(Math.max(args.pageSize, 1), MAX_PAGE_SIZE);
   const page = Math.max(1, args.page);
   const skip = (page - 1) * pageSize;
-  const includeWholesale = args.includeWholesale ?? false;
 
   const category = args.categorySlug
     ? await ctx.db
@@ -607,7 +617,7 @@ export async function loadListingBySlug(
   slug: string,
   now: number,
 ): Promise<CatalogItem | null> {
-  const storefront = await getStorefrontBySlug(ctx, storefrontSlug);
+  const storefront = await getActivePublicStorefront(ctx, storefrontSlug);
   if (!storefront) return null;
 
   const listing = await ctx.db
@@ -634,7 +644,7 @@ export async function loadListingsByIds(
   skuIds: string[],
   now: number,
 ): Promise<CatalogItem[]> {
-  const storefront = await getStorefrontBySlug(ctx, storefrontSlug);
+  const storefront = await getActivePublicStorefront(ctx, storefrontSlug);
   if (!storefront) return [];
 
   const promoInputs = await loadPromoInputs(ctx, storefront._id);
@@ -678,7 +688,7 @@ export async function searchListings(
   const needle = query.trim();
   if (needle.length < 2) return [];
 
-  const storefront = await getStorefrontBySlug(ctx, storefrontSlug);
+  const storefront = await getActivePublicStorefront(ctx, storefrontSlug);
   if (!storefront) return [];
 
   const take = Math.min(Math.max(limit, 1), MAX_PAGE_SIZE);
@@ -704,7 +714,7 @@ export async function searchListingsPage(
     now: number;
   },
 ) {
-  const storefront = await getStorefrontBySlug(ctx, args.storefrontSlug);
+  const storefront = await getActivePublicStorefront(ctx, args.storefrontSlug);
   if (!storefront || args.query.trim().length < 2) {
     return { products: [], isDone: true, continueCursor: "" };
   }
@@ -765,7 +775,7 @@ export async function loadFeaturedListings(
   limit: number,
   now: number,
 ): Promise<CatalogItem[]> {
-  const storefront = await getStorefrontBySlug(ctx, storefrontSlug);
+  const storefront = await getActivePublicStorefront(ctx, storefrontSlug);
   if (!storefront) return [];
   const take = Math.min(Math.max(limit, 1), 24);
 
@@ -798,7 +808,7 @@ export async function loadSitemapListings(
   pageIndex: number,
   pageSize: number,
 ) {
-  const storefront = await getStorefrontBySlug(ctx, storefrontSlug);
+  const storefront = await getActivePublicStorefront(ctx, storefrontSlug);
   if (!storefront) return [];
   const size = Math.min(Math.max(pageSize, 1), 4000);
   const start = Math.max(0, pageIndex) * size;
@@ -815,11 +825,14 @@ export async function loadSitemapListings(
 }
 
 export async function loadCatalogStats(ctx: QueryCtx, storefrontSlug: string) {
-  const storefront = await getStorefrontBySlug(ctx, storefrontSlug);
+  const storefront = await getActivePublicStorefront(ctx, storefrontSlug);
+  if (!storefront) {
+    return { listingCount: 0, inStockCount: 0, brandCount: 0 };
+  }
   const brands = await ctx.db.query("brands").take(128);
   return {
-    listingCount: storefront?.activeListingCount ?? 0,
-    inStockCount: storefront?.inStockListingCount ?? 0,
+    listingCount: storefront.activeListingCount ?? 0,
+    inStockCount: storefront.inStockListingCount ?? 0,
     brandCount: brands.filter((brand) => brand.productCount > 0).length,
   };
 }

@@ -60,6 +60,7 @@ export const upsert = internalMutation({
     if (existing) {
       await ctx.db.patch(existing._id, fields);
       const offerChanged =
+        existing.status !== fields.status ||
         existing.listsOtc !== fields.listsOtc ||
         existing.listsProviderOnly !== fields.listsProviderOnly;
       const hasStorefront =

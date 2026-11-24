@@ -48,6 +48,7 @@ export type ListingBlock =
   | "archived_or_draft"
   | "missing_price"
   | "distribution_class"
+  | "paused"
   | "no_storefront";
 
 export async function ths(ctx: QueryCtx | MutationCtx) {
@@ -81,13 +82,23 @@ export function listingBlocks(input: {
   status: Doc<"skus">["status"];
   retailPrice: number;
   distributionClass: Doc<"skus">["distributionClass"];
-  client: { listsOtc: boolean; listsProviderOnly: boolean } | null;
+  storefrontStatus?: Doc<"storefronts">["status"];
+  client: {
+    status: Doc<"clients">["status"];
+    listsOtc: boolean;
+    listsProviderOnly: boolean;
+  } | null;
 }): Array<{ block: ListingBlock; message: string }> {
   const blocks: Array<{ block: ListingBlock; message: string }> = [];
   if (!input.client)
     return [
       { block: "no_storefront", message: "The THS storefront is not set up." },
     ];
+  if (input.storefrontStatus === "paused" || input.client.status === "paused")
+    blocks.push({
+      block: "paused",
+      message: "The storefront or its client is paused.",
+    });
   if (input.status !== "active")
     blocks.push({
       block: "archived_or_draft",
@@ -388,6 +399,8 @@ export const setListing = internalMutation({
         ? (listing?.retailPrice ?? 0)
         : cleanNumber(args.retailPrice, "Retail price");
     await writeListing(ctx, { storefront: site.storefront, sku, retailPrice });
+    if (args.categorySlugs !== undefined)
+      await syncListingsForSku(ctx, sku._id);
     return { kind: "saved" as const };
   },
 });
@@ -409,7 +422,7 @@ export const restore = internalMutation({
   handler: async (ctx, args) => {
     const sku = await ctx.db.get(args.skuId);
     if (!sku) refuse("not_found", "Product not found.");
-    await ctx.db.patch(sku._id, { status: "active", updatedAt: Date.now() });
+    await ctx.db.patch(sku._id, { status: "draft", updatedAt: Date.now() });
     await syncListingsForSku(ctx, sku._id);
     return { kind: "restored" as const };
   },
@@ -634,6 +647,7 @@ export const productDetail = staffQuery({
       listingBlocks: listingBlocks({
         ...sku,
         retailPrice: listing?.retailPrice ?? 0,
+        storefrontStatus: site?.storefront.status,
         client: site?.client ?? null,
       }),
     };

@@ -74,13 +74,17 @@ function facet<K extends FacetKey>(key: K, raw: string): FacetValue<K> | null {
 export function parseCatalogFilter(params: RawParams): CatalogFilter {
   const view = CATALOG_VIEWS.find((entry) => entry.id === first(params.view));
   const size = PAGE_SIZES.find((entry) => String(entry) === first(params.size));
+  const rawWebsite = first(params[FACETS.website.param]);
   return {
     search: first(params.q),
     searchBy: first(params.by) === "sku" ? "sku" : "name",
     view: view?.id ?? "active",
     category: first(params.category) || null,
     size: size ?? 50,
-    website: facet("website", first(params[FACETS.website.param])),
+    website: facet(
+      "website",
+      rawWebsite === "published" ? "listed" : rawWebsite,
+    ),
     stock: facet("stock", first(params[FACETS.stock.param])),
     distribution: facet(
       "distribution",

@@ -153,6 +153,7 @@ export const stitchPage = internalMutation({
         listIndex: sku.importListIndex,
         categories: listingCategories,
         active:
+          storefront.status === "active" &&
           client !== null &&
           clientOffers(client, sku) &&
           sku.wooRetailPrice > 0,

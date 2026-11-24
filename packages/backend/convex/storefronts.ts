@@ -101,7 +101,7 @@ export const upsert = staffMutation({
 
     if (existing) {
       await ctx.db.patch(existing._id, fields);
-      if (existing.clientId !== client._id)
+      if (existing.clientId !== client._id || existing.status !== fields.status)
         await ctx.scheduler.runAfter(0, internal.migrations.convergeListings, {});
       return existing._id;
     }
@@ -117,12 +117,13 @@ export const upsert = staffMutation({
   },
 });
 
-/** Sets a SKU's retail price on one storefront. The listing shows only when the storefront's client is offered the SKU. */
+/** Sets a SKU's retail price on one storefront. The listing shows only when the storefront's client is offered the SKU; `active` is accepted for older callers and ignored. */
 export const upsertListing = staffMutation({
   args: {
     storefrontSlug: v.string(),
     sku: v.string(),
     retailPrice: v.number(),
+    active: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     if (!(args.retailPrice >= 0)) {

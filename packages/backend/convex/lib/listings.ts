@@ -155,10 +155,11 @@ async function bumpBrandCount(
  * product filter belongs here.
  */
 export function clientOffers(
-  client: Pick<Doc<"clients">, "listsOtc" | "listsProviderOnly">,
+  client: Pick<Doc<"clients">, "status" | "listsOtc" | "listsProviderOnly">,
   sku: Pick<Doc<"skus">, "status" | "distributionClass">,
 ): boolean {
   return (
+    client.status === "active" &&
     sku.status === "active" &&
     canListDistributionClass(sku.distributionClass, {
       listsOtc: client.listsOtc,
@@ -213,7 +214,11 @@ async function putListing(
   const fields = {
     ...input.snapshot,
     retailPrice,
-    active: client !== null && clientOffers(client, sku) && retailPrice > 0,
+    active:
+      storefront.status === "active" &&
+      client !== null &&
+      clientOffers(client, sku) &&
+      retailPrice > 0,
   };
   await recount(ctx, storefront, existing, fields);
   if (existing) {
@@ -254,7 +259,11 @@ export async function syncListingsForSku(
     const existing =
       listings.find((listing) => listing.storefrontId === storefront._id) ??
       null;
-    if (!existing && !(client && clientOffers(client, sku))) continue;
+    if (
+      !existing &&
+      !(storefront.status === "active" && client && clientOffers(client, sku))
+    )
+      continue;
     await putListing(ctx, {
       storefront,
       client,

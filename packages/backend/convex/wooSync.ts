@@ -116,7 +116,7 @@ export function planUnit(unit: WooUnit, byId: Doc<"skus"> | null, bySku: Doc<"sk
 /**
  * Woo fields always follow Woo. Copy (title, description, brand, class,
  * categories) follows Woo only until staff change the product in the WMS,
- * which sets `updatedAt`. Price and publication on the THS site stay with staff. An
+ * which sets `updatedAt`. Retail price on the THS site stays with staff. An
  * existing image stays: the import points it at a mirrored copy, not WordPress.
  */
 export function updateFor(sku: Doc<"skus">, unit: WooUnit): Partial<Doc<"skus">> {

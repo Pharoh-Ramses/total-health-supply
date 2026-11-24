@@ -308,10 +308,253 @@ test("a product is on the THS shop once it has a price, with no publish step; dr
   expect(await level(t, "SYR-10")).toEqual({ onHand: 4, reserved: 0 });
 
   await t.mutation(internal.skus.restore, { actor, skuId: created.skuId });
+  expect(await onShop(t, "syringe-10-ml")).toBeNull();
+  const restored = await t.query(api.skus.productDetail, {
+    skuId: created.skuId,
+  });
+  expect(restored?.product.status).toBe("draft");
+  expect(restored?.listingBlocks).toMatchObject([
+    { block: "archived_or_draft" },
+  ]);
+  expect(await shopCount(t)).toEqual(start);
+
+  await t.mutation(internal.skus.editProduct, {
+    actor,
+    skuId: created.skuId,
+    changes: { status: "active" },
+  });
   expect(await onShop(t, "syringe-10-ml")).toMatchObject({ retailPrice: 9.5 });
   expect(await shopCount(t)).toEqual({
     listed: start.listed + 1,
     inStock: start.inStock + 1,
+  });
+});
+
+test("skus.setListing refreshes categories and searchText on every storefront", async () => {
+  const t = await seeded();
+  const gauze = await skuIdOf(t, "GAU-4X4-100");
+
+  await t.mutation(internal.skus.setListing, {
+    actor,
+    skuId: gauze,
+    categorySlugs: ["pharmacy"],
+  });
+
+  const northsideListing = await onShop(t, "gauze-sponges-4x4", "northside");
+  expect(northsideListing?.categories).toEqual([
+    { slug: "pharmacy", title: "Pharmacy" },
+  ]);
+  const northsideSearch = await t.query(api.storefronts.search, {
+    storefrontSlug: "northside",
+    query: "pharmacy",
+    limit: 10,
+    now: Date.now(),
+  });
+  expect(northsideSearch.map((item) => item.sku)).toContain("GAU-4X4-100");
+});
+
+test("pausing a client or storefront hides public queries immediately, converges listings to inactive, and unpausing restores them", async () => {
+  const t = await seeded();
+  const gauzeId = await skuIdOf(t, "GAU-4X4-100");
+  const now = Date.now();
+
+  async function publicSurface(storefrontSlug: string) {
+    const [
+      page,
+      bySlug,
+      byIds,
+      searched,
+      searchedPage,
+      featured,
+      sitemap,
+      stats,
+    ] = await Promise.all([
+      t.query(api.storefronts.catalogPage, { storefrontSlug, now }),
+      t.query(api.storefronts.getListingBySlug, {
+        storefrontSlug,
+        slug: "gauze-sponges-4x4",
+        now,
+      }),
+      t.query(api.storefronts.getListingsByIds, {
+        storefrontSlug,
+        skuIds: [gauzeId],
+        now,
+      }),
+      t.query(api.storefronts.search, {
+        storefrontSlug,
+        query: "gauze",
+        limit: 10,
+        now,
+      }),
+      t.query(api.storefronts.searchPage, {
+        storefrontSlug,
+        query: "gauze",
+        cursor: null,
+        now,
+      }),
+      t.query(api.storefronts.featured, { storefrontSlug, now }),
+      t.query(api.storefronts.sitemapPage, {
+        storefrontSlug,
+        pageIndex: 0,
+        pageSize: 50,
+      }),
+      t.query(api.storefronts.stats, { storefrontSlug }),
+    ]);
+    return {
+      pageCount: page.products.length,
+      total: page.total,
+      bySlug,
+      byIdsCount: byIds.length,
+      searchCount: searched.length,
+      searchPageCount: searchedPage.products.length,
+      featuredCount: featured.length,
+      sitemapCount: sitemap.length,
+      stats,
+    };
+  }
+
+  async function storedState(storefrontSlug: string) {
+    return await t.run(async (ctx) => {
+      const storefront = await ctx.db
+        .query("storefronts")
+        .withIndex("by_slug", (q) => q.eq("slug", storefrontSlug))
+        .unique();
+      const listings = storefront
+        ? await ctx.db
+            .query("storefrontListings")
+            .withIndex("by_storefront", (q) =>
+              q.eq("storefrontId", storefront._id),
+            )
+            .collect()
+        : [];
+      return {
+        activeListings: listings.filter((listing) => listing.active).length,
+        activeListingCount: storefront?.activeListingCount ?? 0,
+        inStockListingCount: storefront?.inStockListingCount ?? 0,
+      };
+    });
+  }
+
+  const thsBefore = await storedState("ths");
+  expect(thsBefore).toEqual({
+    activeListings: 3,
+    activeListingCount: 3,
+    inStockListingCount: 3,
+  });
+
+  await t.mutation(internal.clients.upsert, {
+    actor,
+    slug: "ths",
+    name: "Total Health Supply",
+    status: "paused",
+    listsOtc: true,
+    listsProviderOnly: true,
+    hideSupplierIdentity: false,
+  });
+
+  expect(await publicSurface("ths")).toEqual({
+    pageCount: 0,
+    total: 0,
+    bySlug: null,
+    byIdsCount: 0,
+    searchCount: 0,
+    searchPageCount: 0,
+    featuredCount: 0,
+    sitemapCount: 0,
+    stats: { listingCount: 0, inStockCount: 0, brandCount: 0 },
+  });
+  expect(
+    (await t.query(api.skus.productDetail, { skuId: gauzeId }))?.listingBlocks,
+  ).toEqual([
+    { block: "paused", message: "The storefront or its client is paused." },
+  ]);
+  const staffBeforeConverge = await t.query(api.storefronts.manageCatalogPage, {
+    storefrontSlug: "ths",
+    now,
+  });
+  expect(staffBeforeConverge.products).toHaveLength(3);
+
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(await storedState("ths")).toEqual({
+    activeListings: 0,
+    activeListingCount: 0,
+    inStockListingCount: 0,
+  });
+  expect(await brandCount(t, "ths")).toBe(0);
+
+  await t.mutation(internal.clients.upsert, {
+    actor,
+    slug: "ths",
+    name: "Total Health Supply",
+    status: "active",
+    listsOtc: true,
+    listsProviderOnly: true,
+    hideSupplierIdentity: false,
+  });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(await storedState("ths")).toEqual(thsBefore);
+  expect(await onShop(t, "gauze-sponges-4x4")).toMatchObject({
+    sku: "GAU-4X4-100",
+    retailPrice: 6.5,
+  });
+  expect(
+    (await t.query(api.skus.productDetail, { skuId: gauzeId }))?.listingBlocks,
+  ).toEqual([]);
+
+  await t.mutation(api.storefronts.upsert, {
+    slug: "ths",
+    name: "THS website",
+    clientSlug: "ths",
+    status: "paused",
+  });
+
+  expect(await publicSurface("ths")).toEqual({
+    pageCount: 0,
+    total: 0,
+    bySlug: null,
+    byIdsCount: 0,
+    searchCount: 0,
+    searchPageCount: 0,
+    featuredCount: 0,
+    sitemapCount: 0,
+    stats: { listingCount: 0, inStockCount: 0, brandCount: 0 },
+  });
+  expect(
+    (await t.query(api.skus.productDetail, { skuId: gauzeId }))?.listingBlocks,
+  ).toEqual([
+    { block: "paused", message: "The storefront or its client is paused." },
+  ]);
+
+  await t.mutation(api.storefronts.upsertListing, {
+    storefrontSlug: "ths",
+    sku: "GAU-4X4-100",
+    retailPrice: 6.5,
+    active: true,
+  });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(await storedState("ths")).toEqual({
+    activeListings: 0,
+    activeListingCount: 0,
+    inStockListingCount: 0,
+  });
+
+  await t.mutation(api.storefronts.upsert, {
+    slug: "ths",
+    name: "THS website",
+    clientSlug: "ths",
+    status: "active",
+  });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(await storedState("ths")).toEqual(thsBefore);
+  await t.mutation(api.storefronts.upsertListing, {
+    storefrontSlug: "ths",
+    sku: "GAU-4X4-100",
+    retailPrice: 6.5,
+    active: false,
+  });
+  expect(await onShop(t, "gauze-sponges-4x4")).toMatchObject({
+    sku: "GAU-4X4-100",
+    retailPrice: 6.5,
   });
 });
 
