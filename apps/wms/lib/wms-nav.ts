@@ -69,6 +69,7 @@ export const WMS_NAV_GROUPS: readonly NavGroup[] = [
         badge: { key: "requestsTotal", tone: "info" },
       },
       { href: "/clients", label: "Clients" },
+      { href: "/storefronts", label: "Storefronts" },
       { href: "/users", label: "Shop Users" },
       { href: "/intake", label: "Website Inquiries" },
     ],
