@@ -21,11 +21,11 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         ref={ref}
         className={cn(
           !hasWidthOverride && "w-full",
-          "rounded-md border border-border bg-bg font-display text-ink",
+          "rounded-md border border-border-input bg-bg font-display text-ink",
           "placeholder:text-muted",
           "transition-[border-color,box-shadow] duration-[var(--duration-fast)]",
-          "hover:border-border-strong",
-          "focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20",
+          "hover:border-ink-secondary",
+          "focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25",
           sizeClasses[inputSize],
           className,
         )}

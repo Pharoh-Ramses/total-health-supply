@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { LinkPendingHint } from "@/components/catalog/link-pending-hint";
 import { buildCatalogUrl, type CatalogParams } from "@/lib/catalog-params";
 import { cn } from "@/lib/utils";
 
@@ -13,25 +14,25 @@ export function CatalogViewToggle({ params, className = "" }: CatalogViewToggleP
   return (
     <div
       className={cn(
-        "inline-flex rounded-md border border-border bg-bg p-1",
+        "inline-flex h-11 items-center gap-0.5 rounded-md border border-border-input bg-bg p-[3px] sm:h-10",
         className,
       )}
       role="group"
-      aria-label="Product view"
+      aria-label="Product layout"
     >
       <ViewButton
-        href={buildCatalogUrl(params, { view: "list" })}
-        label="List view"
-        active={params.view === "list"}
-      >
-        <ListIcon />
-      </ViewButton>
-      <ViewButton
         href={buildCatalogUrl(params, { view: "grid" })}
-        label="Grid view"
+        label="Grid"
         active={params.view === "grid"}
       >
         <GridIcon />
+      </ViewButton>
+      <ViewButton
+        href={buildCatalogUrl(params, { view: "list" })}
+        label="List"
+        active={params.view === "list"}
+      >
+        <ListIcon />
       </ViewButton>
     </div>
   );
@@ -51,16 +52,18 @@ function ViewButton({
   return (
     <Link
       href={href}
+      scroll={false}
       className={cn(
-        "inline-flex size-11 items-center justify-center rounded-md transition-colors",
+        "relative inline-flex h-full w-[2.375rem] items-center justify-center rounded-[7px] transition-colors sm:w-9",
         active
           ? "bg-primary text-bg"
           : "text-ink-secondary hover:bg-surface hover:text-ink",
       )}
-      aria-label={label}
+      aria-label={`${label} view`}
       aria-current={active ? "true" : undefined}
     >
       {children}
+      <LinkPendingHint className="absolute right-0.5 top-0.5 size-2" />
     </Link>
   );
 }

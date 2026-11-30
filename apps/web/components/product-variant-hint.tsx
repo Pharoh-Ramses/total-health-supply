@@ -1,6 +1,7 @@
 import {
   formatVariationCountLabel,
   isVariableProduct,
+  meaningfulAttributeName,
 } from "@/lib/catalog/product-variants";
 import type { ProductListItem } from "@/lib/catalog/types";
 
@@ -16,7 +17,7 @@ export function ProductVariantHint({
   }
 
   const count = product.variationCount ?? 0;
-  const attributeName = product.primaryAttributeName;
+  const attributeName = meaningfulAttributeName(product.primaryAttributeName);
 
   return (
     <p

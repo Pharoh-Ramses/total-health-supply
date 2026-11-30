@@ -1,16 +1,9 @@
 import type { CatalogParams } from "@/lib/catalog-params";
-import { getFilteredCatalogPage } from "@/lib/catalog/queries";
-import type { ProductListItem } from "@/lib/catalog/types";
+import { getFilteredCatalogPage, type CatalogPageResult } from "@/lib/catalog/queries";
 
 export async function getCatalogPageData(
   params: CatalogParams,
   pageSize: number,
-): Promise<{
-  products: ProductListItem[];
-  total: number;
-  totalPages: number;
-  continueCursor: string | null;
-  isDone: boolean;
-}> {
+): Promise<CatalogPageResult> {
   return await getFilteredCatalogPage(params, pageSize);
 }

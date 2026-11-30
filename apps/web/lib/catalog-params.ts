@@ -3,10 +3,10 @@ import type { StockStatus } from "@/lib/catalog/types";
 export const CATALOG_PAGE_SIZE = 48;
 
 export const CATALOG_SORT_OPTIONS = [
-  { value: "title-asc", label: "Name: A to Z" },
-  { value: "title-desc", label: "Name: Z to A" },
-  { value: "price-asc", label: "Price: low to high" },
-  { value: "price-desc", label: "Price: high to low" },
+  { value: "title-asc", label: "Name: A to Z", short: "A–Z" },
+  { value: "title-desc", label: "Name: Z to A", short: "Z–A" },
+  { value: "price-asc", label: "Price: low to high", short: "Price ↑" },
+  { value: "price-desc", label: "Price: high to low", short: "Price ↓" },
 ] as const;
 
 export type CatalogSort = (typeof CATALOG_SORT_OPTIONS)[number]["value"];
@@ -89,12 +89,11 @@ export function buildCatalogUrl(
   if (next.view === "list") {
     query.set("view", "list");
   }
-  if (next.sort.startsWith("price-")) {
-    if (next.cursor) {
-      query.set("cursor", next.cursor);
-    }
-  } else if (next.page > 1) {
+  if (next.page > 1) {
     query.set("page", String(next.page));
+  }
+  if (next.cursor) {
+    query.set("cursor", next.cursor);
   }
 
   const qs = query.toString();
@@ -130,4 +129,18 @@ export function hasActiveCatalogFilters(params: CatalogParams): boolean {
     params.brands.length > 0 ||
     params.stock != null
   );
+}
+
+const HIDDEN_FACET_SLUG = /^(uncategori[sz]ed|.*-filter-group)$/i;
+
+export function isBrowsableFacetSlug(slug: string): boolean {
+  return !HIDDEN_FACET_SLUG.test(slug);
+}
+
+export function humanizeSlug(slug: string): string {
+  return slug
+    .split("-")
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
 }

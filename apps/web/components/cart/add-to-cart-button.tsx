@@ -21,6 +21,8 @@ type AddToCartButtonProps = {
   size?: "sm" | "md" | "lg";
   variant?: "primary" | "secondary";
   className?: string;
+  ariaLabel?: string;
+  ariaDescribedBy?: string;
   children?: React.ReactNode;
 };
 
@@ -37,6 +39,8 @@ export function AddToCartButton({
   size = "md",
   variant = "primary",
   className,
+  ariaLabel,
+  ariaDescribedBy,
   children,
 }: AddToCartButtonProps) {
   const router = useRouter();
@@ -78,6 +82,8 @@ export function AddToCartButton({
         variant={variant}
         className={cn("cart-add-button w-full", justAdded && "text-bg")}
         data-status={justAdded ? "added" : "idle"}
+        aria-label={ariaLabel}
+        aria-describedby={ariaDescribedBy}
         disabled={disabled || isPending}
         onClick={() => {
           setMessage(null);
@@ -110,20 +116,21 @@ export function AddToCartButton({
             ? "Subscribing…"
             : "Adding…"
           : justAdded
-            ? purchaseType === "subscribe"
-              ? "Subscribed"
-              : "Added"
+            ? "Added"
             : idleLabel}
       </Button>
       <p className="sr-only" role="status" aria-live="polite">
         {justAdded
           ? purchaseType === "subscribe"
-            ? "Subscription added to cart. Cart count updated."
-            : "Added to cart. Cart count updated."
+            ? `Subscription for ${title} added to cart.`
+            : `${title} added to cart.`
           : ""}
       </p>
       {message ? (
-        <p className="mt-2 text-pretty font-display text-xs text-danger">
+        <p
+          role="alert"
+          className="mt-2 text-pretty font-display text-xs text-danger"
+        >
           {message}
         </p>
       ) : null}

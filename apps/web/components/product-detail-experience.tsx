@@ -1,31 +1,47 @@
 "use client";
 
-import Image from "next/image";
-import { ZoneLink } from "@/components/zone-link";
-import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useMemo, useRef, useState } from "react";
 
 import { AddToCartButton } from "@/components/cart/add-to-cart-button";
+import { ProductDescription } from "@/components/product-detail/product-description";
+import { ProductFacts } from "@/components/product-detail/product-facts";
+import { ProductMedia } from "@/components/product-detail/product-media";
+import {
+  PurchaseOptions,
+  SUBSCRIBE_TERMS_HINT_ID,
+  SUBSCRIBE_TERMS_ID,
+} from "@/components/product-detail/purchase-options";
+import { StickyAddBar } from "@/components/product-detail/sticky-add-bar";
+import {
+  VariantPicker,
+  type VariantChoice,
+  CARD_LIMIT,
+} from "@/components/product-detail/variant-picker";
 import { SaveButton } from "@/components/saved-products/save-button";
 import { StockBadge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+import { QuantityError, QuantityInput } from "@/components/ui/quantity-input";
+import { ZoneLink } from "@/components/zone-link";
 import {
   applySubscribeAndSaveDiscount,
   formatNextDeliveryDate,
   getNextDeliveryDate,
   SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT,
-  SUBSCRIBE_AND_SAVE_TERMS_CHECKBOX_LABEL,
-  SUBSCRIBE_AND_SAVE_TERMS_SUMMARY,
-  SUBSCRIPTION_FREQUENCY_OPTIONS,
   type PurchaseType,
   type SubscriptionFrequency,
 } from "@/lib/cart/subscribe";
 import {
+  getDistinctOptionLabels,
   getPrimaryAttributeName,
   getVariationOptionLabel,
+  isListedCategory,
   isVariableProduct,
+  pickDefaultVariation,
+  htmlMentions,
+  resolveProductDetails,
 } from "@/lib/catalog/product-variants";
 import type { ProductDetail, ProductVariation } from "@/lib/catalog/types";
-import { formatPrice } from "@/lib/utils";
+import { cn, formatPrice } from "@/lib/utils";
 
 type ProductDetailExperienceProps = {
   product: ProductDetail;
@@ -35,82 +51,73 @@ function variantKey(variation: ProductVariation): string {
   return variation.skuId ?? String(variation.wooCommerceId);
 }
 
-function pickDefaultVariation(
-  variations: ProductVariation[],
-  selectedSkuId?: string | null,
-): ProductVariation | null {
-  if (variations.length === 0) {
-    return null;
-  }
-
-  if (selectedSkuId) {
-    const matched = variations.find(
-      (variation) => variation.skuId === selectedSkuId,
-    );
-    if (matched) return matched;
-  }
-
-  const inStock = variations.find(
-    (variation) => variation.stockStatus !== "outofstock",
-  );
-
-  return inStock ?? variations[0] ?? null;
-}
+const quietLinkClass =
+  "text-primary underline underline-offset-2 transition-colors hover:text-primary-hover";
 
 export function ProductDetailExperience({
   product,
 }: ProductDetailExperienceProps) {
-  const hasVariations = isVariableProduct(product);
-  const [selectedVariationKey, setSelectedVariationKey] = useState<string | null>(
-    () => {
-      const initial = pickDefaultVariation(
-        product.variations,
-        product.selectedSkuId,
-      );
-      return initial ? variantKey(initial) : null;
-    },
-  );
+  const hasVariations =
+    isVariableProduct(product) && product.variations.length > 0;
+
+  const choices = useMemo<VariantChoice[]>(() => {
+    const labels = product.variations.map(getVariationOptionLabel);
+    const shortLabels = getDistinctOptionLabels(labels);
+    return product.variations.map((variation, index) => ({
+      key: variantKey(variation),
+      variation,
+      label: labels[index],
+      shortLabel: shortLabels[index],
+    }));
+  }, [product.variations]);
+
+  const [selectedKey, setSelectedKey] = useState<string | null>(() => {
+    const initial = pickDefaultVariation(product.variations, {
+      selectedSkuId: product.selectedSkuId,
+      sku: product.sku,
+    });
+    return initial ? variantKey(initial) : null;
+  });
   const [quantity, setQuantity] = useState(1);
-  const [optionFilter, setOptionFilter] = useState("");
+  const [quantityInvalid, setQuantityInvalid] = useState(false);
   const [purchaseType, setPurchaseType] = useState<PurchaseType>("one_time");
   const [subscriptionFrequency, setSubscriptionFrequency] =
     useState<SubscriptionFrequency>("monthly");
   const [termsAccepted, setTermsAccepted] = useState(false);
 
-  const selectedVariation = useMemo(() => {
-    if (!hasVariations) {
-      return null;
-    }
+  const ctaRef = useRef<HTMLDivElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
 
-    return (
-      product.variations.find(
-        (variation) => variantKey(variation) === selectedVariationKey,
-      ) ?? pickDefaultVariation(product.variations, product.selectedSkuId)
-    );
-  }, [
-    hasVariations,
-    product.selectedSkuId,
-    product.variations,
-    selectedVariationKey,
-  ]);
+  const selectedChoice = hasVariations
+    ? (choices.find((choice) => choice.key === selectedKey) ?? choices[0])
+    : null;
+  const selectedVariation = selectedChoice?.variation ?? null;
 
-  const activePrice = selectedVariation?.price ?? product.price;
-  const activeRegularPrice =
-    selectedVariation?.regularPrice ?? product.regularPrice;
-  const activeOnSale = selectedVariation?.onSale ?? product.onSale;
+  const activePrice = selectedVariation ? selectedVariation.price : product.price;
+  const activeRegularPrice = selectedVariation
+    ? selectedVariation.regularPrice
+    : product.regularPrice;
+  const activeOnSale = selectedVariation
+    ? selectedVariation.onSale
+    : product.onSale;
   const activeStockStatus =
     selectedVariation?.stockStatus ?? product.stockStatus;
-  const activeSku = selectedVariation?.sku ?? product.sku;
+  const activeSku = selectedVariation ? selectedVariation.sku : product.sku;
   const activeImageUrl = selectedVariation?.imageUrl ?? product.imageUrl;
   const activeImageAlt =
     selectedVariation?.imageAlt ?? product.imageAlt ?? product.title;
-  const activePackaging = selectedVariation?.packaging ?? product.packaging;
-  const variantDescriptionHtml =
-    selectedVariation?.descriptionHtml &&
-    selectedVariation.descriptionHtml.trim() !==
-      (product.descriptionHtml ?? "").trim()
-      ? selectedVariation.descriptionHtml
-      : null;
+  const sellingUnit = hasVariations
+    ? (selectedVariation?.sellingUnit ?? null)
+    : (product.sellingUnit ?? null);
+  const packagingText = hasVariations
+    ? (selectedVariation?.packaging ?? null)
+    : (product.packaging ?? null);
+
+  const details = useMemo(
+    () => resolveProductDetails(product, selectedVariation),
+    [product, selectedVariation],
+  );
+  const departments = product.categories.filter(isListedCategory);
 
   const saveableProduct = selectedVariation?.skuId
     ? {
@@ -131,420 +138,311 @@ export function ProductDetailExperience({
     ? null
     : (selectedVariation?.wooCommerceId ?? null);
 
+  const subscribing = purchaseType === "subscribe";
   const subscribePrice =
     activePrice != null ? applySubscribeAndSaveDiscount(activePrice) : null;
   const displayPrice =
-    purchaseType === "subscribe" && subscribePrice != null
-      ? subscribePrice
-      : activePrice;
+    subscribing && subscribePrice != null ? subscribePrice : activePrice;
+  const strikePrice =
+    subscribing && activePrice != null && subscribePrice != null
+      ? subscribePrice < activePrice
+        ? activePrice
+        : null
+      : activeOnSale &&
+          activeRegularPrice != null &&
+          activePrice != null &&
+          activeRegularPrice > activePrice
+        ? activeRegularPrice
+        : null;
   const nextDeliveryLabel = formatNextDeliveryDate(
     getNextDeliveryDate(subscriptionFrequency),
   );
 
-  const attributeName = getPrimaryAttributeName(
-    product.primaryAttributeName,
-    product.variationCount ?? product.variations.length,
+  const variantPrices = new Set(
+    product.variations.map((variation) => variation.price),
   );
+  const showVariantPrices = variantPrices.size > 1;
+  const awaitingTerms = subscribing && !termsAccepted;
+  const ctaLabel = subscribing ? "Subscribe & Save" : "Add to cart";
 
-  const filteredVariations = useMemo(() => {
-    const query = optionFilter.trim().toLowerCase();
-    if (!query) {
-      return product.variations;
-    }
+  const cartProps = {
+    productId: cartProductId,
+    slug: cartSlug,
+    title: product.title,
+    sku: activeSku,
+    variationWooCommerceId: cartVariationWooCommerceId,
+    quantity,
+    purchaseType,
+    subscriptionFrequency: subscribing ? subscriptionFrequency : null,
+  };
 
-    return product.variations.filter((variation) => {
-      const label = getVariationOptionLabel(variation).toLowerCase();
-      const sku = variation.sku?.toLowerCase() ?? "";
-      return label.includes(query) || sku.includes(query);
-    });
-  }, [optionFilter, product.variations]);
+  function focusField(id: string) {
+    const field = document.getElementById(id);
+    if (!field) return;
+    field.scrollIntoView({ block: "center" });
+    field.focus({ preventScroll: true });
+  }
 
-  const useCompactPicker = product.variations.length > 8;
-  const selectedKey = selectedVariation ? variantKey(selectedVariation) : "";
-  const selectedInFiltered =
-    selectedKey !== "" &&
-    filteredVariations.some((variation) => variantKey(variation) === selectedKey);
-  const outOfStock = activeStockStatus === "outofstock";
+  const stickyDetail = [
+    quantity > 1 && !quantityInvalid ? `Qty ${quantity}` : null,
+    selectedChoice?.shortLabel ?? null,
+    sellingUnit,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <div className="grid w-full max-w-[80rem] gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(18rem,1fr)] lg:items-start lg:gap-16">
-      <div className="relative mx-auto aspect-square w-full max-w-[32rem] overflow-hidden rounded-xl border border-border bg-surface lg:mx-0 lg:max-w-none">
-        {activeImageUrl ? (
-          <Image
-            src={activeImageUrl}
-            alt={activeImageAlt}
-            fill
-            sizes="(max-width: 1024px) min(100vw, 32rem), 640px"
-            className="object-contain p-6"
-            priority
-          />
-        ) : (
-          <div className="flex size-full items-center justify-center font-display text-sm text-muted">
-            No image available
-          </div>
-        )}
+    <div className="grid gap-6 md:grid-cols-2 md:gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(22rem,1fr)] lg:gap-12 xl:gap-16">
+      <div className="md:sticky md:top-24 md:self-start">
+        <ProductMedia src={activeImageUrl} alt={activeImageAlt} />
       </div>
 
-      <div>
-        <div className="flex flex-wrap items-start gap-3">
-          <StockBadge status={activeStockStatus} />
-          {activeOnSale && (
-            <span className="rounded-sm bg-danger-subtle px-2.5 py-0.5 font-display text-xs font-medium text-danger">
-              On sale
-            </span>
-          )}
-          {hasVariations && (
-            <span className="rounded-sm bg-surface px-2.5 py-0.5 font-display text-xs font-medium text-ink-secondary">
-              {(
-                product.variationCount ?? product.variations.length
-              ).toLocaleString()}{" "}
-              options
-            </span>
-          )}
+      <div className="min-w-0">
+        <div className="flex items-start gap-4">
+          <div className="min-w-0 flex-1">
+            {product.brand ||
+            activeOnSale ||
+            activeStockStatus !== "instock" ? (
+              <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                {product.brand ? (
+                  <Link
+                    href={`/products?brand=${encodeURIComponent(product.brand._id)}`}
+                    className="inline-flex min-h-6 items-center font-display text-sm font-medium text-primary underline-offset-2 hover:underline"
+                  >
+                    {product.brand.title}
+                  </Link>
+                ) : null}
+                {activeOnSale ? (
+                  <span className="rounded-sm bg-danger-subtle px-2 py-0.5 font-display text-xs font-medium text-danger">
+                    On sale
+                  </span>
+                ) : null}
+                {activeStockStatus !== "instock" ? (
+                  <StockBadge status={activeStockStatus} />
+                ) : null}
+              </div>
+            ) : null}
+            <h1 className="font-display text-[clamp(1.5rem,2.6vw,2.125rem)] font-semibold leading-tight text-ink">
+              {product.title}
+            </h1>
+          </div>
           <SaveButton
             product={saveableProduct}
             variant="labeled"
-            className="relative ml-auto"
+            className="relative shrink-0"
           />
         </div>
 
-        <h1 className="mt-4 font-display text-[clamp(1.75rem,3vw,2.25rem)] font-semibold leading-tight text-ink">
-          {product.title}
-        </h1>
+        {activeSku || sellingUnit ? (
+          <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 font-display text-sm">
+            {activeSku ? (
+              <div className="flex gap-1.5">
+                <dt className="text-muted">SKU</dt>
+                <dd className="font-medium tabular-nums text-ink-secondary">
+                  {activeSku}
+                </dd>
+              </div>
+            ) : null}
+            {sellingUnit ? (
+              <div className="flex gap-1.5">
+                <dt className="text-muted">Sold as</dt>
+                <dd className="font-semibold text-ink">{sellingUnit}</dd>
+              </div>
+            ) : null}
+          </dl>
+        ) : null}
 
-        {activeSku && (
-          <p className="mt-2 font-display text-sm text-muted">
-            SKU{" "}
-            <span className="font-medium text-ink-secondary">{activeSku}</span>
-          </p>
-        )}
-
-        <div className="mt-6 flex flex-wrap items-baseline gap-3">
-          <p className="font-display text-3xl font-semibold text-ink">
+        <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-display">
+          <p className="text-3xl font-semibold tabular-nums text-ink">
             {formatPrice(displayPrice)}
           </p>
-          {purchaseType === "subscribe" &&
-          activePrice != null &&
-          subscribePrice != null &&
-          subscribePrice < activePrice ? (
-            <p className="font-display text-lg text-muted line-through">
-              {formatPrice(activePrice)}
-            </p>
-          ) : activeOnSale && activeRegularPrice != null ? (
-            <p className="font-display text-lg text-muted line-through">
-              {formatPrice(activeRegularPrice)}
+          {strikePrice != null ? (
+            <p className="text-base tabular-nums text-muted line-through">
+              <span className="sr-only">Regular price </span>
+              {formatPrice(strikePrice)}
             </p>
           ) : null}
-          {purchaseType === "subscribe" ? (
-            <p className="font-display text-sm font-medium text-accent">
+          {subscribing ? (
+            <p className="text-sm font-medium text-success-ink">
               Save {SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT}%
             </p>
           ) : null}
         </div>
 
-        {hasVariations && (
-          <div className="mt-8 space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <label
-                htmlFor="product-option"
-                className="font-display text-sm font-medium text-ink"
-              >
-                {attributeName}
-              </label>
-              <span className="font-display text-xs text-muted">
-                {product.variations.length.toLocaleString()} available
-              </span>
-            </div>
-
-            {useCompactPicker ? (
-              <div className="space-y-3">
-                <Input
-                  type="search"
-                  value={optionFilter}
-                  onChange={(event) => setOptionFilter(event.target.value)}
-                  placeholder={`Search ${attributeName.toLowerCase()} or SKU`}
-                  aria-label={`Filter ${attributeName.toLowerCase()} options`}
-                />
-                <select
-                  id="product-option"
-                  value={selectedInFiltered ? selectedKey : ""}
-                  onChange={(event) =>
-                    setSelectedVariationKey(event.target.value || null)
-                  }
-                  className="h-11 w-full rounded-md border border-border bg-bg px-4 font-display text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                >
-                  {filteredVariations.length === 0 ? (
-                    <option value="">No options match your search</option>
-                  ) : (
-                    <>
-                      {!selectedInFiltered && (
-                        <option value="" disabled>
-                          Select from {filteredVariations.length.toLocaleString()} matching options…
-                        </option>
-                      )}
-                      {filteredVariations.map((variation) => {
-                        const key = variantKey(variation);
-                        return (
-                          <option key={key} value={key}>
-                            {getVariationOptionLabel(variation)}
-                            {variation.price != null
-                              ? ` · ${formatPrice(variation.price)}`
-                              : ""}
-                            {variation.stockStatus === "outofstock"
-                              ? " · Out of stock"
-                              : ""}
-                          </option>
-                        );
-                      })}
-                    </>
-                  )}
-                </select>
-              </div>
-            ) : (
-              <div
-                id="product-option"
-                role="radiogroup"
-                aria-label={attributeName}
-                className="flex flex-wrap gap-2"
-              >
-                {product.variations.map((variation) => {
-                  const key = variantKey(variation);
-                  const selected =
-                    selectedVariation != null &&
-                    key === variantKey(selectedVariation);
-                  const label = getVariationOptionLabel(variation);
-
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => setSelectedVariationKey(key)}
-                      className={[
-                        "rounded-md border px-3 py-2 font-display text-sm transition-colors",
-                        selected
-                          ? "border-primary bg-primary/5 text-ink"
-                          : "border-border text-ink-secondary hover:border-border-strong hover:text-ink",
-                        variation.stockStatus === "outofstock"
-                          ? "opacity-60"
-                          : "",
-                      ].join(" ")}
-                    >
-                      <span className="block font-medium">{label}</span>
-                      {variation.price != null && (
-                        <span className="mt-0.5 block text-xs text-muted">
-                          {formatPrice(variation.price)}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        {variantDescriptionHtml && (
-          <div className="mt-4 rounded-md border border-border bg-surface/60 px-4 py-3">
-            <p className="font-display text-xs font-medium uppercase tracking-wide text-muted">
-              Selected option details
-            </p>
-            <div
-              className="prose-product mt-1.5 text-sm text-ink-secondary"
-              dangerouslySetInnerHTML={{ __html: variantDescriptionHtml }}
+        {hasVariations ? (
+          <div className="mt-5">
+            <VariantPicker
+              legend={getPrimaryAttributeName(product.primaryAttributeName)}
+              choices={choices}
+              selectedKey={selectedChoice?.key ?? null}
+              onSelect={setSelectedKey}
+              showPrices={showVariantPrices}
             />
           </div>
-        )}
+        ) : null}
 
-        <p className="mt-3 text-sm text-ink-secondary">
-          {activePackaging
-            ? `Packaging: ${activePackaging}. `
-            : "Selling unit is not specified. "}
-          <ZoneLink href="/contact" className="text-primary underline">
-            Confirm the selling unit with customer care
-          </ZoneLink>{" "}
-          before ordering if unclear.
-        </p>
-
-        <fieldset className="mt-8 space-y-3">
-          <legend className="font-display text-sm font-medium text-ink">
-            Purchase options
-          </legend>
-          <div
-            role="radiogroup"
-            aria-label="Purchase options"
-            className="grid gap-2 sm:grid-cols-2"
-          >
-            <button
-              type="button"
-              role="radio"
-              aria-checked={purchaseType === "one_time"}
-              onClick={() => {
-                setPurchaseType("one_time");
-                setTermsAccepted(false);
-              }}
-              className={[
-                "rounded-md border px-4 py-3 text-left transition-colors",
-                purchaseType === "one_time"
-                  ? "border-primary bg-primary/5"
-                  : "border-border hover:border-border-strong",
-              ].join(" ")}
-            >
-              <span className="block font-display text-sm font-semibold text-ink">
-                One-time purchase
-              </span>
-              <span className="mt-1 block font-display text-xs text-muted">
-                {formatPrice(activePrice)}
-              </span>
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={purchaseType === "subscribe"}
-              onClick={() => setPurchaseType("subscribe")}
-              className={[
-                "rounded-md border px-4 py-3 text-left transition-colors",
-                purchaseType === "subscribe"
-                  ? "border-primary bg-primary/5"
-                  : "border-border hover:border-border-strong",
-              ].join(" ")}
-            >
-              <span className="block font-display text-sm font-semibold text-ink">
-                Subscribe &amp; Save
-              </span>
-              <span className="mt-1 block font-display text-xs text-muted">
-                {formatPrice(subscribePrice)} ·{" "}
-                {SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT}% off
-              </span>
-            </button>
-          </div>
-
-          {purchaseType === "subscribe" ? (
-            <div className="space-y-3 rounded-md border border-border bg-surface px-4 py-4">
-              <label
-                htmlFor="subscription-frequency"
-                className="font-display text-sm font-medium text-ink"
-              >
-                Delivery frequency
-              </label>
-              <select
-                id="subscription-frequency"
-                value={subscriptionFrequency}
-                onChange={(event) =>
-                  setSubscriptionFrequency(
-                    event.target.value as SubscriptionFrequency,
-                  )
-                }
-                className="h-11 w-full rounded-md border border-border bg-bg px-4 font-display text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              >
-                {SUBSCRIPTION_FREQUENCY_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-              <p className="font-display text-xs text-ink-secondary">
-                {SUBSCRIBE_AND_SAVE_TERMS_SUMMARY} First recurring delivery
-                estimated {nextDeliveryLabel}. Cancel or pause anytime from your
-                account.
-              </p>
-              <label
-                htmlFor="subscribe-terms"
-                className="flex cursor-pointer items-start gap-3"
-              >
-                <input
-                  id="subscribe-terms"
-                  type="checkbox"
-                  checked={termsAccepted}
-                  onChange={(event) => setTermsAccepted(event.target.checked)}
-                  className="mt-1 size-4 shrink-0 rounded border-border text-primary focus:ring-2 focus:ring-primary/20"
-                />
-                <span className="font-display text-xs leading-relaxed text-ink">
-                  {SUBSCRIBE_AND_SAVE_TERMS_CHECKBOX_LABEL}
-                </span>
-              </label>
-            </div>
-          ) : null}
-        </fieldset>
-
-        <div className="mt-8 flex flex-wrap items-center gap-3">
-          <label className="sr-only" htmlFor="product-quantity">
-            Quantity
-          </label>
-          <Input
-            id="product-quantity"
-            type="number"
-            min={1}
-            max={999}
-            value={quantity}
-            onChange={(event) =>
-              setQuantity(Math.max(1, Number(event.target.value) || 1))
-            }
-            inputSize="md"
-            className="w-20 text-center"
-            disabled={outOfStock}
-          />
-          <AddToCartButton
-            productId={cartProductId}
-            slug={cartSlug}
-            title={product.title}
-            sku={activeSku}
-            variationWooCommerceId={cartVariationWooCommerceId}
-            quantity={quantity}
+        <div className="mt-5">
+          <PurchaseOptions
             purchaseType={purchaseType}
-            subscriptionFrequency={
-              purchaseType === "subscribe" ? subscriptionFrequency : null
-            }
-            disabled={
-              outOfStock ||
-              (hasVariations && !selectedVariation) ||
-              (purchaseType === "subscribe" && !termsAccepted)
-            }
-            size="lg"
-          >
-            {outOfStock
-              ? "Out of stock"
-              : purchaseType === "subscribe"
-                ? "Subscribe & Save"
-                : "Add to cart"}
-          </AddToCartButton>
-          {purchaseType === "subscribe" && !termsAccepted ? (
-            <p className="basis-full font-display text-xs text-muted">
-              Accept the Subscribe &amp; Save terms to continue.
-            </p>
-          ) : null}
-          <ZoneLink
-            href="/request-a-quote"
-            className="inline-flex h-12 items-center justify-center rounded-md border border-border bg-surface px-6 font-display text-base font-medium text-ink transition-colors hover:bg-surface-raised"
-          >
-            Request quote
-          </ZoneLink>
+            onPurchaseTypeChange={(type) => {
+              setPurchaseType(type);
+              if (type === "one_time") setTermsAccepted(false);
+            }}
+            oneTimePrice={activePrice}
+            subscribePrice={subscribePrice}
+            frequency={subscriptionFrequency}
+            onFrequencyChange={setSubscriptionFrequency}
+            nextDeliveryLabel={nextDeliveryLabel}
+            termsAccepted={termsAccepted}
+            onTermsAcceptedChange={setTermsAccepted}
+          />
         </div>
 
-        <dl className="mt-10 grid gap-4 border-t border-border pt-8 sm:grid-cols-2">
-          {product.brand && (
-            <div>
-              <dt className="font-display text-xs font-medium text-muted">
-                Brand
-              </dt>
-              <dd className="mt-1 font-display text-sm text-ink">
-                {product.brand.title}
-              </dd>
-            </div>
+        {selectedChoice && choices.length > CARD_LIMIT ? (
+          <p className="mt-5 rounded-md bg-surface px-3.5 py-2.5 font-display text-sm leading-snug text-ink-secondary">
+            <span className="text-muted">Selected:</span>{" "}
+            <span className="font-medium text-ink">{selectedChoice.label}</span>
+            {selectedChoice.variation.sku ? (
+              <>
+                <span aria-hidden className="text-muted">
+                  {" "}
+                  ·{" "}
+                </span>
+                <span className="whitespace-nowrap tabular-nums">
+                  <span className="sr-only">, </span>SKU{" "}
+                  {selectedChoice.variation.sku}
+                </span>
+              </>
+            ) : null}
+          </p>
+        ) : null}
+
+        <div
+          ref={ctaRef}
+          className={cn(
+            "grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5",
+            selectedChoice && choices.length > CARD_LIMIT ? "mt-3" : "mt-5",
           )}
-          {product.weight && (
-            <div>
-              <dt className="font-display text-xs font-medium text-muted">
-                Weight
-              </dt>
-              <dd className="mt-1 font-display text-sm text-ink">
-                {product.weight}
-              </dd>
-            </div>
-          )}
-        </dl>
+        >
+          <label
+            htmlFor="product-quantity"
+            className="col-span-2 font-display text-xs text-muted"
+          >
+            Qty
+          </label>
+          <QuantityInput
+            stepper
+            size="md"
+            id="product-quantity"
+            label="Quantity"
+            value={quantity}
+            onChange={setQuantity}
+            onInvalidChange={setQuantityInvalid}
+            className="self-start"
+          />
+          <AddToCartButton
+            {...cartProps}
+            disabled={awaitingTerms || quantityInvalid}
+            ariaDescribedBy={
+              quantityInvalid
+                ? "product-quantity-error"
+                : awaitingTerms
+                  ? SUBSCRIBE_TERMS_HINT_ID
+                  : undefined
+            }
+            size="md"
+          >
+            {ctaLabel}
+          </AddToCartButton>
+          {quantityInvalid ? (
+            <QuantityError id="product-quantity" className="col-span-2" />
+          ) : null}
+        </div>
+
+        <p className="mt-3 font-display text-xs leading-relaxed text-muted">
+          Questions about pack size or volume pricing?{" "}
+          <ZoneLink href="/contact" className={quietLinkClass}>
+            Contact customer care
+          </ZoneLink>{" "}
+          or{" "}
+          <ZoneLink href="/request-a-quote" className={quietLinkClass}>
+            request a quote
+          </ZoneLink>
+          .
+        </p>
+
+        <ProductFacts
+          brand={product.brand}
+          packaging={
+            packagingText &&
+            !htmlMentions(details.sharedHtml, packagingText) &&
+            !htmlMentions(details.variantHtml, packagingText)
+              ? packagingText
+              : null
+          }
+          weight={product.weight}
+          departments={departments}
+        />
+
+        {details.sharedHtml ? (
+          <section
+            aria-labelledby="product-details-heading"
+            className="mt-6 border-t border-border pt-6"
+          >
+            <h2
+              id="product-details-heading"
+              className="font-display text-lg font-semibold text-ink"
+            >
+              Product details
+            </h2>
+            <ProductDescription html={details.sharedHtml} className="mt-3" />
+            {details.variantHtml ? (
+              <div className="mt-5 rounded-md border border-border px-4 py-3">
+                <h3 className="font-display text-xs font-medium text-muted">
+                  {selectedChoice?.shortLabel ?? "Selected option"}
+                </h3>
+                <ProductDescription
+                  html={details.variantHtml}
+                  className="mt-1.5"
+                />
+              </div>
+            ) : null}
+          </section>
+        ) : null}
+
+        <div ref={endRef} aria-hidden className="h-px" />
       </div>
+
+      <StickyAddBar
+        ctaRef={ctaRef}
+        endRef={endRef}
+        price={formatPrice(displayPrice)}
+        detail={stickyDetail || null}
+      >
+        {quantityInvalid || awaitingTerms ? (
+          <button
+            type="button"
+            onClick={() =>
+              focusField(quantityInvalid ? "product-quantity" : SUBSCRIBE_TERMS_ID)
+            }
+            className="inline-flex h-11 w-full items-center justify-center rounded-md border border-border-input bg-bg px-4 font-display text-sm font-medium text-ink transition-colors hover:bg-surface"
+          >
+            {quantityInvalid ? "Fix quantity" : "Review terms"}
+          </button>
+        ) : (
+          <AddToCartButton
+            {...cartProps}
+            size="md"
+            ariaLabel={
+              selectedChoice
+                ? `${ctaLabel}: ${selectedChoice.shortLabel}`
+                : undefined
+            }
+          >
+            {ctaLabel}
+          </AddToCartButton>
+        )}
+      </StickyAddBar>
     </div>
   );
 }

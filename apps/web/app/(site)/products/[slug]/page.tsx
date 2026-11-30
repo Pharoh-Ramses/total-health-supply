@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { JsonLdScript } from "@/components/json-ld";
 import { ProductDetailExperience } from "@/components/product-detail-experience";
-import { isVariableProduct } from "@/lib/catalog/product-variants";
+import {
+  isListedCategory,
+  isVariableProduct,
+} from "@/lib/catalog/product-variants";
 import { getProductBySlug } from "@/lib/catalog/queries";
 import {
   breadcrumbJsonLd,
@@ -81,23 +83,18 @@ export default async function ProductPage({ params }: PageProps) {
   );
   const productPath = `/products/${product.slug}`;
   const variable = isVariableProduct(product);
+  const department = product.categories.find(isListedCategory);
 
   const breadcrumbItems = [
-    { name: "Home", path: "/" },
-    { name: "Catalog", path: "/products" },
-    ...(product.categories[0]
-      ? [
-          {
-            name: product.categories[0].title,
-            path: `/categories/${product.categories[0].slug}`,
-          },
-        ]
+    { name: "Products", path: "/products" },
+    ...(department
+      ? [{ name: department.title, path: `/categories/${department.slug}` }]
       : []),
     { name: product.title, path: productPath },
   ];
 
   return (
-    <div className={cn(shopFrame, "py-10 lg:py-12")}>
+    <div className={cn(shopFrame, "py-6 lg:py-10")}>
       <JsonLdScript
         data={jsonLdGraph([
           productJsonLd({
@@ -120,46 +117,16 @@ export default async function ProductPage({ params }: PageProps) {
         ])}
       />
 
-      <Breadcrumbs
-        items={breadcrumbItems.map((item, index) => ({
-          name: item.name,
-          href: index === breadcrumbItems.length - 1 ? undefined : item.path,
-        }))}
-      />
+      <div className="w-full max-w-[80rem]">
+        <Breadcrumbs
+          items={breadcrumbItems.map((item, index) => ({
+            name: item.name,
+            href: index === breadcrumbItems.length - 1 ? undefined : item.path,
+          }))}
+        />
 
-      <ProductDetailExperience product={product} />
-
-      {product.categories.length > 0 && (
-        <div className="mt-10">
-          <h2 className="font-display text-xs font-medium uppercase tracking-wide text-muted">
-            Categories
-          </h2>
-          <ul className="mt-2 flex flex-wrap gap-2">
-            {product.categories.map((category) => (
-              <li key={category._id}>
-                <Link
-                  href={`/categories/${category.slug}`}
-                  className="rounded-full border border-border px-3 py-1 font-display text-xs font-medium text-ink-secondary transition-colors hover:border-border-strong hover:bg-surface hover:text-ink"
-                >
-                  {category.title}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {product.descriptionHtml && (
-        <section className="mt-16 border-t border-border pt-10">
-          <h2 className="font-display text-xl font-semibold text-ink">
-            Product details
-          </h2>
-          <div
-            className="prose-product mt-4 max-w-3xl text-pretty text-ink-secondary"
-            dangerouslySetInnerHTML={{ __html: product.descriptionHtml }}
-          />
-        </section>
-      )}
+        <ProductDetailExperience product={product} />
+      </div>
     </div>
   );
 }

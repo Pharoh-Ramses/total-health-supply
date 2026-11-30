@@ -80,13 +80,17 @@ export async function addToCartAction(input: {
   purchaseType?: "one_time" | "subscribe";
   subscriptionFrequency?: "weekly" | "biweekly" | "monthly" | null;
 }): Promise<CartActionResult> {
+  const quantity = input.quantity ?? 1;
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999) {
+    return { ok: false, error: "Enter a whole-number quantity from 1 to 999." };
+  }
   const item = createCartItem({
     productId: input.productId,
     slug: input.slug,
     title: input.title,
     sku: input.sku,
     variationWooCommerceId: input.variationWooCommerceId,
-    quantity: input.quantity ?? 1,
+    quantity,
     purchaseType: input.purchaseType,
     subscriptionFrequency: input.subscriptionFrequency,
   });
