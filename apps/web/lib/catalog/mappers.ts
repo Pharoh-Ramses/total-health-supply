@@ -7,7 +7,7 @@ import type {
   StockStatus,
 } from "@/lib/catalog/types";
 
-import { packagingFromDescription } from "@/lib/catalog/packaging";
+import { packagingFromDescription, verifiedSellingUnit } from "@/lib/catalog/packaging";
 
 export type CatalogVariantRow = {
   skuId: string;
@@ -17,6 +17,7 @@ export type CatalogVariantRow = {
   wooCommerceId?: number;
   description: string | null;
   packaging: string | null;
+  sellingUnit?: string;
   imageUrl: string | null;
   retailPrice: number;
   advertisedPrice: number;
@@ -33,6 +34,7 @@ export type CatalogRow = {
   slug: string;
   description: string | null;
   packaging?: string | null;
+  sellingUnit?: string;
   brand: string | null;
   distributionClass: "otc" | "provider_only" | "unclassified";
   imageUrl: string | null;
@@ -84,6 +86,7 @@ function descriptionHtml(description: string | null): string | null {
 }
 
 export function mapCatalogListItem(row: CatalogRow): ProductListItem {
+  const packaging = row.packaging ?? packagingFromDescription(row.description);
   const advertised = row.advertisedPrice;
   const regular = row.retailPrice;
   const variantCount = row.variants ? row.variants.length : (row.variantCount ?? 1);
@@ -101,7 +104,17 @@ export function mapCatalogListItem(row: CatalogRow): ProductListItem {
     slug: row.slug,
     sku: row.sku,
     price: advertised,
-    packaging: row.packaging ?? packagingFromDescription(row.description),
+    packaging,
+    sellingUnit: isVariable
+      ? null
+      : (row.sellingUnit ??
+        verifiedSellingUnit({
+          sku: row.sku,
+          packaging,
+          description: row.description,
+          title: row.title,
+          slug: row.slug,
+        })),
     regularPrice: regular,
     onSale: advertised < regular,
     stockStatus: stockStatusFromAvailability(row.available),
@@ -136,6 +149,16 @@ export function mapCatalogDetail(row: CatalogRow): ProductDetail {
       name: variant.label,
       descriptionHtml: descriptionHtml(variant.description),
       packaging: variant.packaging ?? packagingFromDescription(variant.description),
+      sellingUnit:
+        variant.sellingUnit ??
+        verifiedSellingUnit({
+          sku: variant.sku,
+          packaging: variant.packaging ?? packagingFromDescription(variant.description),
+          description: variant.description,
+          title: row.title,
+          slug: variant.slug,
+          optionLabel: variant.label,
+        }),
       attributes: [],
       price: variant.advertisedPrice,
       regularPrice: variant.retailPrice,
@@ -192,6 +215,17 @@ export function mapCatalogDetail(row: CatalogRow): ProductDetail {
         single.packaging ??
         row.packaging ??
         packagingFromDescription(rawDescription),
+      sellingUnit:
+        single.sellingUnit ??
+        verifiedSellingUnit({
+          sku: single.sku,
+          packaging:
+            single.packaging ?? row.packaging ?? packagingFromDescription(rawDescription),
+          description: rawDescription,
+          title: row.title,
+          slug: single.slug ?? row.slug,
+          optionLabel: single.label,
+        }),
       imageUrl: single.imageUrl ?? row.imageUrl,
       productType: "simple",
       variationCount: 0,

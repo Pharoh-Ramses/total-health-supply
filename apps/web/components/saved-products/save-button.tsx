@@ -45,7 +45,7 @@ export function SaveButton({
     <>
       <button
         type="button"
-        aria-pressed={saved}
+        aria-pressed={variant === "icon" ? saved : undefined}
         disabled={!ready || busy}
         onClick={onClick}
         title={variant === "icon" ? label : undefined}
@@ -55,15 +55,13 @@ export function SaveButton({
           saved
             ? "border-primary/30 bg-primary-subtle text-primary"
             : "border-border bg-bg text-ink-secondary hover:border-border-strong hover:text-ink",
-          variant === "icon" ? "size-9" : "h-9 gap-1.5 px-3 text-sm",
+          variant === "icon" ? "size-10 sm:size-9" : "h-10 gap-1.5 px-3 text-sm sm:h-9",
           className,
         )}
       >
         <BookmarkIcon filled={saved} />
         {variant === "icon" ? (
-          <span className="sr-only">
-            {label} {product.title}
-          </span>
+          <span className="sr-only">Save {product.title}</span>
         ) : (
           label
         )}

@@ -9,7 +9,7 @@ import {
   formatListPrice,
   isVariableProduct,
 } from "@/lib/catalog/product-variants";
-import { formatPrice } from "@/lib/utils";
+import { cn, formatPrice } from "@/lib/utils";
 import type { ProductListItem } from "@/lib/catalog/types";
 
 type ProductCardProps = {
@@ -18,6 +18,9 @@ type ProductCardProps = {
   priority?: boolean;
   titleAs?: "h2" | "h3" | "p";
 };
+
+const cardFocus =
+  "has-[[data-card-link]:focus-visible]:ring-2 has-[[data-card-link]:focus-visible]:ring-primary has-[[data-card-link]:focus-visible]:ring-offset-2 has-[[data-card-link]:focus-visible]:ring-offset-bg";
 
 export function ProductCard({
   product,
@@ -30,16 +33,17 @@ export function ProductCard({
 
   const title = (
     <TitleTag
-      className={[
+      className={cn(
         "font-display font-semibold leading-snug text-ink",
         layout === "row"
-          ? "text-[0.9375rem] sm:text-base"
+          ? "line-clamp-2 text-[0.9375rem]"
           : "line-clamp-3 text-sm sm:text-[0.9375rem]",
-      ].join(" ")}
+      )}
     >
       <Link
         href={href}
-        className="after:absolute after:inset-0 group-hover:text-primary"
+        data-card-link
+        className="after:absolute after:inset-0 after:z-0 focus-visible:outline-none group-hover:text-primary"
       >
         {product.title}
       </Link>
@@ -48,79 +52,112 @@ export function ProductCard({
 
   if (layout === "row") {
     return (
-      <article className="group relative grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 py-4 transition-colors hover:bg-surface/60 sm:grid-cols-[7rem_minmax(0,36rem)_minmax(2rem,1fr)_auto_auto] sm:gap-x-6 sm:py-5">
+      <article
+        className={cn(
+          "group relative grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-md px-1 py-3 transition-colors hover:bg-surface/60 sm:grid-cols-[5rem_minmax(0,1fr)_minmax(6.5rem,auto)_auto_auto] sm:gap-x-5 sm:px-2",
+          cardFocus,
+        )}
+      >
         <ProductImage
           src={product.imageUrl}
-          alt={product.imageAlt ?? product.title}
-          size={112}
+          alt=""
+          size={80}
           priority={priority}
-          frameClassName="size-20 shrink-0 rounded-lg bg-surface object-contain p-2 sm:size-28"
+          frameClassName="size-16 shrink-0 rounded-md p-1.5 sm:size-20"
           className="row-span-2 self-start sm:row-span-1 sm:self-center"
         />
-        <div className="flex min-w-0 items-start gap-2">
-          <div className="min-w-0">
-            {title}
-            <ProductMeta product={product} className="mt-1" />
-          </div>
-          <SaveButton product={product} variant="icon" className="relative -my-1.5" />
+        <div className="min-w-0">
+          {title}
+          <ProductMeta product={product} className="mt-1" />
         </div>
-        <div className="hidden sm:block" aria-hidden="true" />
-        <div className="col-start-2 flex items-center justify-between gap-3 sm:contents">
-          <ProductPrice product={product} className="text-base sm:text-right" />
-          <PurchaseAction product={product} href={href} />
+        <div className="col-span-2 col-start-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:contents">
+          <ProductPrice product={product} className="min-w-0 text-base sm:col-start-3 sm:row-start-1 sm:text-right" />
+          <PurchaseAction
+            product={product}
+            className="ml-auto w-[8.5rem] shrink-0 sm:col-start-4 sm:row-start-1 sm:ml-0 sm:w-[10.5rem]"
+          />
         </div>
+        <SaveButton
+          product={product}
+          variant="icon"
+          className="relative col-start-3 row-start-1 self-start sm:col-start-5 sm:self-center"
+        />
       </article>
     );
   }
 
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-xl border border-border bg-bg transition-[border-color,box-shadow,transform] duration-[var(--duration-normal)] hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--shadow-dropdown)] motion-reduce:transform-none">
-      <div className="relative aspect-square bg-surface">
+    <article
+      className={cn(
+        "group relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-bg transition-[border-color,box-shadow] duration-[var(--duration-normal)] hover:border-border-strong hover:shadow-[var(--shadow-dropdown)]",
+        cardFocus,
+      )}
+    >
+      <div className="relative isolate aspect-square bg-image-plate">
         <ProductImage
           src={product.imageUrl}
-          alt={product.imageAlt ?? product.title}
+          alt=""
           size={400}
           fill
           priority={priority}
-          className="object-contain p-4 sm:p-6"
+          className="object-contain p-3 sm:p-5"
         />
-        <SaveButton product={product} variant="icon" className="absolute right-3 top-3" />
         {product.onSale && (
-          <span className="absolute left-3 top-3 rounded-sm bg-danger px-2 py-0.5 font-display text-xs font-medium text-bg">
+          <span className="absolute left-2 top-2 rounded-sm bg-danger px-2 py-0.5 font-display text-xs font-medium text-bg sm:left-3 sm:top-3">
             Sale
           </span>
         )}
       </div>
-      <div className="flex flex-1 flex-col gap-2 p-4 sm:gap-3 sm:p-5">
+      <div className="flex flex-1 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4">
         {title}
         <ProductMeta product={product} />
-        <div className="mt-auto flex flex-col items-start gap-3 pt-2">
-          <ProductPrice product={product} className="text-base sm:text-lg" />
-          <PurchaseAction product={product} href={href} />
+        <div className="mt-auto flex flex-col gap-2.5 pt-2">
+          <ProductPrice product={product} className="text-base sm:text-lg" inlineUnit />
+          <PurchaseAction product={product} className="w-full" />
         </div>
       </div>
+      <SaveButton
+        product={product}
+        variant="icon"
+        className="absolute right-2 top-2 sm:right-3 sm:top-3"
+      />
     </article>
   );
 }
 
 function PurchaseAction({
   product,
-  href,
+  className,
 }: {
   product: ProductListItem;
-  href: string;
+  className?: string;
 }) {
   if (isVariableProduct(product)) {
     return (
-      <Link
-        href={href}
-        className="relative z-10 inline-flex h-9 items-center rounded-md border border-border px-3.5 font-display text-sm font-medium text-ink transition-colors hover:border-border-strong hover:bg-surface"
+      <span
+        aria-hidden
+        className={cn(
+          "inline-flex h-10 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-border bg-surface px-2 font-display text-[0.8125rem] font-medium text-ink transition-colors group-hover:bg-surface-raised sm:h-9 sm:gap-1.5 sm:px-3 sm:text-sm",
+          className,
+        )}
       >
         Choose options
-      </Link>
+        <svg
+          viewBox="0 0 16 16"
+          className="hidden size-3.5 text-ink-secondary min-[400px]:block"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="M6 3.5 10.5 8 6 12.5" />
+        </svg>
+      </span>
     );
   }
-  return <QuickAdd product={product} />;
+  return <QuickAdd product={product} className={className} />;
 }
 
 function ProductMeta({
@@ -130,15 +167,18 @@ function ProductMeta({
   product: ProductListItem;
   className?: string;
 }) {
+  const variable = isVariableProduct(product);
   const facts = [
-    product.sku && !isVariableProduct(product) ? `SKU ${product.sku}` : null,
-    product.packaging ?? null,
+    product.sku && !variable ? `SKU ${product.sku}` : null,
+    product.sellingUnit && /\d/.test(product.sellingUnit)
+      ? null
+      : (product.packaging ?? null),
   ].filter((fact): fact is string => fact != null);
 
   return (
-    <div className={["space-y-1", className].join(" ")}>
+    <div className={cn("space-y-1", className)}>
       {facts.length > 0 && (
-        <p className="font-display text-xs leading-relaxed text-muted">
+        <p className="line-clamp-2 break-words font-display text-xs leading-relaxed text-muted">
           {facts.join(" · ")}
         </p>
       )}
@@ -153,18 +193,32 @@ function ProductMeta({
 function ProductPrice({
   product,
   className = "",
+  inlineUnit = false,
 }: {
   product: ProductListItem;
   className?: string;
+  inlineUnit?: boolean;
 }) {
   return (
-    <p className={["font-display tabular-nums", className].join(" ")}>
+    <p className={cn("font-display tabular-nums", className)}>
       <span className="font-semibold text-ink">{formatListPrice(product)}</span>
       {product.onSale && product.regularPrice != null && (
         <span className="ml-2 text-xs text-muted line-through">
+          <span className="sr-only">Regular price </span>
           {formatPrice(product.regularPrice)}
         </span>
       )}
+      {product.sellingUnit ? (
+        <span
+          className={cn(
+            "text-xs font-medium text-ink-secondary",
+            inlineUnit ? "ml-1.5 inline-block" : "block",
+          )}
+        >
+          <span className="sr-only">Sold as </span>
+          {product.sellingUnit}
+        </span>
+      ) : null}
     </p>
   );
 }
@@ -183,22 +237,20 @@ export function ProductImage({
   size: number;
   fill?: boolean;
   priority?: boolean;
-  /** Replaces the default thumbnail frame. Ignored when `fill` is set. */
   frameClassName?: string;
   className?: string;
 }) {
   const frame =
-    frameClassName ??
-    "size-14 shrink-0 rounded-md bg-surface object-contain p-1 sm:size-[72px]";
+    frameClassName ?? "size-14 shrink-0 rounded-md p-1 sm:size-[72px]";
 
   if (!src) {
     return (
       <div
-        className={[
-          "flex items-center justify-center bg-surface text-border-strong",
+        className={cn(
+          "flex items-center justify-center bg-image-plate text-[oklch(0.78_0.012_230)]",
           fill ? "absolute inset-0" : frame,
           className,
-        ].join(" ")}
+        )}
         aria-hidden
       >
         <svg
@@ -207,7 +259,7 @@ export function ProductImage({
           stroke="currentColor"
           strokeWidth="1.25"
           strokeLinejoin="round"
-          className={fill ? "size-16" : "size-8"}
+          className={fill ? "size-12 sm:size-14" : "size-7"}
         >
           <path d="M12 3 4 7v10l8 4 8-4V7l-8-4Z" />
           <path d="m4 7 8 4 8-4M12 11v10" />
@@ -222,22 +274,30 @@ export function ProductImage({
         src={src}
         alt={alt}
         fill
-        sizes="(max-width: 640px) 92vw, 320px"
+        sizes="(max-width: 640px) 46vw, 280px"
         priority={priority}
-        className={className}
+        className={cn("mix-blend-multiply", className)}
       />
     );
   }
 
   return (
-    <Image
-      src={src}
-      alt={alt}
-      width={size}
-      height={size}
-      sizes={`${size}px`}
-      priority={priority}
-      className={[frame, className].join(" ")}
-    />
+    <span
+      className={cn(
+        "relative isolate block overflow-hidden bg-image-plate",
+        frame,
+        className,
+      )}
+    >
+      <Image
+        src={src}
+        alt={alt}
+        width={size}
+        height={size}
+        sizes={`${size}px`}
+        priority={priority}
+        className="size-full object-contain mix-blend-multiply"
+      />
+    </span>
   );
 }

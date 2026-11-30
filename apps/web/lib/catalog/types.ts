@@ -16,6 +16,7 @@ export type ProductVariation = {
   name: string | null;
   descriptionHtml?: string | null;
   packaging?: string | null;
+  sellingUnit?: string | null;
   attributes: Array<{ name: string; option: string }>;
   price: number | null;
   regularPrice: number | null;
@@ -36,6 +37,7 @@ export type ProductListItem = {
   price: number | null;
   regularPrice: number | null;
   packaging?: string | null;
+  sellingUnit?: string | null;
   onSale: boolean;
   stockStatus: StockStatus;
   productType?: string | null;

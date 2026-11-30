@@ -1,11 +1,13 @@
 import Link from "next/link";
 
+import { LinkPendingHint } from "@/components/catalog/link-pending-hint";
 import { cn } from "@/lib/utils";
 
 export type CatalogFilterOption = {
   href: string;
   label: string;
   count: number;
+  showCount: boolean;
   active: boolean;
 };
 
@@ -13,6 +15,7 @@ export function CatalogFilterLink({
   href,
   label,
   count,
+  showCount,
   active,
 }: CatalogFilterOption) {
   return (
@@ -21,30 +24,20 @@ export function CatalogFilterLink({
       className={cn(
         "group flex min-h-11 items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors lg:min-h-8",
         "hover:bg-surface focus-visible:outline-offset-[-2px]",
-        active && "bg-primary-subtle/60",
+        active && "bg-primary-subtle/70",
       )}
       aria-current={active ? "true" : undefined}
     >
       <span
         className={cn(
-          "flex size-4 shrink-0 items-center justify-center rounded-sm border transition-colors",
+          "flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors",
           active
-            ? "border-primary bg-primary text-bg"
-            : "border-border-strong bg-bg group-hover:border-primary/50",
+            ? "border-primary"
+            : "border-border-input bg-bg group-hover:border-primary/70",
         )}
         aria-hidden
       >
-        {active && (
-          <svg
-            viewBox="0 0 12 12"
-            className="size-2.5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-          >
-            <path d="M2 6l3 3 5-6" />
-          </svg>
-        )}
+        {active && <span className="size-2 rounded-full bg-primary" />}
       </span>
       <span
         className={cn(
@@ -53,10 +46,14 @@ export function CatalogFilterLink({
         )}
       >
         {label}
+        {active && <span className="sr-only"> (selected, select again to remove)</span>}
       </span>
-      <span className="shrink-0 font-display text-xs tabular-nums text-muted">
-        {count.toLocaleString()}
-      </span>
+      <LinkPendingHint className="text-primary" />
+      {showCount ? (
+        <span className="shrink-0 font-display text-xs tabular-nums text-muted">
+          {count.toLocaleString()}
+        </span>
+      ) : null}
     </Link>
   );
 }

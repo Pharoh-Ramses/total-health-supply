@@ -23,13 +23,27 @@ function now() {
   return Date.now();
 }
 
-function emptyCatalogPage() {
+export type CatalogPageResult = {
+  products: ProductListItem[];
+  total: number;
+  totalPages: number;
+  continueCursor: string | null;
+  prevCursor: string | null;
+  isDone: boolean;
+  paging: "offset" | "cursor";
+  failed: boolean;
+};
+
+function emptyCatalogPage(): CatalogPageResult {
   return {
-    products: [] as ProductListItem[],
+    products: [],
     total: 0,
     totalPages: 1,
     continueCursor: null,
+    prevCursor: null,
     isDone: true,
+    paging: "offset",
+    failed: false,
   };
 }
 
@@ -46,13 +60,50 @@ export function thsCatalogStockQuery(
   return "active";
 }
 
-async function loadFacets() {
+async function loadFacets(scope: { categorySlug?: string; brandSlug?: string } = {}) {
   const client = getConvexHttpClient();
   if (!client) return { brands: [], categories: [] };
-  return await client.query(api.storefronts.facets, {
-    storefrontSlug: THS_STOREFRONT_SLUG,
-    now: now(),
-  });
+  const base = { storefrontSlug: THS_STOREFRONT_SLUG, now: now() };
+  if (scope.categorySlug || scope.brandSlug) {
+    try {
+      return await client.query(api.storefronts.facets, { ...base, ...scope });
+    } catch (error) {
+      console.warn("[catalog] scoped facets unavailable", error);
+    }
+  }
+  return await client.query(api.storefronts.facets, base);
+}
+
+export type CatalogFacets = {
+  categories: CategoryItem[];
+  brands: BrandItem[];
+  exactCounts: { categories: boolean; brands: boolean };
+};
+
+export async function getCatalogFacets(scope: {
+  categorySlug?: string;
+  brandSlug?: string;
+}): Promise<CatalogFacets> {
+  try {
+    const facets = await loadFacets(scope);
+    const scoped = (facets as { scoped?: { categories: boolean; brands: boolean } })
+      .scoped;
+    return {
+      categories: facets.categories.map(mapFacetCategory),
+      brands: facets.brands.map(mapFacetBrand),
+      exactCounts: {
+        categories: !scope.brandSlug || scoped?.categories === true,
+        brands: !scope.categorySlug || scoped?.brands === true,
+      },
+    };
+  } catch (error) {
+    console.warn("[catalog] facets unavailable", error);
+    return {
+      categories: [],
+      brands: [],
+      exactCounts: { categories: true, brands: true },
+    };
+  }
 }
 
 export async function getProductBySlug(
@@ -226,13 +277,7 @@ export async function getFilteredCatalogPage(
     cursor?: string | null;
   },
   pageSize: number,
-): Promise<{
-  products: ProductListItem[];
-  total: number;
-  totalPages: number;
-  continueCursor: string | null;
-  isDone: boolean;
-}> {
+): Promise<CatalogPageResult> {
   if (thsCatalogStockQuery(params.stock) === "none") {
     return emptyCatalogPage();
   }
@@ -256,11 +301,15 @@ export async function getFilteredCatalogPage(
       total: result.total,
       totalPages: result.totalPages,
       continueCursor: result.continueCursor,
+      prevCursor: result.prevCursor ?? null,
       isDone: result.isDone,
+      paging:
+        result.paging ?? (params.sort.startsWith("price-") ? "cursor" : "offset"),
+      failed: false,
     };
   } catch (error) {
     console.warn("[catalog] catalog page unavailable", error);
-    return emptyCatalogPage();
+    return { ...emptyCatalogPage(), failed: true };
   }
 }
 
