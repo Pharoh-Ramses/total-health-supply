@@ -341,13 +341,22 @@ export const searchPage = publicQuery({
 });
 
 export const facets = publicQuery({
-  args: { storefrontSlug: v.string(), now: v.number() },
+  args: {
+    storefrontSlug: v.string(),
+    now: v.number(),
+    categorySlug: v.optional(v.string()),
+    brandSlug: v.optional(v.string()),
+  },
   returns: v.object({
     brands: v.array(facetItemValidator),
     categories: v.array(facetItemValidator),
+    scoped: v.optional(v.object({ categories: v.boolean(), brands: v.boolean() })),
   }),
   handler: async (ctx, args) => {
-    return await loadFacets(ctx, args.storefrontSlug);
+    return await loadFacets(ctx, args.storefrontSlug, {
+      categorySlug: args.categorySlug,
+      brandSlug: args.brandSlug,
+    });
   },
 });
 
