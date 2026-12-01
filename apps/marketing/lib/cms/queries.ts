@@ -61,7 +61,7 @@ const sectionProjection = `{
   _type == "productCollection" => { heading, mode, productIds, categorySlug },
   _type == "workflowKit" => {
     heading,
-    kits[]{ _key, title, description, productIds }
+    kits[]{ _key, title, description, productIds, link ${linkProjection} }
   },
   _type == "testimonials" => {
     heading,

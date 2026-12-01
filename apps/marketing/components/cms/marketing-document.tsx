@@ -858,34 +858,67 @@ function KitSection({
   return (
     <div className={sectionPad}>
       <SectionHeading page={context.page} sectionKey={section._key} text={section.heading} />
-      <ul className="mt-8 grid gap-8 md:grid-cols-2 lg:grid-cols-3">
+      <ul className="mt-8 grid gap-x-8 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
         {(section.kits ?? []).map((kit) => {
           const curated = orderCuratedHighlights(
             (kit.productIds ?? []).map((id) => stegaClean(id)).filter(Boolean),
             context.highlights,
           );
           const products = curated.products;
+          const shopHref = hrefForLink(kit.link);
+          const shopLabel = shopHref ? stegaClean(kit.link?.label)?.trim() : null;
+          const notes = context.draft
+            ? collectionDiagnostics({
+                missing: curated.missing,
+                heldForReview: curated.heldForReview,
+                unavailable: context.highlightsUnavailable,
+              })
+            : [];
           return (
-            <li key={kit._key} id={itemDomId(context.page._id, section._key, kit._key)} className="border-t border-border pt-5">
+            <li
+              key={kit._key}
+              id={itemDomId(context.page._id, section._key, kit._key)}
+              className="flex flex-col border-t border-border pt-5"
+            >
               <h3 className="font-display text-lg font-semibold text-ink">{kit.title}</h3>
               {kit.description ? (
                 <p className="mt-2 text-pretty text-sm text-ink-secondary">{kit.description}</p>
               ) : null}
               {products.length > 0 ? (
-                <ul className="mt-4 space-y-1">
+                <ul className="mt-4 divide-y divide-border border-y border-border">
                   {products.map((product) => (
                     <li key={product.id}>
-                      <AppAnchor href={`/products/${product.slug}`} className={`inline-flex min-h-11 items-center text-sm text-primary ${focusRing}`}>
-                        {product.title}
+                      <AppAnchor
+                        href={`/products/${product.slug}`}
+                        className={`flex min-h-11 items-center py-2 text-sm text-ink transition-colors duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:text-primary ${focusRing}`}
+                      >
+                        <span className="line-clamp-2">{product.title}</span>
                       </AppAnchor>
                     </li>
                   ))}
                 </ul>
-              ) : (
-                <AppAnchor href="/products" className={`mt-3 inline-flex min-h-11 items-center text-sm font-medium text-primary ${focusRing}`}>
-                  Shop supplies <span aria-hidden className="ml-2">→</span>
+              ) : null}
+              {notes.length > 0 ? (
+                <ul className="mt-3 space-y-1 text-sm text-ink-secondary">
+                  {notes.map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
+                </ul>
+              ) : null}
+              <div className="mt-auto pt-3">
+                <AppAnchor
+                  href={shopHref ?? "/products"}
+                  className={`group inline-flex min-h-11 items-center text-sm font-medium text-primary hover:text-primary-hover ${focusRing}`}
+                >
+                  {shopLabel || "Shop supplies"}
+                  <span
+                    aria-hidden
+                    className="ml-2 inline-block transition-transform duration-[var(--duration-fast)] ease-[var(--ease-out)] group-hover:translate-x-0.5 motion-reduce:translate-none"
+                  >
+                    →
+                  </span>
                 </AppAnchor>
-              )}
+              </div>
             </li>
           );
         })}
