@@ -289,6 +289,18 @@ assert.equal(highlightJson.includes("900"), false);
 assert.equal(highlightJson.includes("883"), false);
 assert.equal(highlightJson.includes("17"), false);
 
+for (const [raw, shown] of [
+  ["HOSPECO PROWORKS® NITRILE EXAM GLOVES(cs)", "HOSPECO PROWORKS® NITRILE EXAM GLOVES"],
+  ["Syringe 3CC Luer Lock Tip 100/BX(BX)", "Syringe 3CC Luer Lock Tip 100/BX"],
+  ["Pfizer Bacteriostatic Water, 30 mL Vial – Vial (EA/1)", "Pfizer Bacteriostatic Water, 30 mL Vial – Vial"],
+  ["Lactated Ringer's Injection (Rx)", "Lactated Ringer's Injection (Rx)"],
+]) {
+  assert.equal(
+    parsePublicHighlight({ skuId: "s", sku: "S", title: raw, slug: "s", advertisedPrice: 1 })?.title,
+    shown,
+  );
+}
+
 assert.equal(parsePublicHighlight({ sku: "GLV", title: "Gloves" }), null);
 assert.equal(
   parsePublicHighlight({

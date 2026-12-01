@@ -354,6 +354,15 @@ export const schemaTypes = [
                 name: "productIds",
                 type: "array",
                 of: [defineArrayMember({ type: "string" })],
+                description: "Stable Convex SKU ids. Each one is named on the page and links to its product.",
+                validation: (rule) => rule.max(6),
+              }),
+              defineField({
+                name: "link",
+                title: "Shop link",
+                type: "link",
+                description:
+                  "Where “Shop all” goes, usually a shop category (/categories/needles-syringes) or search (/search?q=bacteriostatic+water). Name the products in the label.",
               }),
             ],
           }),

@@ -43,12 +43,22 @@ function readCategorySlugs(value: unknown): readonly string[] {
   return slugs;
 }
 
+// SKU listings end in the unit they are sold by, e.g. "NITRILE EXAM GLOVES(cs)".
+// The shop's product page drops it, so public copy does too.
+const TRAILING_UNIT = /\s*\((?:ea|cs|ca|bx|pk|bg|kt|btl|pr|rl|dz)(?:\/\d+)?\)\s*$/i;
+
+function readTitle(value: unknown): string | null {
+  const title = readString(value);
+  if (!title) return null;
+  return title.replace(TRAILING_UNIT, "").trim() || title;
+}
+
 export function parsePublicHighlight(row: unknown): PublicHighlight | null {
   if (!isRecord(row)) return null;
 
   const id = readString(row.skuId);
   const sku = readString(row.sku);
-  const title = readString(row.title);
+  const title = readTitle(row.title);
   const slug = readString(row.slug);
   const publicPrice = readNumber(row.advertisedPrice);
   if (!id || !sku || !title || !slug || publicPrice == null) return null;
