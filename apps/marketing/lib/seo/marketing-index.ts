@@ -15,6 +15,8 @@ const CHANGE_FREQUENCY: Record<
   contact: "monthly",
   quote: "monthly",
   ordering: "monthly",
+  individual: "monthly",
+  credit: "monthly",
   policy: "yearly",
 };
 
@@ -25,6 +27,8 @@ const PRIORITY: Record<RouteKind, number> = {
   contact: 0.6,
   quote: 0.6,
   ordering: 0.5,
+  individual: 0.6,
+  credit: 0.5,
   policy: 0.3,
 };
 

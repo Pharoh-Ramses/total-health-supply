@@ -290,6 +290,347 @@ if (saved.ok) {
   assert.match(saved.message, /recorded/i);
 }
 
+const routedContact = {
+  ...contact,
+  company: "Harbor Urgent Care",
+  departments: ["b2b", "b2c"],
+};
+const parsedRoutedContact = parseIntake(routedContact);
+assert.equal(parsedRoutedContact.ok, true);
+if (!parsedRoutedContact.ok) throw new Error("routed contact should parse");
+const routedContactServer = await submitIntake(
+  jsonRequest({ attemptId, website: "", intake: routedContact }),
+  {
+    env: configured,
+    fetchImpl: async (_input, init) => {
+      const forwarded = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      assert.equal(forwarded.canonical, parsedRoutedContact.canonical);
+      return new Response(
+        JSON.stringify({ outcome: "recorded", receiptId: "jd7contact2", notice: "pending" }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    },
+  },
+);
+assert.equal(routedContactServer.status, 200);
+assert.equal(routedContactServer.body.outcome, "recorded");
+
+const routedQuote = {
+  kind: "quote",
+  organization: "Pacific Clinic Group",
+  name: "Grace Hopper",
+  email: "Grace@Example.com",
+  phone: "(800) 555-0199",
+  practiceContext: "Urgent care",
+  productContext: "Exam gloves",
+  departments: ["b2b"],
+  preferredContact: "phone",
+  representative: "Jordan Lee",
+  referralSource: "Colleague referral",
+  lines: [{ label: "Nitrile exam gloves medium", quantity: "25", unit: "case" }],
+  message: "Quarterly standing volume.",
+};
+const parsedRoutedQuote = parseIntake(routedQuote);
+assert.equal(parsedRoutedQuote.ok, true);
+if (!parsedRoutedQuote.ok) throw new Error("routed quote should parse");
+const quoteServer = await submitIntake(
+  jsonRequest({ attemptId, website: "", intake: routedQuote }),
+  {
+    env: configured,
+    fetchImpl: async (_input, init) => {
+      const forwarded = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      assert.equal(forwarded.canonical, parsedRoutedQuote.canonical);
+      return new Response(
+        JSON.stringify({ outcome: "recorded", receiptId: "jd7quote1", notice: "pending" }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    },
+  },
+);
+assert.equal(quoteServer.status, 200);
+assert.equal(quoteServer.body.outcome, "recorded");
+
+const quoteClient = await postIntake(
+  routedQuote,
+  { attemptId: null, canonical: null },
+  "",
+  async (_input, init) => {
+    const sentBody = JSON.parse(String(init?.body)) as { intake: Record<string, unknown> };
+    assert.deepEqual(sentBody.intake.departments, ["b2b"]);
+    assert.equal(sentBody.intake.preferredContact, "phone");
+    assert.equal(sentBody.intake.representative, "Jordan Lee");
+    assert.equal(sentBody.intake.referralSource, "Colleague referral");
+    return new Response(
+      JSON.stringify({ outcome: "recorded", receiptId: "jd7quote1", notice: "pending" }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  },
+);
+assert.equal(quoteClient.ok, true);
+if (quoteClient.ok) {
+  assert.match(quoteClient.message, /Pricing request recorded/);
+  assert.match(quoteClient.message, /jd7quote1/);
+}
+
+const individual = {
+  kind: "individual",
+  firstName: "Maya",
+  lastName: "Lin",
+  email: "Maya@Example.com",
+  phone: "(949) 555-0142",
+  paymentMethod: "insurance",
+  message: "Looking for continuous wound care dressings.",
+};
+const parsedIndividual = parseIntake(individual);
+assert.equal(parsedIndividual.ok, true);
+if (!parsedIndividual.ok) throw new Error("individual fixture should parse");
+
+const individualHoneypot = await submitIntake(
+  jsonRequest({ attemptId, website: "https://bot.example", intake: individual }),
+  { env: configured, fetchImpl: unusedFetch },
+);
+assert.equal(individualHoneypot.status, 400);
+assert.equal(individualHoneypot.body.outcome, "invalid");
+
+const individualCommerce = await submitIntake(
+  jsonRequest({ attemptId, website: "", intake: { ...individual, sku: "GLV-100" } }),
+  { env: configured, fetchImpl: unusedFetch },
+);
+assert.equal(individualCommerce.status, 400);
+assert.equal(individualCommerce.body.outcome, "invalid");
+
+const individualBadPayment = await postIntake(
+  { ...individual, paymentMethod: "wire_transfer" },
+  { attemptId: null, canonical: null },
+  "",
+  unusedFetch,
+);
+assert.equal(individualBadPayment.ok, false);
+if (!individualBadPayment.ok) assert.equal(individualBadPayment.outcome, "invalid");
+
+const individualServer = await submitIntake(
+  jsonRequest({ attemptId, website: "", intake: individual }),
+  {
+    env: configured,
+    fetchImpl: async (_input, init) => {
+      const forwarded = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      assert.equal(forwarded.canonical, parsedIndividual.canonical);
+      return new Response(
+        JSON.stringify({ outcome: "recorded", receiptId: "jd7indiv1", notice: "pending" }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    },
+  },
+);
+assert.equal(individualServer.status, 200);
+assert.equal(individualServer.body.outcome, "recorded");
+
+const individualClient = await postIntake(
+  individual,
+  { attemptId: null, canonical: null },
+  "",
+  async () =>
+    new Response(
+      JSON.stringify({ outcome: "recorded", receiptId: "jd7indiv1", notice: "pending" }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    ),
+);
+assert.equal(individualClient.ok, true);
+if (individualClient.ok) {
+  assert.equal(individualClient.identity.attemptId, null);
+  assert.match(individualClient.message, /Individual inquiry recorded/);
+  assert.match(individualClient.message, /not an order or insurance verification/);
+}
+
+const creditApplication = {
+  kind: "credit_application",
+  businessName: "Coastal Surgery Center LLC",
+  businessType: "Ambulatory Surgery Center",
+  legalForm: "llc",
+  inBusinessSince: "2018",
+  parentCompany: "Coastal Health Holdings",
+  address: {
+    street: "19722 MacArthur Blvd",
+    suite: "Suite 110",
+    city: "Irvine",
+    state: "CA",
+    postalCode: "92612",
+  },
+  applicantName: "Elena Rostova",
+  applicantTitle: "Controller",
+  email: "Elena@CoastalSurgery.example",
+  phone: "(949) 555-0188",
+  principalName: "David Kim",
+  principalTitle: "Managing Partner",
+  principalPhone: "(949) 555-0190",
+  bankReference: {
+    institutionName: "First Republic Commercial",
+    cityState: "Irvine, CA",
+    phone: "(949) 555-0111",
+  },
+  tradeReferences: [
+    {
+      companyName: "Medline Distribution",
+      contactName: "Sam Patel",
+      phone: "(800) 555-0123",
+      accountSince: "2019",
+      creditLimit: "$25,000",
+    },
+  ],
+  requestedCreditLimit: "$15,000",
+  notes: "Net-30 billing preferred.",
+  termsAccepted: true,
+};
+const parsedCredit = parseIntake(creditApplication);
+assert.equal(parsedCredit.ok, true);
+if (!parsedCredit.ok) throw new Error("credit application fixture should parse");
+
+const creditNoTermsClient = await postIntake(
+  { ...creditApplication, termsAccepted: false },
+  { attemptId: null, canonical: null },
+  "",
+  unusedFetch,
+);
+assert.equal(creditNoTermsClient.ok, false);
+if (!creditNoTermsClient.ok) assert.equal(creditNoTermsClient.outcome, "invalid");
+
+const { termsAccepted: _omittedTerms, ...creditMissingTerms } = creditApplication;
+void _omittedTerms;
+const creditMissingTermsServer = await submitIntake(
+  jsonRequest({ attemptId, website: "", intake: creditMissingTerms }),
+  { env: configured, fetchImpl: unusedFetch },
+);
+assert.equal(creditMissingTermsServer.status, 400);
+assert.equal(creditMissingTermsServer.body.outcome, "invalid");
+
+const creditHoneypot = await submitIntake(
+  jsonRequest({ attemptId, website: "https://spam.example", intake: creditApplication }),
+  { env: configured, fetchImpl: unusedFetch },
+);
+assert.equal(creditHoneypot.status, 400);
+assert.equal(creditHoneypot.body.outcome, "invalid");
+
+const creditCommerceRoot = await submitIntake(
+  jsonRequest({ attemptId, website: "", intake: { ...creditApplication, invoice: "INV-1" } }),
+  { env: configured, fetchImpl: unusedFetch },
+);
+assert.equal(creditCommerceRoot.status, 400);
+assert.equal(creditCommerceRoot.body.outcome, "invalid");
+
+const creditCommerceNested = await submitIntake(
+  jsonRequest({
+    attemptId,
+    website: "",
+    intake: {
+      ...creditApplication,
+      tradeReferences: [{ ...creditApplication.tradeReferences[0], total: "5000" }],
+    },
+  }),
+  { env: configured, fetchImpl: unusedFetch },
+);
+assert.equal(creditCommerceNested.status, 400);
+assert.equal(creditCommerceNested.body.outcome, "invalid");
+
+const creditServer = await submitIntake(
+  jsonRequest({ attemptId, website: "", intake: creditApplication }),
+  {
+    env: configured,
+    fetchImpl: async (_input, init) => {
+      const forwarded = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      assert.equal(forwarded.canonical, parsedCredit.canonical);
+      return new Response(
+        JSON.stringify({ outcome: "recorded", receiptId: "jd7credit1", notice: "pending" }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    },
+  },
+);
+assert.equal(creditServer.status, 200);
+assert.equal(creditServer.body.outcome, "recorded");
+
+const creditClient = await postIntake(
+  creditApplication,
+  { attemptId: null, canonical: null },
+  "",
+  async () =>
+    new Response(
+      JSON.stringify({ outcome: "recorded", receiptId: "jd7credit1", notice: "pending" }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    ),
+);
+assert.equal(creditClient.ok, true);
+if (creditClient.ok) {
+  assert.equal(creditClient.identity.attemptId, null);
+  assert.match(creditClient.message, /Credit application recorded/);
+  assert.match(creditClient.message, /not credit approval or an order/);
+}
+
+const attributedContact = {
+  ...contact,
+  sourcePath: "/urgent-care-solutions",
+  campaign: "q2-clinic-promo",
+};
+const parsedAttributed = parseIntake(attributedContact);
+assert.equal(parsedAttributed.ok, true);
+if (!parsedAttributed.ok) throw new Error("attributed contact should parse");
+
+const attributedServer = await submitIntake(
+  jsonRequest({ attemptId, website: "", intake: attributedContact }),
+  {
+    env: configured,
+    fetchImpl: async (_input, init) => {
+      const forwarded = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      assert.equal(forwarded.canonical, parsedAttributed.canonical);
+      return new Response(
+        JSON.stringify({ outcome: "recorded", receiptId: "jd7attr1", notice: "pending" }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    },
+  },
+);
+assert.equal(attributedServer.status, 200);
+assert.equal(attributedServer.body.outcome, "recorded");
+
+const attributedClient = await postIntake(
+  attributedContact,
+  { attemptId: null, canonical: null },
+  "",
+  async (_input, init) => {
+    const sentBody = JSON.parse(String(init?.body)) as { intake: Record<string, unknown> };
+    assert.equal(sentBody.intake.sourcePath, "/urgent-care-solutions");
+    assert.equal(sentBody.intake.campaign, "q2-clinic-promo");
+    return new Response(
+      JSON.stringify({ outcome: "recorded", receiptId: "jd7attr1", notice: "pending" }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  },
+);
+assert.equal(attributedClient.ok, true);
+
+for (const badPath of [
+  "https://evil.example/contact",
+  "//evil.example/contact",
+  "/../admin",
+  "contact",
+  "/contact?next=evil",
+]) {
+  const rejectedClient = await postIntake(
+    { ...contact, sourcePath: badPath },
+    { attemptId: null, canonical: null },
+    "",
+    unusedFetch,
+  );
+  assert.equal(rejectedClient.ok, false, badPath);
+  if (!rejectedClient.ok) assert.equal(rejectedClient.outcome, "invalid", badPath);
+
+  const rejectedServer = await submitIntake(
+    jsonRequest({ attemptId, website: "", intake: { ...contact, sourcePath: badPath } }),
+    { env: configured, fetchImpl: unusedFetch },
+  );
+  assert.equal(rejectedServer.status, 400, badPath);
+  assert.equal(rejectedServer.body.outcome, "invalid", badPath);
+}
+
 assert.equal(suppliesHeading("Best sellers this week"), "Featured supplies");
 assert.equal(suppliesHeading("Most popular gloves"), "Featured supplies");
 assert.equal(suppliesHeading("Clinic gloves"), "Clinic gloves");

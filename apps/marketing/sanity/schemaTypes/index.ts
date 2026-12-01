@@ -1,4 +1,5 @@
 import { defineArrayMember, defineField, defineType } from "sanity";
+import { INTAKE_FORM_META, INTAKE_KINDS, isIntakeKind } from "@ths/backend/intake";
 
 import {
   assertSingleLeadingHero,
@@ -94,6 +95,7 @@ function sectionsField() {
     defineArrayMember({ type: "partners" }),
     defineArrayMember({ type: "faq" }),
     defineArrayMember({ type: "quoteCta" }),
+    defineArrayMember({ type: "intakeForm" }),
     defineArrayMember({ type: "richText" }),
   ],
   validation: (rule) =>
@@ -131,6 +133,9 @@ export const schemaTypes = [
             { title: "Email", value: "email" },
             { title: "Phone", value: "phone" },
             { title: "Contact page", value: "contact" },
+            { title: "Pricing request page", value: "quote" },
+            { title: "Individual supplies page", value: "individual" },
+            { title: "Credit application page", value: "creditApplication" },
           ],
         },
         validation: (rule) => rule.required(),
@@ -431,6 +436,78 @@ export const schemaTypes = [
       defineField({ name: "text", type: "text", rows: 3 }),
       linkField("link", "Destination"),
     ],
+  }),
+  defineType({
+    name: "intakeForm",
+    title: "Intake form",
+    type: "object",
+    fields: [
+      defineField({
+        name: "formKind",
+        title: "Form",
+        type: "string",
+        options: {
+          list: INTAKE_KINDS.map((kind) => ({
+            title: INTAKE_FORM_META[kind].label,
+            value: kind,
+          })),
+        },
+        validation: (rule) => rule.required(),
+      }),
+      defineField({ name: "eyebrow", type: "string" }),
+      defineField({ name: "heading", type: "string", validation: (rule) => rule.required() }),
+      defineField({ name: "intro", type: "text", rows: 3 }),
+      defineField({
+        name: "highlights",
+        type: "array",
+        of: [defineArrayMember({ type: "string" })],
+        validation: (rule) => rule.max(6),
+      }),
+      defineField({
+        name: "layout",
+        type: "string",
+        options: {
+          list: [
+            { title: "Split (copy beside form)", value: "split" },
+            { title: "Stacked (copy above form)", value: "stacked" },
+          ],
+        },
+        description:
+          "Leave blank for automatic layout (stacked for Credit Applications, split for other forms).",
+      }),
+      defineField({
+        name: "campaign",
+        type: "string",
+        validation: (rule) => rule.max(120),
+        description: "Optional campaign or promo label shown with submissions in WMS.",
+      }),
+      defineField({
+        name: "practiceContext",
+        type: "string",
+        validation: (rule) => rule.max(200),
+        hidden: ({ parent }) => parent?.formKind !== "quote",
+        description:
+          "Optional pre-filled practice context for quote requests. Leave blank on a practice page to use that page's name.",
+      }),
+      defineField({
+        name: "productContext",
+        type: "string",
+        validation: (rule) => rule.max(200),
+        hidden: ({ parent }) => parent?.formKind !== "quote",
+        description: "Optional pre-filled product context for quote requests.",
+      }),
+    ],
+    preview: {
+      select: { title: "heading", formKind: "formKind", campaign: "campaign" },
+      prepare({ title, formKind, campaign }) {
+        const label = isIntakeKind(formKind) ? INTAKE_FORM_META[formKind].label : "Select a form";
+        const cleanCampaign = typeof campaign === "string" ? campaign.trim() : "";
+        return {
+          title: typeof title === "string" && title.trim() ? title : label,
+          subtitle: cleanCampaign ? `${label} | ${cleanCampaign}` : label,
+        };
+      },
+    },
   }),
   defineType({
     name: "richText",

@@ -718,6 +718,116 @@
     }
   },
   {
+    "name": "intakeForm",
+    "type": "type",
+    "value": {
+      "type": "object",
+      "attributes": {
+        "_type": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "string",
+            "value": "intakeForm"
+          }
+        },
+        "formKind": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "union",
+            "of": [
+              {
+                "type": "string",
+                "value": "contact"
+              },
+              {
+                "type": "string",
+                "value": "quote"
+              },
+              {
+                "type": "string",
+                "value": "individual"
+              },
+              {
+                "type": "string",
+                "value": "credit_application"
+              }
+            ]
+          },
+          "optional": false
+        },
+        "eyebrow": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "heading": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "string"
+          },
+          "optional": false
+        },
+        "intro": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "highlights": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "array",
+            "of": {
+              "type": "string"
+            }
+          },
+          "optional": true
+        },
+        "layout": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "union",
+            "of": [
+              {
+                "type": "string",
+                "value": "split"
+              },
+              {
+                "type": "string",
+                "value": "stacked"
+              }
+            ]
+          },
+          "optional": true
+        },
+        "campaign": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "practiceContext": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "productContext": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "string"
+          },
+          "optional": true
+        }
+      }
+    }
+  },
+  {
     "name": "quoteCta",
     "type": "type",
     "value": {
@@ -2112,6 +2222,18 @@
               {
                 "type": "string",
                 "value": "contact"
+              },
+              {
+                "type": "string",
+                "value": "quote"
+              },
+              {
+                "type": "string",
+                "value": "individual"
+              },
+              {
+                "type": "string",
+                "value": "creditApplication"
               }
             ]
           },
@@ -2437,6 +2559,21 @@
                 },
                 "rest": {
                   "type": "inline",
+                  "name": "intakeForm"
+                }
+              },
+              {
+                "type": "object",
+                "attributes": {
+                  "_key": {
+                    "type": "objectAttribute",
+                    "value": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "rest": {
+                  "type": "inline",
                   "name": "richText"
                 }
               }
@@ -2728,6 +2865,21 @@
                 "rest": {
                   "type": "inline",
                   "name": "quoteCta"
+                }
+              },
+              {
+                "type": "object",
+                "attributes": {
+                  "_key": {
+                    "type": "objectAttribute",
+                    "value": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "rest": {
+                  "type": "inline",
+                  "name": "intakeForm"
                 }
               },
               {
@@ -3064,6 +3216,21 @@
                 },
                 "rest": {
                   "type": "inline",
+                  "name": "intakeForm"
+                }
+              },
+              {
+                "type": "object",
+                "attributes": {
+                  "_key": {
+                    "type": "objectAttribute",
+                    "value": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "rest": {
+                  "type": "inline",
                   "name": "richText"
                 }
               }
@@ -3317,6 +3484,21 @@
                 "rest": {
                   "type": "inline",
                   "name": "quoteCta"
+                }
+              },
+              {
+                "type": "object",
+                "attributes": {
+                  "_key": {
+                    "type": "objectAttribute",
+                    "value": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "rest": {
+                  "type": "inline",
+                  "name": "intakeForm"
                 }
               },
               {

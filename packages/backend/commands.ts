@@ -62,6 +62,11 @@ export const WMS_COMMANDS = {
   "storefront.createApiKey": internal.clientApi.createKey,
   "storefront.revokeApiKey": internal.clientApi.revokeKey,
   "storefront.updateWebhook": internal.clientApi.updateWebhook,
+  "intake.take": internal.intake.take,
+  "intake.note": internal.intake.note,
+  "intake.close": internal.intake.close,
+  "intake.reopen": internal.intake.reopen,
+  "intake.saveSettings": internal.intake.saveSettings,
 } as const satisfies Record<string, FunctionReference<"mutation", "internal">>;
 
 /** Storefront server writes, reached only through `/storefront/command` with the storefront bearer. */

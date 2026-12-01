@@ -3,6 +3,7 @@ export type NavBadgeKey =
   | "purchasingOpen"
   | "lowStock"
   | "requestsTotal"
+  | "intakeNew"
   | "qboIssues";
 
 export type NavBadgeTone = "critical" | "caution" | "info";
@@ -71,7 +72,11 @@ export const WMS_NAV_GROUPS: readonly NavGroup[] = [
       { href: "/clients", label: "Clients" },
       { href: "/storefronts", label: "Storefronts" },
       { href: "/users", label: "Shop Users" },
-      { href: "/intake", label: "Website Inquiries" },
+      {
+        href: "/intake",
+        label: "Form Submissions",
+        badge: { key: "intakeNew", tone: "info" },
+      },
     ],
   },
   {
@@ -122,6 +127,9 @@ export type OverviewTotalsSnapshot = {
   requests: {
     total: number;
   };
+  intake: {
+    new: number;
+  };
 };
 
 export type NavBadges = Record<NavBadgeKey, number>;
@@ -135,6 +143,7 @@ export function navBadgesFromTotals(
     purchasingOpen: counts ? counts.task.open : 0,
     lowStock: counts ? counts.stock.low : 0,
     requestsTotal: read ? read.requests.total : 0,
+    intakeNew: read ? read.intake.new : 0,
     qboIssues: counts
       ? counts.qbo.blocked + counts.qbo.review + counts.qbo.rejected
       : 0,

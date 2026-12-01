@@ -39,7 +39,7 @@ export function waitingAge(at: number): string {
   const date = new Date(at).toLocaleDateString("en-US", {
     dateStyle: "medium",
   });
-  if (days < 1) return `Sent today · ${date}`;
+  if (days < 1) return `Arrived today · ${date}`;
   return `Waiting ${days} ${days === 1 ? "day" : "days"} · ${date}`;
 }
 

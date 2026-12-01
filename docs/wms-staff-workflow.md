@@ -30,6 +30,7 @@ The new write paths fail closed if their server-only bearer is absent or wrong. 
 - Set `WOO_STORE_URL`, `WOO_CONSUMER_KEY`, and `WOO_CONSUMER_SECRET` on Convex. A read-only WooCommerce REST key is enough.
 - Set `WOO_WEBHOOK_SECRET` on Convex to the secret of the WooCommerce product and order webhooks.
 - Set `CONVEX_DEPLOY_KEY` on the WMS Vercel project for Production only, to a deploy key for the production Convex deployment. A production WMS build runs `apps/wms/scripts/vercel-build.sh`, which deploys the Convex backend and builds the WMS in one step, so new screens never go live before the functions they call. A production build without the key fails. Preview builds only build the WMS and never deploy Convex.
+- Set `WMS_URL` on Convex to the base address of the WMS, for example `https://wms.totalhealth.supply`. Form submission notices link to `<WMS_URL>/intake/<reference>`. Without it, notices go out with no link. Staff choose who receives each form's notices at **Settings > Form settings** in the WMS. Until a form is saved there, its notices go to `CONTACT_EMAIL_TO`.
 - Set `SCHEDULED_SYNC=on` on exactly one Convex deployment, the one staff use. Only that deployment syncs WooCommerce and reads QuickBooks on a schedule. A second deployment that shares the QuickBooks connection would rotate its tokens.
 
 ## Who can read Convex

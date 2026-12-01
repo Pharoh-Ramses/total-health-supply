@@ -4,6 +4,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { assignOrderClient, refreshClient } from "./clients";
+import { INTAKE_KINDS, intakeContact, parseIntake, type IntakeKind } from "./intakePayload";
 import { syncListingsForSku } from "./lib/listings";
 import { linesFromItems, writeOrderLines } from "./lib/orderLines";
 import { loadOrderFacts } from "./lib/orderFlow";
@@ -13,7 +14,7 @@ import {
   syncProduct,
   syncStorefrontProduct,
 } from "./lib/products";
-import { markInitialized, moveCounted } from "./lib/queues";
+import { markInitialized, moveCounted, setIntakeNew } from "./lib/queues";
 
 const phaseV = v.union(
   v.literal("orders"),
@@ -427,6 +428,78 @@ export const groupProducts = internalMutation({
       isDone: page.isDone,
       skus: page.page.length,
       products: touchedProducts.size,
+    };
+  },
+});
+
+/**
+ * Sets `work: { stage: "new" }` and lowercased `email` on intake rows recorded
+ * before workflow state existed, leaving `confirmation` absent on old rows.
+ * Recomputes `intake:new:<kind>` counters once the final page finishes.
+ * Dry run by default. Follow `continueCursor` until `isDone`. Idempotent.
+ */
+export const backfillIntake = internalMutation({
+  args: {
+    dryRun: v.optional(v.boolean()),
+    cursor: v.optional(v.union(v.string(), v.null())),
+  },
+  handler: async (ctx, args) => {
+    const dryRun = args.dryRun ?? true;
+    const page = await ctx.db
+      .query("intakeRequests")
+      .paginate({ numItems: PAGE, cursor: args.cursor ?? null });
+    const tally = { scanned: 0, patchedWork: 0, patchedEmail: 0, corrupt: 0 };
+    for (const row of page.page) {
+      tally.scanned += 1;
+      const patch: { work?: { stage: "new" }; email?: string } = {};
+      if (row.work === undefined) {
+        patch.work = { stage: "new" };
+        tally.patchedWork += 1;
+      }
+      if (row.email === undefined) {
+        let parsedBody: unknown;
+        try {
+          parsedBody = JSON.parse(row.canonical);
+        } catch {
+          parsedBody = null;
+        }
+        const parsed = parsedBody !== null ? parseIntake(parsedBody) : { ok: false as const };
+        if (parsed.ok) {
+          patch.email = intakeContact(parsed.intake).email.trim().toLowerCase();
+          tally.patchedEmail += 1;
+        } else {
+          tally.corrupt += 1;
+        }
+      }
+      if (!dryRun && (patch.work !== undefined || patch.email !== undefined)) {
+        await ctx.db.patch(row._id, patch);
+      }
+    }
+    let counts: Record<IntakeKind, number> | null = null;
+    if (!dryRun && page.isDone) {
+      counts = {
+        contact: 0,
+        quote: 0,
+        individual: 0,
+        credit_application: 0,
+      };
+      for (const kind of INTAKE_KINDS) {
+        const rows = await ctx.db
+          .query("intakeRequests")
+          .withIndex("by_kind_stage_recorded", (q) =>
+            q.eq("kind", kind).eq("work.stage", "new"),
+          )
+          .collect();
+        counts[kind] = rows.length;
+        await setIntakeNew(ctx, kind, rows.length);
+      }
+    }
+    return {
+      dryRun,
+      tally,
+      counts,
+      continueCursor: page.continueCursor,
+      isDone: page.isDone,
     };
   },
 });

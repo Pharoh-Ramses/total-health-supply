@@ -33,6 +33,9 @@ export const footerSolutionLinks: FooterLink[] = marketingPracticePages.map(
 );
 
 export const footerAccountLinks: FooterLink[] = [
+  { label: "Request pricing", href: "/request-a-quote" },
+  { label: "Individual supplies", href: "/individual-supplies" },
+  { label: "Credit application", href: "/credit-application" },
   { label: "Contact Us", href: "/contact" },
   { label: "Become a member", href: "/sign-up" },
   { label: "Member Login", href: "/sign-in" },

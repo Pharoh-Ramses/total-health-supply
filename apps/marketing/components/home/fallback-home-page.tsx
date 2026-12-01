@@ -1,6 +1,7 @@
 import { BestSellersSection } from "@/components/home/best-sellers-section";
 import { HeroSection } from "@/components/home/hero-section";
 import { HomeFaqSection } from "@/components/home/home-faq-section";
+import { IndividualInquirySection } from "@/components/home/individual-inquiry-section";
 import { IndustryStrip } from "@/components/home/industry-strip";
 import { PartnersSection } from "@/components/home/partners-section";
 import { PracticeNavSection } from "@/components/home/practice-nav-section";
@@ -77,6 +78,7 @@ export async function FallbackHomePage() {
         imageAlt={content.trustImageAlt}
         stats={content.trustStats}
       />
+      <IndividualInquirySection />
       <BestSellersSection
         products={content.bestSellers}
         productCount={stats.productCount}

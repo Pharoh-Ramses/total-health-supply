@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { AppAnchor } from "@/components/app-anchor";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { QuoteForm } from "@/components/intake/quote-form";
 import { buildPageMetadata } from "@/lib/seo/metadata";
@@ -36,7 +37,56 @@ export default async function RequestQuotePage({ searchParams }: PageProps) {
         </div>
       </section>
       <section className="mx-auto w-full max-w-3xl px-6 py-14 lg:py-20">
-        <QuoteForm practiceContext={practiceContext} productContext={productContext} />
+        <div
+          aria-label="Account and inquiry routing"
+          className="mb-10 grid gap-5 rounded-lg border border-border bg-surface p-5 sm:grid-cols-2 sm:gap-6"
+        >
+          <div className="space-y-2">
+            <h2 className="font-display text-sm font-semibold text-ink">
+              Existing or joining practices
+            </h2>
+            <p className="text-pretty text-sm text-ink-secondary">
+              Sign in for existing account ordering, or register for member pricing and account onboarding.
+            </p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
+              <AppAnchor
+                href="/sign-up"
+                className="font-display text-sm font-medium text-primary underline-offset-4 hover:underline"
+              >
+                Become a member
+              </AppAnchor>
+              <AppAnchor
+                href="/sign-in"
+                className="font-display text-sm font-medium text-ink-secondary underline-offset-4 hover:text-primary hover:underline"
+              >
+                Sign in
+              </AppAnchor>
+            </div>
+          </div>
+
+          <div className="space-y-2 border-t border-border pt-4 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
+            <h2 className="font-display text-sm font-semibold text-ink">
+              Buying for yourself?
+            </h2>
+            <p className="text-pretty text-sm text-ink-secondary">
+              Individuals looking for self-pay supply options or insurance benefits review can use our patient form.
+            </p>
+            <div className="pt-1">
+              <AppAnchor
+                href="/individual-supplies"
+                className="font-display text-sm font-medium text-primary underline-offset-4 hover:underline"
+              >
+                Individual supply inquiry
+              </AppAnchor>
+            </div>
+          </div>
+        </div>
+
+        <QuoteForm
+          practiceContext={practiceContext}
+          productContext={productContext}
+          sourcePath="/request-a-quote"
+        />
       </section>
     </>
   );

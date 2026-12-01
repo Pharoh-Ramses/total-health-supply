@@ -1,16 +1,33 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import type { IntakeDepartment } from "@ths/backend/intake";
 
+import { DepartmentField } from "@/components/intake/department-field";
+import { IntakeHoneypot } from "@/components/intake/honeypot";
 import { IntakeStatus } from "@/components/intake/intake-status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { SiteForm } from "@/lib/content/get-contact-form";
+import {
+  defaultContactForm,
+  type SiteForm,
+  type SiteFormField,
+} from "@/lib/content/get-contact-form";
 import { postIntake, type IntakeIdentity, type PostedIntake } from "@/lib/post-intake";
 
-export function ContactForm({ form }: { form: SiteForm }) {
+export function ContactForm({
+  form = defaultContactForm,
+  sourcePath,
+  campaign,
+}: {
+  form?: SiteForm;
+  sourcePath?: string;
+  campaign?: string;
+}) {
+  const prefix = useId();
   const [values, setValues] = useState<Record<string, string>>({});
+  const [departments, setDepartments] = useState<IntakeDepartment[]>([]);
   const [website, setWebsite] = useState("");
   const [identity, setIdentity] = useState<IntakeIdentity>({
     attemptId: null,
@@ -24,6 +41,14 @@ export function ContactForm({ form }: { form: SiteForm }) {
     alertRef.current?.focus();
   }, [result]);
 
+  function toggleDepartment(department: IntakeDepartment) {
+    setDepartments((current) =>
+      current.includes(department)
+        ? current.filter((item) => item !== department)
+        : [...current, department],
+    );
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPending(true);
@@ -32,10 +57,18 @@ export function ContactForm({ form }: { form: SiteForm }) {
       const value = values[field.name]?.trim() ?? "";
       if (value) intake[field.name] = value;
     }
+    if (departments.length > 0) {
+      intake.departments = departments;
+    }
+    if (sourcePath?.trim()) intake.sourcePath = sourcePath.trim();
+    if (campaign?.trim()) intake.campaign = campaign.trim();
     const posted = await postIntake(intake, identity, website);
     setIdentity(posted.identity);
     setResult(posted);
-    if (posted.ok) setValues({});
+    if (posted.ok) {
+      setValues({});
+      setDepartments([]);
+    }
     setPending(false);
   }
 
@@ -49,46 +82,45 @@ export function ContactForm({ form }: { form: SiteForm }) {
     );
   }
 
+  const primaryFields = form.fields.filter((field) => field.blockType !== "textarea");
+  const textareaFields = form.fields.filter((field) => field.blockType === "textarea");
+
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <div className="grid gap-5 sm:grid-cols-2">
-        {form.fields.map((field) => {
-          const fieldId = `contact-${field.name}`;
-          const width = field.width === 50 ? "sm:col-span-1" : "sm:col-span-2";
-          return (
-            <div key={field.name} className={width}>
-              <label htmlFor={fieldId} className="mb-2 block font-display text-sm font-medium text-ink">
-                {field.label}
-              </label>
-              {field.blockType === "textarea" ? (
-                <Textarea
-                  id={fieldId}
-                  name={field.name}
-                  required={field.required}
-                  disabled={pending}
-                  value={values[field.name] ?? ""}
-                  onChange={(event) =>
-                    setValues((current) => ({ ...current, [field.name]: event.target.value }))
-                  }
-                />
-              ) : (
-                <Input
-                  id={fieldId}
-                  name={field.name}
-                  type={field.blockType === "email" ? "email" : "text"}
-                  required={field.required}
-                  disabled={pending}
-                  value={values[field.name] ?? ""}
-                  onChange={(event) =>
-                    setValues((current) => ({ ...current, [field.name]: event.target.value }))
-                  }
-                />
-              )}
-            </div>
-          );
-        })}
+        {primaryFields.map((field) => (
+          <ContactField
+            key={field.name}
+            idPrefix={prefix}
+            field={field}
+            value={values[field.name] ?? ""}
+            disabled={pending}
+            onChange={(nextValue) =>
+              setValues((current) => ({ ...current, [field.name]: nextValue }))
+            }
+          />
+        ))}
       </div>
-      <Honeypot value={website} onChange={setWebsite} />
+      <DepartmentField
+        idPrefix={prefix}
+        legend="Department you want to reach"
+        selected={departments}
+        disabled={pending}
+        onToggle={toggleDepartment}
+      />
+      {textareaFields.map((field) => (
+        <ContactField
+          key={field.name}
+          idPrefix={prefix}
+          field={field}
+          value={values[field.name] ?? ""}
+          disabled={pending}
+          onChange={(nextValue) =>
+            setValues((current) => ({ ...current, [field.name]: nextValue }))
+          }
+        />
+      ))}
+      <IntakeHoneypot id={`${prefix}-website`} value={website} onChange={setWebsite} />
       {result && !result.ok ? (
         <IntakeStatus ref={alertRef} tone="error" message={result.message} />
       ) : null}
@@ -99,24 +131,49 @@ export function ContactForm({ form }: { form: SiteForm }) {
   );
 }
 
-function Honeypot({
+function ContactField({
+  idPrefix,
+  field,
   value,
+  disabled,
   onChange,
 }: {
+  idPrefix: string;
+  field: SiteFormField;
   value: string;
+  disabled: boolean;
   onChange: (value: string) => void;
 }) {
+  const fieldId = `${idPrefix}-${field.name}`;
+  const width = field.width === 50 ? "sm:col-span-1" : "sm:col-span-2";
+
   return (
-    <div className="absolute left-[-9999px] h-px w-px overflow-hidden" aria-hidden="true">
-      <label htmlFor="intake-website">Website</label>
-      <input
-        id="intake-website"
-        name="website"
-        tabIndex={-1}
-        autoComplete="off"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
+    <div className={width}>
+      <label htmlFor={fieldId} className="mb-2 block font-display text-sm font-medium text-ink">
+        {field.label}
+        {field.required ? <span aria-hidden="true" className="text-danger"> *</span> : null}
+      </label>
+      {field.blockType === "textarea" ? (
+        <Textarea
+          id={fieldId}
+          name={field.name}
+          required={field.required}
+          disabled={disabled}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      ) : (
+        <Input
+          id={fieldId}
+          name={field.name}
+          type={field.blockType}
+          autoComplete={field.autoComplete}
+          required={field.required}
+          disabled={disabled}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
     </div>
   );
 }

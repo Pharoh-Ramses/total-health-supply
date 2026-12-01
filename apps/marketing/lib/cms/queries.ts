@@ -76,6 +76,17 @@ const sectionProjection = `{
     items[]{ _key, question, answer }
   },
   _type == "quoteCta" => { heading, text, link ${linkProjection} },
+  _type == "intakeForm" => {
+    formKind,
+    eyebrow,
+    heading,
+    intro,
+    highlights,
+    layout,
+    campaign,
+    practiceContext,
+    productContext
+  },
   _type == "richText" => { heading, body }
 }`;
 

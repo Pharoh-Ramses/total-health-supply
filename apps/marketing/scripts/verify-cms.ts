@@ -19,6 +19,10 @@ import {
   publicPracticeLinks,
   resolvePracticeDirectory,
 } from "../lib/cms/directory";
+import {
+  paintIntakeFormSection,
+  resolveIntakeFormSection,
+} from "../lib/cms/intake-form-section";
 import { publicIndexEntries } from "../lib/cms/index-model";
 import { hrefForLink } from "../lib/cms/links";
 import { assertSingleLeadingHero } from "../lib/cms/paths";
@@ -278,6 +282,42 @@ assert.equal(
 );
 assert.equal(
   hrefForLink({
+    label: "Request pricing",
+    destination: "quote",
+    shopPath: null,
+    href: null,
+    email: null,
+    phone: null,
+    page: null,
+  }),
+  "/request-a-quote",
+);
+assert.equal(
+  hrefForLink({
+    label: "Individual supplies",
+    destination: "individual",
+    shopPath: null,
+    href: null,
+    email: null,
+    phone: null,
+    page: null,
+  }),
+  "/individual-supplies",
+);
+assert.equal(
+  hrefForLink({
+    label: "Credit application",
+    destination: "creditApplication",
+    shopPath: null,
+    href: null,
+    email: null,
+    phone: null,
+    page: null,
+  }),
+  "/credit-application",
+);
+assert.equal(
+  hrefForLink({
     label: "Away",
     destination: "external",
     shopPath: null,
@@ -348,10 +388,16 @@ assert.deepEqual(urls, [
   marketingCanonical("/contact", defaultMarketingOrigin),
   marketingCanonical("/request-a-quote", defaultMarketingOrigin),
   marketingCanonical("/how-ordering-works", defaultMarketingOrigin),
+  marketingCanonical("/individual-supplies", defaultMarketingOrigin),
+  marketingCanonical("/credit-application", defaultMarketingOrigin),
 ]);
 assert.equal(indexed.filter((entry) => entry.path === "/request-a-quote").length, 1);
 assert.equal(indexed.find((entry) => entry.path === "/request-a-quote")?.title, "Request pricing");
 assert.equal(indexed.find((entry) => entry.path === "/request-a-quote")?.kind, "quote");
+assert.equal(indexed.find((entry) => entry.path === "/individual-supplies")?.title, "Individual supplies");
+assert.equal(indexed.find((entry) => entry.path === "/individual-supplies")?.kind, "individual");
+assert.equal(indexed.find((entry) => entry.path === "/credit-application")?.title, "Credit application");
+assert.equal(indexed.find((entry) => entry.path === "/credit-application")?.kind, "credit");
 assert.equal(urls.some((url) => url.includes(SYNTHETIC_SLUG)), false);
 
 const directoryIndex = {
@@ -570,7 +616,7 @@ assert.deepEqual(
   "adjacent category-only collections share one browse grid in page order",
 );
 
-function encodeCmsField(value: string, field: string): string {
+function encodeCmsField(value: string, field: string, force = false): string {
   const sourcePath = `$['${field}']`;
   const sourceMap: ContentSourceMap = {
     documents: [{ _id: "homePage", _type: "homePage" }],
@@ -585,6 +631,7 @@ function encodeCmsField(value: string, field: string): string {
   const encoded = stegaEncodeSourceMap({ [field]: value }, sourceMap, {
     enabled: true,
     studioUrl,
+    ...(force ? { filter: () => true } : {}),
   });
   const fieldValue = encoded[field];
   if (typeof fieldValue !== "string") {
@@ -702,6 +749,230 @@ assert.deepEqual(
   publicPracticeLinks(directoryIndex).map((link) => link.href),
   ["/b-care", "/a-care", ...marketingPracticePages.map(({ slug }) => `/${slug}`)],
   "footer care links are the public practice index",
+);
+
+const queriedIntakePage = (await (
+  await evaluate(parse(PAGE_BY_PATH_QUERY), {
+    dataset: [
+      {
+        _id: "practice-urgent",
+        _type: "practicePage",
+        title: "Urgent Care Solutions",
+        slug: { current: "urgent-care-solutions" },
+        directoryLabel: "Urgent care",
+        sections: [
+          {
+            _key: "hero-1",
+            _type: "hero",
+            heading: "Urgent care",
+          },
+          {
+            _key: "intake-1",
+            _type: "intakeForm",
+            formKind: "quote",
+            eyebrow: "Pricing desk",
+            heading: "Request clinic pricing",
+            intro: "Send your recurring supply list.",
+            highlights: ["Dedicated account rep", "Volume pricing options"],
+            layout: "split",
+            campaign: "q2-urgent-care",
+            practiceContext: "Urgent care clinics",
+            productContext: "Exam gloves",
+          },
+        ],
+      },
+    ],
+    params: { path: "/urgent-care-solutions", slug: "urgent-care-solutions" },
+  })
+).get()) as {
+  page: {
+    sections: Array<Record<string, unknown>>;
+  } | null;
+};
+const queriedIntake = queriedIntakePage.page?.sections.find(
+  (section) => section._type === "intakeForm",
+);
+assert.deepEqual(queriedIntake, {
+  _key: "intake-1",
+  _type: "intakeForm",
+  formKind: "quote",
+  eyebrow: "Pricing desk",
+  heading: "Request clinic pricing",
+  intro: "Send your recurring supply list.",
+  highlights: ["Dedicated account rep", "Volume pricing options"],
+  layout: "split",
+  campaign: "q2-urgent-care",
+  practiceContext: "Urgent care clinics",
+  productContext: "Exam gloves",
+});
+
+const stegaFormKind = encodeCmsField("quote", "formKind");
+const stegaLayout = encodeCmsField("stacked", "layout", true);
+const stegaCampaign = encodeCmsField("spring-promo", "campaign");
+const stegaPracticeContext = encodeCmsField("Custom Practice", "practiceContext");
+const stegaProductContext = encodeCmsField("Nitrile Gloves", "productContext");
+const stegaHighlight = encodeCmsField("Direct care desk", "highlights");
+assert.notEqual(stegaFormKind, "quote");
+assert.notEqual(stegaLayout, "stacked");
+assert.notEqual(stegaCampaign, "spring-promo");
+assert.notEqual(stegaPracticeContext, "Custom Practice");
+assert.notEqual(stegaProductContext, "Nitrile Gloves");
+assert.notEqual(stegaHighlight, "Direct care desk");
+
+const resolvedStegaQuote = resolveIntakeFormSection(
+  {
+    formKind: stegaFormKind,
+    layout: stegaLayout,
+    campaign: stegaCampaign,
+    practiceContext: stegaPracticeContext,
+    productContext: stegaProductContext,
+    highlights: ["   ", stegaHighlight, ""],
+  },
+  { _type: "practicePage", title: "Urgent Care Solutions", directoryLabel: "Urgent care" },
+  "/urgent-care-solutions",
+);
+assert.deepEqual(resolvedStegaQuote, {
+  ok: true,
+  formKind: "quote",
+  layout: "stacked",
+  sourcePath: "/urgent-care-solutions",
+  campaign: "spring-promo",
+  practiceContext: "Custom Practice",
+  productContext: "Nitrile Gloves",
+  highlights: ["Direct care desk"],
+});
+
+const resolvedDerivedPractice = resolveIntakeFormSection(
+  {
+    formKind: "quote",
+    layout: null,
+    campaign: "  ",
+    practiceContext: "  ",
+    productContext: null,
+    highlights: null,
+  },
+  {
+    _type: "practicePage",
+    title: "Urgent Care Solutions",
+    directoryLabel: encodeCmsField("Urgent care", "directoryLabel"),
+  },
+  "/urgent-care-solutions",
+);
+assert.deepEqual(resolvedDerivedPractice, {
+  ok: true,
+  formKind: "quote",
+  layout: "split",
+  sourcePath: "/urgent-care-solutions",
+  practiceContext: "Urgent care",
+  highlights: [],
+});
+
+const resolvedDerivedTitleFallback = resolveIntakeFormSection(
+  { formKind: "quote" },
+  { _type: "practicePage", title: "Laboratory Solutions", directoryLabel: "  " },
+  "/laboratory-solutions",
+);
+assert.equal(resolvedDerivedTitleFallback.ok, true);
+if (resolvedDerivedTitleFallback.ok) {
+  assert.equal(resolvedDerivedTitleFallback.practiceContext, "Laboratory Solutions");
+}
+
+const resolvedContactOnPractice = resolveIntakeFormSection(
+  {
+    formKind: "contact",
+    practiceContext: "Should not carry over",
+    productContext: "Should not carry over",
+  },
+  { _type: "practicePage", title: "Urgent Care Solutions", directoryLabel: "Urgent care" },
+  "/urgent-care-solutions",
+);
+assert.equal(resolvedContactOnPractice.ok, true);
+if (resolvedContactOnPractice.ok) {
+  assert.equal(resolvedContactOnPractice.practiceContext, undefined);
+  assert.equal(resolvedContactOnPractice.productContext, undefined);
+  assert.equal(resolvedContactOnPractice.layout, "split");
+}
+
+const resolvedCreditDefault = resolveIntakeFormSection(
+  { formKind: "credit_application", layout: "not-a-layout" },
+  { _type: "landingPage", title: "Open an account" },
+  "/open-an-account",
+);
+assert.equal(resolvedCreditDefault.ok, true);
+if (resolvedCreditDefault.ok) {
+  assert.equal(resolvedCreditDefault.layout, "stacked");
+}
+
+const resolvedIndividualDefault = resolveIntakeFormSection(
+  { formKind: "individual", layout: undefined },
+  { _type: "homePage", title: "Home" },
+  "/",
+);
+assert.equal(resolvedIndividualDefault.ok, true);
+if (resolvedIndividualDefault.ok) {
+  assert.equal(resolvedIndividualDefault.layout, "split");
+}
+
+const missingKind = resolveIntakeFormSection(
+  { formKind: null },
+  { _type: "homePage", title: "Home" },
+  "/",
+);
+assert.deepEqual(missingKind, { ok: false, reason: "Select a form type in Sanity Studio." });
+const invalidKind = resolveIntakeFormSection(
+  { formKind: "not_a_form" },
+  { _type: "homePage", title: "Home" },
+  "/",
+);
+assert.deepEqual(invalidKind, { ok: false, reason: "Select a form type in Sanity Studio." });
+assert.equal(paintIntakeFormSection(false, false), false);
+assert.equal(paintIntakeFormSection(false, true), true);
+assert.equal(paintIntakeFormSection(true, false), true);
+assert.equal(paintIntakeFormSection(true, true), true);
+
+const homeDoc = byType("homePage")[0];
+assert.ok(homeDoc);
+const homeSections = homeDoc.document.sections as Array<Record<string, unknown>>;
+const statsIndex = homeSections.findIndex(
+  (section) => section._type === "benefits" && section.variant === "stat",
+);
+assert.ok(statsIndex >= 0);
+const homeIntake = homeSections[statsIndex + 1];
+assert.equal(homeIntake?._type, "intakeForm");
+assert.equal(homeIntake?.formKind, "individual");
+assert.equal(homeIntake?.layout, "split");
+assert.equal(homeIntake?.campaign, "homepage-individual");
+
+const formLinksPlan = planContentImport({
+  homepage: {
+    ...defaultHomepageContent,
+    industrySegments: [
+      { title: "Quote", href: "/request-a-quote" },
+      { title: "Individual", href: "/individual-supplies" },
+      { title: "Credit", href: "/credit-application" },
+    ],
+    testimonials: [],
+    partners: [],
+  },
+  practices: [],
+  policies: [],
+  assets: [],
+});
+const formLinksHome = formLinksPlan.documents.find((document) => document.type === "homePage");
+const formLinksAudience = (
+  formLinksHome?.document.sections as Array<{
+    _type: string;
+    variant?: string;
+    items?: Array<{ title: string; link?: { destination?: string } }>;
+  }>
+)?.find((section) => section._type === "benefits" && section.variant === "audience");
+assert.deepEqual(
+  formLinksAudience?.items?.map((item) => [item.title, item.link?.destination]),
+  [
+    ["Quote", "quote"],
+    ["Individual", "individual"],
+    ["Credit", "creditApplication"],
+  ],
 );
 
 console.log("marketing cms checks ok");

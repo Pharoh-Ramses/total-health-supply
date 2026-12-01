@@ -4,6 +4,7 @@ import { v } from "convex/values";
 import { clientCompanyV, clientPriceV, clientSignupV, clientUserLinkStatusV, membershipV, orderStatsV } from "./lib/clients";
 import { clientApiScopeV } from "./lib/clientApi";
 import { catalogRuleV, convergenceStateV, overrideDecisionV, priceSourceV, pricingRuleV } from "./lib/clientCatalog";
+import { confirmationStateV, intakeEntryV, intakeWorkV } from "./lib/intakeWork";
 import { priceRequestStatusV } from "./lib/members";
 import { orderQueueV, storedExceptionV } from "./lib/orders";
 import { qboAuthorizationFields, qboConnectionFields } from "./lib/qbo/model";
@@ -113,6 +114,13 @@ export const adapterOwner = v.union(
   v.literal("unassigned"),
   v.literal("wms"),
   v.literal("storefront"),
+);
+
+export const intakeKind = v.union(
+  v.literal("contact"),
+  v.literal("quote"),
+  v.literal("individual"),
+  v.literal("credit_application"),
 );
 
 export const storefrontAddress = v.object({
@@ -956,7 +964,7 @@ export default defineSchema({
     attemptId: v.string(),
     digest: v.string(),
     canonical: v.string(),
-    kind: v.union(v.literal("contact"), v.literal("quote")),
+    kind: intakeKind,
     notice: v.union(
       v.literal("pending"),
       v.literal("unconfigured"),
@@ -969,9 +977,33 @@ export default defineSchema({
     recordedAt: v.number(),
     rateKey: v.string(),
     label: v.string(),
+    work: v.optional(intakeWorkV),
+    email: v.optional(v.string()),
+    confirmation: v.optional(confirmationStateV),
   })
     .index("by_attempt", ["attemptId"])
-    .index("by_recorded", ["recordedAt"]),
+    .index("by_recorded", ["recordedAt"])
+    .index("by_kind_recorded", ["kind", "recordedAt"])
+    .index("by_stage_recorded", ["work.stage", "recordedAt"])
+    .index("by_kind_stage_recorded", ["kind", "work.stage", "recordedAt"])
+    .index("by_owner_recorded", ["work.owner", "recordedAt"])
+    .index("by_kind_owner_recorded", ["kind", "work.owner", "recordedAt"])
+    .index("by_email", ["email", "recordedAt"]),
+
+  intakeEvents: defineTable({
+    receiptId: v.id("intakeRequests"),
+    at: v.number(),
+    by: v.string(),
+    entry: intakeEntryV,
+  }).index("by_receipt", ["receiptId", "at"]),
+
+  intakeSettings: defineTable({
+    kind: intakeKind,
+    recipients: v.array(v.string()),
+    confirm: v.boolean(),
+    updatedAt: v.number(),
+    updatedBy: v.string(),
+  }).index("by_kind", ["kind"]),
 
   intakeBuckets: defineTable({
     rateKey: v.string(),

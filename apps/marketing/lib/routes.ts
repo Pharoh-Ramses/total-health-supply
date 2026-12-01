@@ -11,6 +11,8 @@ export const ROUTE_KINDS = [
   "contact",
   "quote",
   "ordering",
+  "individual",
+  "credit",
 ] as const;
 
 export type RouteKind = (typeof ROUTE_KINDS)[number];
@@ -25,6 +27,8 @@ const routes = [
   { kind: "contact", path: "/contact" },
   { kind: "quote", path: "/request-a-quote" },
   { kind: "ordering", path: "/how-ordering-works" },
+  { kind: "individual", path: "/individual-supplies" },
+  { kind: "credit", path: "/credit-application" },
   ...marketingPracticePages.map(({ slug }) => ({
     kind: "practice" as const,
     path: `/${slug}`,

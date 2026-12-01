@@ -1,4 +1,5 @@
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { INTAKE_KINDS, type IntakeKind } from "../intakePayload";
 
 export const COUNTED = {
   order: ["exception", "awaiting_payment", "awaiting_stock", "ready_to_send", "in_shipstation", "label_created"],
@@ -71,4 +72,66 @@ export async function markInitialized(ctx: MutationCtx) {
     .withIndex("by_key", (q) => q.eq("key", INITIALIZED))
     .unique();
   if (!marker) await ctx.db.insert("queueCounts", { key: INITIALIZED, count: 1 });
+}
+
+export function intakeNewKey(kind: IntakeKind): string {
+  return `intake:new:${kind}`;
+}
+
+export async function bumpIntakeNew(
+  ctx: MutationCtx,
+  kind: IntakeKind,
+  delta: number,
+) {
+  if (delta === 0) return;
+  const counterKey = intakeNewKey(kind);
+  const row = await ctx.db
+    .query("queueCounts")
+    .withIndex("by_key", (q) => q.eq("key", counterKey))
+    .unique();
+  if (row) {
+    await ctx.db.patch(row._id, { count: Math.max(0, row.count + delta) });
+  } else if (delta > 0) {
+    await ctx.db.insert("queueCounts", { key: counterKey, count: delta });
+  }
+}
+
+export async function setIntakeNew(
+  ctx: MutationCtx,
+  kind: IntakeKind,
+  count: number,
+) {
+  const counterKey = intakeNewKey(kind);
+  const row = await ctx.db
+    .query("queueCounts")
+    .withIndex("by_key", (q) => q.eq("key", counterKey))
+    .unique();
+  if (row) await ctx.db.patch(row._id, { count });
+  else await ctx.db.insert("queueCounts", { key: counterKey, count });
+}
+
+export async function readIntakeNewCounts(
+  ctx: QueryCtx,
+): Promise<{ new: Record<IntakeKind, number>; newTotal: number }> {
+  const entries = await Promise.all(
+    INTAKE_KINDS.map(async (kind) => {
+      const row = await ctx.db
+        .query("queueCounts")
+        .withIndex("by_key", (q) => q.eq("key", intakeNewKey(kind)))
+        .unique();
+      return [kind, row?.count ?? 0] as const;
+    }),
+  );
+  const byKind: Record<IntakeKind, number> = {
+    contact: 0,
+    quote: 0,
+    individual: 0,
+    credit_application: 0,
+  };
+  let newTotal = 0;
+  for (const [kind, count] of entries) {
+    byKind[kind] = count;
+    newTotal += count;
+  }
+  return { new: byKind, newTotal };
 }

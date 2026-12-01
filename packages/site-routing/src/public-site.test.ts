@@ -180,6 +180,14 @@ assert.deepEqual(shopPathOwnership("/contact"), {
   owner: "marketing",
   shopRequest: "redirect",
 });
+assert.deepEqual(shopPathOwnership("/individual-supplies"), {
+  owner: "marketing",
+  shopRequest: "redirect",
+});
+assert.deepEqual(shopPathOwnership("/credit-application"), {
+  owner: "marketing",
+  shopRequest: "redirect",
+});
 assert.deepEqual(shopPathOwnership("/privacy-policy"), {
   owner: "marketing",
   shopRequest: "redirect",
@@ -192,6 +200,14 @@ assert.equal(marketingHomeHref(localOrigins), defaultMarketingOrigin);
 assert.equal(
   resolveShopHref("/contact?sku=1#form", localOrigins),
   `${defaultMarketingOrigin}/contact?sku=1#form`,
+);
+assert.equal(
+  resolveShopHref("/individual-supplies?source=shop", localOrigins),
+  `${defaultMarketingOrigin}/individual-supplies?source=shop`,
+);
+assert.equal(
+  resolveShopHref("/credit-application#apply", localOrigins),
+  `${defaultMarketingOrigin}/credit-application#apply`,
 );
 assert.equal(resolveShopHref("/products?q=1", localOrigins), "/products?q=1");
 assert.equal(
@@ -285,10 +301,31 @@ assert.equal(
 );
 assert.equal(publishedRedirects[0]?.permanent, true);
 
+assert.equal(
+  publishedRedirects.find((rule) => rule.source === "/individual-supplies")
+    ?.destination,
+  "https://www.totalhealth.supply/individual-supplies",
+);
+assert.equal(
+  publishedRedirects.find((rule) => rule.source === "/credit-application")
+    ?.destination,
+  "https://www.totalhealth.supply/credit-application",
+);
+
 const localRedirects = shopEditorialRedirects({});
 assert.equal(
   localRedirects.find((rule) => rule.source === "/contact/")?.destination,
   `${defaultMarketingOrigin}/contact`,
+);
+assert.equal(
+  localRedirects.find((rule) => rule.source === "/individual-supplies/")
+    ?.destination,
+  `${defaultMarketingOrigin}/individual-supplies`,
+);
+assert.equal(
+  localRedirects.find((rule) => rule.source === "/credit-application/")
+    ?.destination,
+  `${defaultMarketingOrigin}/credit-application`,
 );
 assert.equal(localRedirects[0]?.permanent, false);
 
