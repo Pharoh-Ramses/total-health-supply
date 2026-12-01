@@ -84,6 +84,7 @@ const staffReads = [
   ["formSubmissions.counts", (t: TestConvex<typeof schema>) => t.query(api.formSubmissions.counts, {})],
   ["formSubmissions.list", (t: TestConvex<typeof schema>) => t.query(api.formSubmissions.list, firstPage)],
   ["formSubmissions.detail", (t: TestConvex<typeof schema>) => t.query(api.formSubmissions.detail, { receiptId: "missing" })],
+  ["formSubmissions.settings", (t: TestConvex<typeof schema>) => t.query(api.formSubmissions.settings, {})],
 ] as const;
 
 test("staff reads refuse anonymous callers and members of another organization", async () => {

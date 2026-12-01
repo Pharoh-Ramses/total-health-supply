@@ -55,6 +55,7 @@ export const ACCESS = {
   "formSubmissions:counts": "staff",
   "formSubmissions:detail": "staff",
   "formSubmissions:list": "staff",
+  "formSubmissions:settings": "staff",
   "fulfillment:heldCheckoutsPage": "staff",
   "fulfillment:orderDetail": "staff",
   "fulfillment:ordersPage": "staff",

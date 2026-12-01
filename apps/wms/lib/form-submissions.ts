@@ -21,20 +21,20 @@ export function formTabHref(tab: FormTab): string {
 
 export function buildFormTabs(
   active: FormTab,
-  counts?: { total: number; byKind: Record<IntakeKind, number> },
+  counts?: { newTotal: number; new: Record<IntakeKind, number> },
 ): Array<{ href: string; label: string; active: boolean; count: number | null }> {
   return [
     {
       href: formTabHref("all"),
       label: "All",
       active: active === "all",
-      count: counts ? counts.total : null,
+      count: counts ? counts.newTotal : null,
     },
     ...INTAKE_KINDS.map((kind) => ({
       href: formTabHref(kind),
       label: INTAKE_FORM_META[kind].label,
       active: active === kind,
-      count: counts ? counts.byKind[kind] : null,
+      count: counts ? counts.new[kind] : null,
     })),
   ];
 }

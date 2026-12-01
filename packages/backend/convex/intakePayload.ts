@@ -64,6 +64,7 @@ export type IntakeFormMeta = {
   description: string;
   receiptNoun: string;
   receiptDisclaimer: string;
+  confirmationNext: string;
 };
 
 export const INTAKE_FORM_META: Record<IntakeKind, IntakeFormMeta> = {
@@ -76,6 +77,8 @@ export const INTAKE_FORM_META: Record<IntakeKind, IntakeFormMeta> = {
     description: "General inquiries and support messages.",
     receiptNoun: "Message",
     receiptDisclaimer: " This is not an order.",
+    confirmationNext:
+      "Our team will review your message and follow up by email or phone.",
   },
   quote: {
     kind: "quote",
@@ -86,6 +89,8 @@ export const INTAKE_FORM_META: Record<IntakeKind, IntakeFormMeta> = {
     description: "Practice and volume pricing requests.",
     receiptNoun: "Pricing request",
     receiptDisclaimer: " This is not an order, a reserved quantity, or an agreed price.",
+    confirmationNext:
+      "Our sales team will review the items you requested and follow up with pricing details.",
   },
   individual: {
     kind: "individual",
@@ -96,6 +101,8 @@ export const INTAKE_FORM_META: Record<IntakeKind, IntakeFormMeta> = {
     description: "Direct-to-patient self-pay and insurance supply inquiries.",
     receiptNoun: "Individual inquiry",
     receiptDisclaimer: " This is not an order or insurance verification.",
+    confirmationNext:
+      "Our customer care team will review your inquiry and follow up with next steps.",
   },
   credit_application: {
     kind: "credit_application",
@@ -106,6 +113,8 @@ export const INTAKE_FORM_META: Record<IntakeKind, IntakeFormMeta> = {
     description: "Business credit account applications with bank and trade references.",
     receiptNoun: "Credit application",
     receiptDisclaimer: " This is not credit approval or an order.",
+    confirmationNext:
+      "Our credit team will review your application and references and follow up with next steps.",
   },
 };
 
@@ -561,14 +570,18 @@ export function intakeFailureCopy(outcome: Exclude<IntakeAck["outcome"], "record
 export function intakeMail(
   intake: NormalizedIntake,
   receiptId: string,
+  options?: { wmsUrl?: string },
 ): { subject: string; text: string } {
   const attributionLines = attributionMailLines(intake);
+  const baseWmsUrl = options?.wmsUrl?.trim().replace(/\/+$/, "");
+  const wmsLine = baseWmsUrl ? `Open in WMS: ${baseWmsUrl}/intake/${receiptId}` : null;
   switch (intake.kind) {
     case "contact":
       return {
         subject: `Contact request ${receiptId}`,
         text: [
           `Receipt: ${receiptId}`,
+          wmsLine,
           `Name: ${intake.name}`,
           intake.company ? `Company: ${intake.company}` : null,
           `Email: ${intake.email}`,
@@ -592,6 +605,7 @@ export function intakeMail(
         subject: `Pricing request ${receiptId}`,
         text: [
           `Receipt: ${receiptId}`,
+          wmsLine,
           `Organization: ${intake.organization}`,
           `Name: ${intake.name}`,
           `Email: ${intake.email}`,
@@ -620,6 +634,7 @@ export function intakeMail(
         subject: `Individual inquiry ${receiptId}`,
         text: [
           `Receipt: ${receiptId}`,
+          wmsLine,
           `Name: ${intake.firstName} ${intake.lastName}`,
           `Email: ${intake.email}`,
           `Phone: ${intake.phone}`,
@@ -662,6 +677,7 @@ export function intakeMail(
         subject: `Credit application ${receiptId}`,
         text: [
           `Receipt: ${receiptId}`,
+          wmsLine,
           `Business: ${intake.businessName}`,
           `Business type: ${intake.businessType}`,
           `Legal form: ${LEGAL_FORM_LABELS[intake.legalForm]}`,
@@ -695,6 +711,44 @@ export function intakeMail(
       return unreachable;
     }
   }
+}
+
+const RECEIVED_AT_FORMAT = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "America/Los_Angeles",
+  timeZoneName: "short",
+});
+
+/**
+ * Confirmation email sent to the submitter. Accepts no submitted text fields
+ * so a public form can never echo arbitrary attacker-chosen content from THS.
+ */
+export function confirmationMail(
+  kind: IntakeKind,
+  receiptId: string,
+  recordedAt: number,
+): { subject: string; text: string } {
+  const meta = INTAKE_FORM_META[kind];
+  const lowerLabel = meta.singularLabel.toLowerCase();
+  const receivedAt = RECEIVED_AT_FORMAT.format(new Date(recordedAt));
+  return {
+    subject: `We received your ${lowerLabel}`,
+    text: [
+      `We received your ${lowerLabel} on ${receivedAt}.`,
+      `Reference: ${receiptId}`,
+      "",
+      meta.confirmationNext,
+      meta.receiptDisclaimer.trim(),
+      "",
+      "Reply to this email to reach our team.",
+      "",
+      "Total Health Supply",
+    ].join("\n"),
+  };
 }
 
 export function intakeSummary(intake: NormalizedIntake): {

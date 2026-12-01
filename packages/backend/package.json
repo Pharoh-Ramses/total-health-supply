@@ -33,6 +33,10 @@
       "types": "./convex/intakePayload.ts",
       "default": "./convex/intakePayload.ts"
     },
+    "./intake-work": {
+      "types": "./convex/lib/intakeWork.ts",
+      "default": "./convex/lib/intakeWork.ts"
+    },
     "./commands": {
       "types": "./commands.ts",
       "default": "./commands.ts"

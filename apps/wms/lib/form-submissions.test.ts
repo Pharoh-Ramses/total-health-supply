@@ -61,8 +61,8 @@ describe("buildFormTabs", () => {
 
   it("populates counts and marks only the active tab when counts are loaded", () => {
     const counts = {
-      total: 14,
-      byKind: {
+      newTotal: 14,
+      new: {
         contact: 5,
         quote: 4,
         individual: 3,

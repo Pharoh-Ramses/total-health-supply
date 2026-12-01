@@ -1,7 +1,7 @@
 import { internal } from "./_generated/api";
 import { staffQuery } from "./lib/access";
 import { postingPolicy } from "./lib/qboJobs";
-import { readTotals } from "./lib/queues";
+import { readIntakeNewCounts, readTotals } from "./lib/queues";
 
 function present(name: string): boolean {
   return Boolean(process.env[name]?.trim());
@@ -15,10 +15,11 @@ export const totals = staffQuery({
       internal.qboConnection.connectedOrg,
       {},
     );
-    const [policy, connection, totals, pendingClients, openPricing, requestedLinks] = await Promise.all([
+    const [policy, connection, totals, intakeCounts, pendingClients, openPricing, requestedLinks] = await Promise.all([
       postingPolicy(ctx),
       connectionRead,
       readTotals(ctx),
+      readIntakeNewCounts(ctx),
       ctx.db
         .query("clients")
         .withIndex("by_membership", (q) => q.eq("membership.status", "pending"))
@@ -48,6 +49,9 @@ export const totals = staffQuery({
         pricing,
         joinRequest,
         total: membership + pricing + joinRequest,
+      },
+      intake: {
+        new: intakeCounts.newTotal,
       },
       setup: {
         shipstation: present("SHIPSTATION_API_KEY") && present("SHIPSTATION_WAREHOUSE_ID"),

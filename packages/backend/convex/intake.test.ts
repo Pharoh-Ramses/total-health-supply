@@ -289,9 +289,10 @@ test("a new record schedules mail in the same mutation and an unconfigured recor
     mutationArgs(quote, attempt(2), { providerConfigured: true }),
   );
   const jobs = await scheduled(t);
-  expect(jobs.map((job) => job.state.kind)).toEqual(["pending"]);
+  expect(jobs.map((job) => job.state.kind)).toEqual(["pending", "pending"]);
   const pending = await t.run(async (ctx) => ctx.db.query("intakeRequests").collect());
   expect(pending.find((row) => row.kind === "quote")?.notice).toBe("pending");
+  expect(pending.find((row) => row.kind === "quote")?.confirmation).toBe("pending");
 });
 
 test("provider acceptance, rejection, and unknown are distinct and are not retried", async () => {
@@ -317,7 +318,7 @@ test("provider acceptance, rejection, and unknown are distinct and are not retri
     );
     expect(acceptedResult.outcome).toBe("recorded");
     if (acceptedResult.outcome !== "recorded") return;
-    expect((await scheduled(t)).map((job) => job.state.kind)).toEqual(["pending"]);
+    expect((await scheduled(t)).map((job) => job.state.kind)).toEqual(["pending", "pending"]);
     expect(calls).toEqual([]);
     await t.action(internal.intake.notify, { id: acceptedResult.receiptId });
     expect(calls).toEqual([{ url: "https://api.sendgrid.com/v3/mail/send", status: 202 }]);
@@ -806,8 +807,8 @@ test("formSubmissions counts, list filtering/pagination/resilience, and detail w
   const staff = t.withIdentity(STAFF);
 
   expect(await staff.query(api.formSubmissions.counts, {})).toEqual({
-    total: 0,
-    byKind: { contact: 0, quote: 0, individual: 0, credit_application: 0 },
+    newTotal: 0,
+    new: { contact: 0, quote: 0, individual: 0, credit_application: 0 },
   });
 
   const c1 = await t.mutation(
@@ -845,8 +846,8 @@ test("formSubmissions counts, list filtering/pagination/resilience, and detail w
   }
 
   expect(await staff.query(api.formSubmissions.counts, {})).toEqual({
-    total: 5,
-    byKind: { contact: 2, quote: 1, individual: 1, credit_application: 1 },
+    newTotal: 5,
+    new: { contact: 2, quote: 1, individual: 1, credit_application: 1 },
   });
 
   const page1 = await staff.query(api.formSubmissions.list, {
