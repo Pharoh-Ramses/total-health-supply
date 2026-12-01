@@ -1,3 +1,4 @@
+import { internal } from "./_generated/api";
 import { staffQuery } from "./lib/access";
 import { postingPolicy } from "./lib/qboJobs";
 import { readTotals } from "./lib/queues";
@@ -10,8 +11,13 @@ function present(name: string): boolean {
 export const totals = staffQuery({
   args: {},
   handler: async (ctx) => {
-    const [policy, totals, pendingClients, openPricing, requestedLinks] = await Promise.all([
+    const connectionRead: Promise<{ kind: "none" | "one" | "several" }> = ctx.runQuery(
+      internal.qboConnection.connectedOrg,
+      {},
+    );
+    const [policy, connection, totals, pendingClients, openPricing, requestedLinks] = await Promise.all([
       postingPolicy(ctx),
+      connectionRead,
       readTotals(ctx),
       ctx.db
         .query("clients")
@@ -47,6 +53,7 @@ export const totals = staffQuery({
         shipstation: present("SHIPSTATION_API_KEY") && present("SHIPSTATION_WAREHOUSE_ID"),
         wmsCommands: present("WMS_COMMAND_BEARER"),
         storefrontCommands: present("STOREFRONT_COMMAND_BEARER"),
+        qboConnected: connection.kind !== "none",
         qboPosting: policy
           ? { kind: "configured" as const, environment: policy.environment, receipt: policy.receipt, manual: policy.manual, dispatch: policy.dispatch }
           : { kind: "unconfigured" as const },

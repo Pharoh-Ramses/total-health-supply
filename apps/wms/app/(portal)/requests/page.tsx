@@ -51,6 +51,42 @@ const SHOWS = {
 
 type Show = keyof typeof SHOWS;
 
+const KINDS: Array<{ kind: Item["kind"]; badge: ReactNode; text: string }> = [
+  {
+    kind: "membership",
+    badge: <Badge tone="caution">Membership</Badge>,
+    text: "A new practice signed up on the shop. Until you approve it, it buys at regular shop prices. Approving unlocks its negotiated prices and recurring orders, and lets it invite its own team. Check the license and address, and watch for a duplicate of a client we already have.",
+  },
+  {
+    kind: "pricing",
+    badge: <Badge tone="info">Price request</Badge>,
+    text: "A practice picked products and asked for its own prices on them. Set the prices on the client's Prices tab, then mark it priced. For an approved practice, that emails the person who asked.",
+  },
+  {
+    kind: "join_request",
+    badge: <Badge tone="neutral">Team join</Badge>,
+    text: "Someone signed up on the shop with a work email on the same domain as people already at this practice, so the shop asked to add them. Approve if they belong there; they then order under the practice's account and see its prices. People a practice invites from its own account join right away and never show up here.",
+  },
+];
+
+function RequestKinds({ show }: { show: Show }) {
+  const kinds =
+    show === "all" ? KINDS : KINDS.filter((entry) => entry.kind === show);
+  return (
+    <dl className="space-y-3 rounded-lg border border-border bg-surface px-4 py-3 font-display text-sm">
+      {kinds.map((entry) => (
+        <div
+          key={entry.kind}
+          className="grid gap-1.5 sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:gap-4"
+        >
+          <dt className="sm:pt-0.5">{entry.badge}</dt>
+          <dd className="max-w-[75ch] text-ink-secondary">{entry.text}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function showOf(raw: string | null): Show {
   return raw === "membership" || raw === "pricing" || raw === "join_request"
     ? raw
@@ -112,6 +148,8 @@ export default function RequestsPage() {
           count: queue ? queue.filter(SHOWS[key].keep).length : null,
         }))}
       />
+
+      <RequestKinds show={show} />
 
       {rows === undefined ? (
         <Empty>Loading requests…</Empty>
@@ -441,7 +479,9 @@ function JoinRequestCard({
       details={
         <>
           <p className="text-ink-secondary">
-            Requested access to buy under this practice&apos;s account.
+            Signed up with an @{item.email.split("@")[1]} email, which matches
+            people already at this practice. Approving lets them buy under its
+            account.
           </p>
           <NoticeLine notice={command.notice} />
         </>

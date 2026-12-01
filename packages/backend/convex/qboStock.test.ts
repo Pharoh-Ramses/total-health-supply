@@ -118,6 +118,7 @@ function intuitReply(status: number, body: unknown): () => Response {
 
 test("with no posting policy a delivery still lands in stock and its QuickBooks job waits blocked with zero requests", async () => {
   const t = await seeded();
+  expect((await t.query(api.overview.totals, {})).setup.qboConnected).toBe(false);
   await connect(t);
   const before = await t.query(api.inventory.stockForSku, {
     skuId: await skuIdOf(t, "GAU-4X4-100"),
@@ -139,6 +140,7 @@ test("with no posting policy a delivery still lands in stock and its QuickBooks 
     totals.totals.kind === "counted" && totals.totals.counts.qbo.blocked,
   ).toBe(1);
   expect(totals.setup.qboPosting).toEqual({ kind: "unconfigured" });
+  expect(totals.setup.qboConnected).toBe(true);
 
   await configure(t);
   expect((await onlyJob(t)).state.kind).toBe("blocked");

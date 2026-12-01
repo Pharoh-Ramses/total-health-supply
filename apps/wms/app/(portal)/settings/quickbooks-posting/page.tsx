@@ -42,9 +42,10 @@ export default function QboPosting() {
   const command = useCommand();
   return (
     <div className="space-y-8">
-      <PageHeader title="QuickBooks inventory delivery">
-        Warehouse changes remain recorded here even when QuickBooks is
-        unavailable.
+      <PageHeader title="Pushing to QuickBooks">
+        Choose which warehouse stock changes push to QuickBooks. Reading from
+        QuickBooks works without this. Every change stays recorded here, even
+        when QuickBooks is unavailable.
       </PageHeader>
       <NoticeLine notice={command.notice} />
       <Section title="Posting policy">
