@@ -59,7 +59,7 @@ export default function IndividualSuppliesPage() {
           </div>
         </div>
 
-        <IndividualInterestForm />
+        <IndividualInterestForm sourcePath="/individual-supplies" />
       </section>
     </>
   );

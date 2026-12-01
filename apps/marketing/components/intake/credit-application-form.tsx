@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   BUSINESS_LEGAL_FORMS,
   LEGAL_FORM_LABELS,
@@ -32,7 +32,14 @@ const emptyTradeReference = (): TradeReferenceRow => ({
   creditLimit: "",
 });
 
-export function CreditApplicationForm() {
+export function CreditApplicationForm({
+  sourcePath,
+  campaign,
+}: {
+  sourcePath?: string;
+  campaign?: string;
+}) {
+  const prefix = useId();
   const [businessName, setBusinessName] = useState("");
   const [businessType, setBusinessType] = useState("");
   const [legalForm, setLegalForm] = useState<"" | BusinessLegalForm>("");
@@ -165,6 +172,8 @@ export function CreditApplicationForm() {
     if (principalTitle.trim()) intake.principalTitle = principalTitle;
     if (principalPhone.trim()) intake.principalPhone = principalPhone;
     if (notes.trim()) intake.notes = notes;
+    if (sourcePath?.trim()) intake.sourcePath = sourcePath.trim();
+    if (campaign?.trim()) intake.campaign = campaign.trim();
 
     const posted = await postIntake(intake, identity, website);
     setIdentity(posted.identity);
@@ -192,9 +201,9 @@ export function CreditApplicationForm() {
           1. Business information
         </legend>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Legal business name" id="credit-business-name" required>
+          <Field label="Legal business name" id={`${prefix}-business-name`} required>
             <Input
-              id="credit-business-name"
+              id={`${prefix}-business-name`}
               name="businessName"
               autoComplete="organization"
               maxLength={120}
@@ -204,9 +213,9 @@ export function CreditApplicationForm() {
               onChange={(event) => setBusinessName(event.target.value)}
             />
           </Field>
-          <Field label="Business type" id="credit-business-type" required>
+          <Field label="Business type" id={`${prefix}-business-type`} required>
             <Input
-              id="credit-business-type"
+              id={`${prefix}-business-type`}
               name="businessType"
               placeholder="Medical clinic, pharmacy, surgery center"
               maxLength={120}
@@ -216,9 +225,9 @@ export function CreditApplicationForm() {
               onChange={(event) => setBusinessType(event.target.value)}
             />
           </Field>
-          <Field label="Legal form" id="credit-legal-form" required>
+          <Field label="Legal form" id={`${prefix}-legal-form`} required>
             <Select
-              id="credit-legal-form"
+              id={`${prefix}-legal-form`}
               name="legalForm"
               required
               disabled={pending}
@@ -237,9 +246,9 @@ export function CreditApplicationForm() {
               ))}
             </Select>
           </Field>
-          <Field label="In business since (year)" id="credit-in-business-since" required>
+          <Field label="In business since (year)" id={`${prefix}-in-business-since`} required>
             <Input
-              id="credit-in-business-since"
+              id={`${prefix}-in-business-since`}
               name="inBusinessSince"
               inputMode="numeric"
               maxLength={4}
@@ -251,9 +260,9 @@ export function CreditApplicationForm() {
               onChange={(event) => setInBusinessSince(event.target.value)}
             />
           </Field>
-          <Field label="Parent company" id="credit-parent-company">
+          <Field label="Parent company" id={`${prefix}-parent-company`}>
             <Input
-              id="credit-parent-company"
+              id={`${prefix}-parent-company`}
               name="parentCompany"
               maxLength={120}
               disabled={pending}
@@ -261,9 +270,9 @@ export function CreditApplicationForm() {
               onChange={(event) => setParentCompany(event.target.value)}
             />
           </Field>
-          <Field label="Requested credit limit" id="credit-requested-limit">
+          <Field label="Requested credit limit" id={`${prefix}-requested-limit`}>
             <Input
-              id="credit-requested-limit"
+              id={`${prefix}-requested-limit`}
               name="requestedCreditLimit"
               placeholder="$10,000"
               maxLength={40}
@@ -276,9 +285,9 @@ export function CreditApplicationForm() {
 
         <div className="grid gap-5 border-t border-border pt-5 sm:grid-cols-6">
           <div className="sm:col-span-4">
-            <Field label="Street address" id="credit-street" required>
+            <Field label="Street address" id={`${prefix}-street`} required>
               <Input
-                id="credit-street"
+                id={`${prefix}-street`}
                 name="street"
                 autoComplete="street-address"
                 maxLength={200}
@@ -290,9 +299,9 @@ export function CreditApplicationForm() {
             </Field>
           </div>
           <div className="sm:col-span-2">
-            <Field label="Suite or unit" id="credit-suite">
+            <Field label="Suite or unit" id={`${prefix}-suite`}>
               <Input
-                id="credit-suite"
+                id={`${prefix}-suite`}
                 name="suite"
                 autoComplete="address-line2"
                 maxLength={120}
@@ -303,9 +312,9 @@ export function CreditApplicationForm() {
             </Field>
           </div>
           <div className="sm:col-span-3">
-            <Field label="City" id="credit-city" required>
+            <Field label="City" id={`${prefix}-city`} required>
               <Input
-                id="credit-city"
+                id={`${prefix}-city`}
                 name="city"
                 autoComplete="address-level2"
                 maxLength={120}
@@ -317,9 +326,9 @@ export function CreditApplicationForm() {
             </Field>
           </div>
           <div className="sm:col-span-1">
-            <Field label="State" id="credit-state" required>
+            <Field label="State" id={`${prefix}-state`} required>
               <Input
-                id="credit-state"
+                id={`${prefix}-state`}
                 name="state"
                 autoComplete="address-level1"
                 maxLength={80}
@@ -331,9 +340,9 @@ export function CreditApplicationForm() {
             </Field>
           </div>
           <div className="sm:col-span-2">
-            <Field label="Postal code" id="credit-postal-code" required>
+            <Field label="Postal code" id={`${prefix}-postal-code`} required>
               <Input
-                id="credit-postal-code"
+                id={`${prefix}-postal-code`}
                 name="postalCode"
                 autoComplete="postal-code"
                 maxLength={20}
@@ -352,9 +361,9 @@ export function CreditApplicationForm() {
           2. Applicant &amp; responsible principal
         </legend>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Applicant name" id="credit-applicant-name" required>
+          <Field label="Applicant name" id={`${prefix}-applicant-name`} required>
             <Input
-              id="credit-applicant-name"
+              id={`${prefix}-applicant-name`}
               name="applicantName"
               autoComplete="name"
               maxLength={120}
@@ -364,9 +373,9 @@ export function CreditApplicationForm() {
               onChange={(event) => setApplicantName(event.target.value)}
             />
           </Field>
-          <Field label="Applicant title" id="credit-applicant-title" required>
+          <Field label="Applicant title" id={`${prefix}-applicant-title`} required>
             <Input
-              id="credit-applicant-title"
+              id={`${prefix}-applicant-title`}
               name="applicantTitle"
               placeholder="Practice administrator, controller, owner"
               maxLength={120}
@@ -376,9 +385,9 @@ export function CreditApplicationForm() {
               onChange={(event) => setApplicantTitle(event.target.value)}
             />
           </Field>
-          <Field label="Email" id="credit-email" required>
+          <Field label="Email" id={`${prefix}-email`} required>
             <Input
-              id="credit-email"
+              id={`${prefix}-email`}
               name="email"
               type="email"
               autoComplete="email"
@@ -389,9 +398,9 @@ export function CreditApplicationForm() {
               onChange={(event) => setEmail(event.target.value)}
             />
           </Field>
-          <Field label="Phone" id="credit-phone" required>
+          <Field label="Phone" id={`${prefix}-phone`} required>
             <Input
-              id="credit-phone"
+              id={`${prefix}-phone`}
               name="phone"
               type="tel"
               autoComplete="tel"
@@ -409,9 +418,9 @@ export function CreditApplicationForm() {
             Responsible principal (if different from applicant)
           </p>
           <div className="grid gap-5 sm:grid-cols-3">
-            <Field label="Principal name" id="credit-principal-name">
+            <Field label="Principal name" id={`${prefix}-principal-name`}>
               <Input
-                id="credit-principal-name"
+                id={`${prefix}-principal-name`}
                 name="principalName"
                 maxLength={120}
                 disabled={pending}
@@ -419,9 +428,9 @@ export function CreditApplicationForm() {
                 onChange={(event) => setPrincipalName(event.target.value)}
               />
             </Field>
-            <Field label="Principal title" id="credit-principal-title">
+            <Field label="Principal title" id={`${prefix}-principal-title`}>
               <Input
-                id="credit-principal-title"
+                id={`${prefix}-principal-title`}
                 name="principalTitle"
                 maxLength={120}
                 disabled={pending}
@@ -429,9 +438,9 @@ export function CreditApplicationForm() {
                 onChange={(event) => setPrincipalTitle(event.target.value)}
               />
             </Field>
-            <Field label="Principal phone" id="credit-principal-phone">
+            <Field label="Principal phone" id={`${prefix}-principal-phone`}>
               <Input
-                id="credit-principal-phone"
+                id={`${prefix}-principal-phone`}
                 name="principalPhone"
                 type="tel"
                 maxLength={40}
@@ -449,9 +458,9 @@ export function CreditApplicationForm() {
           3. Bank reference
         </legend>
         <div className="grid gap-5 sm:grid-cols-3">
-          <Field label="Institution name" id="credit-bank-name" required>
+          <Field label="Institution name" id={`${prefix}-bank-name`} required>
             <Input
-              id="credit-bank-name"
+              id={`${prefix}-bank-name`}
               name="bankInstitutionName"
               maxLength={120}
               required
@@ -460,9 +469,9 @@ export function CreditApplicationForm() {
               onChange={(event) => setBankInstitutionName(event.target.value)}
             />
           </Field>
-          <Field label="City and state" id="credit-bank-city-state">
+          <Field label="City and state" id={`${prefix}-bank-city-state`}>
             <Input
-              id="credit-bank-city-state"
+              id={`${prefix}-bank-city-state`}
               name="bankCityState"
               placeholder="Irvine, CA"
               maxLength={120}
@@ -471,9 +480,9 @@ export function CreditApplicationForm() {
               onChange={(event) => setBankCityState(event.target.value)}
             />
           </Field>
-          <Field label="Bank phone" id="credit-bank-phone">
+          <Field label="Bank phone" id={`${prefix}-bank-phone`}>
             <Input
-              id="credit-bank-phone"
+              id={`${prefix}-bank-phone`}
               name="bankPhone"
               type="tel"
               maxLength={40}
@@ -523,11 +532,11 @@ export function CreditApplicationForm() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field
                   label="Company name"
-                  id={`credit-trade-${index}-company`}
+                  id={`${prefix}-trade-${index}-company`}
                   required
                 >
                   <Input
-                    id={`credit-trade-${index}-company`}
+                    id={`${prefix}-trade-${index}-company`}
                     maxLength={120}
                     required
                     disabled={pending}
@@ -539,10 +548,10 @@ export function CreditApplicationForm() {
                 </Field>
                 <Field
                   label="Contact name"
-                  id={`credit-trade-${index}-contact`}
+                  id={`${prefix}-trade-${index}-contact`}
                 >
                   <Input
-                    id={`credit-trade-${index}-contact`}
+                    id={`${prefix}-trade-${index}-contact`}
                     maxLength={120}
                     disabled={pending}
                     value={reference.contactName}
@@ -551,9 +560,9 @@ export function CreditApplicationForm() {
                     }
                   />
                 </Field>
-                <Field label="Phone" id={`credit-trade-${index}-phone`} required>
+                <Field label="Phone" id={`${prefix}-trade-${index}-phone`} required>
                   <Input
-                    id={`credit-trade-${index}-phone`}
+                    id={`${prefix}-trade-${index}-phone`}
                     type="tel"
                     maxLength={40}
                     required
@@ -567,10 +576,10 @@ export function CreditApplicationForm() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field
                     label="Account since"
-                    id={`credit-trade-${index}-since`}
+                    id={`${prefix}-trade-${index}-since`}
                   >
                     <Input
-                      id={`credit-trade-${index}-since`}
+                      id={`${prefix}-trade-${index}-since`}
                       placeholder="2021"
                       maxLength={40}
                       disabled={pending}
@@ -582,10 +591,10 @@ export function CreditApplicationForm() {
                   </Field>
                   <Field
                     label="Credit limit"
-                    id={`credit-trade-${index}-limit`}
+                    id={`${prefix}-trade-${index}-limit`}
                   >
                     <Input
-                      id={`credit-trade-${index}-limit`}
+                      id={`${prefix}-trade-${index}-limit`}
                       placeholder="$5,000"
                       maxLength={40}
                       disabled={pending}
@@ -620,9 +629,9 @@ export function CreditApplicationForm() {
           5. Notes &amp; certification
         </legend>
 
-        <Field label="Additional notes" id="credit-notes">
+        <Field label="Additional notes" id={`${prefix}-notes`}>
           <Textarea
-            id="credit-notes"
+            id={`${prefix}-notes`}
             name="notes"
             maxLength={2000}
             placeholder="Billing contact preferences, additional clinic locations, or context for our credit team."
@@ -633,11 +642,11 @@ export function CreditApplicationForm() {
         </Field>
 
         <label
-          htmlFor="credit-terms-accepted"
+          htmlFor={`${prefix}-terms-accepted`}
           className="flex cursor-pointer items-start gap-3 rounded-md border border-border bg-surface p-4 text-sm text-ink-secondary has-[:focus-visible]:border-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/20"
         >
           <input
-            id="credit-terms-accepted"
+            id={`${prefix}-terms-accepted`}
             name="termsAccepted"
             type="checkbox"
             required
@@ -663,7 +672,7 @@ export function CreditApplicationForm() {
         </label>
       </fieldset>
 
-      <IntakeHoneypot id="credit-website" value={website} onChange={setWebsite} />
+      <IntakeHoneypot id={`${prefix}-website`} value={website} onChange={setWebsite} />
 
       {result && !result.ok ? (
         <IntakeStatus ref={alertRef} tone="error" message={result.message} />

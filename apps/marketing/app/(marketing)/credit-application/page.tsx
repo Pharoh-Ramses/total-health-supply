@@ -38,7 +38,7 @@ export default function CreditApplicationPage() {
       </section>
 
       <section className="mx-auto w-full max-w-3xl px-6 py-14 lg:py-20">
-        <CreditApplicationForm />
+        <CreditApplicationForm sourcePath="/credit-application" />
       </section>
     </>
   );

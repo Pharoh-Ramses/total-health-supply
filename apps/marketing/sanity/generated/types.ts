@@ -132,6 +132,19 @@ export type RichText = {
   >;
 };
 
+export type IntakeForm = {
+  _type: "intakeForm";
+  formKind: "contact" | "quote" | "individual" | "credit_application";
+  eyebrow?: string;
+  heading: string;
+  intro?: string;
+  highlights?: Array<string>;
+  layout?: "split" | "stacked";
+  campaign?: string;
+  practiceContext?: string;
+  productContext?: string;
+};
+
 export type QuoteCta = {
   _type: "quoteCta";
   heading: string;
@@ -351,7 +364,16 @@ export type PolicyPageReference = {
 export type Link = {
   _type: "link";
   label: string;
-  destination: "page" | "shop" | "external" | "email" | "phone" | "contact";
+  destination:
+    | "page"
+    | "shop"
+    | "external"
+    | "email"
+    | "phone"
+    | "contact"
+    | "quote"
+    | "individual"
+    | "creditApplication";
   page?:
     | HomePageReference
     | PracticePageReference
@@ -412,6 +434,9 @@ export type PolicyPage = {
       } & QuoteCta)
     | ({
         _key: string;
+      } & IntakeForm)
+    | ({
+        _key: string;
       } & RichText)
   >;
   provenance?: Provenance;
@@ -469,6 +494,9 @@ export type LandingPage = {
     | ({
         _key: string;
       } & QuoteCta)
+    | ({
+        _key: string;
+      } & IntakeForm)
     | ({
         _key: string;
       } & RichText)
@@ -533,6 +561,9 @@ export type PracticePage = {
       } & QuoteCta)
     | ({
         _key: string;
+      } & IntakeForm)
+    | ({
+        _key: string;
       } & RichText)
   >;
   provenance?: Provenance;
@@ -583,6 +614,9 @@ export type HomePage = {
     | ({
         _key: string;
       } & QuoteCta)
+    | ({
+        _key: string;
+      } & IntakeForm)
     | ({
         _key: string;
       } & RichText)
@@ -696,6 +730,7 @@ export type AllSanitySchemaTypes =
   | SanityImageHotspot
   | Testimonial
   | RichText
+  | IntakeForm
   | QuoteCta
   | Faq
   | PartnerReference
@@ -732,7 +767,7 @@ export type AllSanitySchemaTypes =
 
 // Source: lib/cms/queries.ts
 // Variable: PAGE_BY_PATH_QUERY
-// Query: {  "count": count(*[($path == "/" && _id == "homePage") || ($path != "/" && slug.current == $slug && _type in ["practicePage","landingPage","policyPage"])]),  "page": *[($path == "/" && _id == "homePage") || ($path != "/" && slug.current == $slug && _type in ["practicePage","landingPage","policyPage"])][0]{    _id,    _type,    title,    "slug": slug.current,    directoryLabel,    directoryOrder,    effectiveDate,    seo,    sections[] {  _key,  _type,  _type == "hero" => {    eyebrow,    heading,    summary,    image {  alt,  crop,  hotspot,  asset->{ _id }},    primaryLink {  label,  destination,  shopPath,  href,  email,  phone,  page->{ _id, _type, title, "slug": slug.current }},    secondaryLink {  label,  destination,  shopPath,  href,  email,  phone,  page->{ _id, _type, title, "slug": slug.current }},    promotionId  },  _type == "practiceDirectory" => {    heading,    mode,    "practices": array::compact(practices[]->{ _id, title, "slug": slug.current, directoryLabel, directoryOrder })  },  _type == "benefits" => {    heading,    variant,    items[]{      _key,      title,      text,      value,      countSource,      link {  label,  destination,  shopPath,  href,  email,  phone,  page->{ _id, _type, title, "slug": slug.current }}    }  },  _type == "imageText" => {    heading,    body,    image {  alt,  crop,  hotspot,  asset->{ _id }},    alignment,    link {  label,  destination,  shopPath,  href,  email,  phone,  page->{ _id, _type, title, "slug": slug.current }}  },  _type == "orderingSteps" => {    heading,    steps[]{ _key, title, text, link {  label,  destination,  shopPath,  href,  email,  phone,  page->{ _id, _type, title, "slug": slug.current }} }  },  _type == "promotionReference" => { heading, promotionIds },  _type == "productCollection" => { heading, mode, productIds, categorySlug },  _type == "workflowKit" => {    heading,    kits[]{ _key, title, description, productIds, link {  label,  destination,  shopPath,  href,  email,  phone,  page->{ _id, _type, title, "slug": slug.current }} }  },  _type == "testimonials" => {    heading,    "items": array::compact(items[]->{ _id, quote, author, role, organization })  },  _type == "partners" => {    heading,    "items": array::compact(items[]->{ _id, name, url, logo {  alt,  crop,  hotspot,  asset->{ _id }} })  },  _type == "faq" => {    heading,    items[]{ _key, question, answer }  },  _type == "quoteCta" => { heading, text, link {  label,  destination,  shopPath,  href,  email,  phone,  page->{ _id, _type, title, "slug": slug.current }} },  _type == "richText" => { heading, body }}  }}
+// Query: {  "count": count(*[($path == "/" && _id == "homePage") || ($path != "/" && slug.current == $slug && _type in ["practicePage","landingPage","policyPage"])]),  "page": *[($path == "/" && _id == "homePage") || ($path != "/" && slug.current == $slug && _type in ["practicePage","landingPage","policyPage"])][0]{    _id,    _type,    title,    "slug": slug.current,    directoryLabel,    directoryOrder,    effectiveDate,    seo,    sections[] {  _key,  _type,  _type == "hero" => {    eyebrow,    heading,    summary,    image {  alt,  crop,  hotspot,  asset->{ _id }},    primaryLink {  label,  destination,  shopPath,  href,  email,  phone,  page->{ _id, _type, title, "slug": slug.current }},    secondaryLink {  label,  destination,  shopPath,  href,  email,  phone,  page->{ _id, _type, title, "slug": slug.current }},    promotionId  },  _type == "practiceDirectory" => {    heading,    mode,    "practices": array::compact(practices[]->{ _id, title, "slug": slug.current, directoryLabel, directoryOrder })  },  _type == "benefits" => {    heading,    variant,    items[]{      _key,      title,      text,      value,      countSource,      link {  label,  destination,  shopPath,  href,  email,  phone,  page->{ _id, _type, title, "slug": slug.current }}    }  },  _type == "imageText" => {    heading,    body,    image {  alt,  crop,  hotspot,  asset->{ _id }},    alignment,    link {  label,  destination,  shopPath,  href,  email,  phone,  page->{ _id, _type, title, "slug": slug.current }}  },  _type == "orderingSteps" => {    heading,    steps[]{ _key, title, text, link {  label,  destination,  shopPath,  href,  email,  phone,  page->{ _id, _type, title, "slug": slug.current }} }  },  _type == "promotionReference" => { heading, promotionIds },  _type == "productCollection" => { heading, mode, productIds, categorySlug },  _type == "workflowKit" => {    heading,    kits[]{ _key, title, description, productIds, link {  label,  destination,  shopPath,  href,  email,  phone,  page->{ _id, _type, title, "slug": slug.current }} }  },  _type == "testimonials" => {    heading,    "items": array::compact(items[]->{ _id, quote, author, role, organization })  },  _type == "partners" => {    heading,    "items": array::compact(items[]->{ _id, name, url, logo {  alt,  crop,  hotspot,  asset->{ _id }} })  },  _type == "faq" => {    heading,    items[]{ _key, question, answer }  },  _type == "quoteCta" => { heading, text, link {  label,  destination,  shopPath,  href,  email,  phone,  page->{ _id, _type, title, "slug": slug.current }} },  _type == "intakeForm" => {    formKind,    eyebrow,    heading,    intro,    highlights,    layout,    campaign,    practiceContext,    productContext  },  _type == "richText" => { heading, body }}  }}
 export type PAGE_BY_PATH_QUERY_RESULT = {
   count: number;
   page:
@@ -761,10 +796,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                   label: string;
                   destination:
                     | "contact"
+                    | "creditApplication"
                     | "email"
                     | "external"
+                    | "individual"
                     | "page"
                     | "phone"
+                    | "quote"
                     | "shop";
                   shopPath: string | null;
                   href: string | null;
@@ -844,10 +882,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                 label: string;
                 destination:
                   | "contact"
+                  | "creditApplication"
                   | "email"
                   | "external"
+                  | "individual"
                   | "page"
                   | "phone"
+                  | "quote"
                   | "shop";
                 shopPath: string | null;
                 href: string | null;
@@ -884,10 +925,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                 label: string;
                 destination:
                   | "contact"
+                  | "creditApplication"
                   | "email"
                   | "external"
+                  | "individual"
                   | "page"
                   | "phone"
+                  | "quote"
                   | "shop";
                 shopPath: string | null;
                 href: string | null;
@@ -957,10 +1001,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                 label: string;
                 destination:
                   | "contact"
+                  | "creditApplication"
                   | "email"
                   | "external"
+                  | "individual"
                   | "page"
                   | "phone"
+                  | "quote"
                   | "shop";
                 shopPath: string | null;
                 href: string | null;
@@ -996,6 +1043,23 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
             }
           | {
               _key: string;
+              _type: "intakeForm";
+              formKind:
+                | "contact"
+                | "credit_application"
+                | "individual"
+                | "quote";
+              eyebrow: string | null;
+              heading: string;
+              intro: string | null;
+              highlights: Array<string> | null;
+              layout: "split" | "stacked" | null;
+              campaign: string | null;
+              practiceContext: string | null;
+              productContext: string | null;
+            }
+          | {
+              _key: string;
               _type: "orderingSteps";
               heading: string;
               steps: Array<{
@@ -1006,10 +1070,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                   label: string;
                   destination:
                     | "contact"
+                    | "creditApplication"
                     | "email"
                     | "external"
+                    | "individual"
                     | "page"
                     | "phone"
+                    | "quote"
                     | "shop";
                   shopPath: string | null;
                   href: string | null;
@@ -1098,10 +1165,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                 label: string;
                 destination:
                   | "contact"
+                  | "creditApplication"
                   | "email"
                   | "external"
+                  | "individual"
                   | "page"
                   | "phone"
+                  | "quote"
                   | "shop";
                 shopPath: string | null;
                 href: string | null;
@@ -1194,10 +1264,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                   label: string;
                   destination:
                     | "contact"
+                    | "creditApplication"
                     | "email"
                     | "external"
+                    | "individual"
                     | "page"
                     | "phone"
+                    | "quote"
                     | "shop";
                   shopPath: string | null;
                   href: string | null;
@@ -1259,10 +1332,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                   label: string;
                   destination:
                     | "contact"
+                    | "creditApplication"
                     | "email"
                     | "external"
+                    | "individual"
                     | "page"
                     | "phone"
+                    | "quote"
                     | "shop";
                   shopPath: string | null;
                   href: string | null;
@@ -1342,10 +1418,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                 label: string;
                 destination:
                   | "contact"
+                  | "creditApplication"
                   | "email"
                   | "external"
+                  | "individual"
                   | "page"
                   | "phone"
+                  | "quote"
                   | "shop";
                 shopPath: string | null;
                 href: string | null;
@@ -1382,10 +1461,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                 label: string;
                 destination:
                   | "contact"
+                  | "creditApplication"
                   | "email"
                   | "external"
+                  | "individual"
                   | "page"
                   | "phone"
+                  | "quote"
                   | "shop";
                 shopPath: string | null;
                 href: string | null;
@@ -1455,10 +1537,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                 label: string;
                 destination:
                   | "contact"
+                  | "creditApplication"
                   | "email"
                   | "external"
+                  | "individual"
                   | "page"
                   | "phone"
+                  | "quote"
                   | "shop";
                 shopPath: string | null;
                 href: string | null;
@@ -1494,6 +1579,23 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
             }
           | {
               _key: string;
+              _type: "intakeForm";
+              formKind:
+                | "contact"
+                | "credit_application"
+                | "individual"
+                | "quote";
+              eyebrow: string | null;
+              heading: string;
+              intro: string | null;
+              highlights: Array<string> | null;
+              layout: "split" | "stacked" | null;
+              campaign: string | null;
+              practiceContext: string | null;
+              productContext: string | null;
+            }
+          | {
+              _key: string;
               _type: "orderingSteps";
               heading: string;
               steps: Array<{
@@ -1504,10 +1606,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                   label: string;
                   destination:
                     | "contact"
+                    | "creditApplication"
                     | "email"
                     | "external"
+                    | "individual"
                     | "page"
                     | "phone"
+                    | "quote"
                     | "shop";
                   shopPath: string | null;
                   href: string | null;
@@ -1596,10 +1701,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                 label: string;
                 destination:
                   | "contact"
+                  | "creditApplication"
                   | "email"
                   | "external"
+                  | "individual"
                   | "page"
                   | "phone"
+                  | "quote"
                   | "shop";
                 shopPath: string | null;
                 href: string | null;
@@ -1692,10 +1800,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                   label: string;
                   destination:
                     | "contact"
+                    | "creditApplication"
                     | "email"
                     | "external"
+                    | "individual"
                     | "page"
                     | "phone"
+                    | "quote"
                     | "shop";
                   shopPath: string | null;
                   href: string | null;
@@ -1768,10 +1879,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                   label: string;
                   destination:
                     | "contact"
+                    | "creditApplication"
                     | "email"
                     | "external"
+                    | "individual"
                     | "page"
                     | "phone"
+                    | "quote"
                     | "shop";
                   shopPath: string | null;
                   href: string | null;
@@ -1851,10 +1965,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                 label: string;
                 destination:
                   | "contact"
+                  | "creditApplication"
                   | "email"
                   | "external"
+                  | "individual"
                   | "page"
                   | "phone"
+                  | "quote"
                   | "shop";
                 shopPath: string | null;
                 href: string | null;
@@ -1891,10 +2008,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                 label: string;
                 destination:
                   | "contact"
+                  | "creditApplication"
                   | "email"
                   | "external"
+                  | "individual"
                   | "page"
                   | "phone"
+                  | "quote"
                   | "shop";
                 shopPath: string | null;
                 href: string | null;
@@ -1964,10 +2084,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                 label: string;
                 destination:
                   | "contact"
+                  | "creditApplication"
                   | "email"
                   | "external"
+                  | "individual"
                   | "page"
                   | "phone"
+                  | "quote"
                   | "shop";
                 shopPath: string | null;
                 href: string | null;
@@ -2003,6 +2126,23 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
             }
           | {
               _key: string;
+              _type: "intakeForm";
+              formKind:
+                | "contact"
+                | "credit_application"
+                | "individual"
+                | "quote";
+              eyebrow: string | null;
+              heading: string;
+              intro: string | null;
+              highlights: Array<string> | null;
+              layout: "split" | "stacked" | null;
+              campaign: string | null;
+              practiceContext: string | null;
+              productContext: string | null;
+            }
+          | {
+              _key: string;
               _type: "orderingSteps";
               heading: string;
               steps: Array<{
@@ -2013,10 +2153,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                   label: string;
                   destination:
                     | "contact"
+                    | "creditApplication"
                     | "email"
                     | "external"
+                    | "individual"
                     | "page"
                     | "phone"
+                    | "quote"
                     | "shop";
                   shopPath: string | null;
                   href: string | null;
@@ -2105,10 +2248,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                 label: string;
                 destination:
                   | "contact"
+                  | "creditApplication"
                   | "email"
                   | "external"
+                  | "individual"
                   | "page"
                   | "phone"
+                  | "quote"
                   | "shop";
                 shopPath: string | null;
                 href: string | null;
@@ -2201,10 +2347,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                   label: string;
                   destination:
                     | "contact"
+                    | "creditApplication"
                     | "email"
                     | "external"
+                    | "individual"
                     | "page"
                     | "phone"
+                    | "quote"
                     | "shop";
                   shopPath: string | null;
                   href: string | null;
@@ -2266,10 +2415,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                   label: string;
                   destination:
                     | "contact"
+                    | "creditApplication"
                     | "email"
                     | "external"
+                    | "individual"
                     | "page"
                     | "phone"
+                    | "quote"
                     | "shop";
                   shopPath: string | null;
                   href: string | null;
@@ -2349,10 +2501,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                 label: string;
                 destination:
                   | "contact"
+                  | "creditApplication"
                   | "email"
                   | "external"
+                  | "individual"
                   | "page"
                   | "phone"
+                  | "quote"
                   | "shop";
                 shopPath: string | null;
                 href: string | null;
@@ -2389,10 +2544,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                 label: string;
                 destination:
                   | "contact"
+                  | "creditApplication"
                   | "email"
                   | "external"
+                  | "individual"
                   | "page"
                   | "phone"
+                  | "quote"
                   | "shop";
                 shopPath: string | null;
                 href: string | null;
@@ -2462,10 +2620,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                 label: string;
                 destination:
                   | "contact"
+                  | "creditApplication"
                   | "email"
                   | "external"
+                  | "individual"
                   | "page"
                   | "phone"
+                  | "quote"
                   | "shop";
                 shopPath: string | null;
                 href: string | null;
@@ -2501,6 +2662,23 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
             }
           | {
               _key: string;
+              _type: "intakeForm";
+              formKind:
+                | "contact"
+                | "credit_application"
+                | "individual"
+                | "quote";
+              eyebrow: string | null;
+              heading: string;
+              intro: string | null;
+              highlights: Array<string> | null;
+              layout: "split" | "stacked" | null;
+              campaign: string | null;
+              practiceContext: string | null;
+              productContext: string | null;
+            }
+          | {
+              _key: string;
               _type: "orderingSteps";
               heading: string;
               steps: Array<{
@@ -2511,10 +2689,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                   label: string;
                   destination:
                     | "contact"
+                    | "creditApplication"
                     | "email"
                     | "external"
+                    | "individual"
                     | "page"
                     | "phone"
+                    | "quote"
                     | "shop";
                   shopPath: string | null;
                   href: string | null;
@@ -2603,10 +2784,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                 label: string;
                 destination:
                   | "contact"
+                  | "creditApplication"
                   | "email"
                   | "external"
+                  | "individual"
                   | "page"
                   | "phone"
+                  | "quote"
                   | "shop";
                 shopPath: string | null;
                 href: string | null;
@@ -2699,10 +2883,13 @@ export type PAGE_BY_PATH_QUERY_RESULT = {
                   label: string;
                   destination:
                     | "contact"
+                    | "creditApplication"
                     | "email"
                     | "external"
+                    | "individual"
                     | "page"
                     | "phone"
+                    | "quote"
                     | "shop";
                   shopPath: string | null;
                   href: string | null;
@@ -2895,7 +3082,7 @@ export type PUBLISHED_INDEX_QUERY_RESULT = {
 // Query TypeMap
 declare global {
   interface SanityQueries {
-    '{\n  "count": count(*[($path == "/" && _id == "homePage") || ($path != "/" && slug.current == $slug && _type in ["practicePage","landingPage","policyPage"])]),\n  "page": *[($path == "/" && _id == "homePage") || ($path != "/" && slug.current == $slug && _type in ["practicePage","landingPage","policyPage"])][0]{\n    _id,\n    _type,\n    title,\n    "slug": slug.current,\n    directoryLabel,\n    directoryOrder,\n    effectiveDate,\n    seo,\n    sections[] {\n  _key,\n  _type,\n  _type == "hero" => {\n    eyebrow,\n    heading,\n    summary,\n    image {\n  alt,\n  crop,\n  hotspot,\n  asset->{ _id }\n},\n    primaryLink {\n  label,\n  destination,\n  shopPath,\n  href,\n  email,\n  phone,\n  page->{ _id, _type, title, "slug": slug.current }\n},\n    secondaryLink {\n  label,\n  destination,\n  shopPath,\n  href,\n  email,\n  phone,\n  page->{ _id, _type, title, "slug": slug.current }\n},\n    promotionId\n  },\n  _type == "practiceDirectory" => {\n    heading,\n    mode,\n    "practices": array::compact(practices[]->{ _id, title, "slug": slug.current, directoryLabel, directoryOrder })\n  },\n  _type == "benefits" => {\n    heading,\n    variant,\n    items[]{\n      _key,\n      title,\n      text,\n      value,\n      countSource,\n      link {\n  label,\n  destination,\n  shopPath,\n  href,\n  email,\n  phone,\n  page->{ _id, _type, title, "slug": slug.current }\n}\n    }\n  },\n  _type == "imageText" => {\n    heading,\n    body,\n    image {\n  alt,\n  crop,\n  hotspot,\n  asset->{ _id }\n},\n    alignment,\n    link {\n  label,\n  destination,\n  shopPath,\n  href,\n  email,\n  phone,\n  page->{ _id, _type, title, "slug": slug.current }\n}\n  },\n  _type == "orderingSteps" => {\n    heading,\n    steps[]{ _key, title, text, link {\n  label,\n  destination,\n  shopPath,\n  href,\n  email,\n  phone,\n  page->{ _id, _type, title, "slug": slug.current }\n} }\n  },\n  _type == "promotionReference" => { heading, promotionIds },\n  _type == "productCollection" => { heading, mode, productIds, categorySlug },\n  _type == "workflowKit" => {\n    heading,\n    kits[]{ _key, title, description, productIds, link {\n  label,\n  destination,\n  shopPath,\n  href,\n  email,\n  phone,\n  page->{ _id, _type, title, "slug": slug.current }\n} }\n  },\n  _type == "testimonials" => {\n    heading,\n    "items": array::compact(items[]->{ _id, quote, author, role, organization })\n  },\n  _type == "partners" => {\n    heading,\n    "items": array::compact(items[]->{ _id, name, url, logo {\n  alt,\n  crop,\n  hotspot,\n  asset->{ _id }\n} })\n  },\n  _type == "faq" => {\n    heading,\n    items[]{ _key, question, answer }\n  },\n  _type == "quoteCta" => { heading, text, link {\n  label,\n  destination,\n  shopPath,\n  href,\n  email,\n  phone,\n  page->{ _id, _type, title, "slug": slug.current }\n} },\n  _type == "richText" => { heading, body }\n}\n  }\n}': PAGE_BY_PATH_QUERY_RESULT;
+    '{\n  "count": count(*[($path == "/" && _id == "homePage") || ($path != "/" && slug.current == $slug && _type in ["practicePage","landingPage","policyPage"])]),\n  "page": *[($path == "/" && _id == "homePage") || ($path != "/" && slug.current == $slug && _type in ["practicePage","landingPage","policyPage"])][0]{\n    _id,\n    _type,\n    title,\n    "slug": slug.current,\n    directoryLabel,\n    directoryOrder,\n    effectiveDate,\n    seo,\n    sections[] {\n  _key,\n  _type,\n  _type == "hero" => {\n    eyebrow,\n    heading,\n    summary,\n    image {\n  alt,\n  crop,\n  hotspot,\n  asset->{ _id }\n},\n    primaryLink {\n  label,\n  destination,\n  shopPath,\n  href,\n  email,\n  phone,\n  page->{ _id, _type, title, "slug": slug.current }\n},\n    secondaryLink {\n  label,\n  destination,\n  shopPath,\n  href,\n  email,\n  phone,\n  page->{ _id, _type, title, "slug": slug.current }\n},\n    promotionId\n  },\n  _type == "practiceDirectory" => {\n    heading,\n    mode,\n    "practices": array::compact(practices[]->{ _id, title, "slug": slug.current, directoryLabel, directoryOrder })\n  },\n  _type == "benefits" => {\n    heading,\n    variant,\n    items[]{\n      _key,\n      title,\n      text,\n      value,\n      countSource,\n      link {\n  label,\n  destination,\n  shopPath,\n  href,\n  email,\n  phone,\n  page->{ _id, _type, title, "slug": slug.current }\n}\n    }\n  },\n  _type == "imageText" => {\n    heading,\n    body,\n    image {\n  alt,\n  crop,\n  hotspot,\n  asset->{ _id }\n},\n    alignment,\n    link {\n  label,\n  destination,\n  shopPath,\n  href,\n  email,\n  phone,\n  page->{ _id, _type, title, "slug": slug.current }\n}\n  },\n  _type == "orderingSteps" => {\n    heading,\n    steps[]{ _key, title, text, link {\n  label,\n  destination,\n  shopPath,\n  href,\n  email,\n  phone,\n  page->{ _id, _type, title, "slug": slug.current }\n} }\n  },\n  _type == "promotionReference" => { heading, promotionIds },\n  _type == "productCollection" => { heading, mode, productIds, categorySlug },\n  _type == "workflowKit" => {\n    heading,\n    kits[]{ _key, title, description, productIds, link {\n  label,\n  destination,\n  shopPath,\n  href,\n  email,\n  phone,\n  page->{ _id, _type, title, "slug": slug.current }\n} }\n  },\n  _type == "testimonials" => {\n    heading,\n    "items": array::compact(items[]->{ _id, quote, author, role, organization })\n  },\n  _type == "partners" => {\n    heading,\n    "items": array::compact(items[]->{ _id, name, url, logo {\n  alt,\n  crop,\n  hotspot,\n  asset->{ _id }\n} })\n  },\n  _type == "faq" => {\n    heading,\n    items[]{ _key, question, answer }\n  },\n  _type == "quoteCta" => { heading, text, link {\n  label,\n  destination,\n  shopPath,\n  href,\n  email,\n  phone,\n  page->{ _id, _type, title, "slug": slug.current }\n} },\n  _type == "intakeForm" => {\n    formKind,\n    eyebrow,\n    heading,\n    intro,\n    highlights,\n    layout,\n    campaign,\n    practiceContext,\n    productContext\n  },\n  _type == "richText" => { heading, body }\n}\n  }\n}': PAGE_BY_PATH_QUERY_RESULT;
     '{\n  "settings": *[_id == "siteSettings"][0]{\n    brandName,\n    defaultTitle,\n    defaultDescription,\n    announcementEnabled,\n    announcementText,\n    announcementLabel,\n    announcementHref,\n    contactEmail,\n    contactPhone\n  },\n  "home": *[_id == "homePage"][0]{\n    _id,\n    title,\n    "noIndex": seo.noIndex,\n    _updatedAt\n  },\n  "pages": *[_type in ["practicePage","landingPage","policyPage"] && defined(slug.current)] | order(directoryOrder asc, title asc) {\n    _id,\n    _type,\n    title,\n    "slug": slug.current,\n    directoryLabel,\n    directoryOrder,\n    "noIndex": seo.noIndex,\n    "heroImage": sections[_type == "hero"][0].image {\n  alt,\n  crop,\n  hotspot,\n  asset->{ _id }\n},\n    _updatedAt\n  }\n}': PUBLISHED_INDEX_QUERY_RESULT;
   }
 }

@@ -54,7 +54,7 @@ export function IndividualInquirySection() {
           </div>
 
           <div className="rounded-lg border border-border bg-bg p-6 sm:p-8">
-            <IndividualInterestForm />
+            <IndividualInterestForm sourcePath="/" campaign="homepage-individual" />
           </div>
         </div>
       </div>

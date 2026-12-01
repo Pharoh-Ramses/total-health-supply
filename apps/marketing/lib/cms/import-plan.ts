@@ -296,6 +296,21 @@ export function planContentImport(input: {
           })),
         },
         {
+          _type: "intakeForm",
+          _key: stableKey("home-individual-inquiry"),
+          formKind: "individual",
+          heading: "Individual looking to buy supplies?",
+          intro:
+            "Patients and caregivers can reach our team directly to ask about self-pay supplies or start an insurance benefits review.",
+          highlights: [
+            "Self-pay options for home and personal medical supplies",
+            "Insurance benefits review inquiries routed to our support team",
+            "Direct follow-up from our Irvine customer care desk",
+          ],
+          layout: "split",
+          campaign: "homepage-individual",
+        },
+        {
           _type: "testimonials",
           _key: stableKey("home-testimonials"),
           heading: input.homepage.testimonialsHeadline,
@@ -802,6 +817,15 @@ function linkFromHref(
   const key = stableKey(source);
   if (href === "/contact") {
     return { _type: "link", _key: key, label, destination: "contact" };
+  }
+  if (href === "/request-a-quote") {
+    return { _type: "link", _key: key, label, destination: "quote" };
+  }
+  if (href === "/individual-supplies") {
+    return { _type: "link", _key: key, label, destination: "individual" };
+  }
+  if (href === "/credit-application") {
+    return { _type: "link", _key: key, label, destination: "creditApplication" };
   }
   if (href.startsWith("/products") || href.startsWith("/categories") || href.startsWith("/search") || href.startsWith("/cart") || href === "/sign-up") {
     return { _type: "link", _key: key, label, destination: "shop", shopPath: href };

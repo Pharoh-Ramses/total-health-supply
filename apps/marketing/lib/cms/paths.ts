@@ -46,6 +46,7 @@ export const SECTION_TYPES = [
   "partners",
   "faq",
   "quoteCta",
+  "intakeForm",
   "richText",
 ] as const;
 

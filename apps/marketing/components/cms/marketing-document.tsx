@@ -5,6 +5,10 @@ import { createDataAttribute, stegaClean } from "next-sanity";
 
 import { AppAnchor } from "@/components/app-anchor";
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { ContactForm } from "@/components/contact/contact-form";
+import { CreditApplicationForm } from "@/components/intake/credit-application-form";
+import { IndividualInterestForm } from "@/components/intake/individual-interest-form";
+import { QuoteForm } from "@/components/intake/quote-form";
 import { JsonLdScript } from "@/components/json-ld";
 import { PublicHighlightCard } from "@/components/public-highlight-card";
 import { ShopSearchForm } from "@/components/shop-search-form";
@@ -15,12 +19,18 @@ import {
   type PracticeDirectoryModel,
 } from "@/lib/cms/directory";
 import { imageSourceFromAsset, sanityImageUrl } from "@/lib/cms/images";
+import {
+  paintIntakeFormSection,
+  resolveIntakeFormSection,
+  type ResolvedIntakeFormSection,
+} from "@/lib/cms/intake-form-section";
 import { hrefForLink } from "@/lib/cms/links";
 import { visiblePlainText } from "@/lib/cms/portable-text";
 import { itemDomId, sectionDomId } from "@/lib/cms/paths";
 import { readPublishedIndex } from "@/lib/cms/readers";
 import { groupBrowseRuns } from "@/lib/cms/section-runs";
 import type { MarketingLink, MarketingPage, MarketingSection } from "@/lib/cms/types";
+import { getContactForm } from "@/lib/content/get-contact-form";
 
 import {
   collectionDiagnostics,
@@ -98,6 +108,7 @@ const portableTextComponents: PortableTextComponents = {
 
 type RenderContext = {
   page: MarketingPage;
+  path: "/" | `/${string}`;
   breadcrumb: string | null;
   productCount: number | null;
   brandCount: number | null;
@@ -106,6 +117,7 @@ type RenderContext = {
   highlightsUnavailable: boolean;
   draft: boolean;
   directories: Map<string, PracticeDirectoryModel>;
+  intakeForms: Map<string, ResolvedIntakeFormSection>;
 };
 
 const sectionPad = "mx-auto w-full max-w-7xl px-6 py-12 sm:py-14 lg:py-16";
@@ -119,7 +131,7 @@ export async function MarketingDocument({
 }) {
   const draft = (await draftMode()).isEnabled;
   const breadcrumb = path === "/" ? null : stegaClean(page.title) || "Page";
-  const context = await renderContext(page, breadcrumb, draft);
+  const context = await renderContext(page, path, breadcrumb, draft);
   const faqs = faqPairs(page);
   const title = stegaClean(page.seo?.title)?.trim() || stegaClean(page.title) || "Page";
   const description =
@@ -130,9 +142,17 @@ export async function MarketingDocument({
   ];
 
   const painted = page.sections.filter((section) => {
-    if (section._type !== "practiceDirectory") return true;
-    const model = context.directories.get(section._key) ?? emptyPracticeDirectory;
-    return paintPracticeDirectory(model.links.length, context.draft);
+    if (section._type === "practiceDirectory") {
+      const model = context.directories.get(section._key) ?? emptyPracticeDirectory;
+      return paintPracticeDirectory(model.links.length, context.draft);
+    }
+    if (section._type === "intakeForm") {
+      const resolved =
+        context.intakeForms.get(section._key) ??
+        resolveIntakeFormSection(section, page, path);
+      return paintIntakeFormSection(resolved.ok, context.draft);
+    }
+    return true;
   });
   const runs = groupBrowseRuns(
     painted,
@@ -159,6 +179,7 @@ export async function MarketingDocument({
 
 async function renderContext(
   page: MarketingPage,
+  path: "/" | `/${string}`,
   breadcrumb: string | null,
   draft: boolean,
 ): Promise<RenderContext> {
@@ -199,8 +220,16 @@ async function renderContext(
     }
   }
 
+  const intakeForms = new Map<string, ResolvedIntakeFormSection>();
+  for (const section of page.sections) {
+    if (section._type === "intakeForm") {
+      intakeForms.set(section._key, resolveIntakeFormSection(section, page, path));
+    }
+  }
+
   return {
     page,
+    path,
     breadcrumb,
     productCount: counts?.productCount ?? null,
     brandCount: counts?.brandCount ?? null,
@@ -209,6 +238,7 @@ async function renderContext(
     highlightsUnavailable: highlights === null,
     draft,
     directories,
+    intakeForms,
   };
 }
 
@@ -259,6 +289,8 @@ function sectionTone(type: MarketingSection["_type"]): string {
       return "bg-primary-subtle/70";
     case "quoteCta":
       return "bg-primary-subtle/40";
+    case "intakeForm":
+      return "border-y border-border bg-surface/60";
     case "partners":
       return "bg-surface/60";
     case "faq":
@@ -312,6 +344,8 @@ function SectionBody({
       return <FaqSection section={section} context={context} />;
     case "quoteCta":
       return <QuoteSection section={section} context={context} />;
+    case "intakeForm":
+      return <IntakeFormSection section={section} context={context} />;
     case "richText":
       return <RichTextSection section={section} context={context} />;
     default: {
@@ -1082,6 +1116,125 @@ function QuoteSection({
       </div>
     </div>
   );
+}
+
+function IntakeFormSection({
+  section,
+  context,
+}: {
+  section: Extract<MarketingSection, { _type: "intakeForm" }>;
+  context: RenderContext;
+}) {
+  const resolved =
+    context.intakeForms.get(section._key) ??
+    resolveIntakeFormSection(section, context.page, context.path);
+
+  if (!resolved.ok) {
+    return (
+      <div className={sectionPad}>
+        <SectionHeading page={context.page} sectionKey={section._key} text={section.heading} />
+        <p className="mt-4 text-sm text-ink-secondary">{resolved.reason}</p>
+      </div>
+    );
+  }
+
+  const showEyebrow = Boolean(section.eyebrow && stegaClean(section.eyebrow).trim());
+  const showIntro = Boolean(section.intro && stegaClean(section.intro).trim());
+
+  const copy = (
+    <div>
+      {showEyebrow ? (
+        <p className="mb-3 font-display text-sm font-semibold tracking-tight text-primary">
+          {section.eyebrow}
+        </p>
+      ) : null}
+      <SectionHeading page={context.page} sectionKey={section._key} text={section.heading} />
+      {showIntro ? (
+        <p className="mt-4 max-w-2xl text-pretty text-ink-secondary">{section.intro}</p>
+      ) : null}
+      {resolved.highlights.length > 0 ? (
+        <ul className="mt-6 space-y-2.5 border-t border-border pt-6 font-display text-sm text-ink-secondary">
+          {resolved.highlights.map((item, index) => (
+            <li key={`${index}-${item}`} className="flex items-start gap-2.5">
+              <span
+                aria-hidden="true"
+                className="mt-2 size-1.5 shrink-0 rounded-full bg-primary"
+              />
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+
+  const formCard = (
+    <div className="rounded-lg border border-border bg-bg p-6 sm:p-8">
+      <EmbeddedIntakeForm resolved={resolved} />
+    </div>
+  );
+
+  if (resolved.layout === "stacked") {
+    return (
+      <div className="mx-auto w-full max-w-3xl space-y-8 px-6 py-12 sm:py-14 lg:py-16">
+        {copy}
+        {formCard}
+      </div>
+    );
+  }
+
+  return (
+    <div className={sectionPad}>
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:items-start lg:gap-14">
+        {copy}
+        {formCard}
+      </div>
+    </div>
+  );
+}
+
+function EmbeddedIntakeForm({
+  resolved,
+}: {
+  resolved: Extract<ResolvedIntakeFormSection, { ok: true }>;
+}) {
+  switch (resolved.formKind) {
+    case "contact":
+      return (
+        <ContactForm
+          form={getContactForm()}
+          sourcePath={resolved.sourcePath}
+          campaign={resolved.campaign}
+        />
+      );
+    case "quote":
+      return (
+        <QuoteForm
+          practiceContext={resolved.practiceContext}
+          productContext={resolved.productContext}
+          sourcePath={resolved.sourcePath}
+          campaign={resolved.campaign}
+        />
+      );
+    case "individual":
+      return (
+        <IndividualInterestForm
+          sourcePath={resolved.sourcePath}
+          campaign={resolved.campaign}
+        />
+      );
+    case "credit_application":
+      return (
+        <CreditApplicationForm
+          sourcePath={resolved.sourcePath}
+          campaign={resolved.campaign}
+        />
+      );
+    default: {
+      const unreachable: never = resolved.formKind;
+      return unreachable;
+    }
+  }
 }
 
 function RichTextSection({

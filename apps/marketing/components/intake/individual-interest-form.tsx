@@ -14,7 +14,13 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { postIntake, type IntakeIdentity, type PostedIntake } from "@/lib/post-intake";
 
-export function IndividualInterestForm() {
+export function IndividualInterestForm({
+  sourcePath,
+  campaign,
+}: {
+  sourcePath?: string;
+  campaign?: string;
+}) {
   const prefix = useId();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -47,6 +53,8 @@ export function IndividualInterestForm() {
       paymentMethod,
     };
     if (message.trim()) intake.message = message;
+    if (sourcePath?.trim()) intake.sourcePath = sourcePath.trim();
+    if (campaign?.trim()) intake.campaign = campaign.trim();
 
     const posted = await postIntake(intake, identity, website);
     setIdentity(posted.identity);

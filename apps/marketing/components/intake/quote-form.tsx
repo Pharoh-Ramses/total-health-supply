@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   PREFERRED_CONTACT_LABELS,
   PREFERRED_CONTACT_METHODS,
@@ -24,10 +24,15 @@ const emptyLine = (): Line => ({ label: "", quantity: "", unit: "" });
 export function QuoteForm({
   practiceContext = "",
   productContext = "",
+  sourcePath,
+  campaign,
 }: {
   practiceContext?: string;
   productContext?: string;
+  sourcePath?: string;
+  campaign?: string;
 }) {
+  const prefix = useId();
   const [organization, setOrganization] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -89,6 +94,8 @@ export function QuoteForm({
     if (preferredContact) intake.preferredContact = preferredContact;
     if (representative.trim()) intake.representative = representative;
     if (referralSource.trim()) intake.referralSource = referralSource;
+    if (sourcePath?.trim()) intake.sourcePath = sourcePath.trim();
+    if (campaign?.trim()) intake.campaign = campaign.trim();
 
     const posted = await postIntake(intake, identity, website);
     setIdentity(posted.identity);
@@ -123,9 +130,9 @@ export function QuoteForm({
           : ""}
       </p>
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Organization" id="quote-organization" required>
+        <Field label="Organization" id={`${prefix}-organization`} required>
           <Input
-            id="quote-organization"
+            id={`${prefix}-organization`}
             name="organization"
             autoComplete="organization"
             required
@@ -134,9 +141,9 @@ export function QuoteForm({
             onChange={(event) => setOrganization(event.target.value)}
           />
         </Field>
-        <Field label="Your name" id="quote-name" required>
+        <Field label="Your name" id={`${prefix}-name`} required>
           <Input
-            id="quote-name"
+            id={`${prefix}-name`}
             name="name"
             autoComplete="name"
             required
@@ -145,9 +152,9 @@ export function QuoteForm({
             onChange={(event) => setName(event.target.value)}
           />
         </Field>
-        <Field label="Email" id="quote-email" required>
+        <Field label="Email" id={`${prefix}-email`} required>
           <Input
-            id="quote-email"
+            id={`${prefix}-email`}
             name="email"
             type="email"
             autoComplete="email"
@@ -157,9 +164,9 @@ export function QuoteForm({
             onChange={(event) => setEmail(event.target.value)}
           />
         </Field>
-        <Field label="Phone" id="quote-phone">
+        <Field label="Phone" id={`${prefix}-phone`}>
           <Input
-            id="quote-phone"
+            id={`${prefix}-phone`}
             name="phone"
             type="tel"
             autoComplete="tel"
@@ -168,18 +175,18 @@ export function QuoteForm({
             onChange={(event) => setPhone(event.target.value)}
           />
         </Field>
-        <Field label="Practice context" id="quote-practice">
+        <Field label="Practice context" id={`${prefix}-practice`}>
           <Input
-            id="quote-practice"
+            id={`${prefix}-practice`}
             name="practiceContext"
             disabled={pending}
             value={practice}
             onChange={(event) => setPractice(event.target.value)}
           />
         </Field>
-        <Field label="Product context" id="quote-product">
+        <Field label="Product context" id={`${prefix}-product`}>
           <Input
-            id="quote-product"
+            id={`${prefix}-product`}
             name="productContext"
             disabled={pending}
             value={product}
@@ -193,16 +200,16 @@ export function QuoteForm({
           Routing and contact preferences
         </legend>
         <DepartmentField
-          idPrefix="quote"
+          idPrefix={prefix}
           legend="Department"
           selected={departments}
           disabled={pending}
           onToggle={toggleDepartment}
         />
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Preferred contact method" id="quote-preferred-contact">
+          <Field label="Preferred contact method" id={`${prefix}-preferred-contact`}>
             <Select
-              id="quote-preferred-contact"
+              id={`${prefix}-preferred-contact`}
               name="preferredContact"
               disabled={pending}
               value={preferredContact}
@@ -220,10 +227,10 @@ export function QuoteForm({
           </Field>
           <Field
             label="Sales representative (if you have spoken with one)"
-            id="quote-representative"
+            id={`${prefix}-representative`}
           >
             <Input
-              id="quote-representative"
+              id={`${prefix}-representative`}
               name="representative"
               maxLength={120}
               disabled={pending}
@@ -232,9 +239,9 @@ export function QuoteForm({
             />
           </Field>
           <div className="sm:col-span-2">
-            <Field label="How did you hear about us?" id="quote-referral-source">
+            <Field label="How did you hear about us?" id={`${prefix}-referral-source`}>
               <Input
-                id="quote-referral-source"
+                id={`${prefix}-referral-source`}
                 name="referralSource"
                 maxLength={120}
                 placeholder="Google, colleague, conference, or sales rep"
@@ -300,16 +307,16 @@ export function QuoteForm({
         ) : null}
       </fieldset>
 
-      <Field label="Message" id="quote-message">
+      <Field label="Message" id={`${prefix}-message`}>
         <Textarea
-          id="quote-message"
+          id={`${prefix}-message`}
           name="message"
           disabled={pending}
           value={message}
           onChange={(event) => setMessage(event.target.value)}
         />
       </Field>
-      <IntakeHoneypot id="quote-website" value={website} onChange={setWebsite} />
+      <IntakeHoneypot id={`${prefix}-website`} value={website} onChange={setWebsite} />
       {result && !result.ok ? <IntakeStatus ref={alertRef} tone="error" message={result.message} /> : null}
       <Button type="submit" disabled={pending}>
         {pending ? "Recording…" : "Request pricing"}

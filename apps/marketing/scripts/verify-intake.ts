@@ -565,6 +565,72 @@ if (creditClient.ok) {
   assert.match(creditClient.message, /not credit approval or an order/);
 }
 
+const attributedContact = {
+  ...contact,
+  sourcePath: "/urgent-care-solutions",
+  campaign: "q2-clinic-promo",
+};
+const parsedAttributed = parseIntake(attributedContact);
+assert.equal(parsedAttributed.ok, true);
+if (!parsedAttributed.ok) throw new Error("attributed contact should parse");
+
+const attributedServer = await submitIntake(
+  jsonRequest({ attemptId, website: "", intake: attributedContact }),
+  {
+    env: configured,
+    fetchImpl: async (_input, init) => {
+      const forwarded = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      assert.equal(forwarded.canonical, parsedAttributed.canonical);
+      return new Response(
+        JSON.stringify({ outcome: "recorded", receiptId: "jd7attr1", notice: "pending" }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    },
+  },
+);
+assert.equal(attributedServer.status, 200);
+assert.equal(attributedServer.body.outcome, "recorded");
+
+const attributedClient = await postIntake(
+  attributedContact,
+  { attemptId: null, canonical: null },
+  "",
+  async (_input, init) => {
+    const sentBody = JSON.parse(String(init?.body)) as { intake: Record<string, unknown> };
+    assert.equal(sentBody.intake.sourcePath, "/urgent-care-solutions");
+    assert.equal(sentBody.intake.campaign, "q2-clinic-promo");
+    return new Response(
+      JSON.stringify({ outcome: "recorded", receiptId: "jd7attr1", notice: "pending" }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  },
+);
+assert.equal(attributedClient.ok, true);
+
+for (const badPath of [
+  "https://evil.example/contact",
+  "//evil.example/contact",
+  "/../admin",
+  "contact",
+  "/contact?next=evil",
+]) {
+  const rejectedClient = await postIntake(
+    { ...contact, sourcePath: badPath },
+    { attemptId: null, canonical: null },
+    "",
+    unusedFetch,
+  );
+  assert.equal(rejectedClient.ok, false, badPath);
+  if (!rejectedClient.ok) assert.equal(rejectedClient.outcome, "invalid", badPath);
+
+  const rejectedServer = await submitIntake(
+    jsonRequest({ attemptId, website: "", intake: { ...contact, sourcePath: badPath } }),
+    { env: configured, fetchImpl: unusedFetch },
+  );
+  assert.equal(rejectedServer.status, 400, badPath);
+  assert.equal(rejectedServer.body.outcome, "invalid", badPath);
+}
+
 assert.equal(suppliesHeading("Best sellers this week"), "Featured supplies");
 assert.equal(suppliesHeading("Most popular gloves"), "Featured supplies");
 assert.equal(suppliesHeading("Clinic gloves"), "Clinic gloves");

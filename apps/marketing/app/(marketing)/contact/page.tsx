@@ -60,7 +60,7 @@ export default async function ContactPage() {
               Fill out the form below and we&apos;ll respond as soon as we can.
             </p>
             <div className="mt-8">
-              <ContactForm form={form} />
+              <ContactForm form={form} sourcePath="/contact" />
             </div>
           </div>
 

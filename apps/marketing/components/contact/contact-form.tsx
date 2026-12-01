@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { IntakeDepartment } from "@ths/backend/intake";
 
 import { DepartmentField } from "@/components/intake/department-field";
@@ -9,10 +9,23 @@ import { IntakeStatus } from "@/components/intake/intake-status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { SiteForm, SiteFormField } from "@/lib/content/get-contact-form";
+import {
+  defaultContactForm,
+  type SiteForm,
+  type SiteFormField,
+} from "@/lib/content/get-contact-form";
 import { postIntake, type IntakeIdentity, type PostedIntake } from "@/lib/post-intake";
 
-export function ContactForm({ form }: { form: SiteForm }) {
+export function ContactForm({
+  form = defaultContactForm,
+  sourcePath,
+  campaign,
+}: {
+  form?: SiteForm;
+  sourcePath?: string;
+  campaign?: string;
+}) {
+  const prefix = useId();
   const [values, setValues] = useState<Record<string, string>>({});
   const [departments, setDepartments] = useState<IntakeDepartment[]>([]);
   const [website, setWebsite] = useState("");
@@ -47,6 +60,8 @@ export function ContactForm({ form }: { form: SiteForm }) {
     if (departments.length > 0) {
       intake.departments = departments;
     }
+    if (sourcePath?.trim()) intake.sourcePath = sourcePath.trim();
+    if (campaign?.trim()) intake.campaign = campaign.trim();
     const posted = await postIntake(intake, identity, website);
     setIdentity(posted.identity);
     setResult(posted);
@@ -76,6 +91,7 @@ export function ContactForm({ form }: { form: SiteForm }) {
         {primaryFields.map((field) => (
           <ContactField
             key={field.name}
+            idPrefix={prefix}
             field={field}
             value={values[field.name] ?? ""}
             disabled={pending}
@@ -86,7 +102,7 @@ export function ContactForm({ form }: { form: SiteForm }) {
         ))}
       </div>
       <DepartmentField
-        idPrefix="contact"
+        idPrefix={prefix}
         legend="Department you want to reach"
         selected={departments}
         disabled={pending}
@@ -95,6 +111,7 @@ export function ContactForm({ form }: { form: SiteForm }) {
       {textareaFields.map((field) => (
         <ContactField
           key={field.name}
+          idPrefix={prefix}
           field={field}
           value={values[field.name] ?? ""}
           disabled={pending}
@@ -103,7 +120,7 @@ export function ContactForm({ form }: { form: SiteForm }) {
           }
         />
       ))}
-      <IntakeHoneypot id="contact-website" value={website} onChange={setWebsite} />
+      <IntakeHoneypot id={`${prefix}-website`} value={website} onChange={setWebsite} />
       {result && !result.ok ? (
         <IntakeStatus ref={alertRef} tone="error" message={result.message} />
       ) : null}
@@ -115,17 +132,19 @@ export function ContactForm({ form }: { form: SiteForm }) {
 }
 
 function ContactField({
+  idPrefix,
   field,
   value,
   disabled,
   onChange,
 }: {
+  idPrefix: string;
   field: SiteFormField;
   value: string;
   disabled: boolean;
   onChange: (value: string) => void;
 }) {
-  const fieldId = `contact-${field.name}`;
+  const fieldId = `${idPrefix}-${field.name}`;
   const width = field.width === 50 ? "sm:col-span-1" : "sm:col-span-2";
 
   return (
