@@ -75,6 +75,7 @@ describe("isNavItemActive", () => {
       ["/settings", "Settings"],
       ["/settings/staff", "Settings"],
       ["/settings/salespeople", "Settings"],
+      ["/settings/forms", "Settings"],
       ["/channels", "Settings"],
     ];
 
@@ -98,13 +99,14 @@ describe("navBadgesFromTotals", () => {
       purchasingOpen: 0,
       lowStock: 0,
       requestsTotal: 0,
+      intakeNew: 0,
       qboIssues: 0,
     };
     expect(navBadgesFromTotals(undefined)).toEqual(zeros);
     expect(navBadgesFromTotals(null)).toEqual(zeros);
   });
 
-  it("derives each sidebar badge count from counted totals and requests", () => {
+  it("derives each sidebar badge count from counted totals, requests, and intake", () => {
     const snapshot: OverviewTotalsSnapshot = {
       totals: {
         kind: "counted",
@@ -117,6 +119,7 @@ describe("navBadgesFromTotals", () => {
         },
       },
       requests: { total: 6 },
+      intake: { new: 9 },
     };
 
     expect(navBadgesFromTotals(snapshot)).toEqual({
@@ -124,14 +127,16 @@ describe("navBadgesFromTotals", () => {
       purchasingOpen: 7,
       lowStock: 4,
       requestsTotal: 6,
+      intakeNew: 9,
       qboIssues: 8,
     });
   });
 
-  it("keeps live requestsTotal when transactional totals are uninitialized", () => {
+  it("keeps live requestsTotal and intakeNew when transactional totals are uninitialized", () => {
     const snapshot: OverviewTotalsSnapshot = {
       totals: { kind: "uninitialized" },
       requests: { total: 3 },
+      intake: { new: 4 },
     };
 
     expect(navBadgesFromTotals(snapshot)).toEqual({
@@ -139,6 +144,7 @@ describe("navBadgesFromTotals", () => {
       purchasingOpen: 0,
       lowStock: 0,
       requestsTotal: 3,
+      intakeNew: 4,
       qboIssues: 0,
     });
   });

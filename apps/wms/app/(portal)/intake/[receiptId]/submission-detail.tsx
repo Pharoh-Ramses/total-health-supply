@@ -1,8 +1,9 @@
 "use client";
 
 import { useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { api } from "@ths/backend/api";
 import {
@@ -13,30 +14,67 @@ import {
   PREFERRED_CONTACT_LABELS,
   intakeContact,
   intakeLabel,
+  type IntakeKind,
   type NormalizedIntake,
 } from "@ths/backend/intake";
+import {
+  INTAKE_NOTE_MAX,
+  LOST_REASON_LABELS,
+  OUTCOME_LABELS,
+  type ConfirmationState,
+  type IntakeOutcome,
+  type IntakeOutcomeInput,
+} from "@ths/backend/intake-work";
 
-import { formatPhone } from "@/components/membership-dialogs";
-import { BackLink } from "@/components/panels";
+import { formatPhone, waitingAge } from "@/components/membership-dialogs";
+import { BackLink, Card } from "@/components/panels";
 import {
   Badge,
   Empty,
+  Field,
+  NoticeLine,
   Section,
   Table,
   linkClass,
+  primaryButton,
   secondaryButton,
+  textareaClass,
   when,
 } from "@/components/ui";
+import { useCommand } from "@/components/use-command";
 import {
+  describeConfirmationState,
+  describeTimelineEntry,
   formTabHref,
+  formatCents,
   formatIntakeAddress,
   kindBadgeTone,
   noticeBadgeMeta,
+  outcomeBadgeTone,
+  stageBadgeMeta,
   submissionSourcePath,
 } from "@/lib/form-submissions";
+import { resolveStaffName, type StaffDirectory } from "@/lib/staff-names";
 
-export function SubmissionDetail({ receiptId }: { receiptId: string }) {
+import { CloseSubmissionDialog } from "./close-submission-dialog";
+
+type Detail = NonNullable<FunctionReturnType<typeof api.formSubmissions.detail>>;
+
+function shortDate(at: number): string {
+  return new Date(at).toLocaleDateString("en-US", { dateStyle: "medium" });
+}
+
+export function SubmissionDetail({
+  receiptId,
+  staff,
+}: {
+  receiptId: string;
+  staff: StaffDirectory;
+}) {
   const receipt = useQuery(api.formSubmissions.detail, { receiptId });
+  const actionCommand = useCommand();
+  const closeCommand = useCommand();
+  const closeDialogRef = useRef<HTMLDialogElement>(null);
 
   if (receipt === undefined) {
     return <Empty>Loading submission…</Empty>;
@@ -64,11 +102,43 @@ export function SubmissionDetail({ receiptId }: { receiptId: string }) {
     );
   }
 
-  const { intake } = receipt;
+  const { intake, work, knownAs, receiptId: id } = receipt;
   const meta = INTAKE_FORM_META[intake.kind];
   const notice = noticeBadgeMeta(receipt.notice);
   const contact = intakeContact(intake);
   const sourcePath = submissionSourcePath(intake.kind, intake.sourcePath);
+  const ownedByViewer = work.stage === "open" && work.owner === staff.you;
+  const busy = actionCommand.busy || closeCommand.busy;
+
+  async function onTake() {
+    await actionCommand.run("intake.take", { receiptId: id });
+  }
+
+  async function onSpam() {
+    await actionCommand.run("intake.close", {
+      receiptId: id,
+      outcome: { kind: "spam" },
+    });
+  }
+
+  async function onReopen() {
+    await actionCommand.run("intake.reopen", { receiptId: id });
+  }
+
+  async function onClose(outcome: IntakeOutcomeInput): Promise<boolean> {
+    actionCommand.setNotice(null);
+    const result = await closeCommand.run("intake.close", {
+      receiptId: id,
+      outcome,
+    });
+    return result.ok;
+  }
+
+  function openCloseDialog() {
+    actionCommand.setNotice(null);
+    closeCommand.setNotice(null);
+    closeDialogRef.current?.showModal();
+  }
 
   return (
     <div className="space-y-8">
@@ -111,6 +181,86 @@ export function SubmissionDetail({ receiptId }: { receiptId: string }) {
             Ref {receipt.receiptId}
           </span>
         </div>
+
+        <div className="flex flex-col gap-3 rounded-lg border border-border bg-bg px-4 py-3 font-display text-sm sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 space-y-1">
+            <HeaderStatusLine receipt={receipt} staff={staff} />
+            {work.stage === "closed" ? (
+              <ClosedOutcomeDetails outcome={work.outcome} />
+            ) : null}
+          </div>
+
+          <div className="flex shrink-0 flex-wrap gap-2">
+            {work.stage === "new" ? (
+              <>
+                <button
+                  type="button"
+                  className={primaryButton}
+                  disabled={busy}
+                  onClick={() => void onTake()}
+                >
+                  Take it
+                </button>
+                <button
+                  type="button"
+                  className={secondaryButton}
+                  disabled={busy}
+                  onClick={openCloseDialog}
+                >
+                  Close…
+                </button>
+                <button
+                  type="button"
+                  className={secondaryButton}
+                  disabled={busy}
+                  onClick={() => void onSpam()}
+                >
+                  Spam
+                </button>
+              </>
+            ) : work.stage === "open" ? (
+              <>
+                {ownedByViewer ? null : (
+                  <button
+                    type="button"
+                    className={secondaryButton}
+                    disabled={busy}
+                    onClick={() => void onTake()}
+                  >
+                    Take it
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={ownedByViewer ? primaryButton : secondaryButton}
+                  disabled={busy}
+                  onClick={openCloseDialog}
+                >
+                  Close…
+                </button>
+                <button
+                  type="button"
+                  className={secondaryButton}
+                  disabled={busy}
+                  onClick={() => void onSpam()}
+                >
+                  Spam
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className={secondaryButton}
+                disabled={busy}
+                onClick={() => void onReopen()}
+              >
+                Reopen
+              </button>
+            )}
+          </div>
+        </div>
+
+        <NoticeLine notice={actionCommand.notice} />
 
         <p className="max-w-[65ch] font-display text-sm text-ink-secondary">
           Recorded from{" "}
@@ -158,8 +308,377 @@ export function SubmissionDetail({ receiptId }: { receiptId: string }) {
         </dl>
       </section>
 
-      <SubmissionBody intake={intake} />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-8">
+          <SubmissionBody intake={intake} />
+          <NotesSection
+            key={receipt.receiptId}
+            receiptId={receipt.receiptId}
+            kind={intake.kind}
+          />
+          <TimelineSection
+            recordedAt={receipt.recordedAt}
+            confirmation={receipt.confirmation}
+            events={receipt.events}
+            staff={staff}
+          />
+        </div>
+        <aside className="space-y-6">
+          <KnownAsCard knownAs={knownAs} />
+        </aside>
+      </div>
+
+      <CloseSubmissionDialog
+        key={receipt.receiptId}
+        dialogRef={closeDialogRef}
+        kind={intake.kind}
+        earlier={knownAs.earlier}
+        busy={closeCommand.busy}
+        notice={closeCommand.notice}
+        onClearNotice={() => closeCommand.setNotice(null)}
+        onConfirm={onClose}
+      />
     </div>
+  );
+}
+
+function HeaderStatusLine({
+  receipt,
+  staff,
+}: {
+  receipt: Detail;
+  staff: StaffDirectory;
+}) {
+  const { work } = receipt;
+  switch (work.stage) {
+    case "new": {
+      const badge = stageBadgeMeta("new");
+      return (
+        <div className="flex flex-wrap items-center gap-2 text-ink-secondary">
+          <Badge tone={badge.tone}>{badge.label}</Badge>
+          <span className="tabular-nums">{waitingAge(receipt.recordedAt)}</span>
+        </div>
+      );
+    }
+    case "open": {
+      const badge = stageBadgeMeta("open");
+      const owner = resolveStaffName(staff, work.owner, { selfLabel: "you" });
+      return (
+        <div className="flex flex-wrap items-center gap-2 text-ink-secondary">
+          <Badge tone={badge.tone}>{badge.label}</Badge>
+          <span className="font-medium text-ink">Owned by {owner}</span>
+          <Dot />
+          <span className="tabular-nums">Since {when(work.since)}</span>
+        </div>
+      );
+    }
+    case "closed": {
+      const closedBy = resolveStaffName(staff, work.by, { selfLabel: "you" });
+      return (
+        <div className="flex flex-wrap items-center gap-2 text-ink-secondary">
+          <Badge tone={outcomeBadgeTone(work.outcome.kind)}>
+            Closed · {OUTCOME_LABELS[work.outcome.kind]}
+          </Badge>
+          <span>Closed by {closedBy}</span>
+          <Dot />
+          <time
+            dateTime={new Date(work.at).toISOString()}
+            className="tabular-nums"
+          >
+            {when(work.at)}
+          </time>
+        </div>
+      );
+    }
+    default: {
+      const unreachable: never = work;
+      return unreachable;
+    }
+  }
+}
+
+function ClosedOutcomeDetails({ outcome }: { outcome: IntakeOutcome }) {
+  switch (outcome.kind) {
+    case "answered":
+    case "quoted":
+    case "no_response":
+    case "spam":
+      return null;
+    case "lost":
+      return (
+        <p className="text-ink-secondary">
+          Reason: <span className="text-ink">{LOST_REASON_LABELS[outcome.reason]}</span>
+        </p>
+      );
+    case "approved":
+      return (
+        <p className="tabular-nums text-ink-secondary">
+          Credit limit:{" "}
+          <span className="font-medium text-ink">
+            {formatCents(outcome.limitCents)}
+          </span>{" "}
+          · Terms: <span className="font-medium text-ink">Net 30</span>
+        </p>
+      );
+    case "declined":
+      return (
+        <p className="text-ink-secondary">
+          Reason: <span className="text-ink">{outcome.reason}</span>
+        </p>
+      );
+    case "duplicate":
+      return (
+        <p className="text-ink-secondary">
+          Duplicate of{" "}
+          <Link href={`/intake/${outcome.of}`} className={`${linkClass} font-mono text-xs`}>
+            {outcome.of}
+          </Link>
+        </p>
+      );
+    default: {
+      const unreachable: never = outcome;
+      return unreachable;
+    }
+  }
+}
+
+function NotesSection({
+  receiptId,
+  kind,
+}: {
+  receiptId: string;
+  kind: IntakeKind;
+}) {
+  const command = useCommand();
+  const [text, setText] = useState("");
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const outcome = await command.run("intake.note", { receiptId, text });
+    if (outcome.ok) {
+      setText("");
+    }
+  }
+
+  return (
+    <Section title="Staff notes">
+      <form
+        onSubmit={onSubmit}
+        className="space-y-3 rounded-lg border border-border bg-bg p-5"
+      >
+        <Field
+          label="Add a note"
+          hint={`${text.length.toLocaleString()}/${INTAKE_NOTE_MAX.toLocaleString()}`}
+        >
+          <textarea
+            className={textareaClass}
+            maxLength={INTAKE_NOTE_MAX}
+            value={text}
+            disabled={command.busy}
+            placeholder="Record a call, follow-up, or internal context…"
+            onChange={(event) => {
+              if (command.notice) command.setNotice(null);
+              setText(event.target.value);
+            }}
+          />
+        </Field>
+        {kind === "individual" ? (
+          <p className="font-display text-xs text-ink-secondary">
+            Do not record insurance member IDs, dates of birth, or diagnoses.
+          </p>
+        ) : null}
+        <NoticeLine notice={command.notice} />
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            className={secondaryButton}
+            disabled={command.busy || text.trim().length === 0}
+          >
+            {command.busy ? "Saving…" : "Add note"}
+          </button>
+        </div>
+      </form>
+    </Section>
+  );
+}
+
+function TimelineSection({
+  recordedAt,
+  confirmation,
+  events,
+  staff,
+}: {
+  recordedAt: number;
+  confirmation: ConfirmationState | null;
+  events: Detail["events"];
+  staff: StaffDirectory;
+}) {
+  const confirmationInfo = confirmation
+    ? describeConfirmationState(confirmation)
+    : null;
+
+  return (
+    <Section title="Timeline">
+      <ol className="divide-y divide-border rounded-lg border border-border bg-bg font-display text-sm">
+        <li className="flex flex-wrap items-baseline justify-between gap-2 px-5 py-3.5">
+          <span className="font-medium text-ink">Submission received</span>
+          <time
+            dateTime={new Date(recordedAt).toISOString()}
+            className="text-xs tabular-nums text-muted"
+          >
+            {when(recordedAt)}
+          </time>
+        </li>
+
+        {confirmationInfo ? (
+          <li className="space-y-1 px-5 py-3.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={confirmationInfo.tone}>
+                {confirmationInfo.label}
+              </Badge>
+            </div>
+            {confirmationInfo.detail ? (
+              <p className="text-xs text-ink-secondary">
+                {confirmationInfo.detail}
+              </p>
+            ) : null}
+          </li>
+        ) : null}
+
+        {events.map((event) => {
+          const actorName = resolveStaffName(staff, event.by, {
+            selfLabel: "You",
+          });
+          const description = describeTimelineEntry(event.entry, staff);
+          return (
+            <li key={event.id} className="space-y-1.5 px-5 py-3.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="font-medium text-ink">{actorName}</span>
+                <time
+                  dateTime={new Date(event.at).toISOString()}
+                  className="text-xs tabular-nums text-muted"
+                >
+                  {when(event.at)}
+                </time>
+              </div>
+              {event.entry.kind === "note" ? (
+                <p className="max-w-[65ch] whitespace-pre-wrap font-body text-sm text-ink">
+                  {description}
+                </p>
+              ) : (
+                <p className="text-ink-secondary">
+                  {description}
+                  {event.entry.kind === "closed" &&
+                  event.entry.outcome.kind === "duplicate" ? (
+                    <>
+                      {" "}
+                      of{" "}
+                      <Link
+                        href={`/intake/${event.entry.outcome.of}`}
+                        className={`${linkClass} font-mono text-xs`}
+                      >
+                        {event.entry.outcome.of}
+                      </Link>
+                    </>
+                  ) : null}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </Section>
+  );
+}
+
+function KnownAsCard({ knownAs }: { knownAs: Detail["knownAs"] }) {
+  const empty =
+    knownAs.user === null &&
+    knownAs.clients.length === 0 &&
+    knownAs.earlier.length === 0;
+
+  return (
+    <Card title="Known as">
+      {empty ? (
+        <p className="font-display text-sm text-ink-secondary">No match</p>
+      ) : (
+        <div className="space-y-5 font-display text-sm">
+          {knownAs.user ? (
+            <div className="space-y-1">
+              <h3 className="text-xs font-medium text-muted">Shop user</h3>
+              <div>
+                <Link
+                  href={`/users/${knownAs.user.id}`}
+                  className={`${linkClass} font-medium`}
+                >
+                  {knownAs.user.name}
+                </Link>
+                {knownAs.user.name !== knownAs.user.email ? (
+                  <p className="break-all text-xs text-ink-secondary">
+                    {knownAs.user.email}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          {knownAs.clients.length > 0 ? (
+            <div className="space-y-2">
+              <h3 className="text-xs font-medium text-muted">Clients</h3>
+              <ul className="space-y-2">
+                {knownAs.clients.map((client) => (
+                  <li key={client.id} className="space-y-0.5">
+                    <Link
+                      href={`/clients/${client.id}`}
+                      className={`${linkClass} block font-medium`}
+                    >
+                      {client.name}
+                    </Link>
+                    <p className="text-xs text-ink-secondary">
+                      {client.via === "user"
+                        ? "Client user"
+                        : "Company name match"}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {knownAs.earlier.length > 0 ? (
+            <div className="space-y-2">
+              <h3 className="text-xs font-medium text-muted">
+                Earlier submissions
+              </h3>
+              <ul className="space-y-2.5">
+                {knownAs.earlier.map((item) => {
+                  const stage = stageBadgeMeta(item.stage);
+                  return (
+                    <li
+                      key={item.receiptId}
+                      className="flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <Link
+                          href={`/intake/${item.receiptId}`}
+                          className={`${linkClass} font-medium`}
+                        >
+                          {INTAKE_FORM_META[item.kind].shortBadge}
+                        </Link>
+                        <span className="ml-1.5 text-xs tabular-nums text-muted">
+                          {shortDate(item.recordedAt)}
+                        </span>
+                      </div>
+                      <Badge tone={stage.tone}>{stage.label}</Badge>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -278,7 +797,7 @@ function SubmissionBody({ intake }: { intake: NormalizedIntake }) {
           </Section>
 
           {intake.message ? (
-            <Section title="Notes">
+            <Section title="Submitter notes">
               <div className="rounded-lg border border-border bg-bg p-5">
                 <p className="max-w-[65ch] whitespace-pre-wrap font-body text-sm text-ink">
                   {intake.message}

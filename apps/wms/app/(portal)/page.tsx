@@ -104,6 +104,13 @@ function requestsSubtitle(read: TotalsRead | undefined): string {
   return parts.length > 0 ? parts.join(" · ") : "Nothing waiting";
 }
 
+function intakeSubtitle(read: TotalsRead | undefined): string {
+  if (!read) return "Loading…";
+  return read.intake.new > 0
+    ? `${plural(read.intake.new, "new submission", "new submissions")} waiting`
+    : "Nothing waiting";
+}
+
 function exceptionsSubtitle(
   read: TotalsRead | undefined,
   counts: Counted | null,
@@ -142,6 +149,7 @@ export default function OverviewPage() {
   const setupGaps = read ? missingSetup(read.setup) : [];
 
   const requestsTotal = read?.requests.total ?? 0;
+  const intakeNew = read?.intake.new ?? 0;
   const ordersAttention = counts
     ? counts.order.exception + counts.checkout.held
     : null;
@@ -208,7 +216,7 @@ export default function OverviewPage() {
       ) : null}
 
       <Section title="Needs attention">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           <AttentionCard
             label="Approvals & pricing"
             href="/requests"
@@ -216,6 +224,14 @@ export default function OverviewPage() {
             active={requestsTotal > 0}
             tone="info"
             subtitle={requestsSubtitle(read)}
+          />
+          <AttentionCard
+            label="Form submissions"
+            href="/intake?view=new"
+            count={read === undefined ? "…" : read.intake.new}
+            active={intakeNew > 0}
+            tone="info"
+            subtitle={intakeSubtitle(read)}
           />
           <AttentionCard
             label="Order exceptions"

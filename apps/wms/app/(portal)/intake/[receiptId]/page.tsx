@@ -1,4 +1,6 @@
 import { requireWmsAccess } from "@/lib/require-wms-access";
+import { listStaff } from "@/lib/staff";
+import { buildStaffDirectory } from "@/lib/staff-names";
 
 import { SubmissionDetail } from "./submission-detail";
 
@@ -7,8 +9,9 @@ export default async function IntakeReceiptPage({
 }: {
   params: Promise<{ receiptId: string }>;
 }) {
-  await requireWmsAccess();
-  const { receiptId } = await params;
+  const actor = await requireWmsAccess();
+  const [{ receiptId }, rows] = await Promise.all([params, listStaff(actor)]);
+  const staff = buildStaffDirectory(rows, actor.userId);
 
-  return <SubmissionDetail receiptId={receiptId} />;
+  return <SubmissionDetail receiptId={receiptId} staff={staff} />;
 }

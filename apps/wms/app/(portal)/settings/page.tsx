@@ -42,6 +42,11 @@ export default function SettingsPage() {
             </Link>
           </li>
           <li>
+            <Link className={linkClass} href="/settings/forms">
+              Form notification recipients and confirmation emails
+            </Link>
+          </li>
+          <li>
             <Link className={linkClass} href="/intake">
               Website inquiries and recorded contact requests
             </Link>
