@@ -12,7 +12,7 @@ export const metadata: Metadata = buildPageMetadata({
 
 export default function SignInPage() {
   return (
-    <div className="flex flex-1 items-center justify-center px-6 py-16">
+    <div className="flex flex-1 flex-col items-center justify-center bg-surface/60 px-4 py-12 sm:px-6 sm:py-16">
       <SignIn />
     </div>
   );

@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { ConvexClientProvider } from "@/components/convex-provider";
 import { ManageShell } from "@/components/manage-shell";
 import { ThemeProvider } from "@/components/theme-provider";
+import { clerkAppearance } from "@/lib/clerk-appearance";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { getSiteUrl } from "@/lib/seo/site";
 
@@ -30,10 +31,14 @@ const literata = Literata({
 
 export default function ManageLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${bricolage.variable} ${literata.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      className={`${bricolage.variable} ${literata.variable} h-full antialiased`}
+      suppressHydrationWarning
+    >
       <body className="min-h-full">
         <ThemeProvider>
-          <ClerkProvider>
+          <ClerkProvider appearance={clerkAppearance}>
             <ManageShell>
               <ConvexClientProvider>{children}</ConvexClientProvider>
             </ManageShell>
