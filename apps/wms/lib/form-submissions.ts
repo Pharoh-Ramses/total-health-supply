@@ -388,7 +388,7 @@ export function describeConfirmationState(
         state: "skipped",
         label: "Confirmation email skipped",
         detail:
-          "Disabled for this form or already sent to this email within the last hour.",
+          "Not sent. Confirmations are off for this form, email is not set up, or this address received one in the last hour.",
         tone: "neutral",
       };
     case "rejected":
