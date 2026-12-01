@@ -26,7 +26,7 @@ import {
 } from "@/components/ui";
 import { useCommand } from "@/components/use-command";
 
-import { missingSetupLabels } from "./settings/setup-status";
+import { missingSetup } from "./settings/setup-status";
 
 type TotalsRead = FunctionReturnType<typeof api.overview.totals>;
 type Counted = Extract<TotalsRead["totals"], { kind: "counted" }>["counts"];
@@ -139,7 +139,7 @@ export default function OverviewPage() {
   const read = useQuery(api.overview.totals, {});
   const queue = useQuery(api.clients.reviewQueue, {});
   const counts = read?.totals.kind === "counted" ? read.totals.counts : null;
-  const missingSetup = read ? missingSetupLabels(read.setup) : [];
+  const setupGaps = read ? missingSetup(read.setup) : [];
 
   const requestsTotal = read?.requests.total ?? 0;
   const ordersAttention = counts
@@ -174,22 +174,29 @@ export default function OverviewPage() {
         Actionable approvals, exceptions, and fulfillment flow.
       </PageHeader>
 
-      {missingSetup.length > 0 ? (
-        <div
+      {setupGaps.length > 0 ? (
+        <ul
           role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning-ink/25 bg-warning-bg px-4 py-3 font-display text-sm text-warning-ink"
+          className="space-y-2 rounded-lg border border-warning-ink/25 bg-warning-bg px-4 py-3 font-display text-sm text-warning-ink"
         >
-          <p className="min-w-0">
-            <span className="font-semibold">Setup incomplete:</span>{" "}
-            {missingSetup.join(", ")}.
-          </p>
-          <Link
-            href="/settings"
-            className="shrink-0 font-medium underline underline-offset-2"
-          >
-            Open Settings
-          </Link>
-        </div>
+          {setupGaps.map((gap) => (
+            <li
+              key={gap.label}
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
+            >
+              <p className="min-w-0">
+                <span className="font-semibold">{gap.label} not set up.</span>{" "}
+                {gap.detail}
+              </p>
+              <Link
+                href={gap.fix.href}
+                className="shrink-0 font-medium underline underline-offset-2"
+              >
+                {gap.fix.text}
+              </Link>
+            </li>
+          ))}
+        </ul>
       ) : null}
 
       {read?.totals.kind === "uninitialized" ? (

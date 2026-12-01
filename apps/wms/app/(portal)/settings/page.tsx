@@ -20,7 +20,7 @@ export default function SettingsPage() {
           </li>
           <li>
             <Link className={linkClass} href="/settings/quickbooks-posting">
-              QuickBooks posting policy and delivery jobs
+              Pushing to QuickBooks: what pushes, and its delivery jobs
             </Link>
           </li>
         </ul>
