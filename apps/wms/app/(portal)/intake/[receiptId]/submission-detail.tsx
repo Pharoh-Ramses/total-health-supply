@@ -32,6 +32,7 @@ import {
   formatIntakeAddress,
   kindBadgeTone,
   noticeBadgeMeta,
+  submissionSourcePath,
 } from "@/lib/form-submissions";
 
 export function SubmissionDetail({ receiptId }: { receiptId: string }) {
@@ -67,6 +68,7 @@ export function SubmissionDetail({ receiptId }: { receiptId: string }) {
   const meta = INTAKE_FORM_META[intake.kind];
   const notice = noticeBadgeMeta(receipt.notice);
   const contact = intakeContact(intake);
+  const sourcePath = submissionSourcePath(intake.kind, intake.sourcePath);
 
   return (
     <div className="space-y-8">
@@ -94,6 +96,9 @@ export function SubmissionDetail({ receiptId }: { receiptId: string }) {
               ? ` (${receipt.providerStatus})`
               : ""}
           </Badge>
+          {intake.campaign ? (
+            <Badge tone="neutral">Campaign: {intake.campaign}</Badge>
+          ) : null}
           <Dot />
           <time
             dateTime={new Date(receipt.recordedAt).toISOString()}
@@ -109,7 +114,7 @@ export function SubmissionDetail({ receiptId }: { receiptId: string }) {
 
         <p className="max-w-[65ch] font-display text-sm text-ink-secondary">
           Recorded from{" "}
-          <code className="font-mono text-xs text-ink">{meta.route}</code> on
+          <code className="font-mono text-xs text-ink">{sourcePath}</code> on
           totalhealth.supply. {meta.receiptDisclaimer.trim()} Email provider
           acceptance is not delivery.
         </p>

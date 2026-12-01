@@ -22,9 +22,11 @@ import {
 } from "@/components/ui";
 import {
   buildFormTabs,
+  isEmbeddedSourcePath,
   kindBadgeTone,
   noticeBadgeMeta,
   parseFormTab,
+  submissionSourcePath,
 } from "@/lib/form-submissions";
 
 type SubmissionRow = PaginatedQueryItem<typeof api.formSubmissions.list>;
@@ -55,11 +57,11 @@ function FormSubmissionsContent() {
           "Website form submissions recorded from totalhealth.supply, newest first. Select a form tab to review one intake type at a time."
         ) : (
           <>
-            {INTAKE_FORM_META[tab].description} Submitted from{" "}
+            {INTAKE_FORM_META[tab].description} Dedicated page{" "}
             <code className="font-mono text-xs text-ink">
               {INTAKE_FORM_META[tab].route}
-            </code>
-            .
+            </code>{" "}
+            and embedded pages on totalhealth.supply.
           </>
         )}
       </PageHeader>
@@ -91,7 +93,7 @@ function FormSubmissionsContent() {
               <p className="mt-1 font-display text-sm text-ink-secondary">
                 {tab === "all"
                   ? "Submissions sent through forms on totalhealth.supply show up here."
-                  : `Submissions sent from ${INTAKE_FORM_META[tab].route} on totalhealth.supply show up here.`}
+                  : `Submissions sent from ${INTAKE_FORM_META[tab].route} or embedded pages on totalhealth.supply show up here.`}
               </p>
             </>
           )}
@@ -124,6 +126,8 @@ function FormSubmissionsContent() {
 function SubmissionCard({ row }: { row: SubmissionRow }) {
   const formMeta = INTAKE_FORM_META[row.kind];
   const notice = noticeBadgeMeta(row.notice);
+  const embeddedSource = isEmbeddedSourcePath(row.kind, row.sourcePath);
+  const sourcePath = submissionSourcePath(row.kind, row.sourcePath);
 
   return (
     <article className="grid gap-4 rounded-lg border border-border bg-bg p-4 font-display text-sm sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)_auto] lg:items-start">
@@ -131,6 +135,9 @@ function SubmissionCard({ row }: { row: SubmissionRow }) {
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={kindBadgeTone(row.kind)}>{formMeta.shortBadge}</Badge>
           <Badge tone={notice.tone}>{notice.label}</Badge>
+          {row.campaign ? (
+            <Badge tone="neutral">Campaign: {row.campaign}</Badge>
+          ) : null}
           <span className="text-xs tabular-nums text-muted">
             {waitingAge(row.recordedAt)}
           </span>
@@ -143,6 +150,19 @@ function SubmissionCard({ row }: { row: SubmissionRow }) {
           >
             {when(row.recordedAt)}
           </time>
+          {embeddedSource ? (
+            <>
+              <span className="text-xs text-border-strong" aria-hidden="true">
+                ·
+              </span>
+              <span className="text-xs text-muted">
+                from{" "}
+                <code className="font-mono text-xs text-ink-secondary">
+                  {sourcePath}
+                </code>
+              </span>
+            </>
+          ) : null}
         </div>
 
         <div>

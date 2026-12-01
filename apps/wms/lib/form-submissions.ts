@@ -92,3 +92,18 @@ export function formatIntakeAddress(address: IntakeAddress): string[] {
     .join(", ");
   return [streetLine, localityLine].filter(Boolean);
 }
+
+export function submissionSourcePath(
+  kind: IntakeKind,
+  sourcePath: string | null | undefined,
+): string {
+  const trimmed = sourcePath?.trim();
+  return trimmed ? trimmed : INTAKE_FORM_META[kind].route;
+}
+
+export function isEmbeddedSourcePath(
+  kind: IntakeKind,
+  sourcePath: string | null | undefined,
+): boolean {
+  return submissionSourcePath(kind, sourcePath) !== INTAKE_FORM_META[kind].route;
+}

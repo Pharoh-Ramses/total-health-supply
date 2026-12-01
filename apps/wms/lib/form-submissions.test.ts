@@ -10,9 +10,11 @@ import {
   buildFormTabs,
   formTabHref,
   formatIntakeAddress,
+  isEmbeddedSourcePath,
   kindBadgeTone,
   noticeBadgeMeta,
   parseFormTab,
+  submissionSourcePath,
 } from "./form-submissions";
 
 describe("parseFormTab", () => {
@@ -151,5 +153,59 @@ describe("formatIntakeAddress", () => {
         postalCode: "75201",
       }),
     ).toEqual(["500 Oak Ave", "Dallas, TX 75201"]);
+  });
+});
+
+describe("submissionSourcePath", () => {
+  it("returns the trimmed explicit sourcePath when non-empty", () => {
+    expect(submissionSourcePath("individual", "/")).toBe("/");
+    expect(submissionSourcePath("quote", "/urgent-care-solutions")).toBe(
+      "/urgent-care-solutions",
+    );
+    expect(submissionSourcePath("contact", "  /spring-promo  ")).toBe(
+      "/spring-promo",
+    );
+  });
+
+  it("falls back to the canonical dedicated route when sourcePath is missing or blank", () => {
+    expect(submissionSourcePath("contact", null)).toBe("/contact");
+    expect(submissionSourcePath("quote", undefined)).toBe("/request-a-quote");
+    expect(submissionSourcePath("individual", "")).toBe("/individual-supplies");
+    expect(submissionSourcePath("credit_application", "   ")).toBe(
+      "/credit-application",
+    );
+
+    for (const kind of INTAKE_KINDS) {
+      expect(submissionSourcePath(kind, null)).toBe(INTAKE_FORM_META[kind].route);
+      expect(submissionSourcePath(kind, undefined)).toBe(
+        INTAKE_FORM_META[kind].route,
+      );
+      expect(submissionSourcePath(kind, "  ")).toBe(INTAKE_FORM_META[kind].route);
+    }
+  });
+});
+
+describe("isEmbeddedSourcePath", () => {
+  it("returns false for missing, blank, or dedicated routes", () => {
+    for (const kind of INTAKE_KINDS) {
+      const route = INTAKE_FORM_META[kind].route;
+      expect(isEmbeddedSourcePath(kind, null)).toBe(false);
+      expect(isEmbeddedSourcePath(kind, undefined)).toBe(false);
+      expect(isEmbeddedSourcePath(kind, "")).toBe(false);
+      expect(isEmbeddedSourcePath(kind, "   ")).toBe(false);
+      expect(isEmbeddedSourcePath(kind, route)).toBe(false);
+      expect(isEmbeddedSourcePath(kind, `  ${route}  `)).toBe(false);
+    }
+  });
+
+  it("returns true when sourcePath differs from the dedicated route", () => {
+    expect(isEmbeddedSourcePath("individual", "/")).toBe(true);
+    expect(isEmbeddedSourcePath("quote", "/urgent-care-solutions")).toBe(true);
+    expect(isEmbeddedSourcePath("contact", "/spring-promo")).toBe(true);
+    expect(isEmbeddedSourcePath("credit_application", "/partner-onboarding")).toBe(
+      true,
+    );
+    expect(isEmbeddedSourcePath("quote", "/contact")).toBe(true);
+    expect(isEmbeddedSourcePath("contact", "  /spring-promo  ")).toBe(true);
   });
 });
