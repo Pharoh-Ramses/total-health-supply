@@ -153,6 +153,8 @@ const COMMERCE_KEYS = new Set([
   "wholesalePrice",
 ]);
 
+const ATTRIBUTION_KEYS = ["sourcePath", "campaign"] as const;
+
 const CONTACT_KEYS = new Set([
   "kind",
   "name",
@@ -162,6 +164,7 @@ const CONTACT_KEYS = new Set([
   "subject",
   "company",
   "departments",
+  ...ATTRIBUTION_KEYS,
 ]);
 const QUOTE_KEYS = new Set([
   "kind",
@@ -177,6 +180,7 @@ const QUOTE_KEYS = new Set([
   "preferredContact",
   "representative",
   "referralSource",
+  ...ATTRIBUTION_KEYS,
 ]);
 const LINE_KEYS = new Set(["label", "quantity", "unit"]);
 const INDIVIDUAL_KEYS = new Set([
@@ -187,6 +191,7 @@ const INDIVIDUAL_KEYS = new Set([
   "phone",
   "paymentMethod",
   "message",
+  ...ATTRIBUTION_KEYS,
 ]);
 const CREDIT_APPLICATION_KEYS = new Set([
   "kind",
@@ -208,6 +213,7 @@ const CREDIT_APPLICATION_KEYS = new Set([
   "requestedCreditLimit",
   "notes",
   "termsAccepted",
+  ...ATTRIBUTION_KEYS,
 ]);
 const ADDRESS_KEYS = new Set(["street", "suite", "city", "state", "postalCode"]);
 const BANK_REFERENCE_KEYS = new Set(["institutionName", "phone", "cityState"]);
@@ -223,6 +229,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^[0-9+().\-\s]+$/;
 const QUANTITY_PATTERN = /^(?:0|[1-9]\d*)(?:\.\d{1,4})?$/;
 const YEAR_PATTERN = /^[12]\d{3}$/;
+const SOURCE_PATH_PATTERN = /^\/(?:[A-Za-z0-9._~-]+\/)*[A-Za-z0-9._~-]*$/;
 const ATTEMPT_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RATE_KEY_PATTERN = /^[0-9a-f]{64}$/;
@@ -237,6 +244,11 @@ export const NOTICE_STATES = [
 ] as const;
 
 export type NoticeState = (typeof NOTICE_STATES)[number];
+
+export type IntakeAttribution = {
+  sourcePath?: string;
+  campaign?: string;
+};
 
 export type QuoteLine = {
   label: string;
@@ -253,7 +265,7 @@ export type ContactIntake = {
   subject?: string;
   company?: string;
   departments?: IntakeDepartment[];
-};
+} & IntakeAttribution;
 
 export type QuoteIntake = {
   kind: "quote";
@@ -269,7 +281,7 @@ export type QuoteIntake = {
   preferredContact?: PreferredContactMethod;
   representative?: string;
   referralSource?: string;
-};
+} & IntakeAttribution;
 
 export type IndividualIntake = {
   kind: "individual";
@@ -279,7 +291,7 @@ export type IndividualIntake = {
   phone: string;
   paymentMethod: IndividualPaymentMethod;
   message?: string;
-};
+} & IntakeAttribution;
 
 export type IntakeAddress = {
   street: string;
@@ -323,7 +335,7 @@ export type CreditApplicationIntake = {
   requestedCreditLimit?: string;
   notes?: string;
   termsAccepted: true;
-};
+} & IntakeAttribution;
 
 export type NormalizedIntake =
   | ContactIntake
@@ -550,6 +562,7 @@ export function intakeMail(
   intake: NormalizedIntake,
   receiptId: string,
 ): { subject: string; text: string } {
+  const attributionLines = attributionMailLines(intake);
   switch (intake.kind) {
     case "contact":
       return {
@@ -562,6 +575,7 @@ export function intakeMail(
           intake.phone ? `Phone: ${intake.phone}` : null,
           intake.departments ? `Departments: ${formatDepartments(intake.departments)}` : null,
           intake.subject ? `Subject: ${intake.subject}` : null,
+          ...attributionLines,
           "",
           intake.message,
           "",
@@ -590,6 +604,7 @@ export function intakeMail(
           intake.referralSource ? `Referral source: ${intake.referralSource}` : null,
           intake.practiceContext ? `Practice context: ${intake.practiceContext}` : null,
           intake.productContext ? `Product context: ${intake.productContext}` : null,
+          ...attributionLines,
           "",
           lines,
           intake.message ? `\n${intake.message}` : null,
@@ -609,6 +624,7 @@ export function intakeMail(
           `Email: ${intake.email}`,
           `Phone: ${intake.phone}`,
           `Payment method: ${PAYMENT_METHOD_LABELS[intake.paymentMethod]}`,
+          ...attributionLines,
           intake.message ? `\n${intake.message}` : null,
           "",
           "Recorded by the marketing intake. This is not an order or insurance verification.",
@@ -659,6 +675,7 @@ export function intakeMail(
           intake.requestedCreditLimit
             ? `Requested credit limit: ${intake.requestedCreditLimit}`
             : null,
+          ...attributionLines,
           "",
           `Bank reference: ${bankParts.join(" | ")}`,
           "",
@@ -760,6 +777,7 @@ function parseContact(raw: Record<string, unknown>): ParsedIntake | RejectedInta
   const subject = optionalText(raw.subject, SUBJECT_LIMIT);
   const company = optionalText(raw.company, NAME_LIMIT);
   const departments = optionalDepartments(raw.departments);
+  const attribution = parseAttribution(raw);
   if (
     !name ||
     !email ||
@@ -767,15 +785,22 @@ function parseContact(raw: Record<string, unknown>): ParsedIntake | RejectedInta
     phone === null ||
     subject === null ||
     company === null ||
-    departments === null
+    departments === null ||
+    !attribution
   ) {
     return { ok: false };
   }
-  const intake: ContactIntake = { kind: "contact", name, email, message };
-  if (phone) intake.phone = phone;
-  if (subject) intake.subject = subject;
-  if (company) intake.company = company;
-  if (departments) intake.departments = departments;
+  const intake: ContactIntake = {
+    kind: "contact",
+    name,
+    email,
+    message,
+    ...(phone ? { phone } : {}),
+    ...(subject ? { subject } : {}),
+    ...(company ? { company } : {}),
+    ...(departments ? { departments } : {}),
+    ...attribution,
+  };
   return { ok: true, intake, canonical: canonicalIntake(intake) };
 }
 
@@ -793,6 +818,7 @@ function parseQuote(raw: Record<string, unknown>): ParsedIntake | RejectedIntake
   const preferredContact = optionalEnum(raw.preferredContact, PREFERRED_CONTACT_METHODS);
   const representative = optionalText(raw.representative, NAME_LIMIT);
   const referralSource = optionalText(raw.referralSource, NAME_LIMIT);
+  const attribution = parseAttribution(raw);
   if (
     !organization ||
     !name ||
@@ -805,19 +831,27 @@ function parseQuote(raw: Record<string, unknown>): ParsedIntake | RejectedIntake
     departments === null ||
     preferredContact === null ||
     representative === null ||
-    referralSource === null
+    referralSource === null ||
+    !attribution
   ) {
     return { ok: false };
   }
-  const intake: QuoteIntake = { kind: "quote", organization, name, email, lines };
-  if (message) intake.message = message;
-  if (phone) intake.phone = phone;
-  if (practiceContext) intake.practiceContext = practiceContext;
-  if (productContext) intake.productContext = productContext;
-  if (departments) intake.departments = departments;
-  if (preferredContact) intake.preferredContact = preferredContact;
-  if (representative) intake.representative = representative;
-  if (referralSource) intake.referralSource = referralSource;
+  const intake: QuoteIntake = {
+    kind: "quote",
+    organization,
+    name,
+    email,
+    lines,
+    ...(message ? { message } : {}),
+    ...(phone ? { phone } : {}),
+    ...(practiceContext ? { practiceContext } : {}),
+    ...(productContext ? { productContext } : {}),
+    ...(departments ? { departments } : {}),
+    ...(preferredContact ? { preferredContact } : {}),
+    ...(representative ? { representative } : {}),
+    ...(referralSource ? { referralSource } : {}),
+    ...attribution,
+  };
   return { ok: true, intake, canonical: canonicalIntake(intake) };
 }
 
@@ -829,7 +863,16 @@ function parseIndividual(raw: Record<string, unknown>): ParsedIntake | RejectedI
   const phone = requiredPhone(raw.phone);
   const paymentMethod = requiredEnum(raw.paymentMethod, INDIVIDUAL_PAYMENT_METHODS);
   const message = optionalText(raw.message, MESSAGE_LIMIT, true);
-  if (!firstName || !lastName || !email || !phone || !paymentMethod || message === null) {
+  const attribution = parseAttribution(raw);
+  if (
+    !firstName ||
+    !lastName ||
+    !email ||
+    !phone ||
+    !paymentMethod ||
+    message === null ||
+    !attribution
+  ) {
     return { ok: false };
   }
   const intake: IndividualIntake = {
@@ -839,8 +882,9 @@ function parseIndividual(raw: Record<string, unknown>): ParsedIntake | RejectedI
     email,
     phone,
     paymentMethod,
+    ...(message ? { message } : {}),
+    ...attribution,
   };
-  if (message) intake.message = message;
   return { ok: true, intake, canonical: canonicalIntake(intake) };
 }
 
@@ -864,6 +908,7 @@ function parseCreditApplication(raw: Record<string, unknown>): ParsedIntake | Re
   const tradeReferences = parseTradeReferences(raw.tradeReferences);
   const requestedCreditLimit = optionalText(raw.requestedCreditLimit, SHORT_FIELD_LIMIT);
   const notes = optionalText(raw.notes, MESSAGE_LIMIT, true);
+  const attribution = parseAttribution(raw);
   if (
     !businessName ||
     !businessType ||
@@ -881,7 +926,8 @@ function parseCreditApplication(raw: Record<string, unknown>): ParsedIntake | Re
     !bankReference ||
     !tradeReferences ||
     requestedCreditLimit === null ||
-    notes === null
+    notes === null ||
+    !attribution
   ) {
     return { ok: false };
   }
@@ -905,8 +951,19 @@ function parseCreditApplication(raw: Record<string, unknown>): ParsedIntake | Re
     ...(requestedCreditLimit ? { requestedCreditLimit } : {}),
     ...(notes ? { notes } : {}),
     termsAccepted: true,
+    ...attribution,
   };
   return { ok: true, intake, canonical: canonicalIntake(intake) };
+}
+
+function parseAttribution(raw: Record<string, unknown>): IntakeAttribution | null {
+  const sourcePath = optionalSourcePath(raw.sourcePath);
+  const campaign = optionalText(raw.campaign, NAME_LIMIT);
+  if (sourcePath === null || campaign === null) return null;
+  return {
+    ...(sourcePath ? { sourcePath } : {}),
+    ...(campaign ? { campaign } : {}),
+  };
 }
 
 function parseLines(raw: unknown): QuoteLine[] | null {
@@ -1071,6 +1128,30 @@ function requiredPhone(raw: unknown): string | null {
 function optionalPhone(raw: unknown): string | null | undefined {
   if (raw === undefined || raw === null || raw === "") return undefined;
   return requiredPhone(raw);
+}
+
+function optionalSourcePath(raw: unknown): string | null | undefined {
+  if (raw === undefined || raw === null || raw === "") return undefined;
+  if (typeof raw !== "string") return null;
+  const path = raw.trim();
+  if (
+    !path ||
+    path.length > CONTEXT_LIMIT ||
+    !safeText(path, false) ||
+    path.startsWith("//") ||
+    path.includes("..") ||
+    !SOURCE_PATH_PATTERN.test(path)
+  ) {
+    return null;
+  }
+  return path;
+}
+
+function attributionMailLines(intake: IntakeAttribution): string[] {
+  const lines: string[] = [];
+  if (intake.sourcePath) lines.push(`Source page: ${intake.sourcePath}`);
+  if (intake.campaign) lines.push(`Campaign: ${intake.campaign}`);
+  return lines;
 }
 
 function formatDepartments(departments: readonly IntakeDepartment[]): string {

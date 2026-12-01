@@ -955,8 +955,216 @@ test("formSubmissions counts, list filtering/pagination/resilience, and detail w
     organization: null,
     highlights: [],
     excerpt: null,
+    sourcePath: null,
+    campaign: null,
   });
   expect(await staff.query(api.formSubmissions.detail, { receiptId: corruptId })).toBeNull();
+});
+
+test("attribution parses, round-trips, formats mail, and preserves summary across all four intake kinds", () => {
+  const fixtures = [
+    { raw: contact, sourcePath: "/solutions/clinic-restock", campaign: "Q4 Clinic Restock" },
+    { raw: quote, sourcePath: "/campaigns/nitrile-gloves/", campaign: "Spring Nitrile Promo" },
+    { raw: individual, sourcePath: "/", campaign: "Home Care Direct" },
+    {
+      raw: creditApplication,
+      sourcePath: "/partners/net-30_v1.2~launch",
+      campaign: "Net-30 Partner Launch",
+    },
+  ] as const;
+
+  for (const { raw, sourcePath, campaign } of fixtures) {
+    const baseline = parseIntake(raw);
+    expect(baseline.ok).toBe(true);
+    if (!baseline.ok) continue;
+
+    const baselineMail = intakeMail(baseline.intake, "r-attr");
+    expect(baselineMail.text).not.toContain("Source page:");
+    expect(baselineMail.text).not.toContain("Campaign:");
+
+    const cleared = parseIntake({ ...raw, sourcePath: "", campaign: "" });
+    expect(cleared.ok).toBe(true);
+    if (cleared.ok) {
+      expect(cleared.canonical).toBe(baseline.canonical);
+      expect("sourcePath" in cleared.intake).toBe(false);
+      expect("campaign" in cleared.intake).toBe(false);
+    }
+
+    const nulled = parseIntake({ ...raw, sourcePath: null, campaign: null });
+    expect(nulled.ok).toBe(true);
+    if (nulled.ok) {
+      expect(nulled.canonical).toBe(baseline.canonical);
+    }
+
+    const attributed = parseIntake({
+      ...raw,
+      sourcePath: ` ${sourcePath} `,
+      campaign: `  ${campaign}  `,
+    });
+    expect(attributed.ok).toBe(true);
+    if (!attributed.ok) continue;
+    expect(attributed.intake.sourcePath).toBe(sourcePath);
+    expect(attributed.intake.campaign).toBe(campaign);
+
+    const roundTripped = parseIntake(JSON.parse(attributed.canonical));
+    expect(roundTripped.ok).toBe(true);
+    if (roundTripped.ok) {
+      expect(roundTripped.intake).toEqual(attributed.intake);
+      expect(roundTripped.canonical).toBe(attributed.canonical);
+    }
+
+    const attributedMail = intakeMail(attributed.intake, "r-attr");
+    expect(attributedMail.text).toContain(`Source page: ${sourcePath}`);
+    expect(attributedMail.text).toContain(`Campaign: ${campaign}`);
+    expect(intakeSummary(attributed.intake)).toEqual(intakeSummary(baseline.intake));
+  }
+
+  const onlySource = parseIntake({ ...contact, sourcePath: "/dental" });
+  expect(onlySource.ok).toBe(true);
+  if (onlySource.ok) {
+    expect(onlySource.intake.sourcePath).toBe("/dental");
+    expect("campaign" in onlySource.intake).toBe(false);
+    const mail = intakeMail(onlySource.intake, "r-src");
+    expect(mail.text).toContain("Source page: /dental");
+    expect(mail.text).not.toContain("Campaign:");
+  }
+
+  const onlyCampaign = parseIntake({ ...contact, campaign: "Trade Show 2026" });
+  expect(onlyCampaign.ok).toBe(true);
+  if (onlyCampaign.ok) {
+    expect("sourcePath" in onlyCampaign.intake).toBe(false);
+    expect(onlyCampaign.intake.campaign).toBe("Trade Show 2026");
+    const mail = intakeMail(onlyCampaign.intake, "r-cmp");
+    expect(mail.text).not.toContain("Source page:");
+    expect(mail.text).toContain("Campaign: Trade Show 2026");
+  }
+
+  const maxLengthAttribution = parseIntake({
+    ...contact,
+    sourcePath: `/${"a".repeat(199)}`,
+    campaign: "c".repeat(120),
+  });
+  expect(maxLengthAttribution.ok).toBe(true);
+});
+
+test("parseIntake rejects malformed sourcePath and campaign values", () => {
+  const invalidSourcePaths: unknown[] = [
+    "https://evil.example",
+    "//evil.example",
+    "//",
+    "/a//b",
+    "contact",
+    "/bad?x=1",
+    "/bad#hash",
+    "/a/../b",
+    "/..",
+    "/has space",
+    "/line\nbreak",
+    "/tab\tchar",
+    "   ",
+    `/${"a".repeat(200)}`,
+    123,
+    true,
+  ];
+
+  for (const sourcePath of invalidSourcePaths) {
+    expect(parseIntake({ ...contact, sourcePath }).ok).toBe(false);
+    expect(parseIntake({ ...quote, sourcePath }).ok).toBe(false);
+    expect(parseIntake({ ...individual, sourcePath }).ok).toBe(false);
+    expect(parseIntake({ ...creditApplication, sourcePath }).ok).toBe(false);
+  }
+
+  const invalidCampaigns: unknown[] = [
+    "line1\nline2",
+    "line1\r\nline2",
+    "tab\there",
+    "   ",
+    "c".repeat(121),
+    42,
+    false,
+  ];
+
+  for (const campaign of invalidCampaigns) {
+    expect(parseIntake({ ...contact, campaign }).ok).toBe(false);
+    expect(parseIntake({ ...quote, campaign }).ok).toBe(false);
+    expect(parseIntake({ ...individual, campaign }).ok).toBe(false);
+    expect(parseIntake({ ...creditApplication, campaign }).ok).toBe(false);
+  }
+});
+
+test("formSubmissions list and detail expose attribution when present and null when omitted", async () => {
+  const t = convexTest(schema, modules);
+  const staff = t.withIdentity(STAFF);
+
+  const attributed = await t.mutation(
+    internal.intake.accept,
+    mutationArgs(
+      {
+        ...quote,
+        sourcePath: "/landing/urgent-care-supplies",
+        campaign: "Urgent Care Q4",
+      },
+      attempt(30),
+      { now: now + 1_000 },
+    ),
+  );
+  const partial = await t.mutation(
+    internal.intake.accept,
+    mutationArgs(
+      {
+        ...individual,
+        sourcePath: "/direct-patient",
+      },
+      attempt(31),
+      { now: now + 2_000 },
+    ),
+  );
+  const omitted = await t.mutation(
+    internal.intake.accept,
+    mutationArgs(contact, attempt(32), { now: now + 3_000 }),
+  );
+  if (
+    attributed.outcome !== "recorded" ||
+    partial.outcome !== "recorded" ||
+    omitted.outcome !== "recorded"
+  ) {
+    throw new Error("expected all attribution fixtures to record");
+  }
+
+  const listed = await staff.query(api.formSubmissions.list, {
+    paginationOpts: { numItems: 10, cursor: null },
+  });
+  expect(listed.page.map((row) => ({
+    receiptId: row.receiptId,
+    sourcePath: row.sourcePath,
+    campaign: row.campaign,
+  }))).toEqual([
+    { receiptId: omitted.receiptId, sourcePath: null, campaign: null },
+    { receiptId: partial.receiptId, sourcePath: "/direct-patient", campaign: null },
+    {
+      receiptId: attributed.receiptId,
+      sourcePath: "/landing/urgent-care-supplies",
+      campaign: "Urgent Care Q4",
+    },
+  ]);
+
+  const attributedDetail = await staff.query(api.formSubmissions.detail, {
+    receiptId: attributed.receiptId,
+  });
+  expect(attributedDetail?.intake).toMatchObject({
+    kind: "quote",
+    sourcePath: "/landing/urgent-care-supplies",
+    campaign: "Urgent Care Q4",
+  });
+
+  const omittedDetail = await staff.query(api.formSubmissions.detail, {
+    receiptId: omitted.receiptId,
+  });
+  expect(omittedDetail).not.toBeNull();
+  if (omittedDetail) {
+    expect("sourcePath" in omittedDetail.intake).toBe(false);
+    expect("campaign" in omittedDetail.intake).toBe(false);
+  }
 });
 
 function attempt(seed: number): string {

@@ -30,6 +30,8 @@ export type FormSubmissionRow = {
   organization: string | null;
   highlights: string[];
   excerpt: string | null;
+  sourcePath: string | null;
+  campaign: string | null;
 };
 
 export const counts = staffQuery({
@@ -123,6 +125,8 @@ function submissionRow(row: Doc<"intakeRequests">): FormSubmissionRow {
     organization: contact?.organization ?? null,
     highlights: summary?.highlights ?? [],
     excerpt: summary?.excerpt ?? null,
+    sourcePath: intake?.sourcePath ?? null,
+    campaign: intake?.campaign ?? null,
   };
 }
 
