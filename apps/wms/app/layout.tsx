@@ -4,6 +4,7 @@ import { Bricolage_Grotesque, Literata } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { ThemeProvider } from "@/components/theme-provider";
+import { clerkAppearance } from "@/lib/clerk-appearance";
 
 import "./globals.css";
 
@@ -51,15 +52,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     >
       <body className="min-h-full">
         <ThemeProvider>
-          <ClerkProvider
-            appearance={{
-              variables: {
-                colorPrimary: "#0c6f8a",
-                borderRadius: "0.5rem",
-                fontFamily: "var(--font-bricolage), system-ui, sans-serif",
-              },
-            }}
-          >
+          <ClerkProvider appearance={clerkAppearance}>
             {children}
           </ClerkProvider>
         </ThemeProvider>

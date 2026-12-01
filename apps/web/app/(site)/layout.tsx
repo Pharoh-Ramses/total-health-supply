@@ -10,6 +10,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SkipToContent } from "@/components/skip-to-content";
 import { ThemeProvider } from "@/components/theme-provider";
 import { getCart, getCartItemCount } from "@/lib/cart/store";
+import { clerkAppearance } from "@/lib/clerk-appearance";
 import { organizationJsonLd } from "@/lib/seo/json-ld";
 import {
   SITE_DEFAULT_DESCRIPTION,
@@ -111,7 +112,7 @@ export default async function SiteLayout({
       <body className="flex min-h-full flex-col">
         <JsonLdScript data={organizationJsonLd()} />
         <ThemeProvider>
-          <ClerkProvider>
+          <ClerkProvider appearance={clerkAppearance}>
             <SavedProductsProvider>
               <SkipToContent />
               <SiteHeader cartItemCount={cartItemCount} />
