@@ -16,6 +16,7 @@ import {
 import { shopperClientId, shopperMemberships, thsAccount } from "./commerce";
 import { shopperMutation, shopperQuery, type Shopper } from "./lib/access";
 import { companyAddressV, shopperPrice, termsOf } from "./lib/clients";
+import { orderHistoryFilterV, orderHistoryPage } from "./lib/orderHistory";
 import { refuse } from "./lib/command";
 import { requireMember } from "./members";
 import { storefrontAddress, storefrontOrderLine } from "./schema";
@@ -166,26 +167,30 @@ export const portal = shopperQuery({
     };
   },
 });
+/**
+ * The shopper's own orders, whatever practice they were placed under, plus
+ * every order on their current practice. `order` grants the same access.
+ */
 export const orders = shopperQuery({
-  args: { paginationOpts: paginationOptsValidator },
+  args: {
+    paginationOpts: paginationOptsValidator,
+    filter: v.optional(orderHistoryFilterV),
+  },
   returns: paginationResultValidator(v.object(summary)),
   handler: async (ctx, args) => {
     const { found, clientId } = await scope(ctx);
     if (!found?.customer) return { page: [], isDone: true, continueCursor: "" };
-    const query = clientId
-      ? ctx.db
-          .query("storefrontOrders")
-          .withIndex("by_client_created", (q) => q.eq("clientId", clientId))
-      : ctx.db
-          .query("storefrontOrders")
-          .withIndex("by_customer", (q) =>
-            q.eq("customerId", found.customer!._id),
-          );
-    const result = await query.order("desc").paginate(args.paginationOpts);
+    const customerId = found.customer._id;
+    const result = await orderHistoryPage(
+      ctx,
+      { customerId, clientId },
+      args.paginationOpts,
+      args.filter,
+    );
     return {
       ...result,
       page: await Promise.all(
-        result.page.map((row) => summarize(ctx, row, found.customer!._id)),
+        result.page.map((row) => summarize(ctx, row, customerId)),
       ),
     };
   },

@@ -7,6 +7,7 @@ export default async function AddressesPage() {
     <PortalFrame
       title="Addresses"
       description="Keep your billing and shipping details ready for your next order."
+      personal
     >
       {session.matched && <AddressForm customer={session.customer} />}
     </PortalFrame>

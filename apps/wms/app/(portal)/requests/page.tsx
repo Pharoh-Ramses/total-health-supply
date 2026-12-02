@@ -586,7 +586,7 @@ function PricingCard({
           <button
             type="button"
             className={primaryButton}
-            disabled={command.busy}
+            disabled={command.busy || item.priced < item.products}
             onClick={() => void onMarkPriced()}
           >
             Mark priced

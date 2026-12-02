@@ -96,3 +96,43 @@ test("address save rejects incomplete fields and preserves separate billing and 
     shipping: { address1: "shipping street" },
   });
 });
+
+test("same as billing saves the billing address for shipping and ignores stale shipping fields", async () => {
+  const form = new FormData();
+  for (const [key, value] of Object.entries({
+    firstName: "Ada",
+    lastName: "Buyer",
+    address1: "1 Main",
+    city: "Austin",
+    state: "TX",
+    postcode: "78701",
+    country: "US",
+  }))
+    form.set(`billing.${key}`, value);
+  form.set("shipping.address1", "stale dock");
+  form.set("shippingSameAsBilling", "on");
+  expect((await saveAccountAddresses(initial, form)).kind).toBe("success");
+  const saved = deps.mutation.mock.calls[0]?.[1];
+  expect(saved.shipping).toEqual(saved.billing);
+  expect(saved.shipping.address1).toBe("1 Main");
+});
+
+test("a separate shipping address is still required to be complete", async () => {
+  const form = new FormData();
+  for (const [key, value] of Object.entries({
+    firstName: "Ada",
+    lastName: "Buyer",
+    address1: "1 Main",
+    city: "Austin",
+    state: "TX",
+    postcode: "78701",
+    country: "US",
+  }))
+    form.set(`billing.${key}`, value);
+  form.set("shipping.address1", "9 Dock Rd");
+  expect(await saveAccountAddresses(initial, form)).toEqual({
+    kind: "error",
+    message: "Complete the required fields for your shipping address.",
+  });
+  expect(deps.mutation).not.toHaveBeenCalled();
+});

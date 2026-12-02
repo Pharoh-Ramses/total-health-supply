@@ -31,23 +31,23 @@ export function AccountShell({
         <aside
           className={cn(
             accountBand,
-            "min-w-0 border-b border-border bg-bg py-5 lg:border-b-0 lg:border-r lg:py-8",
+            "min-w-0 border-b border-border bg-bg py-4 lg:border-b-0 lg:border-r lg:py-8",
           )}
         >
           <div className="lg:sticky lg:top-24">
-            <div className="mb-5 flex items-center gap-3 lg:mb-8 lg:items-start">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary-subtle text-primary">
-                <AccountIcon name="practice" className="size-5" />
+            <div className="mb-3 flex items-center gap-3 lg:mb-8 lg:items-start">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary-subtle text-primary lg:size-10">
+                <AccountIcon name="practice" className="size-[18px] lg:size-5" />
               </span>
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.13em] text-muted">
+                <p className="hidden text-[10px] font-semibold uppercase tracking-[0.13em] text-muted lg:block">
                   Company workspace
                 </p>
-                <p className="mt-1 break-words text-sm font-semibold text-ink">
+                <p className="truncate text-sm font-semibold text-ink lg:mt-1 lg:whitespace-normal lg:break-words">
                   {company?.name ?? "Your purchasing workspace"}
                 </p>
                 {company ? (
-                  <p className="mt-1 text-[11px] capitalize text-ink-secondary">
+                  <p className="text-[11px] capitalize text-ink-secondary lg:mt-1">
                     {company.membership} practice
                   </p>
                 ) : null}
@@ -71,10 +71,10 @@ export function AccountShell({
           </div>
         </aside>
 
-        <div className="min-w-0 px-4 py-7 sm:px-7 lg:px-9 lg:py-8 xl:px-10">
-          <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0 px-4 py-6 sm:px-7 lg:px-9 lg:py-8 xl:px-10">
+          <header className="mb-6 flex flex-wrap items-end justify-between gap-4 lg:mb-7">
             <div className="min-w-0">
-              <p className="mb-3 text-xs text-muted">
+              <p className="mb-3 hidden text-xs text-muted lg:block">
                 Workspace{" "}
                 <span aria-hidden="true" className="mx-2">
                   /

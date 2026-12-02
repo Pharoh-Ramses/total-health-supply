@@ -598,6 +598,17 @@ export const closePriceRequest = internalMutation({
     const request = await ctx.db.get(requestId);
     if (!request) refuse("not_found", "Price request not found.");
     if (request.status.kind === "closed") return null;
+    const prices = await Promise.all(
+      request.skuIds.map((skuId) =>
+        ctx.db
+          .query("clientPrices")
+          .withIndex("by_client_sku", (q) => q.eq("clientId", request.clientId).eq("skuId", skuId))
+          .unique(),
+      ),
+    );
+    if (prices.some((price) => !price || termsOf(price).kind === "retail")) {
+      refuse("incomplete_pricing", "Set a negotiated price for every requested product before marking the request priced.");
+    }
     await ctx.db.patch(requestId, { status: { kind: "closed", at: Date.now(), by: actor.userId } });
     const client = await ctx.db.get(request.clientId);
     if (client?.membership?.status === "approved" && !isStaffEmail(request.requestedBy)) {

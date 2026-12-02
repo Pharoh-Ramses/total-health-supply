@@ -55,3 +55,11 @@ test("shopping and care destinations remain available beside the account entry",
     ]),
   });
 });
+
+test("every purchasing page has a phone tab label and no settings page needs one", async () => {
+  const { accountNavigation } = await import("../lib/commerce/account-navigation");
+  const purchasing = accountNavigation.filter((link) => link.group === "Purchasing");
+  expect(purchasing.map((link) => link.short)).toEqual(["Overview", "Products", "Orders", "Auto-reorders"]);
+  expect(purchasing.every((link) => (link.short ?? "").length <= 13)).toBe(true);
+  expect(accountNavigation.filter((link) => link.group !== "Purchasing").every((link) => !link.short)).toBe(true);
+});

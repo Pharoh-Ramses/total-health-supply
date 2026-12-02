@@ -40,7 +40,10 @@ export default async function AutoReordersPage() {
     )
     : { kind: "ready" as const, value: [] };
   return (
-    <PortalFrame title="Auto-reorders" description="Put routine supplies on a schedule, with a saved card and a maximum charge you approve.">
+    <PortalFrame
+      title="Auto-reorders"
+      description={approved && data.availability.enabled ? "Put routine supplies on a schedule, with a saved card and a maximum charge you approve." : undefined}
+    >
       <AutoReorders data={data} catalog={catalog} cards={cards} approved={approved} defaults={{ shipping: customer?.shipping, billing: customer?.billing }} />
     </PortalFrame>
   );

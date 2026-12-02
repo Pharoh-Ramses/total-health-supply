@@ -2,6 +2,8 @@ import { convexTest } from "convex-test";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { STAFF } from "../testing";
 import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { ORDER_HISTORY_SCAN_LIMIT } from "./lib/orderHistory";
 import schema from "./schema";
 const modules = import.meta.glob("./**/!(*.*.*)*.*s");
 beforeEach(() => vi.useFakeTimers());
@@ -295,4 +297,256 @@ test("portal returns join_requested for domain-matched colleagues and surfaces d
     kind: "no_client",
     email: "outsider@gmail.com",
   });
+});
+
+const ADDRESS = {
+  firstName: "A",
+  lastName: "Buyer",
+  address1: "1 Main",
+  city: "Austin",
+  state: "TX",
+  postcode: "78701",
+  country: "US",
+};
+const SIGNUP = {
+  name: "Solo Practice",
+  licenseNumber: "456",
+  licenseState: "TX",
+  phone: "5125550101",
+  address: { address1: "2 Main", city: "Austin", state: "TX", postcode: "78701" },
+  referral: { source: "search" as const },
+};
+const firstPage = (numItems = 20) => ({ paginationOpts: { numItems, cursor: null } });
+
+function checkout(clerkUserId: string, squarePaymentId: string, sku = "GLV-NIT-300") {
+  return {
+    clerkUserId,
+    email: `${clerkUserId}@practice.example`,
+    verifiedEmail: `${clerkUserId}@practice.example`,
+    squarePaymentId,
+    environment: "sandbox" as const,
+    total: 12.85,
+    paymentStatus: "COMPLETED",
+    billing: ADDRESS,
+    shipping: ADDRESS,
+    lineItems: [
+      { sku, title: "Nitrile gloves", slug: "gloves", quantity: 1, unitPrice: 12.85, lineTotal: 12.85, purchaseType: "one_time" as const },
+    ],
+  };
+}
+
+type TestConvex = Awaited<ReturnType<typeof setup>>["t"];
+
+async function customerOf(t: TestConvex, clerkUserId: string) {
+  return t.run(async (ctx) => {
+    const customer = await ctx.db
+      .query("storefrontCustomers")
+      .withIndex("by_clerk", (q) => q.eq("clerkUserId", clerkUserId))
+      .first();
+    if (customer) return customer;
+    const storefrontId = (await ctx.db.query("storefronts").first())!._id;
+    const id = await ctx.db.insert("storefrontCustomers", {
+      storefrontId,
+      clerkUserId,
+      email: `${clerkUserId}@elsewhere.example`,
+      ordersCount: 0,
+      totalSpent: 0,
+    });
+    return (await ctx.db.get(id))!;
+  });
+}
+
+async function insertOrder(
+  t: TestConvex,
+  order: {
+    customer: string;
+    clientId?: Id<"clients">;
+    orderNumber: string;
+    createdAt: number;
+    status?: string;
+    sku?: string;
+    title?: string;
+  },
+) {
+  const customer = await customerOf(t, order.customer);
+  return t.run((ctx) =>
+    ctx.db.insert("storefrontOrders", {
+      storefrontId: customer.storefrontId,
+      customerId: customer._id,
+      ...(order.clientId ? { clientId: order.clientId } : {}),
+      orderNumber: order.orderNumber,
+      status: order.status ?? "completed",
+      email: customer.email,
+      total: 10,
+      currency: "USD",
+      billing: ADDRESS,
+      shipping: ADDRESS,
+      lineItems: [
+        {
+          sku: order.sku ?? "GLV-NIT-300",
+          title: order.title ?? "Nitrile gloves",
+          slug: "gloves",
+          quantity: 1,
+          unitPrice: 10,
+          lineTotal: 10,
+          purchaseType: "one_time",
+        },
+      ],
+      createdAt: order.createdAt,
+    }),
+  );
+}
+
+async function allPages(
+  shopper: { query: TestConvex["query"] },
+  numItems: number,
+  filter?: { search?: string; status?: string; from?: number; to?: number },
+) {
+  const seen: string[] = [];
+  let cursor: string | null = null;
+  for (let pages = 0; pages < 50; pages += 1) {
+    const result: { page: Array<{ orderNumber: string }>; isDone: boolean; continueCursor: string } =
+      await shopper.query(api.account.orders, { paginationOpts: { numItems, cursor }, filter });
+    seen.push(...result.page.map((order) => order.orderNumber));
+    if (result.isDone) return seen;
+    cursor = result.continueCursor;
+  }
+  throw new Error("Order history never finished paging.");
+}
+
+test("orders paid before joining stay in history and merge with practice orders after joining", async () => {
+  const { t } = await setup();
+  const solo = t.withIdentity(identity("solo"));
+  vi.setSystemTime(1_000);
+  const early = await t.mutation(internal.fulfillment.acceptCheckout, checkout("solo", "pay_early"));
+  expect(await solo.query(api.account.portal, {})).toMatchObject({ kind: "no_client" });
+  expect((await solo.query(api.account.orders, firstPage())).page.map((order) => order._id)).toEqual([
+    early.storefrontOrderId,
+  ]);
+  expect((await solo.query(api.account.order, { orderId: early.storefrontOrderId }))?.placedBy.isMe).toBe(true);
+
+  vi.setSystemTime(2_000);
+  const { clientId } = await solo.mutation(api.members.join, { signup: SIGNUP, savedSkuIds: [] });
+  vi.setSystemTime(3_000);
+  const later = await t.mutation(internal.fulfillment.acceptCheckout, checkout("solo", "pay_later"));
+  expect(await t.run(async (ctx) => (await ctx.db.get(later.storefrontOrderId))?.clientId)).toBe(clientId);
+  const colleague = await insertOrder(t, { customer: "colleague", clientId, orderNumber: "TEAM", createdAt: 2_500 });
+  await insertOrder(t, { customer: "colleague", orderNumber: "COLLEAGUE-OWN", createdAt: 2_600 });
+  await insertOrder(t, { customer: "stranger", orderNumber: "STRANGER", createdAt: 2_700 });
+
+  const history = await solo.query(api.account.orders, firstPage());
+  expect(history.page.map((order) => order._id)).toEqual([
+    later.storefrontOrderId,
+    colleague,
+    early.storefrontOrderId,
+  ]);
+  expect(history.isDone).toBe(true);
+  expect(history.page.map((order) => order.placedBy.isMe)).toEqual([true, false, true]);
+  expect(await solo.query(api.account.order, { orderId: early.storefrontOrderId })).not.toBeNull();
+  expect(await allPages(solo, 1)).toEqual(history.page.map((order) => order.orderNumber));
+});
+
+test("order history pages through personal and practice orders newest first without gaps or repeats", async () => {
+  const { t, me, clientId } = await setup();
+  const otherClient = await t.run((ctx) =>
+    ctx.db.insert("clients", {
+      slug: "former",
+      name: "Former practice",
+      status: "active",
+      listsOtc: true,
+      listsProviderOnly: false,
+      hideSupplierIdentity: false,
+    }),
+  );
+  const rows = [
+    { customer: "me", orderNumber: "P-OWN", createdAt: 100 },
+    { customer: "me", clientId, orderNumber: "P-BOTH-1", createdAt: 300 },
+    { customer: "colleague", clientId, orderNumber: "T-1", createdAt: 200 },
+    { customer: "colleague", clientId, orderNumber: "T-TIE-A", createdAt: 400 },
+    { customer: "me", orderNumber: "P-TIE-B", createdAt: 400 },
+    { customer: "me", clientId, orderNumber: "P-TIE-C", createdAt: 400 },
+    { customer: "me", clientId: otherClient, orderNumber: "P-FORMER", createdAt: 250 },
+    { customer: "colleague", clientId: otherClient, orderNumber: "X-FORMER", createdAt: 260 },
+    { customer: "stranger", orderNumber: "X-STRANGER", createdAt: 350 },
+    { customer: "colleague", orderNumber: "X-COLLEAGUE", createdAt: 450 },
+  ];
+  for (const row of rows) await insertOrder(t, row);
+  const expected = ["P-TIE-C", "P-TIE-B", "T-TIE-A", "P-BOTH-1", "P-FORMER", "T-1", "P-OWN"];
+
+  expect((await me.query(api.account.orders, firstPage())).page.map((order) => order.orderNumber)).toEqual(expected);
+  for (const size of [1, 2, 3]) expect(await allPages(me, size)).toEqual(expected);
+  expect((await me.query(api.account.orders, { paginationOpts: { numItems: 2, cursor: "not-a-cursor" } })).page.map(
+    (order) => order.orderNumber,
+  )).toEqual(expected.slice(0, 2));
+  const firstTwo = await me.query(api.account.orders, firstPage(2));
+  expect(firstTwo.isDone).toBe(false);
+  const rest = await me.query(api.account.orders, { paginationOpts: { numItems: 10, cursor: firstTwo.continueCursor } });
+  expect(rest.page.map((order) => order.orderNumber)).toEqual(expected.slice(2));
+  expect(rest.isDone).toBe(true);
+
+  for (const orderNumber of ["X-FORMER", "X-STRANGER", "X-COLLEAGUE"]) {
+    const orderId = await t.run(async (ctx) =>
+      (await ctx.db.query("storefrontOrders").collect()).find((order) => order.orderNumber === orderNumber)!._id,
+    );
+    expect(await me.query(api.account.order, { orderId })).toBeNull();
+  }
+});
+
+test("order history search and filters cover order numbers, SKUs, status and dates without widening access", async () => {
+  const { t, me, clientId } = await setup();
+  await insertOrder(t, { customer: "me", orderNumber: "SQ-OWN1", createdAt: Date.UTC(2026, 0, 5), sku: "GLV-NIT-300" });
+  await insertOrder(t, {
+    customer: "colleague",
+    clientId,
+    orderNumber: "SQ-TEAM1",
+    createdAt: Date.UTC(2026, 1, 10),
+    status: "processing",
+    sku: "GAU-4X4-200",
+    title: "Sterile gauze pads",
+  });
+  await insertOrder(t, { customer: "me", clientId, orderNumber: "WC-1001", createdAt: Date.UTC(2026, 2, 15), status: "cancelled", sku: "glv-nit-300" });
+  await insertOrder(t, { customer: "stranger", orderNumber: "SQ-STRANGER", createdAt: Date.UTC(2026, 1, 11), sku: "GAU-4X4-200" });
+  await insertOrder(t, { customer: "colleague", orderNumber: "SQ-COLLEAGUE-OWN", createdAt: Date.UTC(2026, 1, 12), sku: "GLV-NIT-300" });
+
+  expect(await allPages(me, 1, { search: "sq-" })).toEqual(["SQ-TEAM1", "SQ-OWN1"]);
+  expect(await allPages(me, 1, { search: " Glv-Nit " })).toEqual(["WC-1001", "SQ-OWN1"]);
+  expect(await allPages(me, 5, { search: "gauze" })).toEqual(["SQ-TEAM1"]);
+  expect(await allPages(me, 5, { status: "processing" })).toEqual(["SQ-TEAM1"]);
+  expect(await allPages(me, 5, { from: Date.UTC(2026, 1, 1), to: Date.UTC(2026, 2, 15) })).toEqual(["WC-1001", "SQ-TEAM1"]);
+  expect(await allPages(me, 1, { from: Date.UTC(2026, 1, 1), to: Date.UTC(2026, 2, 15) - 1 })).toEqual(["SQ-TEAM1"]);
+  expect(await allPages(me, 5, { search: "glv", status: "completed", to: Date.UTC(2026, 0, 31) })).toEqual(["SQ-OWN1"]);
+  expect(await allPages(me, 5, { search: "stranger" })).toEqual([]);
+  expect(await allPages(me, 5, { search: "nothing-matches" })).toEqual([]);
+  expect(await allPages(me, 5, { from: Date.UTC(2026, 2, 1), to: Date.UTC(2026, 0, 1) })).toEqual([]);
+});
+
+test("a sparse search returns a short page with a cursor instead of reading all history at once", async () => {
+  const { t, me } = await setup();
+  const customer = await customerOf(t, "me");
+  await t.run(async (ctx) => {
+    for (let index = 0; index < ORDER_HISTORY_SCAN_LIMIT + 5; index += 1) {
+      await ctx.db.insert("storefrontOrders", {
+        storefrontId: customer.storefrontId,
+        customerId: customer._id,
+        orderNumber: index === ORDER_HISTORY_SCAN_LIMIT + 4 ? "NEEDLE" : `HAY-${index}`,
+        status: "completed",
+        email: customer.email,
+        total: 1,
+        currency: "USD",
+        billing: ADDRESS,
+        shipping: ADDRESS,
+        lineItems: [],
+        createdAt: 10_000 - index,
+      });
+    }
+  });
+  const first = await me.query(api.account.orders, { paginationOpts: { numItems: 10, cursor: null }, filter: { search: "needle" } });
+  expect(first.page).toEqual([]);
+  expect(first.isDone).toBe(false);
+  const second = await me.query(api.account.orders, {
+    paginationOpts: { numItems: 10, cursor: first.continueCursor },
+    filter: { search: "needle" },
+  });
+  expect(second.page.map((order) => order.orderNumber)).toEqual(["NEEDLE"]);
+  expect(second.isDone).toBe(true);
 });

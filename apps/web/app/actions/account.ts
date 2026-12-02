@@ -106,8 +106,14 @@ export async function saveAccountAddresses(
   };
   try {
     const billing = address("billing");
-    const shipping = address("shipping");
-    for (const value of [billing, shipping])
+    // The form disables the shipping fields while they mirror billing.
+    const sameAsBilling = form.get("shippingSameAsBilling") === "on";
+    const shipping = sameAsBilling ? billing : address("shipping");
+    const entries = [
+      ["billing", billing],
+      ["shipping", shipping],
+    ] as const;
+    for (const [kind, value] of entries)
       if (
         ![
           value.firstName,
@@ -121,7 +127,7 @@ export async function saveAccountAddresses(
       )
         return {
           kind: "error",
-          message: "Complete the required fields for both addresses.",
+          message: `Complete the required fields for your ${kind} address.`,
         };
     const client = await accountClient();
     await client.mutation(api.commerce.saveAddresses, { billing, shipping });
