@@ -29,7 +29,11 @@ export default async function InvoicePage({
           <p className="font-display text-xl font-semibold">
             Total Health Supply
           </p>
-          <p className="mt-2 text-sm">{order.client?.name}</p>
+          <p className="mt-2 text-sm">
+            {order.client?.name ??
+              (order.billing.company ||
+                `${order.billing.firstName} ${order.billing.lastName}`.trim())}
+          </p>
         </div>
         <div>
           <h1 className="font-display text-3xl font-semibold">Invoice</h1>

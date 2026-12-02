@@ -6,9 +6,13 @@ import { AccountIcon } from "./account-icon";
 
 export function PortalOrders({
   orders,
+  empty,
 }: {
   orders: FunctionReturnType<typeof api.account.orders>["page"];
+  /** Replaces the first-order invitation, e.g. when filters match nothing. */
+  empty?: React.ReactNode;
 }) {
+  if (!orders.length && empty) return <div className="px-6 py-12 text-center">{empty}</div>;
   if (!orders.length)
     return (
       <div className="px-6 py-12 text-center">

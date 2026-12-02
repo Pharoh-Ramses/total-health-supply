@@ -38,6 +38,27 @@ export function ProductWorkspace({
   const filter =
     filters.find((item) => item.id === searchParams.get("filter"))?.id ?? "all";
   const declined = catalog.pricing === "declined";
+  const request = catalog.request;
+  let pricingHeading = "Practice pricing";
+  let pricingMessage = "Save the products your practice uses, then send your list to our team for negotiated pricing.";
+  if (declined) {
+    pricingHeading = "Practice pricing paused";
+    pricingMessage = "Requesting pricing and saving new products are paused while your membership is declined. Update your practice details to reapply or contact customer care.";
+  } else if (request?.status === "open") {
+    pricingHeading = "Pricing request in review";
+    const products = request.skuCount === 1 ? "product" : "products";
+    const date = new Date(request.requestedAt).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+    pricingMessage = `Our team is reviewing your request for ${request.skuCount} ${products}, sent ${date}.`;
+  } else if (request?.status === "closed") {
+    pricingHeading = "Pricing review complete";
+    pricingMessage = catalog.pricing === "approved"
+      ? "See your practice’s prices below and add products to your cart when you’re ready to order."
+      : "Your negotiated prices will apply once your practice is approved.";
+  }
   const savedCount = catalog.rows.filter((row) => row.saved).length;
   const unpriced = catalog.rows.filter(
     (row) => row.saved && row.price.kind === "none",
@@ -73,20 +94,12 @@ export function ProductWorkspace({
       >
         <div className="max-w-xl">
           <h2 id="pricing-heading" className="text-base font-semibold">
-            {declined
-              ? "Practice pricing paused"
-              : catalog.request?.status === "open"
-                ? "Pricing request in review"
-                : "Practice pricing"}
+            {pricingHeading}
           </h2>
           <p className="mt-2 text-sm leading-6 text-ink-secondary">
-            {declined
-              ? "Requesting pricing and saving new products are paused while your membership is declined. Update your practice details to reapply or contact customer care."
-              : catalog.request
-                ? `${catalog.request.status === "open" ? "Our team is reviewing" : "Our team has reviewed"} your request for ${catalog.request.skuCount} ${catalog.request.skuCount === 1 ? "product" : "products"}, sent ${new Date(catalog.request.requestedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}. We'll reach out by email or phone.`
-                : "Save the products your practice uses, then send your list to our team for negotiated pricing."}
+            {pricingMessage}
           </p>
-          {catalog.pricing === "pending" ? (
+          {catalog.pricing === "pending" && request?.status !== "closed" ? (
             <p className="mt-2 text-xs leading-5 text-muted">
               You can request pricing now while your membership is in review.
               Negotiated prices apply once approved.

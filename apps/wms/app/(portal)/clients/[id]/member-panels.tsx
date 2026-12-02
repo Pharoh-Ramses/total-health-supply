@@ -301,7 +301,7 @@ export function PriceRequestsPanel({ data }: { data: Detail }) {
   return (
     <Panel
       title="Price requests"
-      description="Products the client asked to have priced. Set each price in Negotiated prices, then mark the request priced."
+      description="Set a negotiated price for each requested product, then mark the request priced."
     >
       {open ? (
         <OpenRequest data={data} request={open} />
@@ -370,7 +370,7 @@ function OpenRequest({ data, request }: { data: Detail; request: Request }) {
         <button
           type="button"
           className={primaryButton}
-          disabled={command.busy}
+          disabled={command.busy || priced < total}
           onClick={() =>
             command.run(
               "client.closePriceRequest",

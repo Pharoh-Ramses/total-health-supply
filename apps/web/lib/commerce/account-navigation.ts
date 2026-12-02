@@ -2,6 +2,7 @@ export const accountNavigation = [
   {
     href: "/account",
     label: "Overview",
+    short: "Overview",
     exact: true,
     group: "Purchasing",
     icon: "overview",
@@ -9,6 +10,7 @@ export const accountNavigation = [
   {
     href: "/account/products",
     label: "Products & pricing",
+    short: "Products",
     exact: false,
     group: "Purchasing",
     icon: "products",
@@ -16,6 +18,7 @@ export const accountNavigation = [
   {
     href: "/account/orders",
     label: "Orders",
+    short: "Orders",
     exact: false,
     group: "Purchasing",
     icon: "orders",
@@ -23,6 +26,7 @@ export const accountNavigation = [
   {
     href: "/account/auto-reorders",
     label: "Auto-reorders",
+    short: "Auto-reorders",
     exact: false,
     group: "Purchasing",
     icon: "repeat",
@@ -65,6 +69,8 @@ export const accountNavigation = [
 ] satisfies Array<{
   href: string;
   label: string;
+  /** Fits a quarter of a phone-width tab bar; Purchasing links only. */
+  short?: string;
   exact: boolean;
   group: "Purchasing" | "Company" | "Personal settings";
   icon:

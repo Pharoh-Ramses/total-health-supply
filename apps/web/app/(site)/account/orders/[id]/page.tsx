@@ -53,6 +53,7 @@ export default async function OrderDetailPage({
     <PortalFrame
       title={`Order ${order.orderNumber ?? order.id.slice(0, 8)}`}
       description={`Placed ${formatOrderDate(order.dateCreated)}`}
+      personal
     >
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <Link

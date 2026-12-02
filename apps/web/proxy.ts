@@ -18,6 +18,7 @@ export default clerkMiddleware(async (auth, req) => {
 export const config = {
   matcher: [
     "/account(.*)",
+    "/cart",
     "/member(.*)",
     "/welcome(.*)",
     "/checkout(.*)",

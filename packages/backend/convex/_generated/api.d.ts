@@ -36,6 +36,7 @@ import type * as lib_listings from "../lib/listings.js";
 import type * as lib_memberMail from "../lib/memberMail.js";
 import type * as lib_members from "../lib/members.js";
 import type * as lib_orderFlow from "../lib/orderFlow.js";
+import type * as lib_orderHistory from "../lib/orderHistory.js";
 import type * as lib_orderLines from "../lib/orderLines.js";
 import type * as lib_orderStatus from "../lib/orderStatus.js";
 import type * as lib_orders from "../lib/orders.js";
@@ -123,6 +124,7 @@ declare const fullApi: ApiFromModules<{
   "lib/memberMail": typeof lib_memberMail;
   "lib/members": typeof lib_members;
   "lib/orderFlow": typeof lib_orderFlow;
+  "lib/orderHistory": typeof lib_orderHistory;
   "lib/orderLines": typeof lib_orderLines;
   "lib/orderStatus": typeof lib_orderStatus;
   "lib/orders": typeof lib_orders;

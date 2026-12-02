@@ -330,10 +330,19 @@ test("staff close a price request once, the client page lists the open one first
   const { staff, ada } = await setup();
   const gloves = await skuId(staff, "GLV-NIT-300");
   const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [gloves] });
-  await staff.mutation(internal.clients.setPrice, { actor, clientId, skuId: gloves, price: { kind: "staff", unitPrice: 9.5 } });
   await ada.mutation(api.members.requestPrices, {});
   const first = (await dump(staff)).requests[0];
 
+  expect(await refusal(() => staff.mutation(internal.clients.closePriceRequest, { actor, requestId: first._id }))).toMatchObject({
+    code: "incomplete_pricing",
+  });
+  await staff.mutation(internal.clients.setPrice, { actor, clientId, skuId: gloves, price: { kind: "retail" } });
+  expect(await refusal(() => staff.mutation(internal.clients.closePriceRequest, { actor, requestId: first._id }))).toMatchObject({
+    code: "incomplete_pricing",
+  });
+  expect((await dump(staff)).requests[0]).toEqual(first);
+
+  await staff.mutation(internal.clients.setPrice, { actor, clientId, skuId: gloves, price: { kind: "staff", unitPrice: 9.5 } });
   await staff.mutation(internal.clients.closePriceRequest, { actor, requestId: first._id });
   const closed = (await dump(staff)).requests[0];
   expect(closed.status).toMatchObject({ kind: "closed", by: "user_staff" });
@@ -788,6 +797,11 @@ test("mergeIntoExisting transfers users, saved products, and open price requests
   });
 
   // Close Acme's existing open price request first so the patch-transfer branch is exercised too.
+  await staff.mutation(internal.clients.setPrice, { actor, clientId: acme, skuId: gloves, price: { kind: "staff", unitPrice: 5 } });
+  expect(await refusal(() => staff.mutation(internal.clients.closePriceRequest, { actor, requestId: acmeRequests[0]._id }))).toMatchObject({
+    code: "incomplete_pricing",
+  });
+  await staff.mutation(internal.clients.setPrice, { actor, clientId: acme, skuId: gauze, price: { kind: "staff", unitPrice: 5 } });
   await staff.mutation(internal.clients.closePriceRequest, { actor, requestId: acmeRequests[0]._id });
 
   const keptResult = await staff.mutation(internal.clients.mergeIntoExisting, {
@@ -869,6 +883,11 @@ test("lifecycle mutations schedule member emails once per transition and stay si
   await ada.mutation(api.members.requestPrices, {});
   await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "approve" });
   const open = (await dump(staff)).requests[0];
+  expect(await refusal(() => staff.mutation(internal.clients.closePriceRequest, { actor, requestId: open._id }))).toMatchObject({
+    code: "incomplete_pricing",
+  });
+  expect((await scheduledEvents()).map((event) => event.kind)).not.toContain("pricing_ready");
+  await staff.mutation(internal.clients.setPrice, { actor, clientId, skuId: gloves, price: { kind: "staff", unitPrice: 9.5 } });
   await staff.mutation(internal.clients.closePriceRequest, { actor, requestId: open._id });
   await staff.mutation(internal.clients.closePriceRequest, { actor, requestId: open._id });
   expect((await scheduledEvents()).map((e) => e.kind)).toEqual([

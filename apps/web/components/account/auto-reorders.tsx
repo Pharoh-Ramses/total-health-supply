@@ -8,7 +8,7 @@ import { api } from "@ths/backend/api";
 
 import { cancelAutoReorder, pauseAutoReorder, quoteAutoReorder, resumeAutoReorder } from "@/app/actions/recurring";
 import { AutoReorderForm } from "@/components/account/auto-reorders-form";
-import { autoReorderCadences, autoReorderDate, autoReorderMoney } from "@/components/account/auto-reorders-format";
+import { autoReorderCadences, autoReorderDate, autoReorderMoney, unavailableIntro } from "@/components/account/auto-reorders-format";
 import { Button } from "@/components/ui/button";
 import type { AccountCatalog } from "@/lib/commerce/account";
 import type { SavedCard } from "@/lib/square/cards";
@@ -57,26 +57,32 @@ function unresolved(plan: Plan) {
 export function AutoReorders({ data, catalog, approved, cards, defaults }: AutoReordersProps) {
   const [setup, setSetup] = useState(false);
   const [created, setCreated] = useState(false);
+  const intro = unavailableIntro({ enabled: data.availability.enabled, approved, hasPlans: data.plans.length > 0 });
+  const canSetUp = intro === null;
   const active = data.plans.filter(plan => plan.state.kind === "active").length;
   const attention = data.plans.filter(plan => plan.state.kind === "attention").length;
   return (
     <div className="space-y-6">
       <section className="flex flex-wrap items-start justify-between gap-5 rounded-xl border border-border bg-bg p-5 sm:p-6">
         <div>
-          <h2 className="font-display text-lg font-semibold text-ink">Routine supplies, on your terms</h2>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-ink-secondary">Each schedule uses your own saved card and delivery address. Your team can see the resulting orders, while you manage the authorization.</p>
+          <h2 className="font-display text-lg font-semibold text-ink">{intro?.title ?? "Routine supplies, on your terms"}</h2>
+          <p role={intro ? "status" : undefined} className="mt-2 max-w-xl text-sm leading-6 text-ink-secondary">{intro?.body ?? "Each schedule uses your own saved card and delivery address. Your team can see the resulting orders, while you manage the authorization."}</p>
           {data.plans.length > 0 && <p className="mt-3 text-sm text-muted">{active} active{attention > 0 ? ` · ${attention} need attention` : ""}</p>}
+          {!canSetUp && (
+            <div className="mt-3 flex flex-wrap gap-x-5">
+              <Link href="/account/products?filter=saved" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline">Order from saved products</Link>
+              <Link href="/contact" className="inline-flex min-h-11 items-center text-sm font-medium text-ink-secondary hover:text-ink hover:underline">Contact customer care</Link>
+            </div>
+          )}
         </div>
-        {approved && data.availability.enabled && !setup && (
+        {canSetUp && !setup && (
           <Button onClick={() => { setSetup(true); setCreated(false); }}>Set up auto-reorder</Button>
         )}
       </section>
 
-      {!approved && <p role="status" className="rounded-xl border border-border bg-bg p-5 text-sm leading-6 text-ink-secondary">Automatic purchases are available to approved company members. You can still review your existing schedules below.</p>}
-      {!data.availability.enabled && <p role="status" className="rounded-xl border border-border bg-bg p-5 text-sm leading-6 text-ink-secondary">Automatic purchasing is currently unavailable. Existing schedules remain visible below. <Link href="/contact" className="font-medium text-primary hover:underline">Contact customer care</Link> for help with future orders.</p>}
       {created && <p role="status" className="rounded-xl border border-primary/20 bg-primary-subtle p-4 text-sm text-ink">Your auto-reorder is set up. The first charge is on the date you approved.</p>}
 
-      {setup && approved && data.availability.enabled && (
+      {setup && canSetUp && (
         cards.kind === "unavailable" ? (
           <div role="alert" className="rounded-xl border border-border bg-bg p-6 text-sm leading-6">
             We could not load your saved cards. <Link href="/account/payments" className="font-medium text-primary hover:underline">Check your payment methods</Link>, then return to set up your schedule.
@@ -85,19 +91,21 @@ export function AutoReorders({ data, catalog, approved, cards, defaults }: AutoR
         ) : <AutoReorderForm catalog={catalog} cards={cards.value} defaults={defaults} consentVersion={data.consentVersion} onClose={() => setSetup(false)} onCreated={() => { setSetup(false); setCreated(true); }} />
       )}
 
-      <section aria-labelledby="auto-reorders-heading" className="space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 id="auto-reorders-heading" className="font-display text-lg font-semibold text-ink">Your schedules</h2>
-          <p className="text-xs text-muted">Charges process at 12:00 UTC. Delivery dates vary.</p>
-        </div>
-        {data.plans.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-bg px-6 py-10 text-center">
-            <h3 className="font-display text-base font-semibold text-ink">No auto-reorders yet</h3>
-            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-secondary">Choose the supplies you use regularly, review the price and authorize a schedule. Nothing charges until you confirm.</p>
-            <Link href="/account/products" className="mt-4 inline-flex min-h-11 items-center font-medium text-primary hover:underline">Build your product list</Link>
+      {(canSetUp || data.plans.length > 0) && (
+        <section aria-labelledby="auto-reorders-heading" className="space-y-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="auto-reorders-heading" className="font-display text-lg font-semibold text-ink">Your schedules</h2>
+            <p className="text-xs text-muted">Charges process at 12:00 UTC. Delivery dates vary.</p>
           </div>
-        ) : data.plans.map(plan => <ScheduleCard key={`${plan.id}-${plan.revision}`} plan={plan} catalog={catalog} enabled={data.availability.enabled && approved} />)}
-      </section>
+          {data.plans.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border bg-bg px-6 py-10 text-center">
+              <h3 className="font-display text-base font-semibold text-ink">No auto-reorders yet</h3>
+              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-secondary">Choose the supplies you use regularly, review the price and authorize a schedule. Nothing charges until you confirm.</p>
+              <Link href="/account/products" className="mt-4 inline-flex min-h-11 items-center font-medium text-primary hover:underline">Build your product list</Link>
+            </div>
+          ) : data.plans.map(plan => <ScheduleCard key={`${plan.id}-${plan.revision}`} plan={plan} catalog={catalog} enabled={canSetUp} />)}
+        </section>
+      )}
     </div>
   );
 }
@@ -186,7 +194,7 @@ function ScheduleCard({ plan, catalog, enabled }: { plan: Plan; catalog: Account
         <div className="mt-4 flex flex-wrap gap-2"><Button disabled={pending || (confirmation === "resume" && (!reviewed || !quote || quote.totalCents > plan.maximumCents))} onClick={confirm}>{pending ? "Updating…" : confirmation === "cancel" ? "Confirm cancellation" : "Resume auto-reorder"}</Button><Button variant="ghost" disabled={pending} onClick={() => setConfirmation(null)}>Keep current state</Button></div>
       </div>}
       {message && <p role={message.kind === "error" ? "alert" : "status"} className={`mt-4 text-sm leading-6 ${message.kind === "error" ? "text-danger" : "text-ink-secondary"}`}>{message.text}</p>}
-      <p className="mt-4 text-xs leading-5 text-muted">To change products, addresses, the card or the spending limit, cancel this schedule and set up a new one.</p>
+      <p className="mt-4 text-xs leading-5 text-muted">{enabled ? "To change products, addresses, the card or the spending limit, cancel this schedule and set up a new one." : "Schedules can’t be changed or resumed while new auto-reorders are unavailable. You can still pause or cancel."}</p>
     </article>
   );
 }

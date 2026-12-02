@@ -856,6 +856,7 @@ export default defineSchema({
     .index("by_queue", ["queue"])
     .index("by_storefront", ["storefrontId"])
     .index("by_customer", ["customerId"])
+    .index("by_customer_created", ["customerId", "createdAt"])
     .index("by_clerk", ["clerkUserId"])
     .index("by_square_payment", ["squarePaymentId"])
     .index("by_woo_commerce_id", ["wooCommerceId"])
