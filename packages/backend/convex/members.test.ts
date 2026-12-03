@@ -658,6 +658,7 @@ test("members.status, reviewQueue, and overview.totals surface domain join reque
     membership: 1,
     pricing: 1,
     joinRequest: 1,
+    rxRequest: 0,
     total: 3,
   });
 
@@ -672,6 +673,7 @@ test("members.status, reviewQueue, and overview.totals surface domain join reque
     membership: 1,
     pricing: 1,
     joinRequest: 0,
+    rxRequest: 0,
     total: 2,
   });
   expect(northId).toBeDefined();

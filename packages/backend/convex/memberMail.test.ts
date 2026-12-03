@@ -14,6 +14,47 @@ afterEach(() => {
   delete process.env.SHOP_URL;
 });
 
+test("prescription access mail says what was asked, links every shopper to the status page, and routes requests to staff", () => {
+  const status = `${DEFAULT_SHOP_URL}/account/practice`;
+  const received = buildMemberMail({ kind: "application_received", to: "ada@bright.example", clientName: "Bright", rxState: "TX" });
+  expect(received.text).toContain("You also asked for prescription access");
+  expect(received.text).toContain(status);
+
+  const alert = buildMemberMail({
+    kind: "application_staff_alert",
+    clientName: "Bright",
+    applicantEmail: "ada@bright.example",
+    licenseNumber: "D-1",
+    licenseState: "TX",
+    city: "Austin",
+    state: "TX",
+    rx: { practitioner: "Dr. Ada", document: true },
+  });
+  expect(alert.text).toContain("Rx approval: requested for TX, practitioner Dr. Ada, license document attached");
+
+  const requested = buildMemberMail({
+    kind: "rx_requested",
+    clientName: "Bright",
+    applicantEmail: "ada@bright.example",
+    state: "OK",
+    licenseNumber: "O-7",
+    practitioner: "Dr. Ada",
+    document: false,
+  });
+  expect(requested.to).toBe(DEFAULT_STAFF_EMAIL);
+  expect(requested.subject).toBe("Rx approval requested: Bright (OK)");
+  expect(requested.replyTo).toEqual({ email: "ada@bright.example" });
+
+  const approved = buildMemberMail({ kind: "rx_approved", to: "ada@bright.example", clientName: "Bright", state: "TX", expiresOn: "2027-06-30" });
+  expect(approved.text).toContain("June 30, 2027");
+  for (const kind of ["rx_declined", "rx_revoked"] as const) {
+    const closed = buildMemberMail({ kind, to: "ada@bright.example", clientName: "Bright", state: "TX", reason: "Not on the board" });
+    expect(closed.text).toContain("Reason: Not on the board");
+    expect(closed.text).toContain(status);
+  }
+  expect(approved.text).toContain(status);
+});
+
 test("buildMemberMail produces expected copy and routing for every lifecycle event", () => {
   const received = buildMemberMail({
     kind: "application_received",

@@ -95,11 +95,12 @@ function plural(n: number, one: string, many: string): string {
 
 function requestsSubtitle(read: TotalsRead | undefined): string {
   if (!read) return "Loading…";
-  const { membership, pricing, joinRequest } = read.requests;
+  const { membership, pricing, joinRequest, rxRequest } = read.requests;
   const parts = [
     membership > 0 ? plural(membership, "membership", "memberships") : null,
     pricing > 0 ? `${pricing.toLocaleString()} pricing` : null,
     joinRequest > 0 ? plural(joinRequest, "team join", "team joins") : null,
+    rxRequest > 0 ? plural(rxRequest, "Rx request", "Rx requests") : null,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(" · ") : "Nothing waiting";
 }
@@ -361,19 +362,28 @@ function requestKindBadge(kind: ReviewItem["kind"]) {
       return <Badge tone="info">Price request</Badge>;
     case "join_request":
       return <Badge tone="neutral">Team join</Badge>;
+    case "rx_request":
+      return <Badge tone="info">Rx request</Badge>;
   }
 }
 
 function requestSummary(item: ReviewItem): string {
   switch (item.kind) {
     case "membership":
-      return item.place ?? "New practice application";
+      return [
+        item.place ?? "New practice application",
+        item.rxRequests.length > 0 ? "asks for Rx approval" : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
     case "pricing":
       return `${item.priced} of ${item.products} ${item.products === 1 ? "product" : "products"} priced`;
     case "join_request":
       return item.contact?.name
         ? `${item.contact.name} (${item.email})`
         : item.email;
+    case "rx_request":
+      return `${item.license.state} license ${item.license.number}`;
   }
 }
 
@@ -385,6 +395,8 @@ function requestKey(item: ReviewItem): string {
       return `pricing:${item.requestId}`;
     case "join_request":
       return `join:${item.clientId}:${item.email}`;
+    case "rx_request":
+      return `rx:${item.clientId}:${item.license.state}`;
   }
 }
 

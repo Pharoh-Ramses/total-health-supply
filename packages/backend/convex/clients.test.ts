@@ -809,3 +809,79 @@ test("detail and directory count users and requests, and a user linked to anothe
   expect(directory.find((row) => row.name === "Acme")).toMatchObject({ users: 1, requests: 1 });
   expect(directory.find((row) => row.name === "Bright")).toMatchObject({ users: 2, requests: 0 });
 });
+
+async function scheduledMail(t: Tester) {
+  return await t.run(async (ctx) =>
+    (await ctx.db.system.query("_scheduled_functions").collect())
+      .filter((job) => job.name === "memberMail:send")
+      .map((job) => (job.args[0] as { event: { kind: string; to?: string } }).event),
+  );
+}
+
+test("verifying a state twice keeps one license with the second values, mails each user, and revoking ends Rx approval the same day", async () => {
+  const t = await seeded();
+  await sync(t, [[1, { company: "Acme Clinic", email: "ada@acme.example", customer: 6, lines: [["GLV-NIT-300", 1, 10]] }]]);
+  const { _id: clientId } = (await clientNamed(t, "Acme Clinic"))!;
+  const verify = { actor, clientId, state: "tx", number: "D-1", expiresOn: "2030-06-30", note: "TX board site" };
+  await t.mutation(internal.clients.verifyLicense, verify);
+  await t.mutation(internal.clients.verifyLicense, { ...verify, number: "D-2", expiresOn: "2031-01-31" });
+
+  const detail = (await clientNamed(t, "Acme Clinic"))!;
+  expect(detail.rx.licenses).toEqual([
+    expect.objectContaining({ state: "TX", number: "D-2", review: expect.objectContaining({ status: "verified", by: "user_staff", expiresOn: "2031-01-31" }) }),
+  ]);
+  expect(detail.rx.standing).toMatchObject({ approved: [{ state: "TX", expiresOn: "2031-01-31" }], todo: null });
+  expect((await scheduledMail(t)).filter((mail) => mail.kind === "rx_approved").map((mail) => mail.to)).toEqual([
+    "ada@acme.example",
+    "ada@acme.example",
+  ]);
+
+  await t.mutation(internal.clients.revokeLicense, { actor, clientId, state: "TX", reason: "Board shows it suspended" });
+  const after = (await clientNamed(t, "Acme Clinic"))!;
+  expect(after.rx.standing.approved).toEqual([]);
+  const { rxAccess, businessDay } = await import("./lib/licenses");
+  const licenses = await t.run(async (ctx) => (await ctx.db.get(clientId))!.licenses!);
+  expect(rxAccess(licenses, "TX", businessDay(Date.now()))).toEqual({ kind: "denied", reason: "not_approved" });
+  expect(after.rx.licenses[0].history.map((review) => review.status)).toEqual(["verified", "verified"]);
+});
+
+test("decline refuses a verified license, and verify refuses an expiry in the past", async () => {
+  const t = await seeded();
+  await sync(t, [[1, { company: "Acme Clinic", email: "ada@acme.example", customer: 6, lines: [["GLV-NIT-300", 1, 10]] }]]);
+  const { _id: clientId } = (await clientNamed(t, "Acme Clinic"))!;
+  await t.mutation(internal.clients.verifyLicense, { actor, clientId, state: "TX", number: "D-1", expiresOn: "2030-06-30" });
+  const code = (error: unknown) => {
+    expect(error).toBeInstanceOf(ConvexError);
+    const data = (error as ConvexError<unknown>).data;
+    return (typeof data === "string" ? JSON.parse(data) : data).code;
+  };
+  const decline = await t.mutation(internal.clients.declineLicense, { actor, clientId, state: "TX", reason: "No" }).catch((error) => error);
+  expect(code(decline)).toBe("not_requested");
+  const past = await t
+    .mutation(internal.clients.verifyLicense, { actor, clientId, state: "OK", number: "O-1", expiresOn: "2020-01-01" })
+    .catch((error) => error);
+  expect(code(past)).toBe("expired");
+  expect((await clientNamed(t, "Acme Clinic"))!.rx.licenses.map((license) => license.state)).toEqual(["TX"]);
+});
+
+test("Rx history appears after a refresh with a provider-only sale line, stays absent without one, and makes License needed", async () => {
+  const t = await seeded();
+  await sync(t, [
+    [1, { company: "Acme Clinic", email: "ada@acme.example", customer: 6, lines: [["GLV-NIT-300", 1, 10]] }],
+    [2, { company: "Rx Clinic", email: "rx@clinic.example", customer: 7, day: 3, lines: [["LIDO-2-50", 1, 10], ["GLV-NIT-300", 1, 10]] }],
+    [3, { company: "Rx Clinic", email: "rx@clinic.example", customer: 7, day: 9, lines: [["LIDO-2-50", 2, 10]] }],
+  ]);
+  const directory = await t.query(api.clients.directory, {});
+  const acme = directory.find((row) => row.name === "Acme Clinic")!;
+  const rx = directory.find((row) => row.name === "Rx Clinic")!;
+  expect(acme.rx).toEqual({ approved: [], requested: [], todo: null, history: null });
+  expect(rx.rx).toEqual({ approved: [], requested: [], todo: "add_license", history: { orderCount: 2, lastOrderAt: Date.UTC(2026, 9, 9) } });
+  expect(await t.run(async (ctx) => "rxHistory" in (await ctx.db.get(acme._id))!)).toBe(false);
+
+  await t.mutation(internal.clients.verifyLicense, { actor, clientId: rx._id, state: "TX", number: "D-9", expiresOn: "2030-06-30" });
+  const approved = (await t.query(api.clients.directory, {})).find((row) => row.name === "Rx Clinic")!;
+  expect(approved.rx).toMatchObject({ approved: [{ state: "TX" }], todo: null });
+
+  const dry = await t.mutation(internal.migrations.backfillRxHistory, { dryRun: false });
+  expect(dry.tally).toMatchObject({ withRx: 1, changed: 0 });
+});

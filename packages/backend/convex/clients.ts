@@ -23,6 +23,21 @@ import {
   type LinkVia,
 } from "./lib/clients";
 import { actorV, refuse, requireMoney, type Actor } from "./lib/command";
+import {
+  businessDay,
+  closeLicense,
+  isCurrent,
+  licenseDocumentV,
+  oldestRequest,
+  parseDocument,
+  rxHistoryOf,
+  rxStanding,
+  staffLicense,
+  verifyLicense as verifiedLicenses,
+  type License,
+  type RxHistory,
+} from "./lib/licenses";
+import type { MemberMailEvent } from "./lib/memberMail";
 import { countsAsSale, describeOrderStatus } from "./lib/orderStatus";
 import { sameValue } from "./lib/sameValue";
 import { scheduleStorefrontConvergence } from "./migrations";
@@ -253,6 +268,19 @@ async function saleLines(ctx: QueryCtx, orders: Doc<"storefrontOrders">[]) {
   return rows.flat();
 }
 
+/** Rx history from a client's sale lines: the orders holding a provider-only SKU. */
+async function rxHistoryFromLines(ctx: QueryCtx, lines: Doc<"storefrontOrderLines">[]): Promise<RxHistory | undefined> {
+  const rx = new Set<Id<"skus">>();
+  for (const skuId of new Set(lines.flatMap((line) => line.skuId ?? []))) {
+    if ((await ctx.db.get(skuId))?.distributionClass === "provider_only") rx.add(skuId);
+  }
+  return rxHistoryOf(lines, (skuId) => rx.has(skuId));
+}
+
+export async function clientRxHistory(ctx: QueryCtx, clientId: Id<"clients">): Promise<RxHistory | undefined> {
+  return await rxHistoryFromLines(ctx, await saleLines(ctx, await clientOrders(ctx, clientId)));
+}
+
 export type RefreshTally = { client: number; users: number; prices: number };
 
 /**
@@ -274,7 +302,6 @@ export async function refreshClient(ctx: MutationCtx, clientId: Id<"clients">, a
       billing: order.billing,
     })),
   );
-  const clientChanged = !sameValue(client.company, summary.company) || !sameValue(client.orderStats, summary.orderStats);
 
   const users = await ctx.db
     .query("storefrontCustomers")
@@ -298,6 +325,11 @@ export async function refreshClient(ctx: MutationCtx, clientId: Id<"clients">, a
   }
 
   const lines = await saleLines(ctx, orders);
+  const rxHistory = await rxHistoryFromLines(ctx, lines);
+  const clientChanged =
+    !sameValue(client.company, summary.company) ||
+    !sameValue(client.orderStats, summary.orderStats) ||
+    !sameValue(client.rxHistory, rxHistory);
   const retail = await retailPrices(ctx, (await ths(ctx))?.storefront._id, latestPaidLines(lines).keys());
   const stored = await ctx.db
     .query("clientPrices")
@@ -306,7 +338,7 @@ export async function refreshClient(ctx: MutationCtx, clientId: Id<"clients">, a
   const plan = planPrices(stored, historyPrices(lines, retail));
 
   if (apply) {
-    if (clientChanged) await ctx.db.patch(clientId, { company: summary.company, orderStats: summary.orderStats });
+    if (clientChanged) await ctx.db.patch(clientId, { company: summary.company, orderStats: summary.orderStats, rxHistory });
     for (const move of userMoves) await ctx.db.patch(move.id, { clientId: move.clientId });
     for (const price of plan.insert) await ctx.db.insert("clientPrices", { clientId, ...price });
     for (const { _id, ...price } of plan.replace) await ctx.db.patch(_id, price);
@@ -592,6 +624,111 @@ export const decideMembership = internalMutation({
   },
 });
 
+/** The one writer of `licenses`, so `rxRequestedAt` always matches them. */
+export async function saveLicenses(ctx: MutationCtx, clientId: Id<"clients">, licenses: License[]) {
+  await ctx.db.patch(clientId, { licenses, rxRequestedAt: oldestRequest(licenses) });
+}
+
+/** Mails each of the client's users about its Rx approval, or the signup contact while it has none. */
+async function mailRx(
+  ctx: MutationCtx,
+  client: Doc<"clients">,
+  event: (to: string, contactName: string | undefined) => MemberMailEvent,
+) {
+  const users = (await clientUsers(ctx, client._id)).map((user) => ({
+    email: user.email,
+    name: user.email === client.signup?.email ? client.signup.contactName : user.name !== user.email ? user.name : undefined,
+  }));
+  const fallback = client.signup?.email ?? client.contactEmail ?? client.company?.email;
+  const recipients = users.length > 0 ? users : fallback ? [{ email: fallback, name: client.signup?.contactName }] : [];
+  for (const { email, name } of recipients) {
+    if (!isStaffEmail(email)) await ctx.scheduler.runAfter(0, internal.memberMail.send, { event: event(email, name) });
+  }
+}
+
+async function requireClient(ctx: MutationCtx, clientId: Id<"clients">): Promise<Doc<"clients">> {
+  const client = await ctx.db.get(clientId);
+  if (!client) refuse("not_found", "Client not found.");
+  return client;
+}
+
+const greeted = (contactName: string | undefined) => (contactName ? { contactName } : {});
+
+/**
+ * Staff verify a requested license, or add one they collected by phone or
+ * email, which approves the client for Rx in that state. Verifying a state
+ * that already has a license replaces it. Repeating it changes nothing.
+ */
+export const verifyLicense = internalMutation({
+  args: {
+    actor: actorV,
+    clientId: v.id("clients"),
+    state: v.string(),
+    number: v.string(),
+    practitioner: v.optional(v.string()),
+    expiresOn: v.string(),
+    note: v.optional(v.string()),
+    document: v.optional(licenseDocumentV),
+  },
+  handler: async (ctx, { actor, clientId, document, ...input }) => {
+    const client = await requireClient(ctx, clientId);
+    const at = Date.now();
+    const changed = verifiedLicenses(
+      client.licenses ?? [],
+      { ...input, ...(document ? { document: parseDocument(document, { kind: "staff" }) } : {}) },
+      { at, by: actor.userId },
+      businessDay(at),
+    );
+    if (!changed) return null;
+    await saveLicenses(ctx, clientId, changed.licenses);
+    const { state, review } = changed.license;
+    await mailRx(ctx, client, (to, contactName) => ({
+      kind: "rx_approved",
+      to,
+      clientName: client.name,
+      ...greeted(contactName),
+      state,
+      expiresOn: review.expiresOn,
+    }));
+    return null;
+  },
+});
+
+async function closeRx(
+  ctx: MutationCtx,
+  { actor, clientId, state, reason }: { actor: Actor; clientId: Id<"clients">; state: string; reason: string },
+  status: "declined" | "revoked",
+) {
+  const client = await requireClient(ctx, clientId);
+  const changed = closeLicense(client.licenses ?? [], { status, state, reason }, { at: Date.now(), by: actor.userId });
+  if (!changed) return null;
+  await saveLicenses(ctx, clientId, changed.licenses);
+  const closed = changed.license.review as { reason: string };
+  await mailRx(ctx, client, (to, contactName) => ({
+    kind: status === "declined" ? "rx_declined" : "rx_revoked",
+    to,
+    clientName: client.name,
+    ...greeted(contactName),
+    state: changed.license.state,
+    reason: closed.reason,
+  }));
+  return null;
+}
+
+const closeArgs = { actor: actorV, clientId: v.id("clients"), state: v.string(), reason: v.string() };
+
+/** Staff decline an open Rx request with a reason the client reads. */
+export const declineLicense = internalMutation({
+  args: closeArgs,
+  handler: async (ctx, args) => await closeRx(ctx, args, "declined"),
+});
+
+/** Staff end a verified license with a reason the client reads. Rx approval for that state ends at once. */
+export const revokeLicense = internalMutation({
+  args: closeArgs,
+  handler: async (ctx, args) => await closeRx(ctx, args, "revoked"),
+});
+
 export const closePriceRequest = internalMutation({
   args: { actor: actorV, requestId: v.id("priceRequests") },
   handler: async (ctx, { actor, requestId }) => {
@@ -729,6 +866,22 @@ export const mergeIntoExisting = internalMutation({
     ]);
 
     const now = Date.now();
+    const moving = (pending.licenses ?? []).filter((license) => license.review.status === "requested");
+    if (moving.length > 0) {
+      const today = businessDay(now);
+      const covered = (state: string) =>
+        (target.licenses ?? []).some((license) => license.state === state && isCurrent(license, today));
+      const adopted = moving.filter((license) => !covered(license.state));
+      const states = new Set(adopted.map((license) => license.state));
+      await saveLicenses(
+        ctx,
+        targetClientId,
+        [...(target.licenses ?? []).filter((license) => !states.has(license.state)), ...adopted].sort((a, b) =>
+          a.state.localeCompare(b.state),
+        ),
+      );
+    }
+
     let deletedPending: boolean;
     if (!firstOrder && !firstStorefront) {
       for (const link of pendingLinks) await ctx.db.delete(link._id);
@@ -756,6 +909,9 @@ export const mergeIntoExisting = internalMutation({
         if (link.status.kind === "linked") {
           await ctx.db.patch(link._id, { status: { kind: "removed", at: now, by: actor.userId } });
         }
+      }
+      if (moving.length > 0) {
+        await saveLicenses(ctx, pendingClientId, (pending.licenses ?? []).filter((license) => license.review.status !== "requested"));
       }
       const mergedReason = `Merged into ${target.name}`;
       if (pending.membership?.status !== "declined" || pending.membership.reason !== mergedReason) {
@@ -925,11 +1081,20 @@ async function contactFor(
   };
 }
 
+/** An open Rx request as staff review it. The document key stays behind `licenseDocuments.viewUrl`. */
+function rxRequestsOf(client: Doc<"clients">) {
+  return (client.licenses ?? []).flatMap((license) =>
+    license.review.status === "requested"
+      ? [{ ...staffLicense(license), requestedAt: license.review.at, requestedBy: license.review.by }]
+      : [],
+  );
+}
+
 /** Every decision waiting on staff, oldest first, with who to call about it. */
 export const reviewQueue = staffQuery({
   args: {},
   handler: async (ctx) => {
-    const [pending, open, requestedLinks] = await Promise.all([
+    const [pending, open, requestedLinks, rxClients] = await Promise.all([
       ctx.db
         .query("clients")
         .withIndex("by_membership", (q) => q.eq("membership.status", "pending"))
@@ -941,6 +1106,10 @@ export const reviewQueue = staffQuery({
       ctx.db
         .query("clientUserLinks")
         .withIndex("by_status", (q) => q.eq("status.kind", "requested"))
+        .collect(),
+      ctx.db
+        .query("clients")
+        .withIndex("by_rx_requested", (q) => q.gt("rxRequestedAt", 0))
         .collect(),
     ]);
     const openByClient = new Set(open.map((request) => request.clientId));
@@ -973,8 +1142,32 @@ export const reviewQueue = staffQuery({
           salesperson: salesperson ? { _id: salesperson._id, name: salesperson.name } : null,
           savedCount: savedRows.length,
           hasOpenPriceRequest: openByClient.has(client._id),
+          rxRequests: rxRequestsOf(client),
+          rxHistory: client.rxHistory ?? null,
         };
       }),
+    );
+    const rx = await Promise.all(
+      rxClients
+        .filter((client) => client.membership?.status !== "pending")
+        .flatMap((client) =>
+          rxRequestsOf(client).map(async (license) => ({
+            kind: "rx_request" as const,
+            clientId: client._id,
+            clientName: client.name,
+            at: license.requestedAt,
+            place: place(client),
+            membershipStatus: client.membership?.status ?? null,
+            license,
+            rxHistory: client.rxHistory ?? null,
+            contact: await contactFor(
+              ctx,
+              license.requestedBy,
+              client.signup?.phone ?? null,
+              client.signup?.email === license.requestedBy ? (client.signup.contactName ?? null) : null,
+            ),
+          })),
+        ),
     );
     const pricing = await Promise.all(
       open.map(async (request) => {
@@ -1021,7 +1214,7 @@ export const reviewQueue = staffQuery({
         }),
       )
     ).filter((item): item is NonNullable<typeof item> => item !== null);
-    return [...memberships, ...pricing, ...joinRequests].sort((a, b) => a.at - b.at);
+    return [...memberships, ...pricing, ...joinRequests, ...rx].sort((a, b) => a.at - b.at);
   },
 });
 
@@ -1029,6 +1222,7 @@ export const directory = staffQuery({
   args: {},
   handler: async (ctx) => {
     const clients = await ctx.db.query("clients").collect();
+    const today = businessDay(Date.now());
     const rows = await Promise.all(
       clients.map(async (client) => {
         const [names, storefront, users, requests, prices, openRequest] = await Promise.all([
@@ -1065,6 +1259,7 @@ export const directory = staffQuery({
           lastOrderAt: client.orderStats?.lastOrderAt ?? null,
           negotiatedPrices: prices.filter((row) => termsOf(row).kind !== "retail").length,
           openPriceRequest: openRequest !== null,
+          rx: rxStanding(client.licenses ?? [], client.rxHistory, today),
         };
       }),
     );
@@ -1221,6 +1416,10 @@ export const detail = staffQuery({
       membership: client.membership ?? null,
       signup: client.signup ? { ...client.signup, salesperson: salesperson ? { _id: salesperson._id, name: salesperson.name } : null } : null,
       possibleDuplicateOf: duplicate,
+      rx: {
+        standing: rxStanding(client.licenses ?? [], client.rxHistory, businessDay(Date.now())),
+        licenses: (client.licenses ?? []).map(staffLicense),
+      },
       company: client.company ?? null,
       orderStats: client.orderStats ?? null,
       companyNames: names.map((row) => row.name).sort((a, b) => a.localeCompare(b)),

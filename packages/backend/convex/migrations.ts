@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
-import { assignOrderClient, refreshClient } from "./clients";
+import { assignOrderClient, clientRxHistory, refreshClient } from "./clients";
 import { INTAKE_KINDS, intakeContact, parseIntake, type IntakeKind } from "./intakePayload";
 import { syncListingsForSku } from "./lib/listings";
 import { linesFromItems, writeOrderLines } from "./lib/orderLines";
@@ -15,6 +15,7 @@ import {
   syncStorefrontProduct,
 } from "./lib/products";
 import { markInitialized, moveCounted, setIntakeNew } from "./lib/queues";
+import { sameValue } from "./lib/sameValue";
 
 const phaseV = v.union(
   v.literal("orders"),
@@ -218,6 +219,32 @@ export const backfillClients = internalMutation({
       tally[(await assignOrderClient(ctx, order, !dryRun)).choice.kind] += 1;
     }
     return { phase: args.phase, dryRun, tally, continueCursor: page.continueCursor, isDone: page.isDone };
+  },
+});
+
+/**
+ * Writes `rxHistory` on clients refreshed before Rx history existed: the sale
+ * orders holding a provider-only SKU. Touches no other field. Dry run by
+ * default. Follow `continueCursor` until `isDone`. A repeat writes nothing.
+ */
+export const backfillRxHistory = internalMutation({
+  args: {
+    dryRun: v.optional(v.boolean()),
+    cursor: v.optional(v.union(v.string(), v.null())),
+  },
+  handler: async (ctx, args) => {
+    const dryRun = args.dryRun ?? true;
+    const page = await ctx.db.query("clients").paginate({ numItems: CLIENT_PAGE, cursor: args.cursor ?? null });
+    const tally = { clients: 0, withRx: 0, changed: 0 };
+    for (const client of page.page) {
+      const rxHistory = await clientRxHistory(ctx, client._id);
+      tally.clients += 1;
+      if (rxHistory) tally.withRx += 1;
+      if (sameValue(client.rxHistory, rxHistory)) continue;
+      tally.changed += 1;
+      if (!dryRun) await ctx.db.patch(client._id, { rxHistory });
+    }
+    return { dryRun, tally, continueCursor: page.continueCursor, isDone: page.isDone };
   },
 });
 

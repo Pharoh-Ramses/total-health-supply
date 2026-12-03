@@ -15,7 +15,7 @@ export const totals = staffQuery({
       internal.qboConnection.connectedOrg,
       {},
     );
-    const [policy, connection, totals, intakeCounts, pendingClients, openPricing, requestedLinks] = await Promise.all([
+    const [policy, connection, totals, intakeCounts, pendingClients, openPricing, requestedLinks, rxClients] = await Promise.all([
       postingPolicy(ctx),
       connectionRead,
       readTotals(ctx),
@@ -32,6 +32,10 @@ export const totals = staffQuery({
         .query("clientUserLinks")
         .withIndex("by_status", (q) => q.eq("status.kind", "requested"))
         .collect(),
+      ctx.db
+        .query("clients")
+        .withIndex("by_rx_requested", (q) => q.gt("rxRequestedAt", 0))
+        .collect(),
     ]);
     const joinClients = await Promise.all(
       [...new Set(requestedLinks.map((row) => row.clientId))].map(async (id) => [id, await ctx.db.get(id)] as const),
@@ -42,13 +46,18 @@ export const totals = staffQuery({
     const membership = pendingClients.length;
     const pricing = openPricing.length;
     const joinRequest = requestedLinks.filter((row) => approvedClients.has(row.clientId)).length;
+    // A pending client's Rx request is answered on its membership card, so only the others count here.
+    const rxRequest = rxClients
+      .filter((client) => client.membership?.status !== "pending")
+      .reduce((sum, client) => sum + (client.licenses ?? []).filter((license) => license.review.status === "requested").length, 0);
     return {
       totals,
       requests: {
         membership,
         pricing,
         joinRequest,
-        total: membership + pricing + joinRequest,
+        rxRequest,
+        total: membership + pricing + joinRequest + rxRequest,
       },
       intake: {
         new: intakeCounts.newTotal,

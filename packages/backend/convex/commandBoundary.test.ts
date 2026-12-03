@@ -118,3 +118,30 @@ test("the storefront route accepts checkout with its own secret and refuses the 
   expect(accepted.status).toBe(200);
   expect(await accepted.json()).toMatchObject({ ok: true, result: { fulfillment: { kind: "accepted" } } });
 });
+
+test("the license commands refuse a shopper's secret, and record the route's actor over a forged one", async () => {
+  const t = convexTest(schema, modules);
+  await t.mutation(internal.seed.demo, {});
+  const clientId = await t.run(async (ctx) =>
+    ctx.db.insert("clients", { slug: "acme", name: "Acme", status: "active", listsOtc: true, listsProviderOnly: false, hideSupplierIdentity: false }),
+  );
+  const forged = { userId: "forged", orgId: "x" };
+  const commands = [
+    { command: "client.license.verify", args: { clientId, state: "TX", number: "D-1", expiresOn: "2099-01-01", actor: forged } },
+    { command: "client.license.revoke", args: { clientId, state: "TX", reason: "Suspended", actor: forged } },
+    { command: "client.license.decline", args: { clientId, state: "TX", reason: "No", actor: forged } },
+  ];
+  for (const body of commands) {
+    expect((await command(t, "/wms/command", { ...body, actor }, "storefront-secret-value")).status, body.command).toBe(401);
+    expect((await command(t, "/wms/command", { ...body, actor })).status, body.command).toBe(401);
+  }
+  expect(await t.run(async (ctx) => (await ctx.db.get(clientId))!.licenses ?? null)).toBeNull();
+
+  expect((await command(t, "/wms/command", { ...commands[0], actor }, "wms-secret-value")).status).toBe(200);
+  expect(await t.run(async (ctx) => (await ctx.db.get(clientId))!.licenses![0].review.by)).toBe("user_staff");
+  expect((await command(t, "/wms/command", { ...commands[1], actor }, "wms-secret-value")).status).toBe(200);
+  expect(await t.run(async (ctx) => (await ctx.db.get(clientId))!.licenses![0].review)).toMatchObject({ status: "revoked", by: "user_staff" });
+  const declined = await command(t, "/wms/command", { ...commands[2], actor }, "wms-secret-value");
+  expect(declined.status).toBe(422);
+  expect(await declined.json()).toMatchObject({ ok: false, error: { code: "not_requested" } });
+});

@@ -30,7 +30,8 @@ import { useCommand } from "@/components/use-command";
 
 import { PRICE_REQUEST_EDIT } from "../clients/[id]/table";
 
-type Item = FunctionReturnType<typeof api.clients.reviewQueue>[number];
+type QueueItem = FunctionReturnType<typeof api.clients.reviewQueue>[number];
+type Item = Exclude<QueueItem, { kind: "rx_request" }>;
 type Contact = NonNullable<Item["contact"]>;
 
 const SHOWS = {
@@ -108,7 +109,8 @@ export default function RequestsPage() {
   const params = useSearchParams();
   const show = showOf(params.get("show"));
   const queue = useQuery(api.clients.reviewQueue, {});
-  const rows = queue?.filter(SHOWS[show].keep);
+  const items = queue?.filter((item): item is Item => item.kind !== "rx_request");
+  const rows = items?.filter(SHOWS[show].keep);
   const [pageNotice, setPageNotice] = useState<Notice>(null);
 
   return (
@@ -145,7 +147,7 @@ export default function RequestsPage() {
           href: key === "all" ? "/requests" : `/requests?show=${key}`,
           label: SHOWS[key].label,
           active: key === show,
-          count: queue ? queue.filter(SHOWS[key].keep).length : null,
+          count: items ? items.filter(SHOWS[key].keep).length : null,
         }))}
       />
 
