@@ -15,6 +15,8 @@ import {
   formatPhone,
   waitingAge,
 } from "@/components/membership-dialogs";
+import { Segmented } from "@/components/list-controls";
+import { RxReview, useToday } from "@/components/rx-review";
 import {
   Badge,
   Empty,
@@ -27,12 +29,13 @@ import {
   type Notice,
 } from "@/components/ui";
 import { useCommand } from "@/components/use-command";
+import { rxOrders } from "@/lib/rx-approval";
 
 import { PRICE_REQUEST_EDIT } from "../clients/[id]/table";
 
-type QueueItem = FunctionReturnType<typeof api.clients.reviewQueue>[number];
-type Item = Exclude<QueueItem, { kind: "rx_request" }>;
+type Item = FunctionReturnType<typeof api.clients.reviewQueue>[number];
 type Contact = NonNullable<Item["contact"]>;
+type MembershipItem = Extract<Item, { kind: "membership" }>;
 
 const SHOWS = {
   all: { label: "All", keep: () => true },
@@ -48,15 +51,51 @@ const SHOWS = {
     label: "Team join requests",
     keep: (item: Item) => item.kind === "join_request",
   },
+  rx_request: {
+    label: "Rx requests",
+    keep: (item: Item) => item.kind === "rx_request",
+  },
 } satisfies Record<string, { label: string; keep: (item: Item) => boolean }>;
 
 type Show = keyof typeof SHOWS;
+
+/** Membership applications by type: an Rx application also asks for Rx approval. */
+const TYPES = {
+  all: { label: "All", keep: () => true },
+  general: {
+    label: "General",
+    keep: (item: MembershipItem) => item.rxRequests.length === 0,
+  },
+  rx: {
+    label: "Rx",
+    keep: (item: MembershipItem) => item.rxRequests.length > 0,
+  },
+} satisfies Record<
+  string,
+  { label: string; keep: (item: MembershipItem) => boolean }
+>;
+
+type Type = keyof typeof TYPES;
+
+function typeOf(raw: string | null): Type {
+  return raw === "general" || raw === "rx" ? raw : "all";
+}
+
+const EMPTY: Record<Show, string> = {
+  all: "New memberships, price requests, team join requests, and Rx requests from the shop show up here.",
+  membership: "New practice applications from the shop show up here.",
+  pricing: "Practices that ask for their own prices show up here.",
+  join_request:
+    "People who sign up with a work email at an existing practice show up here.",
+  rx_request:
+    "Practices that ask for Rx approval from their account show up here. A new applicant's Rx request stays on its membership card.",
+};
 
 const KINDS: Array<{ kind: Item["kind"]; badge: ReactNode; text: string }> = [
   {
     kind: "membership",
     badge: <Badge tone="caution">Membership</Badge>,
-    text: "A new practice signed up on the shop. Until you approve it, it buys at regular shop prices. Approving unlocks its negotiated prices and recurring orders, and lets it invite its own team. Check the license and address, and watch for a duplicate of a client we already have.",
+    text: "A new practice signed up on the shop. Until you approve it, it buys at regular shop prices. Approving unlocks its negotiated prices and recurring orders, and lets it invite its own team. Check the license and address, and watch for a duplicate of a client we already have. An Rx application also asks for Rx approval: verify or decline its license in the same card.",
   },
   {
     kind: "pricing",
@@ -67,6 +106,11 @@ const KINDS: Array<{ kind: Item["kind"]; badge: ReactNode; text: string }> = [
     kind: "join_request",
     badge: <Badge tone="neutral">Team join</Badge>,
     text: "Someone signed up on the shop with a work email on the same domain as people already at this practice, so the shop asked to add them. Approve if they belong there; they then order under the practice's account and see its prices. People a practice invites from its own account join right away and never show up here.",
+  },
+  {
+    kind: "rx_request",
+    badge: <Badge tone="info">Rx request</Badge>,
+    text: "A practice asked for Rx approval in a state. State law requires a verified prescriber license before THS ships prescription products. Look the license up with the state board, then verify it with the expiry the board lists, or decline it with a reason the practice can act on.",
   },
 ];
 
@@ -89,7 +133,10 @@ function RequestKinds({ show }: { show: Show }) {
 }
 
 function showOf(raw: string | null): Show {
-  return raw === "membership" || raw === "pricing" || raw === "join_request"
+  return raw === "membership" ||
+    raw === "pricing" ||
+    raw === "join_request" ||
+    raw === "rx_request"
     ? raw
     : "all";
 }
@@ -102,22 +149,33 @@ function itemKey(item: Item): string {
       return `pricing:${item.requestId}`;
     case "join_request":
       return `join:${item.clientId}:${item.email}`;
+    case "rx_request":
+      return `rx:${item.clientId}:${item.license.state}`;
   }
 }
 
 export default function RequestsPage() {
   const params = useSearchParams();
   const show = showOf(params.get("show"));
+  const type = typeOf(params.get("type"));
   const queue = useQuery(api.clients.reviewQueue, {});
-  const items = queue?.filter((item): item is Item => item.kind !== "rx_request");
-  const rows = items?.filter(SHOWS[show].keep);
+  const memberships = queue?.filter(
+    (item): item is MembershipItem => item.kind === "membership",
+  );
+  const rows = queue?.filter(
+    (item) =>
+      SHOWS[show].keep(item) &&
+      (show !== "membership" ||
+        item.kind !== "membership" ||
+        TYPES[type].keep(item)),
+  );
   const [pageNotice, setPageNotice] = useState<Notice>(null);
 
   return (
     <div className="space-y-6">
       <PageHeader title="Approvals & Pricing">
-        Practice memberships, negotiated price requests, and team join requests
-        waiting on staff, oldest first.
+        Practice memberships, negotiated price requests, team join requests,
+        and Rx requests waiting on staff, oldest first.
       </PageHeader>
 
       {pageNotice ? (
@@ -147,9 +205,35 @@ export default function RequestsPage() {
           href: key === "all" ? "/requests" : `/requests?show=${key}`,
           label: SHOWS[key].label,
           active: key === show,
-          count: items ? items.filter(SHOWS[key].keep).length : null,
+          count: queue ? queue.filter(SHOWS[key].keep).length : null,
         }))}
       />
+
+      {show === "membership" ? (
+        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+          <span className="font-display text-sm font-medium text-ink-secondary">
+            Type
+          </span>
+          <Segmented
+            label="Application type"
+            value={type}
+            options={(Object.keys(TYPES) as Type[]).map((id) => ({
+              id,
+              label: TYPES[id].label,
+              count: memberships?.filter(TYPES[id].keep).length ?? null,
+            }))}
+            onChange={(next) =>
+              window.history.replaceState(
+                null,
+                "",
+                next === "all"
+                  ? "/requests?show=membership"
+                  : `/requests?show=membership&type=${next}`,
+              )
+            }
+          />
+        </div>
+      ) : null}
 
       <RequestKinds show={show} />
 
@@ -158,11 +242,12 @@ export default function RequestsPage() {
       ) : rows.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border px-5 py-10 text-center">
           <p className="font-display text-sm font-medium text-ink">
-            Nothing waiting.
+            {show === "membership" && type !== "all"
+              ? `No ${TYPES[type].label} applications waiting.`
+              : "Nothing waiting."}
           </p>
           <p className="mt-1 font-display text-sm text-ink-secondary">
-            New memberships, price requests, and team join requests from the
-            shop show up here.
+            {EMPTY[show]}
           </p>
         </div>
       ) : (
@@ -173,6 +258,8 @@ export default function RequestsPage() {
                 <MembershipCard item={item} onResolved={setPageNotice} />
               ) : item.kind === "pricing" ? (
                 <PricingCard item={item} onResolved={setPageNotice} />
+              ) : item.kind === "rx_request" ? (
+                <RxRequestCard item={item} onResolved={setPageNotice} />
               ) : (
                 <JoinRequestCard item={item} onResolved={setPageNotice} />
               )}
@@ -189,11 +276,14 @@ function Card({
   badges,
   details,
   actions,
+  extra,
 }: {
   item: Item;
   badges: ReactNode;
   details: ReactNode;
   actions: ReactNode;
+  /** A full-width section under the card, for the Rx license review. */
+  extra?: ReactNode;
 }) {
   return (
     <article className="grid gap-4 rounded-lg border border-border bg-bg p-4 font-display text-sm sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)_auto] lg:items-start">
@@ -218,7 +308,14 @@ function Card({
         {details}
       </div>
       <ContactBlock contact={item.contact} />
-      <div className="flex flex-wrap gap-2 lg:justify-end">{actions}</div>
+      <div className="flex flex-wrap gap-2 empty:hidden lg:justify-end">
+        {actions}
+      </div>
+      {extra ? (
+        <div className="min-w-0 border-t border-border pt-4 lg:col-span-3">
+          {extra}
+        </div>
+      ) : null}
     </article>
   );
 }
@@ -267,9 +364,21 @@ function MembershipCard({
   onResolved: (notice: NonNullable<Notice>) => void;
 }) {
   const command = useCommand();
+  const today = useToday();
   const declineDialog = useRef<HTMLDialogElement>(null);
   const mergeDialog = useRef<HTMLDialogElement>(null);
   const dup = item.possibleDuplicateOf;
+  const rx = item.rxRequests;
+  // An Rx request outlives the membership decision; say where it went.
+  const rxLeft =
+    rx.length > 0
+      ? ` Its Rx request for ${rx.map((license) => license.state).join(", ")} is now under Rx requests.`
+      : "";
+  const claimIsRequested = rx.some(
+    (license) =>
+      license.state === item.license?.state &&
+      license.number === item.license.number,
+  );
 
   async function onApprove() {
     const outcome = await command.run("client.decideMembership", {
@@ -277,7 +386,7 @@ function MembershipCard({
       decision: "approve",
     });
     if (outcome.ok) {
-      onResolved({ tone: "ok", text: `Approved ${item.clientName}.` });
+      onResolved({ tone: "ok", text: `Approved ${item.clientName}.${rxLeft}` });
     }
   }
 
@@ -288,7 +397,7 @@ function MembershipCard({
       ...(reason ? { reason } : {}),
     });
     if (outcome.ok) {
-      onResolved({ tone: "ok", text: `Declined ${item.clientName}.` });
+      onResolved({ tone: "ok", text: `Declined ${item.clientName}.${rxLeft}` });
     }
     return outcome.ok;
   }
@@ -315,6 +424,11 @@ function MembershipCard({
         badges={
           <>
             <Badge tone="caution">Membership</Badge>
+            {rx.length > 0 ? (
+              <Badge tone="info">Rx</Badge>
+            ) : (
+              <Badge tone="neutral">General</Badge>
+            )}
             {item.hasOpenPriceRequest ? (
               <Badge tone="info">Has open price request</Badge>
             ) : null}
@@ -339,7 +453,7 @@ function MembershipCard({
               </address>
             ) : null}
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-secondary">
-              {item.license ? (
+              {item.license && !claimIsRequested ? (
                 <span className="tabular-nums">
                   License {item.license.number} · {item.license.state}
                 </span>
@@ -416,6 +530,37 @@ function MembershipCard({
             </button>
           </>
         }
+        extra={
+          rx.length > 0 ? (
+            <section
+              aria-label={`${item.clientName} Rx approval`}
+              className="space-y-3"
+            >
+              <div>
+                <h3 className="font-medium text-ink">Rx approval</h3>
+                <p className="mt-0.5 text-xs text-ink-secondary">
+                  They also asked for Rx approval. Decide the license on its
+                  own: it does not wait on the membership.
+                  {item.rxHistory
+                    ? ` ${rxOrders(item.rxHistory, today)}.`
+                    : ""}
+                </p>
+              </div>
+              <ul className="space-y-4">
+                {rx.map((license) => (
+                  <li key={license.state}>
+                    <RxReview
+                      clientId={item.clientId}
+                      clientName={item.clientName}
+                      license={license}
+                      onResolved={(text) => onResolved({ tone: "ok", text })}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null
+        }
       />
       <DeclineMembershipDialog
         dialogRef={declineDialog}
@@ -435,6 +580,54 @@ function MembershipCard({
         />
       ) : null}
     </>
+  );
+}
+
+const MEMBERSHIP_BADGE: Record<
+  "approved" | "pending" | "declined" | "none",
+  { label: string; tone: "positive" | "caution" | "neutral" }
+> = {
+  approved: { label: "Member", tone: "positive" },
+  pending: { label: "Membership pending", tone: "caution" },
+  declined: { label: "Membership declined", tone: "neutral" },
+  none: { label: "No membership", tone: "neutral" },
+};
+
+function RxRequestCard({
+  item,
+  onResolved,
+}: {
+  item: Extract<Item, { kind: "rx_request" }>;
+  onResolved: (notice: NonNullable<Notice>) => void;
+}) {
+  const today = useToday();
+  const membership = MEMBERSHIP_BADGE[item.membershipStatus ?? "none"];
+  return (
+    <Card
+      item={item}
+      badges={
+        <>
+          <Badge tone="info">Rx request</Badge>
+          <Badge tone={membership.tone}>{membership.label}</Badge>
+        </>
+      }
+      details={
+        item.rxHistory ? (
+          <p className="tabular-nums text-ink-secondary">
+            {rxOrders(item.rxHistory, today)}
+          </p>
+        ) : null
+      }
+      actions={null}
+      extra={
+        <RxReview
+          clientId={item.clientId}
+          clientName={item.clientName}
+          license={item.license}
+          onResolved={(text) => onResolved({ tone: "ok", text })}
+        />
+      }
+    />
   );
 }
 
