@@ -1,6 +1,11 @@
 import Link from "next/link";
+
 import { PortalFrame } from "@/components/account/portal-frame";
+import { MembershipTracker } from "@/components/membership/membership-tracker";
 import { getAccountPortal } from "@/lib/commerce/account";
+import { businessToday } from "@/lib/members/prescription";
+import { getLicenseUploadsAvailable, getMemberStatus } from "@/lib/members/queries";
+
 function phone(raw: string): string {
   const digits = raw.replace(/\D/g, "");
   const local = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
@@ -9,82 +14,88 @@ function phone(raw: string): string {
     : raw;
 }
 
-export default async function PracticePage() {
+const TITLE = "Membership";
+
+export default async function MembershipPage() {
   const portal = await getAccountPortal();
-  if (portal.kind !== "client")
-    return <PortalFrame title="Practice details">{null}</PortalFrame>;
-  const { client } = portal;
+  if (portal.kind !== "client") return <PortalFrame title={TITLE}>{null}</PortalFrame>;
+  const [status, uploadsAvailable] = await Promise.all([getMemberStatus(), getLicenseUploadsAvailable()]);
+  const { client, me } = portal;
+  const signupContact = status.kind === "member" ? status.signup?.contactName : undefined;
+
   return (
     <PortalFrame
-      title="Practice details"
-      description="The details behind your Total Health Supply membership."
+      title={TITLE}
+      description="Where your application stands, and the details behind your membership."
+      membershipNotice={false}
     >
-      <section className="rounded-xl border border-border p-6">
-        <div className="flex flex-wrap justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-primary">
-              {client.membership} membership
-            </p>
-            <h2 className="mt-2 font-display text-2xl font-semibold">
-              {client.name}
-            </h2>
-          </div>
-          {client.canEditPractice && (
-            <Link
-              href="/welcome?edit=1"
-              className="text-sm text-primary hover:underline"
-            >
-              {client.membership === "declined"
-                ? "Update details & reapply →"
-                : "Edit practice details →"}
+      {status.kind === "member" ? (
+        <MembershipTracker
+          member={status}
+          email={me.email}
+          canEditPractice={client.canEditPractice}
+          today={businessToday()}
+          uploadsAvailable={uploadsAvailable}
+          requestDefaults={{
+            state: client.practice?.licenseState ?? "",
+            number: client.practice?.licenseNumber ?? "",
+            practitioner: signupContact ?? (me.name === me.email ? "" : me.name),
+          }}
+        />
+      ) : null}
+
+      <section aria-labelledby="practice-details" className="mt-6 rounded-xl border border-border bg-bg p-5 sm:p-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+          <h2 id="practice-details" className="font-display text-lg font-semibold text-ink">
+            Practice details
+          </h2>
+          {client.canEditPractice && client.membership !== "declined" ? (
+            <Link href="/welcome?edit=1" className="font-display text-sm font-medium text-primary hover:underline">
+              Edit practice details
             </Link>
-          )}
+          ) : null}
         </div>
-        {client.membership === "declined" && client.declineReason ? (
-          <div className="mt-6 rounded-lg border border-danger/30 bg-danger-subtle p-4 text-sm">
-            <p className="font-semibold text-danger">Review note</p>
-            <p className="mt-1 text-ink-secondary">{client.declineReason}</p>
+        <dl className="mt-5 grid gap-6 font-display text-sm sm:grid-cols-2">
+          <div>
+            <dt className="text-muted">Practice name</dt>
+            <dd className="mt-1.5 font-medium text-ink">{client.name}</dd>
           </div>
-        ) : null}
-        {client.practice ? (
-          <dl className="mt-8 grid gap-6 sm:grid-cols-2">
-            <div>
-              <dt className="text-sm text-muted">Practice address</dt>
-              <dd className="mt-2">
-                {client.practice.address.address1}
-                <br />
-                {client.practice.address.address2 && (
-                  <>
-                    {client.practice.address.address2}
-                    <br />
-                  </>
-                )}
-                {client.practice.address.city}, {client.practice.address.state}{" "}
-                {client.practice.address.postcode}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted">Phone</dt>
-              <dd className="mt-2 tabular-nums">
-                <a
-                  href={`tel:${client.practice.phone}`}
-                  className="hover:text-primary hover:underline"
-                >
-                  {phone(client.practice.phone)}
-                </a>
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted">License</dt>
-              <dd className="mt-2">
-                {client.practice.licenseNumber} · {client.practice.licenseState}
-              </dd>
-            </div>
-          </dl>
-        ) : (
-          <p className="mt-6 text-ink-secondary">
-            Practice details are managed by customer care. Contact us to update
-            them.
+          {client.practice ? (
+            <>
+              <div>
+                <dt className="text-muted">Phone</dt>
+                <dd className="mt-1.5 tabular-nums">
+                  <a href={`tel:${client.practice.phone}`} className="hover:text-primary hover:underline">
+                    {phone(client.practice.phone)}
+                  </a>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted">Practice address</dt>
+                <dd className="mt-1.5">
+                  {client.practice.address.address1}
+                  <br />
+                  {client.practice.address.address2 ? (
+                    <>
+                      {client.practice.address.address2}
+                      <br />
+                    </>
+                  ) : null}
+                  {client.practice.address.city}, {client.practice.address.state} {client.practice.address.postcode}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted">License</dt>
+                <dd className="mt-1.5">
+                  {client.practice.licenseNumber} · {client.practice.licenseState}
+                </dd>
+              </div>
+            </>
+          ) : null}
+        </dl>
+        {client.practice ? null : (
+          <p className="mt-5 text-sm text-ink-secondary">
+            Practice details are managed by customer care. Contact us to update them.
           </p>
         )}
       </section>

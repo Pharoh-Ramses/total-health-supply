@@ -46,10 +46,10 @@ export default async function WelcomePricingPage() {
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <Link
-              href="/account"
+              href="/account/practice"
               className="inline-flex h-12 items-center justify-center rounded-md bg-primary px-6 font-display text-base font-medium text-bg transition-colors hover:bg-primary-hover"
             >
-              Go to your account
+              Track your application
             </Link>
             <Link
               href="/welcome/products"
@@ -75,15 +75,15 @@ export default async function WelcomePricingPage() {
               Save products
             </Link>
             <Link
-              href="/account"
+              href="/account/practice"
               className="inline-flex h-11 items-center rounded-md px-4 font-display text-sm font-medium text-ink-secondary transition-colors hover:bg-bg hover:text-ink"
             >
-              Go to your account
+              Track your application
             </Link>
           </div>
         </div>
       ) : (
-        <RequestPricing count={count} notNowHref="/account" backHref="/welcome/products" />
+        <RequestPricing count={count} notNowHref="/account/practice" backHref="/welcome/products" />
       )}
     </WelcomeShell>
   );

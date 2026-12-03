@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 
 type RequestPricingProps = {
   count: number;
-  /** Onboarding offers a way past this step. The account page does not. */
+  /** Onboarding offers a way past this step, to the membership page. The account page does not. */
   notNowHref?: string;
   /** Onboarding offers a way back to saved products. */
   backHref?: string;
@@ -54,7 +54,7 @@ export function RequestPricing({ count, notNowHref, backHref }: RequestPricingPr
               href={notNowHref}
               className="inline-flex font-display text-sm font-medium text-primary hover:underline"
             >
-              Go to your account
+              Track your application
             </Link>
             {backHref ? (
               <Link

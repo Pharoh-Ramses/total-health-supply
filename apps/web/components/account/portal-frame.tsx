@@ -1,6 +1,8 @@
+import type { RxStanding } from "@ths/backend/licenses";
 import Link from "next/link";
 import { AccountShell } from "./account-shell";
 import { getAccountPortal, type AccountPortal } from "@/lib/commerce/account";
+import { getMemberStatus } from "@/lib/members/queries";
 
 /**
  * Practice pages show only the onboarding prompt until the shopper has a
@@ -12,16 +14,21 @@ export async function PortalFrame({
   description,
   actions,
   personal = false,
+  membershipNotice = true,
   children,
 }: {
   title: string;
   description?: string;
   actions?: React.ReactNode;
   personal?: boolean;
+  /** The membership page tracks the application itself, so it leaves the notice out. */
+  membershipNotice?: boolean;
   children: React.ReactNode;
 }) {
   const portal = await getAccountPortal();
   const compact = personal && portal.kind !== "signed_out_of_shop";
+  const status = portal.kind === "client" && membershipNotice ? await getMemberStatus() : null;
+  const rx = status?.kind === "member" ? status.rx.standing : null;
   return (
     <AccountShell
       title={title}
@@ -33,9 +40,9 @@ export async function PortalFrame({
         <JoinRequested portal={portal} compact={compact} />
       ) : portal.kind !== "client" ? (
         <StartPractice compact={compact} />
-      ) : (
-        <MembershipNotice client={portal.client} />
-      )}
+      ) : membershipNotice ? (
+        <MembershipNotice client={portal.client} rx={rx} />
+      ) : null}
       {portal.kind === "client" || compact ? children : null}
     </AccountShell>
   );
@@ -145,11 +152,16 @@ function StartPractice({ compact }: { compact: boolean }) {
   );
 }
 
+const trackLink = "font-semibold text-primary hover:underline";
+
 function MembershipNotice({
   client,
+  rx,
 }: {
   client: Extract<AccountPortal, { kind: "client" }>["client"];
+  rx: RxStanding | null;
 }) {
+  const requested = rx?.requested ?? [];
   if (client.membership === "pending")
     return (
       <div
@@ -159,10 +171,19 @@ function MembershipNotice({
         <p className="font-semibold">Your practice application is in review.</p>
         <p className="mt-1 text-ink-secondary">
           Our team typically reviews applications within one business day and
-          emails you when approved. You can save products and request pricing
-          while you wait; negotiated prices and team invitations apply once
-          approved.
+          emails you when approved.{" "}
+          {requested.length > 0
+            ? `We're also verifying your license for prescription access in ${requested.join(", ")}. `
+            : null}
+          You can save products and request pricing while you wait; negotiated
+          prices and team invitations apply once approved.
         </p>
+        <Link
+          href="/account/practice"
+          className={`mt-2 inline-flex min-h-11 items-center ${trackLink}`}
+        >
+          Track your application
+        </Link>
       </div>
     );
   if (client.membership === "declined")
@@ -193,6 +214,25 @@ function MembershipNotice({
             Contact customer care
           </Link>
         </div>
+      </div>
+    );
+  if (rx?.todo === "add_license")
+    return (
+      <div
+        role="status"
+        className="mb-6 rounded-lg border border-warning-ink/25 bg-warning-bg p-4 text-sm leading-6 text-ink"
+      >
+        <p className="font-semibold">Add your prescription license.</p>
+        <p className="mt-1 text-ink-secondary">
+          Your practice has ordered prescription products before, but we have
+          no license on file. Add it so we can verify it with the state board.
+        </p>
+        <Link
+          href="/account/practice"
+          className={`mt-2 inline-flex min-h-11 items-center ${trackLink}`}
+        >
+          Add your license
+        </Link>
       </div>
     );
   return null;
