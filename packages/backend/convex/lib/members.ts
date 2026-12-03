@@ -48,7 +48,7 @@ export type SignupRefusal = { field: SignupField; message: string };
 export const CONTACT_NAME_MAX = 120;
 export const REFERRAL_DETAIL_MAX = 200;
 
-const US_STATES = new Set(
+export const US_STATES: ReadonlySet<string> = new Set(
   (
     "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY " +
     "AS GU MP PR VI"

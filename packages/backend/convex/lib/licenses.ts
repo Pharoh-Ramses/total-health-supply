@@ -1,0 +1,391 @@
+import { v, type Infer } from "convex/values";
+
+import { refuse } from "./command";
+import { US_STATES } from "./members";
+
+export const LICENSE_DOCUMENT_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"] as const;
+export type LicenseDocumentType = (typeof LICENSE_DOCUMENT_TYPES)[number];
+export const LICENSE_DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
+const DOCUMENT_NAME_MAX = 200;
+const NUMBER_MAX = 64;
+const PRACTITIONER_MAX = 120;
+const TEXT_MAX = 500;
+const HISTORY_MAX = 20;
+/** The time zone whose calendar day decides whether a license is current. */
+const BUSINESS_TIME_ZONE = "America/Los_Angeles";
+
+export const licenseDocumentV = v.object({
+  /** Tigris object key, "license-documents/<owner>/<uuid>". */
+  key: v.string(),
+  /** File name as uploaded, for display. */
+  name: v.string(),
+  contentType: v.string(),
+  /** Bytes, at most 10 MB. */
+  size: v.number(),
+});
+export type LicenseDocument = Infer<typeof licenseDocumentV>;
+
+export const licenseReviewV = v.union(
+  /** `by` is the requesting shopper's email. */
+  v.object({ status: v.literal("requested"), at: v.number(), by: v.string() }),
+  v.object({
+    status: v.literal("verified"),
+    at: v.number(),
+    /** Staff user id. */
+    by: v.string(),
+    /** YYYY-MM-DD, the last day the license is valid. */
+    expiresOn: v.string(),
+    /** Where staff checked it. */
+    note: v.optional(v.string()),
+  }),
+  v.object({ status: v.literal("declined"), at: v.number(), by: v.string(), reason: v.string() }),
+  v.object({ status: v.literal("revoked"), at: v.number(), by: v.string(), reason: v.string() }),
+);
+export type LicenseReview = Infer<typeof licenseReviewV>;
+
+/** A client holds at most one license per issuing state. Rx approval is derived from it, never stored. */
+export const licenseV = v.object({
+  /** Two-letter code of the issuing state. */
+  state: v.string(),
+  number: v.string(),
+  /** Absent only on licenses staff entered without one. */
+  practitioner: v.optional(v.string()),
+  document: v.optional(licenseDocumentV),
+  review: licenseReviewV,
+  /** Earlier decided reviews of this state's license, oldest first. */
+  history: v.optional(v.array(licenseReviewV)),
+});
+export type License = Infer<typeof licenseV>;
+export type VerifiedLicense = License & { review: Extract<LicenseReview, { status: "verified" }> };
+
+/** Sale orders holding at least one provider-only line. Absent when there are none. */
+export const rxHistoryV = v.object({ orderCount: v.number(), lastOrderAt: v.number() });
+export type RxHistory = Infer<typeof rxHistoryV>;
+
+export type RxDenied = { kind: "denied"; reason: "no_license" | "not_approved" | "expired" | "other_state" };
+export type RxAccess = { kind: "approved"; license: VerifiedLicense } | RxDenied;
+
+export const rxStandingV = v.object({
+  /** Current verified licenses, soonest expiry first. Non-empty means the client is Rx approved. */
+  approved: v.array(v.object({ state: v.string(), expiresOn: v.string() })),
+  /** States with a request that waits on staff. */
+  requested: v.array(v.string()),
+  /** The staff to-do, if any. */
+  todo: v.union(v.null(), v.literal("review_request"), v.literal("add_license")),
+  history: v.union(v.null(), rxHistoryV),
+});
+export type RxStanding = Infer<typeof rxStandingV>;
+
+/** Today's date, YYYY-MM-DD, on the business calendar. */
+export function businessDay(now: number): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: BUSINESS_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Whether `day` is a real calendar date written YYYY-MM-DD. */
+export function isDay(day: string): boolean {
+  const match = DAY.exec(day);
+  if (!match) return false;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return date.toISOString().slice(0, 10) === day;
+}
+
+export function addDays(day: string, days: number): string {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, date + days)).toISOString().slice(0, 10);
+}
+
+export function isCurrent(license: License, today: string): license is VerifiedLicense {
+  return license.review.status === "verified" && license.review.expiresOn >= today;
+}
+
+/** Whether the client may order Rx for delivery to `shipToState`. A null ship-to asks whether any license is current. */
+export function rxAccess(licenses: ReadonlyArray<License>, shipToState: string | null, today: string): RxAccess {
+  const denied = (reason: RxDenied["reason"]): RxDenied => ({ kind: "denied", reason });
+  if (licenses.length === 0) return denied("no_license");
+  const candidates = shipToState === null ? licenses : licenses.filter((license) => license.state === shipToState);
+  if (candidates.length === 0) return denied("other_state");
+  const current = candidates
+    .filter((license) => isCurrent(license, today))
+    .sort((a, b) => (b as VerifiedLicense).review.expiresOn.localeCompare((a as VerifiedLicense).review.expiresOn))[0];
+  if (current) return { kind: "approved", license: current as VerifiedLicense };
+  return denied(candidates.some((license) => license.review.status === "verified") ? "expired" : "not_approved");
+}
+
+/** The one derived view of a client's Rx approval that every surface reads. */
+export function rxStanding(licenses: ReadonlyArray<License>, history: RxHistory | undefined, today: string): RxStanding {
+  const approved = licenses
+    .filter((license) => isCurrent(license, today))
+    .map((license) => ({ state: license.state, expiresOn: (license as VerifiedLicense).review.expiresOn }))
+    .sort((a, b) => a.expiresOn.localeCompare(b.expiresOn) || a.state.localeCompare(b.state));
+  const requested = licenses.filter((license) => license.review.status === "requested").map((license) => license.state);
+  const staffSaidNo = licenses.some((license) => license.review.status === "declined" || license.review.status === "revoked");
+  const todo =
+    requested.length > 0
+      ? ("review_request" as const)
+      : history !== undefined && approved.length === 0 && !staffSaidNo
+        ? ("add_license" as const)
+        : null;
+  return { approved, requested, todo, history: history ?? null };
+}
+
+/** When the oldest open request arrived, or undefined when none waits. The review queue finds requests by this. */
+export function oldestRequest(licenses: ReadonlyArray<License>): number | undefined {
+  const times = licenses.flatMap((license) => (license.review.status === "requested" ? [license.review.at] : []));
+  return times.length > 0 ? Math.min(...times) : undefined;
+}
+
+/** Orders that hold at least one line whose SKU is Rx. `lines` are sale lines only. */
+export function rxHistoryOf<S>(
+  lines: ReadonlyArray<{ orderId: string; orderedAt: number; skuId?: S }>,
+  isRx: (skuId: S) => boolean,
+): RxHistory | undefined {
+  const orders = new Map<string, number>();
+  for (const line of lines) {
+    if (line.skuId !== undefined && isRx(line.skuId)) orders.set(line.orderId, line.orderedAt);
+  }
+  if (orders.size === 0) return undefined;
+  return { orderCount: orders.size, lastOrderAt: Math.max(...orders.values()) };
+}
+
+/** The key prefix a caller may record documents under: a shopper's Clerk user id, or `staff`. */
+export type DocumentOwner = { kind: "shopper"; clerkUserId: string } | { kind: "staff" };
+
+function ownerSegment(owner: DocumentOwner): string {
+  return owner.kind === "staff" ? "staff" : owner.clerkUserId.replace(/[^A-Za-z0-9_-]/g, "_");
+}
+
+export function documentKey(owner: DocumentOwner, id: string): string {
+  return `license-documents/${ownerSegment(owner)}/${id}`;
+}
+
+function isDocumentType(type: string): type is LicenseDocumentType {
+  return (LICENSE_DOCUMENT_TYPES as ReadonlyArray<string>).includes(type);
+}
+
+/** The upload a caller describes, before it has a key. Refuses a type or size the bucket does not take. */
+export function parseUpload(input: { name: string; contentType: string; size: number }) {
+  const name = input.name.trim().slice(0, DOCUMENT_NAME_MAX);
+  if (name === "") refuse("invalid_document", "The file needs a name.");
+  if (!isDocumentType(input.contentType)) refuse("invalid_document", "Upload a PDF, JPG, PNG, or WebP file.");
+  if (!Number.isInteger(input.size) || input.size <= 0) refuse("invalid_document", "The file is empty.");
+  if (input.size > LICENSE_DOCUMENT_MAX_BYTES) refuse("invalid_document", "The file is over 10 MB.");
+  return { name, contentType: input.contentType, size: input.size };
+}
+
+const KEY = /^license-documents\/([A-Za-z0-9_-]+)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** A recorded document, refused when its key lies outside the caller's prefix. */
+export function parseDocument(document: LicenseDocument, owner: DocumentOwner): LicenseDocument {
+  const match = KEY.exec(document.key);
+  if (!match || match[1] !== ownerSegment(owner)) refuse("invalid_document", "That document was not uploaded by you.");
+  return { key: document.key, ...parseUpload(document) };
+}
+
+function text(raw: string | undefined, max: number): string {
+  return (raw ?? "").trim().replace(/\s+/g, " ").slice(0, max);
+}
+
+function parseState(raw: string): string {
+  const state = raw.trim().toUpperCase();
+  if (!US_STATES.has(state)) refuse("invalid_state", "Choose the state that issued the license.");
+  return state;
+}
+
+function parseNumber(raw: string): string {
+  const number = text(raw, NUMBER_MAX);
+  if (number === "") refuse("invalid_number", "Enter the license number.");
+  return number;
+}
+
+export function requireReason(raw: string): string {
+  const reason = text(raw, TEXT_MAX);
+  if (reason === "") refuse("reason_required", "Say why, so the client knows what to fix.");
+  return reason;
+}
+
+function find(licenses: ReadonlyArray<License>, state: string): License | undefined {
+  return licenses.find((license) => license.state === state);
+}
+
+/** `licenses` with `next` in its state's place, sorted by state. A superseded request leaves no history entry. */
+function put(licenses: ReadonlyArray<License>, next: License): License[] {
+  const previous = find(licenses, next.state);
+  const kept = previous?.history ?? [];
+  const decided = previous && !(previous.review.status === "requested" && next.review.status === "requested");
+  const history = (decided ? [...kept, previous.review] : kept).slice(-HISTORY_MAX);
+  const { history: _replaced, ...fields } = next;
+  const license: License = { ...fields, ...(history.length > 0 ? { history } : {}) };
+  return [...licenses.filter((row) => row.state !== next.state), license].sort((a, b) => a.state.localeCompare(b.state));
+}
+
+/** A document stays with its license while the number is unchanged. */
+function carried(previous: License | undefined, number: string): LicenseDocument | undefined {
+  return previous?.number === number ? previous.document : undefined;
+}
+
+function sameFields(a: License, b: License): boolean {
+  return (
+    a.number === b.number &&
+    a.practitioner === b.practitioner &&
+    a.document?.key === b.document?.key
+  );
+}
+
+export type RequestInput = { state: string; number: string; practitioner: string; document?: LicenseDocument };
+
+/**
+ * A client user asks for Rx approval in one state. It replaces a requested,
+ * declined, revoked, or expired entry for that state, and refuses while a
+ * current verified license covers it. Null means nothing changed.
+ */
+export function requestLicense(
+  licenses: ReadonlyArray<License>,
+  input: RequestInput,
+  review: { at: number; by: string },
+  today: string,
+): { licenses: License[]; license: License } | null {
+  const state = parseState(input.state);
+  const number = parseNumber(input.number);
+  const practitioner = text(input.practitioner, PRACTITIONER_MAX);
+  if (practitioner === "") refuse("invalid_practitioner", "Enter the licensed practitioner's name.");
+  const previous = find(licenses, state);
+  if (previous && isCurrent(previous, today)) {
+    refuse("already_approved", `Prescription access for ${state} is already approved until ${previous.review.expiresOn}.`);
+  }
+  const document = input.document ?? carried(previous, number);
+  const next = {
+    state,
+    number,
+    practitioner,
+    ...(document ? { document } : {}),
+    review: { status: "requested" as const, ...review },
+  };
+  if (previous?.review.status === "requested" && sameFields(previous, next)) return null;
+  const written = put(licenses, next);
+  return { licenses: written, license: find(written, state)! };
+}
+
+export type VerifyInput = {
+  state: string;
+  number: string;
+  practitioner?: string;
+  expiresOn: string;
+  note?: string;
+  document?: LicenseDocument;
+};
+
+/**
+ * Staff verify a requested license, or enter one they collected by phone or
+ * email. Verifying a state that already has a license replaces it. Null means
+ * the same verification is already recorded.
+ */
+export function verifyLicense(
+  licenses: ReadonlyArray<License>,
+  input: VerifyInput,
+  review: { at: number; by: string },
+  today: string,
+): { licenses: License[]; license: VerifiedLicense } | null {
+  const state = parseState(input.state);
+  const number = parseNumber(input.number);
+  if (!isDay(input.expiresOn)) refuse("invalid_expiry", "Enter the expiry date as YYYY-MM-DD.");
+  if (input.expiresOn < today) refuse("expired", "That expiry date has passed. Check the license with the state board.");
+  const previous = find(licenses, state);
+  const practitioner = text(input.practitioner, PRACTITIONER_MAX) || (previous?.number === number ? previous.practitioner : undefined);
+  const note = text(input.note, TEXT_MAX);
+  const document = input.document ?? carried(previous, number);
+  const next = {
+    state,
+    number,
+    ...(practitioner ? { practitioner } : {}),
+    ...(document ? { document } : {}),
+    review: { status: "verified" as const, ...review, expiresOn: input.expiresOn, ...(note ? { note } : {}) },
+  };
+  if (
+    previous?.review.status === "verified" &&
+    sameFields(previous, next) &&
+    previous.review.expiresOn === next.review.expiresOn &&
+    previous.review.note === next.review.note
+  ) {
+    return null;
+  }
+  const written = put(licenses, next);
+  return { licenses: written, license: find(written, state) as VerifiedLicense };
+}
+
+/**
+ * Staff close a license with a reason: decline answers a request, revoke ends
+ * a verified license. Repeating the same answer changes nothing.
+ */
+export function closeLicense(
+  licenses: ReadonlyArray<License>,
+  close: { status: "declined" | "revoked"; state: string; reason: string },
+  review: { at: number; by: string },
+): { licenses: License[]; license: License } | null {
+  const state = parseState(close.state);
+  const reason = requireReason(close.reason);
+  const previous = find(licenses, state);
+  if (previous?.review.status === close.status && previous.review.reason === reason) return null;
+  const from = close.status === "declined" ? "requested" : "verified";
+  if (previous?.review.status !== from) {
+    refuse(
+      close.status === "declined" ? "not_requested" : "not_verified",
+      close.status === "declined" ? `No open request for ${state}.` : `No verified license for ${state}.`,
+    );
+  }
+  const written = put(licenses, { ...previous, review: { status: close.status, ...review, reason } });
+  return { licenses: written, license: find(written, state)! };
+}
+
+/** What a shopper sees of a license: no keys, staff ids, or staff notes. */
+export const shopperLicenseV = v.object({
+  state: v.string(),
+  number: v.string(),
+  practitioner: v.union(v.string(), v.null()),
+  document: v.union(v.object({ name: v.string() }), v.null()),
+  review: v.union(
+    v.object({ status: v.literal("requested"), at: v.number() }),
+    v.object({ status: v.literal("verified"), at: v.number(), expiresOn: v.string() }),
+    v.object({ status: v.literal("declined"), at: v.number(), reason: v.string() }),
+    v.object({ status: v.literal("revoked"), at: v.number(), reason: v.string() }),
+  ),
+});
+export type ShopperLicense = Infer<typeof shopperLicenseV>;
+
+export function shopperLicense(license: License): ShopperLicense {
+  const { review } = license;
+  return {
+    state: license.state,
+    number: license.number,
+    practitioner: license.practitioner ?? null,
+    document: license.document ? { name: license.document.name } : null,
+    review:
+      review.status === "requested"
+        ? { status: review.status, at: review.at }
+        : review.status === "verified"
+          ? { status: review.status, at: review.at, expiresOn: review.expiresOn }
+          : { status: review.status, at: review.at, reason: review.reason },
+  };
+}
+
+/** What staff see of a license: everything except the document key, which only `viewUrl` reads. */
+export function staffLicense(license: License) {
+  const { document } = license;
+  return {
+    state: license.state,
+    number: license.number,
+    practitioner: license.practitioner ?? null,
+    document: document ? { name: document.name, contentType: document.contentType, size: document.size } : null,
+    review: license.review,
+    history: license.history ?? [],
+  };
+}
+export type StaffLicense = ReturnType<typeof staffLicense>;

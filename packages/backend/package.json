@@ -40,6 +40,10 @@
     "./commands": {
       "types": "./commands.ts",
       "default": "./commands.ts"
+    },
+    "./licenses": {
+      "types": "./convex/lib/licenses.ts",
+      "default": "./convex/lib/licenses.ts"
     }
   },
   "scripts": {

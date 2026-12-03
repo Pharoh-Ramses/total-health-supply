@@ -32,6 +32,7 @@ import type * as lib_clients from "../lib/clients.js";
 import type * as lib_command from "../lib/command.js";
 import type * as lib_domain from "../lib/domain.js";
 import type * as lib_intakeWork from "../lib/intakeWork.js";
+import type * as lib_licenses from "../lib/licenses.js";
 import type * as lib_listings from "../lib/listings.js";
 import type * as lib_memberMail from "../lib/memberMail.js";
 import type * as lib_members from "../lib/members.js";
@@ -120,6 +121,7 @@ declare const fullApi: ApiFromModules<{
   "lib/command": typeof lib_command;
   "lib/domain": typeof lib_domain;
   "lib/intakeWork": typeof lib_intakeWork;
+  "lib/licenses": typeof lib_licenses;
   "lib/listings": typeof lib_listings;
   "lib/memberMail": typeof lib_memberMail;
   "lib/members": typeof lib_members;

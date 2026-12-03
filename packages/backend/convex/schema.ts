@@ -4,6 +4,7 @@ import { v } from "convex/values";
 import { clientCompanyV, clientPriceV, clientSignupV, clientUserLinkStatusV, membershipV, orderStatsV } from "./lib/clients";
 import { clientApiScopeV } from "./lib/clientApi";
 import { catalogRuleV, convergenceStateV, overrideDecisionV, priceSourceV, pricingRuleV } from "./lib/clientCatalog";
+import { licenseV, rxHistoryV } from "./lib/licenses";
 import { confirmationStateV, intakeEntryV, intakeWorkV } from "./lib/intakeWork";
 import { priceRequestStatusV } from "./lib/members";
 import { orderQueueV, storedExceptionV } from "./lib/orders";
@@ -426,10 +427,16 @@ export default defineSchema({
     company: v.optional(clientCompanyV),
     orderStats: v.optional(orderStatsV),
     signup: v.optional(clientSignupV),
+    /** At most one entry per state. Rx approval is derived from these, never stored. */
+    licenses: v.optional(v.array(licenseV)),
+    /** When the oldest open Rx request arrived. Written only with `licenses`, so the review queue can find requests by index. */
+    rxRequestedAt: v.optional(v.number()),
+    rxHistory: v.optional(rxHistoryV),
   })
     .index("by_slug", ["slug"])
     .index("by_salesperson", ["signup.salespersonId"])
-    .index("by_membership", ["membership.status"]),
+    .index("by_membership", ["membership.status"])
+    .index("by_rx_requested", ["rxRequestedAt"]),
 
   /** Archived rather than deleted, so a client's attribution survives. */
   salespeople: defineTable({
