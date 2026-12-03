@@ -63,6 +63,7 @@ import type * as lib_skuSearch from "../lib/skuSearch.js";
 import type * as lib_stock from "../lib/stock.js";
 import type * as lib_syncState from "../lib/syncState.js";
 import type * as lib_woo from "../lib/woo.js";
+import type * as licenseDocuments from "../licenseDocuments.js";
 import type * as memberMail from "../memberMail.js";
 import type * as members from "../members.js";
 import type * as migrations from "../migrations.js";
@@ -152,6 +153,7 @@ declare const fullApi: ApiFromModules<{
   "lib/stock": typeof lib_stock;
   "lib/syncState": typeof lib_syncState;
   "lib/woo": typeof lib_woo;
+  licenseDocuments: typeof licenseDocuments;
   memberMail: typeof memberMail;
   members: typeof members;
   migrations: typeof migrations;

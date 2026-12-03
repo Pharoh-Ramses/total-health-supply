@@ -60,6 +60,19 @@ export const staffMutation = ((definition: Definition<MutationCtx>) =>
     } as never),
   )) as typeof mutation;
 
+/** Provider calls for a signed-in member of the WMS admin organization. */
+export const staffAction = ((definition: Definition<ActionCtx>) =>
+  declare(
+    "staff",
+    action({
+      ...definition,
+      handler: async (ctx: ActionCtx, args: never) => {
+        await requireStaff(ctx.auth);
+        return await definition.handler(ctx, args);
+      },
+    } as never),
+  )) as typeof action;
+
 type ShopperDefinition<Ctx, Args extends PropertyValidators, Returns extends Validator<unknown, "required", string>> = {
   args: Args;
   returns: Returns;
