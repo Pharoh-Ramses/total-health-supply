@@ -2,14 +2,21 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   DeclineMembershipDialog,
   MergeDuplicateDialog,
   REFERRAL_LABELS,
 } from "@/components/membership-dialogs";
 import { usePagedRows } from "@/components/paging";
-import { Panel } from "@/components/panels";
+import { CardNotice, Panel } from "@/components/panels";
+import {
+  AddLicense,
+  RxBadges,
+  RxReview,
+  useToday,
+} from "@/components/rx-review";
+import { useStaffName } from "@/components/staff-directory";
 import {
   Badge,
   NoticeLine,
@@ -17,9 +24,11 @@ import {
   money,
   primaryButton,
   secondaryButton,
+  type Notice,
 } from "@/components/ui";
 import { useCommand } from "@/components/use-command";
 import { standing } from "@/lib/client-standing";
+import { rxSentence } from "@/lib/rx-approval";
 import {
   PAGE,
   PRICE_REQUEST_EDIT,
@@ -274,6 +283,67 @@ function MembershipBar({ data }: { data: Detail }) {
         />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Rx approval: the standing in one sentence, each state's license with its
+ * actions, and Add license. A License needed client opens on the form.
+ */
+export function RxPanel({ data }: { data: Detail }) {
+  const today = useToday();
+  const nameOf = useStaffName();
+  // The latest finished action, so an older one never sits beside a changed license.
+  const [notice, setNotice] = useState<Notice>(null);
+  const onResolved = (text: string) => setNotice({ tone: "ok", text });
+  const { standing: rx, licenses } = data.rx;
+  const claim = data.signup
+    ? { state: data.signup.licenseState, number: data.signup.licenseNumber }
+    : null;
+  const initial =
+    claim && !licenses.some((license) => license.state === claim.state)
+      ? claim
+      : { state: data.company?.address?.state ?? "", number: "" };
+  return (
+    <section
+      aria-labelledby="rx-approval"
+      className="rounded-lg border border-border bg-bg"
+    >
+      <div className="px-5 pb-4 pt-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id="rx-approval" className="font-display text-lg font-semibold">
+            Rx approval
+          </h2>
+          <RxBadges rx={rx} today={today} />
+        </div>
+        <p className="mt-1 max-w-[65ch] font-display text-sm text-ink-secondary">
+          {rxSentence(rx, licenses, nameOf, today)}
+        </p>
+        <CardNotice notice={notice} />
+      </div>
+      {licenses.length > 0 ? (
+        <ul className="divide-y divide-border border-t border-border">
+          {licenses.map((license) => (
+            <li key={license.state} className="px-5 py-4">
+              <RxReview
+                clientId={data._id}
+                clientName={data.name}
+                license={license}
+                onResolved={onResolved}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <AddLicense
+        clientId={data._id}
+        clientName={data.name}
+        licenses={licenses}
+        initial={initial}
+        defaultOpen={rx.todo === "add_license"}
+        onResolved={onResolved}
+      />
+    </section>
   );
 }
 

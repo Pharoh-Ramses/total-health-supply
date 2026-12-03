@@ -27,10 +27,16 @@ import {
   primaryButton,
   secondaryButton,
 } from "@/components/ui";
+import { RxBadges, useToday } from "@/components/rx-review";
 import { useCommand } from "@/components/use-command";
 import { standing } from "@/lib/client-standing";
 import { inviteClientUser } from "@/lib/invite-actions";
-import { JoinedPanel, PriceRequestsPanel, SavedPanel } from "./member-panels";
+import {
+  JoinedPanel,
+  PriceRequestsPanel,
+  RxPanel,
+  SavedPanel,
+} from "./member-panels";
 import { PricesTab } from "./prices-grid";
 import {
   PAGE,
@@ -81,6 +87,7 @@ function joined(membership: Membership): string {
 export default function ClientDetail() {
   const { id } = useParams<{ id: Id<"clients"> }>();
   const data = useQuery(api.clients.detail, { clientId: id });
+  const today = useToday();
   if (data === undefined) return <PageSkeleton label="Loading client" />;
   if (!data)
     return (
@@ -108,6 +115,7 @@ export default function ClientDetail() {
           </h1>
           <div className="mt-3 flex flex-wrap items-center gap-2 font-display text-sm text-ink-secondary">
             <Badge tone={tone}>{label}</Badge>
+            <RxBadges rx={data.rx.standing} today={today} />
             {data.membership ? (
               <>
                 <Dot />
@@ -153,6 +161,7 @@ export default function ClientDetail() {
           {data.signup ? (
             <JoinedPanel data={data} signup={data.signup} />
           ) : null}
+          <RxPanel data={data} />
           {data.priceRequests.length > 0 ? (
             <PriceRequestsPanel data={data} />
           ) : null}
