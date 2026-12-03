@@ -3,11 +3,25 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { customerName, freeSlug, namesForKey, openPriceRequest, pendingJoinPractices } from "./clients";
+import { customerName, freeSlug, namesForKey, openPriceRequest, pendingJoinPractices, saveLicenses } from "./clients";
 import { ensureThsCustomer, shopperMemberships, thsAccount } from "./commerce";
 import { shopperMutation, shopperQuery, type Shopper } from "./lib/access";
 import { isStaffEmail, type ClientSignup } from "./lib/clients";
 import { refuse } from "./lib/command";
+import {
+  businessDay,
+  isCurrent,
+  licenseDocumentV,
+  parseDocument,
+  requestLicense,
+  rxStanding,
+  shopperLicense,
+  shopperLicenseV,
+  rxStandingV,
+  type License,
+  type LicenseDocument,
+  type RequestInput,
+} from "./lib/licenses";
 import { joinPlan, parseSignup, sameSkuSet, signupInputV, splitContactName } from "./lib/members";
 import { sameValue } from "./lib/sameValue";
 
@@ -37,6 +51,18 @@ async function saveSku(ctx: MutationCtx, clientId: Id<"clients">, skuId: Id<"sku
     .withIndex("by_client_sku", (q) => q.eq("clientId", clientId).eq("skuId", skuId))
     .unique();
   if (!held) await ctx.db.insert("savedProducts", { clientId, skuId, savedAt: Date.now(), savedBy: email });
+}
+
+function shopperDocument(shopper: Shopper, document: LicenseDocument | undefined): LicenseDocument | undefined {
+  return document ? parseDocument(document, { kind: "shopper", clerkUserId: shopper.clerkUserId }) : undefined;
+}
+
+/** The signup's Rx request applied to the client's licenses, or null when nothing changes. A state already approved keeps its license. */
+function signupRequest(licenses: License[], input: RequestInput | null, at: number, email: string): License[] | null {
+  if (!input) return null;
+  const today = businessDay(at);
+  if (licenses.some((license) => license.state === input.state && isCurrent(license, today))) return null;
+  return requestLicense(licenses, input, { at, by: email }, today)?.licenses ?? null;
 }
 
 /** The shopper's client for a write. Writes record the verified email, so an unverified shopper cannot make one. */
@@ -100,6 +126,10 @@ const statusV = v.union(
       name: v.string(),
       membership: v.union(v.literal("pending"), v.literal("approved"), v.literal("declined")),
       declineReason: v.union(v.string(), v.null()),
+      /** When the practice first applied on the shop. Null for a client found in order history. */
+      receivedAt: v.union(v.number(), v.null()),
+      /** When the membership entered its current status: requested, approved, or declined. */
+      membershipAt: v.number(),
     }),
     signup: v.union(v.null(), signupAnswersV),
     saved: v.array(v.object({ skuId: v.id("skus"), savedAt: v.number() })),
@@ -107,6 +137,7 @@ const statusV = v.union(
       v.null(),
       v.object({ requestedAt: v.number(), skuCount: v.number(), status: v.union(v.literal("open"), v.literal("closed")) }),
     ),
+    rx: v.object({ standing: rxStandingV, licenses: v.array(shopperLicenseV) }),
   }),
 );
 
@@ -151,6 +182,7 @@ export const status = shopperQuery({
     ]);
     const latest =
       requests.find((row) => row.status.kind === "open") ?? requests.sort((a, b) => b.requestedAt - a.requestedAt)[0];
+    const licenses = client.licenses ?? [];
     return {
       kind: "member" as const,
       via: member.via,
@@ -158,6 +190,17 @@ export const status = shopperQuery({
         name: client.name,
         membership: client.membership.status,
         declineReason: client.membership.status === "declined" ? (client.membership.reason ?? null) : null,
+        receivedAt: client.signup?.at ?? null,
+        membershipAt:
+          client.membership.status === "pending"
+            ? client.membership.requestedAt
+            : client.membership.status === "approved"
+              ? client.membership.approvedAt
+              : client.membership.declinedAt,
+      },
+      rx: {
+        standing: rxStanding(licenses, client.rxHistory, businessDay(Date.now())),
+        licenses: licenses.map(shopperLicense),
       },
       signup: member.via === "signup" && client.signup ? signupAnswers(client.name, client.signup) : null,
       saved: saved.sort((a, b) => b.savedAt - a.savedAt).map((row) => ({ skuId: row.skuId, savedAt: row.savedAt })),
@@ -180,6 +223,8 @@ export const join = shopperMutation({
     salespersonId: v.optional(v.id("salespeople")),
     savedSkuIds: v.array(v.string()),
     resubmit: v.optional(v.boolean()),
+    /** Present when the practice asks for Rx approval with the license above. */
+    rx: v.optional(v.object({ practitioner: v.string(), document: v.optional(licenseDocumentV) })),
   },
   returns: v.object({ clientId: v.id("clients"), saved: v.number() }),
   handler: async (ctx, args) => {
@@ -187,6 +232,15 @@ export const join = shopperMutation({
     if (isStaffEmail(email)) refuse("staff_email", "A staff email cannot join as a client.");
     const parsed = parseSignup(args.signup);
     if (!parsed.ok) throw new ConvexError({ code: "invalid_signup", field: parsed.field, message: parsed.message });
+    const rxInput: RequestInput | null = args.rx
+      ? {
+          state: parsed.signup.licenseState,
+          number: parsed.signup.licenseNumber,
+          practitioner: args.rx.practitioner,
+          document: shopperDocument(ctx.shopper, args.rx.document),
+        }
+      : null;
+    const rxAlert = rxInput ? { rx: { practitioner: rxInput.practitioner.trim(), document: rxInput.document !== undefined } } : {};
     if (args.salespersonId && !(await ctx.db.get(args.salespersonId))) refuse("not_found", "Salesperson not found.");
 
     const found = await thsAccount(ctx);
@@ -246,6 +300,8 @@ export const join = shopperMutation({
       const fields = { name, signup: signup(client.signup?.at ?? now) };
       const changed = !sameValue({ name: client.name, signup: client.signup }, fields);
       const reapply = client.membership?.status === "declined" && (args.resubmit === true || changed);
+      const licenses = signupRequest(client.licenses ?? [], rxInput, now, email);
+      if (licenses) await saveLicenses(ctx, clientId, licenses);
       if (reapply) {
         await ctx.db.patch(clientId, {
           ...fields,
@@ -262,10 +318,25 @@ export const join = shopperMutation({
             city: answers.address.city,
             state: answers.address.state,
             resubmitted: true,
+            ...rxAlert,
           },
         });
-      } else if (changed) {
-        await ctx.db.patch(clientId, fields);
+      } else {
+        if (changed) await ctx.db.patch(clientId, fields);
+        if (licenses && rxInput) {
+          await ctx.scheduler.runAfter(0, internal.memberMail.send, {
+            event: {
+              kind: "rx_requested",
+              clientName: name,
+              applicantEmail: email,
+              ...(contactName ? { contactName } : {}),
+              state: answers.licenseState,
+              licenseNumber: answers.licenseNumber,
+              practitioner: rxInput.practitioner.trim(),
+              document: rxInput.document !== undefined,
+            },
+          });
+        }
       }
     } else {
       clientId = await ctx.db.insert("clients", {
@@ -278,6 +349,8 @@ export const join = shopperMutation({
         membership: { status: "pending", requestedAt: now },
         signup: signup(now),
       });
+      const licenses = signupRequest([], rxInput, now, email);
+      if (licenses) await saveLicenses(ctx, clientId, licenses);
       await ctx.db.insert("clientUserLinks", {
         email,
         clientId,
@@ -289,6 +362,7 @@ export const join = shopperMutation({
           to: email,
           clientName: name,
           ...(contactName ? { contactName } : {}),
+          ...(rxInput ? { rxState: answers.licenseState } : {}),
         },
       });
       await ctx.scheduler.runAfter(0, internal.memberMail.send, {
@@ -301,6 +375,7 @@ export const join = shopperMutation({
           licenseState: answers.licenseState,
           city: answers.address.city,
           state: answers.address.state,
+          ...rxAlert,
         },
       });
     }
@@ -327,6 +402,46 @@ async function refuseIfDeclined(ctx: MutationCtx, clientId: Id<"clients">) {
     );
   }
 }
+
+/**
+ * A client user asks for Rx approval in one state. A new request replaces a
+ * requested, declined, or revoked entry for that state, and it is refused
+ * while a current verified license covers the state.
+ */
+export const requestRxApproval = shopperMutation({
+  args: { state: v.string(), number: v.string(), practitioner: v.string(), document: v.optional(licenseDocumentV) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { clientId, email } = await requireMember(ctx);
+    await refuseIfDeclined(ctx, clientId);
+    const client = await ctx.db.get(clientId);
+    if (!client) refuse("not_found", "Client not found.");
+    const at = Date.now();
+    const changed = requestLicense(
+      client.licenses ?? [],
+      { ...args, document: shopperDocument(ctx.shopper, args.document) },
+      { at, by: email },
+      businessDay(at),
+    );
+    if (!changed) return null;
+    await saveLicenses(ctx, clientId, changed.licenses);
+    const { license } = changed;
+    const contactName = client.signup?.email === email ? client.signup.contactName : undefined;
+    await ctx.scheduler.runAfter(0, internal.memberMail.send, {
+      event: {
+        kind: "rx_requested",
+        clientName: client.name,
+        applicantEmail: email,
+        ...(contactName ? { contactName } : {}),
+        state: license.state,
+        licenseNumber: license.number,
+        practitioner: license.practitioner ?? "",
+        document: license.document !== undefined,
+      },
+    });
+    return null;
+  },
+});
 
 export const saveProduct = shopperMutation({
   args: { skuId: v.id("skus") },

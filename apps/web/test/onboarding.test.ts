@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import type { Id } from "@ths/backend/dataModel";
+import type { RxStanding } from "@ths/backend/licenses";
 
 import {
   readRefusal,
@@ -32,6 +33,8 @@ const ANSWERS = {
   referral: { source: "colleague" as const },
 };
 
+const NO_RX: RxStanding = { approved: [], requested: [], todo: null, history: null };
+
 function member({
   via = "signup",
   membership = "pending",
@@ -46,10 +49,17 @@ function member({
   return {
     kind: "member",
     via,
-    client: { name: "Lakeside Family Practice", membership, declineReason },
+    client: {
+      name: "Lakeside Family Practice",
+      membership,
+      declineReason,
+      receivedAt: 1_700_000_000_000,
+      membershipAt: 1_700_000_000_000,
+    },
     signup: hasSignup ? ANSWERS : null,
     saved: [],
     priceRequest: null,
+    rx: { standing: NO_RX, licenses: [] },
   };
 }
 

@@ -42,6 +42,7 @@ export const ACCESS = {
   "licenseDocuments:uploadUrl": "shopper",
   "members:join": "shopper",
   "members:requestPrices": "shopper",
+  "members:requestRxApproval": "shopper",
   "members:salespeople": "shopper",
   "members:saveProduct": "shopper",
   "members:status": "shopper",
