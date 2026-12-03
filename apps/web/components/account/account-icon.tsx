@@ -12,6 +12,11 @@ const paths = {
   arrow: "M5 12h14 M13 6l6 6-6 6",
   repeat:
     "m17 2 4 4-4 4 M3 11V8a2 2 0 0 1 2-2h16 M7 22l-4-4 4-4 M21 13v3a2 2 0 0 1-2 2H3",
+  check: "m5 12.5 4.5 4.5L19 7",
+  alert: "M12 7v6 M12 17h.01",
+  file: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z M14 3v5h5",
+  upload:
+    "M12 15V4 M7 9l5-5 5 5 M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4",
 };
 
 export function AccountIcon({

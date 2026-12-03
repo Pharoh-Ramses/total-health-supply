@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { WhatHappensNext } from "@/components/membership/what-happens-next";
 import { PracticeForm } from "@/components/welcome/practice-form";
 import { WelcomeShell } from "@/components/welcome/welcome-shell";
 import { getAuthUser } from "@/lib/auth";
 import { getCustomerSession } from "@/lib/commerce/customer-session";
 import { welcomeRedirect } from "@/lib/members/onboarding";
-import { getMemberStatus, getSalespeople } from "@/lib/members/queries";
+import { businessToday } from "@/lib/members/prescription";
+import { getLicenseUploadsAvailable, getMemberStatus, getSalespeople } from "@/lib/members/queries";
 
 type PageProps = { searchParams: Promise<{ edit?: string; new?: string }> };
 
@@ -67,11 +69,12 @@ export default async function WelcomePracticePage({ searchParams }: PageProps) {
     );
   }
 
-  const salespeople = await getSalespeople();
+  const [salespeople, uploadsAvailable] = await Promise.all([getSalespeople(), getLicenseUploadsAvailable()]);
   const editing = status.kind === "member" ? status.signup : null;
   const reapply = status.kind === "member" && status.client.membership === "declined";
   const declinedReason = reapply ? status.client.declineReason : null;
   const defaultContactName = [user?.firstName, user?.lastName].filter(Boolean).join(" ");
+  const approved = status.kind === "member" && status.client.membership === "approved";
   const stepLinks =
     status.kind === "member" && status.client.membership !== "approved"
       ? { products: "/welcome/products", pricing: "/welcome/pricing" }
@@ -95,6 +98,7 @@ export default async function WelcomePracticePage({ searchParams }: PageProps) {
             ? "Update what you told us when you joined."
             : "Membership is free. These details set up your practice so you can save products and request your pricing."
       }
+      aside={approved ? undefined : <WhatHappensNext email={user?.primaryEmailAddress?.emailAddress ?? null} />}
     >
       <PracticeForm
         salespeople={salespeople}
@@ -102,6 +106,9 @@ export default async function WelcomePracticePage({ searchParams }: PageProps) {
         defaultContactName={defaultContactName}
         declinedReason={declinedReason}
         resubmit={reapply}
+        licenses={status.kind === "member" ? status.rx.licenses : []}
+        today={businessToday()}
+        uploadsAvailable={uploadsAvailable}
       />
     </WelcomeShell>
   );

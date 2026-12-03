@@ -1,10 +1,12 @@
 "use client";
 
+import type { ShopperLicense } from "@ths/backend/licenses";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 
 import { joinAction } from "@/app/actions/members";
+import { LicenseDocumentInput } from "@/components/membership/license-document-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -17,6 +19,14 @@ import {
   type Refusal,
   type ReferralSource,
 } from "@/lib/members/onboarding";
+import {
+  readSignupRx,
+  RX_FIELDS,
+  rxHeadline,
+  SIGNUP_RX_CHOICE,
+  signupRxPrompt,
+  type SignupRxPrompt,
+} from "@/lib/members/prescription";
 import {
   clearBrowserSavedProducts,
   getBrowserSavedProducts,
@@ -32,7 +42,15 @@ type PracticeFormProps = {
   defaultContactName?: string;
   declinedReason?: string | null;
   resubmit?: boolean;
+  /** The practice's licenses, so an edit shows a request already on file instead of asking again. */
+  licenses: ReadonlyArray<ShopperLicense>;
+  /** Today on the business calendar, which decides whether an approval has expired. */
+  today: string;
+  /** Whether license documents can be uploaded. */
+  uploadsAvailable: boolean;
 };
+
+type RxChoice = "no" | "yes";
 
 const fieldId = (field: string) => `practice-${field.replace(".", "-")}`;
 
@@ -42,11 +60,21 @@ export function PracticeForm({
   defaultContactName,
   declinedReason,
   resubmit = false,
+  licenses,
+  today,
+  uploadsAvailable,
 }: PracticeFormProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [source, setSource] = useState<ReferralSource | "">(editing?.referral.source ?? "");
+  const [contactName, setContactName] = useState(editing?.contactName ?? defaultContactName ?? "");
+  const [licenseState, setLicenseState] = useState(editing?.licenseState ?? "");
+  const [rxChoice, setRxChoice] = useState<RxChoice>("no");
+  const [uploading, setUploading] = useState(false);
+  const rxPrompt = signupRxPrompt(licenses, licenseState, today);
+  /** Only a document the applicant still means to send holds the form. */
+  const awaitingUpload = uploading && rxPrompt.kind === "ask" && rxChoice === "yes";
   const browserSaved = useSyncExternalStore(
     subscribeBrowserSavedProducts,
     getBrowserSavedProducts,
@@ -76,6 +104,7 @@ export function PracticeForm({
     const address2 = text("address.address2");
     const detail = text("referral.detail");
     const savedSkuIds = browserSaved.map((item) => item.skuId);
+    const rx = readSignupRx(data);
 
     setRefusal(null);
     startTransition(async () => {
@@ -101,6 +130,7 @@ export function PracticeForm({
         salespersonId: text("salespersonId") || null,
         savedSkuIds,
         ...(resubmit ? { resubmit: true } : {}),
+        ...(rx ? { rx } : {}),
       });
 
       if (result.ok) {
@@ -152,6 +182,7 @@ export function PracticeForm({
             <Input
               {...inputProps("contactName", errorFor("contactName"))}
               defaultValue={editing?.contactName ?? defaultContactName ?? ""}
+              onChange={(event) => setContactName(event.target.value)}
               autoComplete="name"
               maxLength={120}
               required
@@ -188,10 +219,21 @@ export function PracticeForm({
             <StateSelect
               {...inputProps("licenseState", errorFor("licenseState"))}
               defaultValue={editing?.licenseState}
+              onChange={(event) => setLicenseState(event.target.value)}
             />
           </Field>
         </div>
       </Section>
+
+      <PrescriptionAccess
+        prompt={rxPrompt}
+        choice={rxChoice}
+        onChoiceChange={setRxChoice}
+        contactName={contactName}
+        uploadsAvailable={uploadsAvailable}
+        errorFor={errorFor}
+        onUploadingChange={setUploading}
+      />
 
       <Section title="Address">
         <div className="grid gap-4 sm:grid-cols-6">
@@ -318,8 +360,10 @@ export function PracticeForm({
       ) : null}
 
       <div className="flex flex-wrap items-center gap-3 border-t border-border pt-6">
-        <Button type="submit" size="lg" disabled={pending}>
-          {pending
+        <Button type="submit" size="lg" disabled={pending || awaitingUpload}>
+          {awaitingUpload
+            ? "Finishing upload…"
+            : pending
             ? "Saving…"
             : resubmit
               ? "Save & reapply for review"
@@ -341,6 +385,162 @@ export function PracticeForm({
         )}
       </div>
     </form>
+  );
+}
+
+/**
+ * Asks whether the practice orders prescription products. On an edit, a
+ * request or approval already on file for the license state shows instead.
+ */
+function PrescriptionAccess({
+  prompt,
+  choice,
+  onChoiceChange,
+  contactName,
+  uploadsAvailable,
+  errorFor,
+  onUploadingChange,
+}: {
+  prompt: SignupRxPrompt;
+  choice: RxChoice;
+  onChoiceChange: (choice: RxChoice) => void;
+  contactName: string;
+  uploadsAvailable: boolean;
+  errorFor: (field: string) => string | undefined;
+  onUploadingChange: (uploading: boolean) => void;
+}) {
+  /** Null follows "Your name" until the applicant types a different practitioner. */
+  const [practitioner, setPractitioner] = useState<string | null>(null);
+
+  if (prompt.kind === "on_file") {
+    return (
+      <section aria-labelledby="practice-rx-title">
+        <h2 id="practice-rx-title" className="font-display text-base font-semibold text-ink">
+          Prescription access
+        </h2>
+        <div className="mt-4 rounded-lg border border-border bg-surface px-4 py-3 font-display text-sm">
+          <p className="font-medium text-ink">{rxHeadline(prompt.license.state, prompt.review)}</p>
+          <p className="mt-1 text-ink-secondary">
+            Track it anytime under Account, then{" "}
+            <Link href="/account/practice" className="font-medium text-primary hover:underline">
+              Membership
+            </Link>
+            .
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  const previous = prompt.previous;
+  return (
+    <fieldset>
+      <legend className="font-display text-base font-semibold text-ink">
+        Will your practice order prescription products?
+      </legend>
+      <p className="mt-1 max-w-2xl text-pretty font-display text-sm leading-relaxed text-ink-secondary">
+        State law requires us to verify a prescriber&apos;s license before we ship prescription products, and our
+        team checks each one with the state board.
+      </p>
+      {previous ? (
+        <div
+          className={cn(
+            "mt-4 rounded-lg border px-4 py-3 font-display text-sm",
+            previous.status === "expired" ? "border-border bg-surface" : "border-danger/30 bg-danger-subtle",
+          )}
+        >
+          <p className={cn("font-semibold", previous.status === "expired" ? "text-ink" : "text-danger")}>
+            {rxHeadline(prompt.state, previous)}
+          </p>
+          {"reason" in previous ? <p className="mt-1 text-ink-secondary">{previous.reason}</p> : null}
+          <p className="mt-1 text-ink-secondary">You can ask again below.</p>
+        </div>
+      ) : null}
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <ChoiceCard
+          value="no"
+          checked={choice === "no"}
+          onChange={onChoiceChange}
+          title="General supplies only"
+          body="Everything except prescription products. You can ask for prescription access later."
+        />
+        <ChoiceCard
+          value="yes"
+          checked={choice === "yes"}
+          onChange={onChoiceChange}
+          title="Yes, request prescription access"
+          body="We verify the license above with the state board."
+        />
+      </div>
+      <div hidden={choice !== "yes"} className="mt-5 grid gap-4 sm:grid-cols-6">
+        <Field
+          field={RX_FIELDS.practitioner}
+          label="Licensed practitioner's name"
+          error={errorFor(RX_FIELDS.practitioner)}
+          className="sm:col-span-3"
+        >
+          <Input
+            {...inputProps(RX_FIELDS.practitioner, errorFor(RX_FIELDS.practitioner))}
+            value={practitioner ?? contactName}
+            onChange={(event) => setPractitioner(event.target.value)}
+            autoComplete="off"
+            maxLength={120}
+            required={choice === "yes"}
+          />
+        </Field>
+        <Field
+          field={RX_FIELDS.document}
+          label="Copy of the license"
+          optional
+          className="sm:col-span-6"
+        >
+          <LicenseDocumentInput
+            id={fieldId(RX_FIELDS.document)}
+            available={uploadsAvailable}
+            emailWhen="after you apply"
+            error={errorFor(RX_FIELDS.document)}
+            onUploadingChange={onUploadingChange}
+          />
+        </Field>
+      </div>
+    </fieldset>
+  );
+}
+
+function ChoiceCard({
+  value,
+  checked,
+  onChange,
+  title,
+  body,
+}: {
+  value: RxChoice;
+  checked: boolean;
+  onChange: (value: RxChoice) => void;
+  title: string;
+  body: string;
+}) {
+  return (
+    <label
+      className={cn(
+        "flex min-h-20 cursor-pointer gap-3 rounded-lg border bg-bg px-4 py-4 font-display transition-colors",
+        "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/30",
+        checked ? "border-primary bg-primary-subtle/50" : "border-border hover:border-border-strong",
+      )}
+    >
+      <input
+        type="radio"
+        name={SIGNUP_RX_CHOICE}
+        value={value}
+        checked={checked}
+        onChange={() => onChange(value)}
+        className="mt-0.5 size-4 shrink-0 accent-primary"
+      />
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold text-ink">{title}</span>
+        <span className="mt-1 block text-sm leading-relaxed text-ink-secondary">{body}</span>
+      </span>
+    </label>
   );
 }
 
