@@ -1,5 +1,6 @@
 import { v, type Infer } from "convex/values";
 
+import type { Membership } from "./clients";
 import { refuse } from "./command";
 import { stateName, US_STATES } from "./members";
 
@@ -239,6 +240,34 @@ export function rxStanding(licenses: ReadonlyArray<License>, history: RxHistory 
   return { approved, requested, renewing, expired, closed, todo, history: history ?? null };
 }
 
+/**
+ * Whether a pending membership application is an Rx application: any license
+ * waits on staff, any current approval would grant Rx once membership is
+ * approved, or any license was decided at or after `requestedAt`. Closed
+ * licenses from an earlier application do not make a General reapplication Rx.
+ */
+export function applicationTypeOf(
+  licenses: ReadonlyArray<License>,
+  requestedAt: number,
+  today: string,
+): "rx" | "general" {
+  const rx = licenses.some(
+    (license) =>
+      waitsOnStaff(license) ||
+      isCurrent(license, today) ||
+      license.review.at >= requestedAt,
+  );
+  return rx ? "rx" : "general";
+}
+
+/** Whether the client has active Rx approval: an approved membership and at least one current verified license. */
+export function hasCurrentRxApproval(
+  rx: RxStanding,
+  membershipStatus: Membership["status"] | null | undefined,
+): boolean {
+  return membershipStatus === "approved" && rx.approved.length > 0;
+}
+
 /** A soonest approval ending within this many days counts as expiring soon. */
 export const EXPIRING_DAYS = 30;
 
@@ -251,11 +280,14 @@ export const RX_WORKLISTS = {
   requested: (rx: RxStanding) => rx.requested.length > 0 || rx.renewing.length > 0,
   /** Ordered Rx before, with nothing approved, requested, or closed by staff. */
   license_needed: (rx: RxStanding) => rx.todo === "add_license",
-  /** The soonest current approval ends within EXPIRING_DAYS. */
-  expiring: (rx: RxStanding, today: string) => rx.approved.length > 0 && rx.approved[0].expiresOn <= addDays(today, EXPIRING_DAYS),
-  /** Was approved, and no approval is current any more. */
-  expired: (rx: RxStanding) => rx.approved.length === 0 && rx.expired.length > 0,
-} as const satisfies Record<string, (rx: RxStanding, today: string) => boolean>;
+  /** An approved member whose soonest current approval ends within EXPIRING_DAYS. */
+  expiring: (rx: RxStanding, today: string, membershipStatus?: Membership["status"] | null) =>
+    (membershipStatus === undefined || membershipStatus === "approved") &&
+    rx.approved.length > 0 &&
+    rx.approved[0].expiresOn <= addDays(today, EXPIRING_DAYS),
+  /** At least one verified license is past its expiry, even if another state is current. */
+  expired: (rx: RxStanding) => rx.expired.length > 0,
+} as const satisfies Record<string, (rx: RxStanding, today: string, membershipStatus?: Membership["status"] | null) => boolean>;
 export type RxWorklist = keyof typeof RX_WORKLISTS;
 
 /** When the oldest open request or renewal arrived, or undefined when none waits. The review queue finds them by this. */
@@ -685,20 +717,25 @@ export function isHeld(license: License): boolean {
 }
 
 /**
- * Declining a membership declines its open Rx requests too, so no request
- * waits on staff for a practice they turned away. Null when none was open.
+ * Declining a membership declines its open Rx requests and pending renewals
+ * too, so no request waits on staff for a practice they turned away. Null when
+ * none was open.
  */
 export function closeRequests(
   licenses: ReadonlyArray<License>,
   review: { at: number; by: string },
   reason: typeof MEMBERSHIP_DECLINED_RX_REASON | typeof MEMBERSHIP_REVOKED_RX_REASON,
 ): { licenses: License[]; states: string[] } | null {
-  const open = licenses.filter((license) => license.review.status === "requested");
+  const open = licenses.filter(waitsOnStaff);
   if (open.length === 0) return null;
-  const closed = open.reduce<License[]>(
-    (rows, license) => put(rows, { ...license, review: { status: "declined", ...review, reason, cause: "membership" } }),
-    [...licenses],
-  );
+  const closed = open.reduce<License[]>((rows, license) => {
+    if (license.review.status === "requested") {
+      return put(rows, { ...license, review: { status: "declined", ...review, reason, cause: "membership" } });
+    }
+    const renewal = pendingRenewal(license);
+    if (!renewal) return rows;
+    return swap(rows, { ...license, renewal: { ...renewal, declined: { ...review, reason } } });
+  }, [...licenses]);
   return { licenses: closed, states: open.map((license) => license.state) };
 }
 

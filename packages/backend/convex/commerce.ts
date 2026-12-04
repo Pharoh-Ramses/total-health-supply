@@ -3,8 +3,8 @@ import { v } from "convex/values";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { shopperMutation, shopperQuery, type Shopper } from "./lib/access";
 import type { Doc, Id } from "./_generated/dataModel";
-import { clientUsers, linksFor } from "./clients";
-import { emailDomain, membershipsOf, shopperPrice, termsOf, type ClientMembership } from "./lib/clients";
+import { linksFor } from "./clients";
+import { membershipsOf, shopperPrice, termsOf, type ClientMembership } from "./lib/clients";
 import { storefrontAddress, storefrontOrderLine } from "./schema";
 
 const THS_STOREFRONT_SLUG = "ths";
@@ -140,32 +140,6 @@ export async function shopperClientId(
   return (await shopperMemberships(ctx, shopper, customer))[0]?.clientId ?? null;
 }
 
-/**
- * A pending request is for the verified email only. The customer row's email is
- * whatever the caller sent, so it is not proof of the address.
- */
-async function requestDomainLink(ctx: MutationCtx, verifiedEmail: string | null, customer: Doc<"storefrontCustomers">) {
-  const domain = verifiedEmail ? emailDomain(verifiedEmail) : null;
-  if (!verifiedEmail || !domain || customer.clientId !== undefined) return;
-  const existing = await ctx.db
-    .query("clientUserLinks")
-    .withIndex("by_email", (q) => q.eq("email", verifiedEmail))
-    .first();
-  if (existing) return;
-
-  const at = Date.now();
-  for (const client of await ctx.db.query("clients").collect()) {
-    if (client.membership?.status !== "approved") continue;
-    const users = await clientUsers(ctx, client._id);
-    if (!users.some((user) => emailDomain(user.email) === domain)) continue;
-    await ctx.db.insert("clientUserLinks", {
-      email: verifiedEmail,
-      clientId: client._id,
-      status: { kind: "requested", at },
-    });
-  }
-}
-
 export const getCustomer = shopperQuery({
   args: {},
   returns: v.union(customerValidator, v.null()),
@@ -257,7 +231,6 @@ export async function ensureThsCustomer(
     if (!created) throw new Error("Unable to create customer.");
     saved = created;
   }
-  await requestDomainLink(ctx, verifiedEmail, saved);
   return saved;
 }
 

@@ -179,7 +179,7 @@ test("joining twice with the same answers changes nothing, and new answers updat
     salespersonId: maria,
     savedSkuIds: [],
   });
-  expect(second).toEqual({ clientId: first.clientId, saved: 0 });
+  expect(second).toEqual({ clientId: first.clientId, saved: 0, rxStates: [] });
   const after = await dump(staff);
   expect(after.clients).toHaveLength(before.clients.length);
   const client = after.clients.find((row) => row._id === first.clientId)!;
@@ -633,10 +633,17 @@ test("members.status, reviewQueue, and overview.totals surface domain join reque
   });
   await ada.mutation(api.members.requestPrices, {});
 
-  // Colleague Bob signs in on bright.example -> creates a domain join request.
+  // Colleague Bob signs in on bright.example -> sees Bright Smiles Dental as a choice, nothing sent yet.
   const bob = base.withIdentity({ subject: "user_bob", email: "bob@bright.example", emailVerified: true });
   await bob.mutation(api.commerce.ensureCustomer, { email: "bob@bright.example", firstName: "Bob", lastName: "Ng" });
+  expect(await bob.query(api.members.status, {})).toEqual({ kind: "none" });
+  expect(await bob.query(api.members.domainMatches, {})).toEqual([
+    { clientId: brightId, name: FORM.name, city: "Austin", state: "TX" },
+  ]);
+  expect((await refusal(() => bob.mutation(api.members.requestToJoin, { clientId: northId }))).code).toBe("not_found");
 
+  // Bob chooses to ask to join Bright Smiles Dental.
+  await bob.mutation(api.members.requestToJoin, { clientId: brightId });
   expect(await bob.query(api.members.status, {})).toEqual({
     kind: "join_requested",
     practices: [{ clientId: brightId, name: FORM.name, requestedAt: expect.any(Number) }],
@@ -1395,6 +1402,97 @@ test("the overview counts the clients on each Rx worklist", async () => {
   await client("asked", { licenses: [{ state: "TX", number: "N-1", practitioner: "Dr. A", review: { status: "requested", at: 1, by: "a@x.example" } }] });
   await client("ends-soon", { licenses: [verified("1970-01-10")] });
   await client("lapsed", { licenses: [verified("1969-06-30")] });
+  await client("mixed-lapsed", {
+    licenses: [
+      verified("1969-06-30"),
+      { state: "OK", number: "O-1", review: { status: "verified", at: 1, by: "user_staff", expiresOn: "2030-01-01" } },
+    ],
+  });
+  await staff.run((ctx) =>
+    ctx.db.insert("clients", {
+      slug: "pending-verified",
+      name: "Pending Verified",
+      status: "active",
+      listsOtc: true,
+      listsProviderOnly: false,
+      hideSupplierIdentity: false,
+      membership: { status: "pending", requestedAt: 1 },
+      licenses: [verified("1970-01-10")],
+    }),
+  );
   await client("current", { licenses: [verified("2030-01-01")] });
-  expect(await staff.query(api.overview.rxCounts, {})).toEqual({ requested: 1, license_needed: 1, expiring: 1, expired: 1 });
+  expect(await staff.query(api.overview.rxCounts, {})).toEqual({ requested: 1, license_needed: 1, expiring: 1, expired: 2 });
+});
+
+test("reapplying for general supplies after a declined Rx application tags the new application General", async () => {
+  const { staff, ada } = await setup();
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx: { practitioner: "Dr. Ada Lovelace" } });
+  await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "decline", reason: "Check license" });
+  // Ensure the reapply timestamp is strictly after the decline timestamp.
+  await staff.run(async (ctx) => {
+    const client = (await ctx.db.get(clientId))!;
+    const licenses = client.licenses!.map((l) => ({ ...l, review: { ...l.review, at: 1 } }));
+    await ctx.db.patch(clientId, { licenses });
+  });
+  await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], resubmit: true });
+  const [card] = await staff.query(api.clients.reviewQueue, {});
+  expect(card).toMatchObject({ kind: "membership", clientId, applicationType: "general" });
+});
+
+test("reapplying resumes every held Rx request the applicant keeps, preserving credentials and documents", async () => {
+  const { staff, ada } = await setup();
+  const { clientId } = await ada.mutation(api.members.join, {
+    signup: FORM,
+    savedSkuIds: [],
+    rx: { state: "TX", licenseNumber: "TX-1", practitioner: "Dr. Ada", document: DOCUMENT },
+  });
+  await ada.mutation(api.members.requestRxApproval, {
+    state: "CO",
+    number: "CO-99",
+    practitioner: "Dr. Ben",
+    document: DOCUMENT,
+  });
+  expect(await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "decline", reason: "Check license" })).toEqual({
+    rxClosed: ["CO", "TX"],
+    rxReopened: [],
+  });
+
+  // Reapplying with TX edited and CO in `resume` reopens both and keeps CO's document and practitioner.
+  const reapplied = await ada.mutation(api.members.join, {
+    signup: FORM,
+    savedSkuIds: [],
+    resubmit: true,
+    rx: { state: "TX", licenseNumber: "TX-2", practitioner: "Dr. Ada" },
+    resume: ["CO"],
+  });
+  expect(reapplied.rxStates).toEqual(["CO", "TX"]);
+  const status = await ada.query(api.members.status, {});
+  expect(status).toMatchObject({
+    client: { membership: "pending" },
+    rx: {
+      standing: { requested: ["CO", "TX"] },
+      licenses: [
+        { state: "CO", number: "CO-99", practitioner: "Dr. Ben", document: { name: "tx-license.pdf" }, review: { status: "requested" } },
+        { state: "TX", number: "TX-2", practitioner: "Dr. Ada", review: { status: "requested" } },
+      ],
+    },
+  });
+  expect((await mailOf(staff)).filter((event) => event.kind === "application_staff_alert").at(-1)).toMatchObject({
+    resubmitted: true,
+    rx: { state: "TX", licenseNumber: "TX-2" },
+    rxResumed: ["CO"],
+  });
+
+  // Choosing General supplies only (no rx, no resume) resumes none.
+  await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "decline", reason: "Try again" });
+  const general = await ada.mutation(api.members.join, {
+    signup: FORM,
+    savedSkuIds: [],
+    resubmit: true,
+  });
+  expect(general.rxStates).toEqual([]);
+  expect(await ada.query(api.members.status, {})).toMatchObject({
+    client: { membership: "pending" },
+    rx: { standing: { requested: [] } },
+  });
 });

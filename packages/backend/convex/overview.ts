@@ -85,7 +85,8 @@ export const rxCounts = staffQuery({
     const counts: Record<RxWorklist, number> = { requested: 0, license_needed: 0, expiring: 0, expired: 0 };
     for await (const client of ctx.db.query("clients")) {
       const rx = rxStanding(licensesOf(client), client.rxHistory, today);
-      for (const list of lists) if (RX_WORKLISTS[list](rx, today)) counts[list] += 1;
+      const membershipStatus = client.membership?.status ?? null;
+      for (const list of lists) if (RX_WORKLISTS[list](rx, today, membershipStatus)) counts[list] += 1;
     }
     return counts;
   },

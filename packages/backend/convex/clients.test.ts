@@ -561,7 +561,7 @@ test("an unverified email, or a different verified email passed the invited addr
   expect(await linkRows(t, "buyer@elsewhere.test")).toHaveLength(1);
 });
 
-test("a first sign-in on a client's domain creates one request, and a free-mail or staff email creates none", async () => {
+test("domain matching lists approved practices without auto-requesting, and requestToJoin creates one request", async () => {
   const base = convexTest(schema, modules);
   const t = await seeded(base);
   await sync(t, [[1, { company: "Acme", email: "ada@acme.example", lines: [["LIDO-2-50", 1, 20]] }]]);
@@ -592,12 +592,18 @@ test("a first sign-in on a client's domain creates one request, and a free-mail 
   ] as const) {
     const shopper = base.withIdentity({ subject, email, emailVerified: true });
     await shopper.mutation(api.commerce.ensureCustomer, { email });
+    expect(await shopper.query(api.members.domainMatches, {})).toEqual([]);
     expect(await linkRows(t, email)).toEqual([]);
   }
 
   const bob = base.withIdentity({ subject: "user_bob", email: "bob@acme.example", emailVerified: true });
   await bob.mutation(api.commerce.ensureCustomer, { email: "bob@acme.example", firstName: "Bob" });
-  await bob.mutation(api.commerce.ensureCustomer, { email: "bob@acme.example", firstName: "Bob" });
+  expect(await linkRows(t, "bob@acme.example")).toEqual([]);
+  expect(await bob.query(api.members.domainMatches, {})).toEqual([{ clientId: acme._id, name: "Acme", city: "Austin", state: "TX" }]);
+
+  // Choosing Acme creates one requested link; repeating it is idempotent.
+  expect(await bob.mutation(api.members.requestToJoin, { clientId: acme._id })).toEqual({ clientId: acme._id, name: "Acme" });
+  expect(await bob.mutation(api.members.requestToJoin, { clientId: acme._id })).toEqual({ clientId: acme._id, name: "Acme" });
 
   const detail = (await clientNamed(t, "Acme"))!;
   expect(detail.requests).toEqual([{ email: "bob@acme.example", name: "Bob", requestedAt: expect.any(Number) }]);
@@ -608,7 +614,7 @@ test("a first sign-in on a client's domain creates one request, and a free-mail 
   expect(await bob.query(api.commerce.negotiatedPrices, {})).toBeNull();
 });
 
-test("a domain shared by two clients requests both, and approving one links the shopper and leaves the other for staff to answer", async () => {
+test("a domain shared by two clients lets the shopper pick one, leaving the other untouched until chosen", async () => {
   const base = convexTest(schema, modules);
   const t = await seeded(base);
   await sync(t, [
@@ -620,9 +626,22 @@ test("a domain shared by two clients requests both, and approving one links the 
 
   const east = (await clientNamed(t, "Rume East"))!;
   const west = (await clientNamed(t, "Rume West"))!;
-  expect(east.requests).toEqual([expect.objectContaining({ email: "c@rume.example", name: "Cee" })]);
-  expect(west.requests).toEqual([expect.objectContaining({ email: "c@rume.example", name: "Cee" })]);
+  expect(east.requests).toEqual([]);
+  expect(west.requests).toEqual([]);
+  expect(await shopper.query(api.members.domainMatches, {})).toEqual([
+    { clientId: east._id, name: "Rume East", city: "Austin", state: "TX" },
+    { clientId: west._id, name: "Rume West", city: "Austin", state: "TX" },
+  ]);
+
+  // Shopper chooses Rume East only.
+  await shopper.mutation(api.members.requestToJoin, { clientId: east._id });
+  expect((await clientNamed(t, "Rume East"))!.requests).toEqual([expect.objectContaining({ email: "c@rume.example", name: "Cee" })]);
+  expect((await clientNamed(t, "Rume West"))!.requests).toEqual([]);
   expect(await shopper.query(api.commerce.negotiatedPrices, {})).toBeNull();
+
+  // Shopper can also ask to join Rume West if they want both, or leave it untouched.
+  await shopper.mutation(api.members.requestToJoin, { clientId: west._id });
+  expect((await clientNamed(t, "Rume West"))!.requests).toEqual([expect.objectContaining({ email: "c@rume.example", name: "Cee" })]);
 
   expect(await refusal(() => t.mutation(internal.clients.removeUser, { actor, clientId: east._id, email: "c@rume.example" }))).toMatchObject({
     code: "not_found",
@@ -649,6 +668,7 @@ test("declining a request leaves the shopper unlinked", async () => {
   const acme = (await clientNamed(t, "Acme"))!;
   const bob = base.withIdentity({ subject: "user_bob", email: "bob@acme.example", emailVerified: true });
   await bob.mutation(api.commerce.ensureCustomer, { email: "bob@acme.example" });
+  await bob.mutation(api.members.requestToJoin, { clientId: acme._id });
   await t.mutation(internal.clients.declineUser, { actor, clientId: acme._id, email: "bob@acme.example" });
 
   expect(await bob.query(api.commerce.negotiatedPrices, {})).toBeNull();
@@ -793,6 +813,8 @@ test("detail and directory count users and requests, and a user linked to anothe
 
   const bob = base.withIdentity({ subject: "user_bob", email: "bob@acme.example", emailVerified: true });
   await bob.mutation(api.commerce.ensureCustomer, { email: "bob@acme.example", firstName: "Bob", lastName: "Ng" });
+  const acme = (await clientNamed(t, "Acme"))!;
+  await bob.mutation(api.members.requestToJoin, { clientId: acme._id });
   expect((await clientNamed(t, "Acme"))!.requests).toEqual([
     { email: "bob@acme.example", name: "Bob Ng", requestedAt: expect.any(Number) },
   ]);

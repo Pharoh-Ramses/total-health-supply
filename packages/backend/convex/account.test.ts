@@ -279,6 +279,11 @@ test("portal returns join_requested for domain-matched colleagues and surfaces d
     firstName: "Sam",
   });
   expect(await colleague.query(api.account.portal, {})).toEqual({
+    kind: "no_client",
+    email: "colleague@practice.example",
+  });
+  await colleague.mutation(api.members.requestToJoin, { clientId });
+  expect(await colleague.query(api.account.portal, {})).toEqual({
     kind: "join_requested",
     email: "colleague@practice.example",
     practices: [{ clientId, name: "Practice", requestedAt: expect.any(Number) }],

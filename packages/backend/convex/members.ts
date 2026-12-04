@@ -3,10 +3,10 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { customerName, freeSlug, greeted, mailRx, namesForKey, openPriceRequest, pendingJoinPractices, saveLicenses } from "./clients";
+import { clientUsers, customerName, freeSlug, greeted, linksFor, mailRx, namesForKey, openPriceRequest, pendingJoinPractices, saveLicenses } from "./clients";
 import { ensureThsCustomer, shopperMemberships, thsAccount } from "./commerce";
 import { shopperMutation, shopperQuery, type Shopper } from "./lib/access";
-import { isStaffEmail, type ClientSignup } from "./lib/clients";
+import { emailDomain, isStaffEmail, type ClientSignup } from "./lib/clients";
 import { refuse } from "./lib/command";
 import {
   businessDay,
@@ -17,6 +17,7 @@ import {
   parseNumber,
   parseState,
   renewLicense as renewedLicenses,
+  reopenHeld,
   requestLicense,
   rxStanding,
   shopperLicense,
@@ -159,6 +160,93 @@ function signupAnswers(name: string, signup: ClientSignup) {
   };
 }
 
+const domainMatchV = v.object({
+  clientId: v.id("clients"),
+  name: v.string(),
+  city: v.optional(v.string()),
+  state: v.optional(v.string()),
+});
+
+/**
+ * Approved practices whose users share the shopper's verified email domain, so
+ * the shopper can choose one to ask to join or apply for a new practice.
+ * Free-mail providers, staff emails, and practices the shopper already has a
+ * link with are excluded.
+ */
+export const domainMatches = shopperQuery({
+  args: {},
+  returns: v.array(domainMatchV),
+  handler: async (ctx) => {
+    const email = ctx.shopper.verifiedEmail;
+    const domain = email ? emailDomain(email) : null;
+    if (!email || !domain || isStaffEmail(email)) return [];
+    const found = await thsAccount(ctx);
+    if (found) {
+      const memberships = await shopperMemberships(ctx, ctx.shopper, found.customer);
+      if (memberships.length > 0) return [];
+    }
+    const existing = new Set((await linksFor(ctx, email)).map((row) => row.clientId));
+    const approved = await ctx.db
+      .query("clients")
+      .withIndex("by_membership", (q) => q.eq("membership.status", "approved"))
+      .collect();
+    const matches: Array<{ clientId: Id<"clients">; name: string; city?: string; state?: string }> = [];
+    for (const client of approved) {
+      if (existing.has(client._id)) continue;
+      const users = await clientUsers(ctx, client._id);
+      if (!users.some((user) => emailDomain(user.email) === domain)) continue;
+      const address = client.company?.address ?? client.signup?.address;
+      const city = address?.city?.trim() || undefined;
+      const state = address?.state?.trim() || undefined;
+      matches.push({ clientId: client._id, name: client.name, ...(city ? { city } : {}), ...(state ? { state } : {}) });
+    }
+    return matches.sort((a, b) => a.name.localeCompare(b.name) || a.clientId.localeCompare(b.clientId));
+  },
+});
+
+/**
+ * A shopper asks to join one approved practice whose users share their verified
+ * email domain. Re-checks the domain match on write and creates a single
+ * requested link; repeating it for the same practice changes nothing.
+ */
+export const requestToJoin = shopperMutation({
+  args: { clientId: v.id("clients") },
+  returns: v.object({ clientId: v.id("clients"), name: v.string() }),
+  handler: async (ctx, { clientId }) => {
+    const email = requireVerifiedEmail(ctx.shopper);
+    if (isStaffEmail(email)) refuse("staff_email", "A staff email cannot join as a client.");
+    const domain = emailDomain(email);
+    if (!domain) refuse("domain_mismatch", "Your email domain does not match this practice.");
+    const found = await thsAccount(ctx);
+    const customer = found?.customer ?? (await ensureThsCustomer(ctx, ctx.shopper, { email }));
+    const memberships = await shopperMemberships(ctx, ctx.shopper, customer);
+    if (memberships.length > 0) refuse("already_member", "You already order for a client.");
+
+    const client = await ctx.db.get(clientId);
+    if (!client || client.membership?.status !== "approved") {
+      refuse("not_found", "That practice is not available to join.");
+    }
+    const users = await clientUsers(ctx, client._id);
+    if (!users.some((user) => emailDomain(user.email) === domain)) {
+      refuse("domain_mismatch", "Your email domain does not match this practice.");
+    }
+
+    const existing = (await linksFor(ctx, email)).find((row) => row.clientId === clientId);
+    if (existing?.status.kind === "requested") return { clientId, name: client.name };
+    if (existing?.status.kind === "linked") refuse("already_member", "You already order for a client.");
+    if (existing?.status.kind === "declined" || existing?.status.kind === "removed") {
+      refuse("request_closed", "Your request to join this practice was closed. Contact customer care if you need access.");
+    }
+
+    await ctx.db.insert("clientUserLinks", {
+      email,
+      clientId,
+      status: { kind: "requested", at: Date.now() },
+    });
+    return { clientId, name: client.name };
+  },
+});
+
 /** Where the shopper stands in onboarding. The shop derives each onboarding step from this, not from stored flags. */
 export const status = shopperQuery({
   args: {},
@@ -236,8 +324,10 @@ export const join = shopperMutation({
         licenseNumber: v.optional(v.string()),
       }),
     ),
+    /** Held Rx states closed with a declined membership that the applicant wants to reopen on reapply. */
+    resume: v.optional(v.array(v.string())),
   },
-  returns: v.object({ clientId: v.id("clients"), saved: v.number() }),
+  returns: v.object({ clientId: v.id("clients"), saved: v.number(), rxStates: v.array(v.string()) }),
   handler: async (ctx, args) => {
     const email = requireVerifiedEmail(ctx.shopper);
     if (isStaffEmail(email)) refuse("staff_email", "A staff email cannot join as a client.");
@@ -251,6 +341,7 @@ export const join = shopperMutation({
           document: shopperDocument(ctx.shopper, args.rx.document),
         }
       : null;
+    const resumeStates = [...new Set((args.resume ?? []).map(parseState))];
     const rxAlert = rxInput
       ? {
           rx: {
@@ -313,15 +404,35 @@ export const join = shopperMutation({
     const contactName = answers.contactName ?? (customerName(customer) || undefined);
 
     let clientId: Id<"clients">;
+    let finalLicenses: License[] = [];
     if (plan.kind === "update") {
       clientId = plan.clientId;
       const client = await ctx.db.get(clientId);
       if (!client) refuse("not_found", "Client not found.");
       const fields = { name, signup: signup(client.signup?.at ?? now) };
       const changed = !sameValue({ name: client.name, signup: client.signup }, fields);
-      const reapply = client.membership?.status === "declined" && (args.resubmit === true || changed);
-      const licenses = signupRequest(licensesOf(client), rxInput, now, email);
-      if (licenses) await saveLicenses(ctx, clientId, licenses);
+      const reapply = client.membership?.status === "declined" && (args.resubmit === true || changed || resumeStates.length > 0);
+      let nextLicenses = licensesOf(client);
+      let licensesChanged = false;
+      let resumed: string[] = [];
+      if (reapply) {
+        const otherResume = resumeStates.filter((state) => state !== rxInput?.state);
+        if (otherResume.length > 0) {
+          const reopened = reopenHeld(nextLicenses, otherResume, now, () => email);
+          if (reopened) {
+            nextLicenses = reopened.licenses;
+            resumed = reopened.states;
+            licensesChanged = true;
+          }
+        }
+      }
+      const afterRx = signupRequest(nextLicenses, rxInput, now, email);
+      if (afterRx) {
+        nextLicenses = afterRx;
+        licensesChanged = true;
+      }
+      if (licensesChanged) await saveLicenses(ctx, clientId, nextLicenses);
+      finalLicenses = nextLicenses;
       if (reapply) {
         await ctx.db.patch(clientId, {
           ...fields,
@@ -339,11 +450,12 @@ export const join = shopperMutation({
             state: answers.address.state,
             resubmitted: true,
             ...rxAlert,
+            ...(resumed.length > 0 ? { rxResumed: resumed } : {}),
           },
         });
       } else {
         if (changed) await ctx.db.patch(clientId, fields);
-        if (licenses && rxInput) {
+        if (afterRx && rxInput) {
           await ctx.scheduler.runAfter(0, internal.memberMail.send, {
             event: {
               kind: "rx_requested",
@@ -370,7 +482,10 @@ export const join = shopperMutation({
         signup: signup(now),
       });
       const licenses = signupRequest([], rxInput, now, email);
-      if (licenses) await saveLicenses(ctx, clientId, licenses);
+      if (licenses) {
+        await saveLicenses(ctx, clientId, licenses);
+        finalLicenses = licenses;
+      }
       await ctx.db.insert("clientUserLinks", {
         email,
         clientId,
@@ -409,7 +524,8 @@ export const join = shopperMutation({
       await saveSku(ctx, clientId, skuId, email);
       saved.add(skuId);
     }
-    return { clientId, saved: saved.size };
+    const rxStates = finalLicenses.filter((license) => license.review.status === "requested").map((license) => license.state);
+    return { clientId, saved: saved.size, rxStates };
   },
 });
 

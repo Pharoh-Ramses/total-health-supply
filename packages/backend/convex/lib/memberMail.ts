@@ -27,6 +27,8 @@ export const memberMailEventV = v.union(
     resubmitted: v.optional(v.boolean()),
     /** Present when the applicant asked for Rx approval, with the prescriber's license. */
     rx: v.optional(v.object({ state: v.string(), licenseNumber: v.string(), practitioner: v.string(), document: v.boolean() })),
+    /** Held states reopened on reapply alongside `rx`. */
+    rxResumed: v.optional(v.array(v.string())),
   }),
   v.object({
     kind: v.literal("membership_approved"),
@@ -214,7 +216,12 @@ export function buildMemberMail(
           `Location: ${event.city}, ${event.state}`,
           event.rx
             ? `Rx approval: requested for license ${event.rx.licenseNumber} (${event.rx.state}), practitioner ${event.rx.practitioner}, ${event.rx.document ? "license document attached" : "no document attached"}`
-            : "Rx approval: not requested",
+            : event.rxResumed && event.rxResumed.length > 0
+              ? `Rx approval: resumed for ${listed(event.rxResumed.map(stateName))}`
+              : "Rx approval: not requested",
+          event.rx && event.rxResumed && event.rxResumed.length > 0
+            ? `Also resumed Rx requests: ${listed(event.rxResumed.map(stateName))}`
+            : null,
           "",
           "Review pending applications in the WMS under Approvals & Pricing.",
         ]),

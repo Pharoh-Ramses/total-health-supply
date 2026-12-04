@@ -3,9 +3,11 @@ import { describe, expect, test } from "vitest";
 
 import {
   addDays,
+  applicationTypeOf,
   businessDay,
   closeLicense,
   declineRenewal,
+  hasCurrentRxApproval,
   licenseDispositions,
   licensesOf,
   mergeLicenses,
@@ -100,21 +102,43 @@ describe("rxStanding", () => {
 
 describe("RX_WORKLISTS", () => {
   const history = { orderCount: 12, lastOrderAt: 5 };
-  const lists = (licenses: License[], rx?: typeof history) =>
-    (Object.keys(RX_WORKLISTS) as RxWorklist[]).filter((list) => RX_WORKLISTS[list](rxStanding(licenses, rx, TODAY), TODAY));
+  const lists = (licenses: License[], rx?: typeof history, membership?: "approved" | "pending" | "declined" | null) =>
+    (Object.keys(RX_WORKLISTS) as RxWorklist[]).filter((list) => RX_WORKLISTS[list](rxStanding(licenses, rx, TODAY), TODAY, membership));
   test.each([
-    ["no license and no Rx orders", [], undefined, []],
-    ["a waiting request", [requested()], undefined, ["requested"]],
-    ["Rx orders and no license", [], history, ["license_needed"]],
-    ["approved until next year", [verified("TX", "2027-06-30")], undefined, []],
-    ["approved for 30 more days", [verified("TX", "2027-01-02")], undefined, ["expiring"]],
-    ["approved for 31 more days", [verified("TX", "2027-01-03")], undefined, []],
-    ["expired with nothing else current", [verified("TX", YESTERDAY)], undefined, ["expired"]],
-    ["expired in TX, current in OK", [verified("TX", YESTERDAY), verified("OK")], undefined, []],
-    ["expired, and a request for another state waits", [verified("TX", YESTERDAY), requested("OK")], undefined, ["requested", "expired"]],
-    ["staff revoked it", [revoked()], history, []],
-  ] as const)("%s", (_name, licenses, rx, expected) => {
-    expect(lists([...licenses], rx)).toEqual(expected);
+    ["no license and no Rx orders", [], undefined, "approved", []],
+    ["a waiting request", [requested()], undefined, "pending", ["requested"]],
+    ["Rx orders and no license", [], history, "approved", ["license_needed"]],
+    ["approved until next year", [verified("TX", "2027-06-30")], undefined, "approved", []],
+    ["approved for 30 more days", [verified("TX", "2027-01-02")], undefined, "approved", ["expiring"]],
+    ["pending member with license expiring in 30 days", [verified("TX", "2027-01-02")], undefined, "pending", []],
+    ["declined member with license expiring in 30 days", [verified("TX", "2027-01-02")], undefined, "declined", []],
+    ["approved for 31 more days", [verified("TX", "2027-01-03")], undefined, "approved", []],
+    ["expired with nothing else current", [verified("TX", YESTERDAY)], undefined, "approved", ["expired"]],
+    ["expired in TX, current in OK", [verified("TX", YESTERDAY), verified("OK")], undefined, "approved", ["expired"]],
+    ["expired, and a request for another state waits", [verified("TX", YESTERDAY), requested("OK")], undefined, "approved", ["requested", "expired"]],
+    ["staff revoked it", [revoked()], history, "approved", []],
+  ] as const)("%s", (_name, licenses, rx, membership, expected) => {
+    expect(lists([...licenses], rx, membership)).toEqual(expected);
+  });
+
+  test("hasCurrentRxApproval requires an approved membership and a current license", () => {
+    const standing = rxStanding([verified("TX")], undefined, TODAY);
+    expect(hasCurrentRxApproval(standing, "approved")).toBe(true);
+    expect(hasCurrentRxApproval(standing, "pending")).toBe(false);
+    expect(hasCurrentRxApproval(standing, "declined")).toBe(false);
+    expect(hasCurrentRxApproval(standing, null)).toBe(false);
+    expect(hasCurrentRxApproval(rxStanding([], undefined, TODAY), "approved")).toBe(false);
+  });
+
+  test("applicationTypeOf follows the current application, not earlier closed licenses", () => {
+    const oldDeclined: License = { ...declined("TX"), review: { status: "declined", at: 10, by: "user_staff", reason: "Closed" } };
+    const newDeclined: License = { ...declined("TX"), review: { status: "declined", at: 20, by: "user_staff", reason: "Closed" } };
+    expect(applicationTypeOf([], 20, TODAY)).toBe("general");
+    expect(applicationTypeOf([oldDeclined], 20, TODAY)).toBe("general");
+    expect(applicationTypeOf([newDeclined], 20, TODAY)).toBe("rx");
+    expect(applicationTypeOf([requested("TX")], 20, TODAY)).toBe("rx");
+    expect(applicationTypeOf([{ ...verified("TX"), review: { status: "verified", at: 5, by: "user_staff", expiresOn: "2027-06-30" } }], 20, TODAY)).toBe("rx");
+    expect(applicationTypeOf([{ ...verified("TX", YESTERDAY), review: { status: "verified", at: 5, by: "user_staff", expiresOn: YESTERDAY } }], 20, TODAY)).toBe("general");
   });
 });
 

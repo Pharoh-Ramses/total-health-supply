@@ -24,6 +24,7 @@ import {
 } from "./lib/clients";
 import { actorV, refuse, requireMoney, type Actor } from "./lib/command";
 import {
+  applicationTypeOf,
   businessDay,
   closeLicense,
   closeRequests,
@@ -1241,6 +1242,7 @@ export const reviewQueue = staffQuery({
         .withIndex("by_rx_requested", (q) => q.gt("rxRequestedAt", 0))
         .collect(),
     ]);
+    const today = businessDay(Date.now());
     const openByClient = new Set(open.map((request) => request.clientId));
     const memberships = await Promise.all(
       pending.map(async (client) => {
@@ -1257,11 +1259,13 @@ export const reviewQueue = staffQuery({
               ? contactFor(ctx, client.contactEmail, null)
               : Promise.resolve(null),
         ]);
+        const at = client.membership?.status === "pending" ? client.membership.requestedAt : client._creationTime;
+        const licenses = licensesOf(client);
         return {
           kind: "membership" as const,
           clientId: client._id,
           clientName: client.name,
-          at: client.membership?.status === "pending" ? client.membership.requestedAt : client._creationTime,
+          at,
           place: place(client),
           license: client.signup ? { number: client.signup.licenseNumber, state: client.signup.licenseState } : null,
           possibleDuplicateOf: duplicate,
@@ -1271,10 +1275,9 @@ export const reviewQueue = staffQuery({
           salesperson: salesperson ? { _id: salesperson._id, name: salesperson.name } : null,
           savedCount: savedRows.length,
           hasOpenPriceRequest: openByClient.has(client._id),
-          // Typed by what the practice asked for, so deciding its license leaves it an Rx application.
-          applicationType: licensesOf(client).length > 0 ? ("rx" as const) : ("general" as const),
+          applicationType: applicationTypeOf(licenses, at, today),
           /** Every license on the application, decided or not. */
-          licenses: licensesOf(client).map(staffLicense),
+          licenses: licenses.map(staffLicense),
           rxHistory: client.rxHistory ?? null,
         };
       }),
