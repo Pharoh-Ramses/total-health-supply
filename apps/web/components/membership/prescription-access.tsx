@@ -324,6 +324,11 @@ function RxRequestForm({
   const [pending, startTransition] = useTransition();
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [upload, setUpload] = useState<UploadStatus>("none");
+  /** A retried or removed file clears the hold that the failed upload put on the form. */
+  const onUploadChange = (status: UploadStatus) => {
+    setUpload(status);
+    if (status !== "failed") setRefusal((current) => (current?.code === "upload_failed" ? null : current));
+  };
   const heading = useRef<HTMLHeadingElement>(null);
   const fixedState = mode === "new" ? null : defaults.state;
   const copy = FORM_COPY[mode];
@@ -431,7 +436,7 @@ function RxRequestForm({
             available={uploadsAvailable}
             emailWhen="after you send this request"
             error={errorFor(RX_FIELDS.document)}
-            onStatusChange={setUpload}
+            onStatusChange={onUploadChange}
           />
         </Field>
       </div>

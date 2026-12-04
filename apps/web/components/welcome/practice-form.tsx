@@ -79,6 +79,11 @@ export function PracticeForm({
   const rxPrompt = signupRxPrompt(licenses, membership, today);
   const [rxChoice, setRxChoice] = useState<RxChoice>(rxPrompt.kind === "ask" && rxPrompt.resume ? "yes" : "no");
   const [upload, setUpload] = useState<UploadStatus>("none");
+  /** A retried or removed file clears the hold that the failed upload put on the form. */
+  const onUploadChange = (status: UploadStatus) => {
+    setUpload(status);
+    if (status !== "failed") setRefusal((current) => (current?.code === "upload_failed" ? null : current));
+  };
   /** Only a document the applicant still means to send holds the form. */
   const sendingRx = rxPrompt.kind === "ask" && rxChoice === "yes";
   const awaitingUpload = sendingRx && upload === "uploading";
@@ -252,7 +257,7 @@ export function PracticeForm({
         practice={{ contactName, licenseState, licenseNumber }}
         uploadsAvailable={uploadsAvailable}
         errorFor={errorFor}
-        onUploadChange={setUpload}
+        onUploadChange={onUploadChange}
       />
 
       <Section title="Address">

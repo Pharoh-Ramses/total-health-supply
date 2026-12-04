@@ -239,7 +239,7 @@ export function rxRow(license: ShopperLicense, membership: Membership, today: st
       if (review.expiresOn <= addDays(today, EXPIRING_DAYS)) {
         return row(
           "expiring",
-          `Valid until ${until}. Send your renewed license before then to keep ordering prescription products.`,
+          `Valid until ${until}. Email us your renewed license before then to keep ordering prescription products.`,
           "renew_by_email",
         );
       }
@@ -345,7 +345,8 @@ export function rxNotices(standing: RxStanding, today: string): RxNotice[] {
         ({ state, expiresOn }): RxNotice => ({
           tone: "warning",
           text: `Your ${stateName(state)} approval expires ${formatDay(expiresOn)}.`,
-          action: renew,
+          // A current approval renews by email; the membership page row says the same.
+          action: "Email your renewed license",
         }),
       ),
     ...(standing.requested.length > 0

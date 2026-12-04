@@ -304,7 +304,7 @@ test("each state reads its own status, what it means, and what the shopper can d
   });
   expect(row({ status: "verified", at: AT, expiresOn: "2026-12-20" })).toMatchObject({
     status: "expiring",
-    detail: "Valid until Dec 20, 2026. Send your renewed license before then to keep ordering prescription products.",
+    detail: "Valid until Dec 20, 2026. Email us your renewed license before then to keep ordering prescription products.",
     action: "renew_by_email",
   });
   expect(row({ status: "verified", at: AT, expiresOn: "2026-11-30" })).toMatchObject({
@@ -372,7 +372,7 @@ test("approved members hear about Rx results outside the membership page, most u
     ),
   ).toEqual([
     { tone: "warning", text: "Prescription access for Colorado was declined.", action: "See why and request again" },
-    { tone: "warning", text: "Your Texas approval expires Dec 31, 2026.", action: "Send your renewed license" },
+    { tone: "warning", text: "Your Texas approval expires Dec 31, 2026.", action: "Email your renewed license" },
     { tone: "info", text: "We're verifying your Oklahoma license.", action: "Track it" },
   ]);
   expect(rxNotices({ ...NO_RX, expired: [{ state: "TX", expiresOn: "2026-11-30" }] }, TODAY)).toEqual([
