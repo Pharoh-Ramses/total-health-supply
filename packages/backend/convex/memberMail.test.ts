@@ -100,6 +100,11 @@ test("shopper mail never says a practice can order Rx before its membership is a
   expect(declined.text).toContain("Your request for prescription access in Texas is closed too. You can ask for it again when you reapply.");
   const declinedTwo = buildMemberMail({ kind: "membership_declined", to: "ada@bright.example", clientName: "Bright", rxClosed: ["OK", "TX"] });
   expect(declinedTwo.text).toContain("Your requests for prescription access in Oklahoma and Texas are closed too.");
+
+  const reopened = buildMemberMail({ kind: "membership_approved", to: "ada@bright.example", clientName: "Bright", rxReopened: ["CO"] });
+  expect(reopened.text).toContain(
+    "Your prescription access request for Colorado is open again. We'll verify the license and email you, usually within one business day.",
+  );
 });
 
 test("buildMemberMail produces expected copy and routing for every lifecycle event", () => {

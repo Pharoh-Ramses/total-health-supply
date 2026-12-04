@@ -1,7 +1,7 @@
 import { v, type Infer } from "convex/values";
 
 import { refuse } from "./command";
-import { US_STATES } from "./members";
+import { stateName, US_STATES } from "./members";
 
 export const LICENSE_DOCUMENT_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"] as const;
 export type LicenseDocumentType = (typeof LICENSE_DOCUMENT_TYPES)[number];
@@ -38,10 +38,20 @@ export const licenseReviewV = v.union(
     /** Where staff checked it. */
     note: v.optional(v.string()),
   }),
-  v.object({ status: v.literal("declined"), at: v.number(), by: v.string(), reason: v.string() }),
+  v.object({
+    status: v.literal("declined"),
+    at: v.number(),
+    by: v.string(),
+    reason: v.string(),
+    /** Present when a membership decision closed the request, not a staff review of the license. */
+    cause: v.optional(v.literal("membership")),
+  }),
   v.object({ status: v.literal("revoked"), at: v.number(), by: v.string(), reason: v.string() }),
 );
 export type LicenseReview = Infer<typeof licenseReviewV>;
+
+/** How long staff take to review a license or an application, for every message that promises it. */
+export const REVIEW_TURNAROUND = "usually within one business day";
 
 /** A license as it stood when it was superseded. Records written before this shape have no number. */
 export const licenseRecordV = v.object({
@@ -347,7 +357,10 @@ export type ReviewedAt = number | null;
 /** Refuses when the state's license is no longer the revision staff reviewed. */
 function requireReviewed(previous: License | undefined, reviewedAt: ReviewedAt): void {
   if ((previous?.review.at ?? null) !== reviewedAt) {
-    refuse("license_changed", "This license changed while you were reviewing it. Open the latest details before deciding.");
+    refuse(
+      "license_changed",
+      "Not done: someone changed this license while your form was open. The row now shows the latest details. Check them and decide again.",
+    );
   }
 }
 
@@ -499,6 +512,14 @@ export function dispositionText(disposition: LicenseDisposition, targetName: str
 export const MEMBERSHIP_DECLINED_RX_REASON =
   "Your membership application was declined. You can ask for prescription access again when you reapply.";
 
+/** The reason a shopper reads on an Rx request that closed when staff ended an approved membership. */
+export const MEMBERSHIP_REVOKED_RX_REASON = "Your membership was revoked. Contact customer care to ask for prescription access again.";
+
+/** Whether the state's request waits on the membership: a membership decision closed it, and nothing has replaced it since. */
+export function isHeld(license: License): boolean {
+  return license.review.status === "declined" && license.review.cause === "membership";
+}
+
 /**
  * Declining a membership declines its open Rx requests too, so no request
  * waits on staff for a practice they turned away. Null when none was open.
@@ -506,15 +527,41 @@ export const MEMBERSHIP_DECLINED_RX_REASON =
 export function closeRequests(
   licenses: ReadonlyArray<License>,
   review: { at: number; by: string },
+  reason: typeof MEMBERSHIP_DECLINED_RX_REASON | typeof MEMBERSHIP_REVOKED_RX_REASON,
 ): { licenses: License[]; states: string[] } | null {
   const open = licenses.filter((license) => license.review.status === "requested");
   if (open.length === 0) return null;
   const closed = open.reduce<License[]>(
-    (rows, { state, review: { at } }) =>
-      closeLicense(rows, { status: "declined", state, reason: MEMBERSHIP_DECLINED_RX_REASON, reviewedAt: at }, review)!.licenses,
+    (rows, license) => put(rows, { ...license, review: { status: "declined", ...review, reason, cause: "membership" } }),
     [...licenses],
   );
   return { licenses: closed, states: open.map((license) => license.state) };
+}
+
+/** Who asked for the held request: the requester on its last request record. */
+export function requesterOf(license: License): string | undefined {
+  return [...(license.history ?? [])].reverse().find((record) => record.review.status === "requested")?.review.by;
+}
+
+/**
+ * Reopens held requests as requested, with the same credential and document.
+ * The closure goes into history. Refuses a state that is not held. Null when
+ * `states` is empty.
+ */
+export function reopenHeld(
+  licenses: ReadonlyArray<License>,
+  states: ReadonlyArray<string>,
+  at: number,
+  by: (held: License) => string,
+): { licenses: License[]; states: string[] } | null {
+  const reopened = [...new Set(states.map(parseState))];
+  if (reopened.length === 0) return null;
+  const written = reopened.reduce<License[]>((rows, state) => {
+    const held = find(rows, state);
+    if (!held || !isHeld(held)) refuse("not_on_hold", `The ${stateName(state)} request is no longer on hold. Reload to see where it stands.`);
+    return put(rows, { ...held, review: { status: "requested", at, by: by(held) } });
+  }, [...licenses]);
+  return { licenses: written, states: reopened };
 }
 
 /** What a shopper sees of a license: no keys, staff ids, or staff notes. */
@@ -526,25 +573,32 @@ export const shopperLicenseV = v.object({
   review: v.union(
     v.object({ status: v.literal("requested"), at: v.number() }),
     v.object({ status: v.literal("verified"), at: v.number(), expiresOn: v.string() }),
-    v.object({ status: v.literal("declined"), at: v.number(), reason: v.string() }),
+    v.object({ status: v.literal("declined"), at: v.number(), reason: v.string(), cause: v.optional(v.literal("membership")) }),
     v.object({ status: v.literal("revoked"), at: v.number(), reason: v.string() }),
   ),
 });
 export type ShopperLicense = Infer<typeof shopperLicenseV>;
 
+function shopperReview(review: LicenseReview): ShopperLicense["review"] {
+  switch (review.status) {
+    case "requested":
+      return { status: review.status, at: review.at };
+    case "verified":
+      return { status: review.status, at: review.at, expiresOn: review.expiresOn };
+    case "declined":
+      return { status: review.status, at: review.at, reason: review.reason, ...(review.cause ? { cause: review.cause } : {}) };
+    case "revoked":
+      return { status: review.status, at: review.at, reason: review.reason };
+  }
+}
+
 export function shopperLicense(license: License): ShopperLicense {
-  const { review } = license;
   return {
     state: license.state,
     number: license.number,
     practitioner: license.practitioner ?? null,
     document: license.document ? { name: license.document.name } : null,
-    review:
-      review.status === "requested"
-        ? { status: review.status, at: review.at }
-        : review.status === "verified"
-          ? { status: review.status, at: review.at, expiresOn: review.expiresOn }
-          : { status: review.status, at: review.at, reason: review.reason },
+    review: shopperReview(license.review),
   };
 }
 

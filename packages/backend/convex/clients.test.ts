@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { STAFF } from "../testing";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { MEMBERSHIP_DECLINED_RX_REASON } from "./lib/licenses";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/!(*.*.*)*.*s");
@@ -909,9 +910,14 @@ test("Rx history appears after a refresh with a provider-only sale line, stays a
   expect(dry.tally).toMatchObject({ withRx: 1, changed: 0 });
 });
 
-test("upgrading licenses wraps history entries stored before records, writes nothing on a dry run, and nothing on a rerun", async () => {
+test("upgrading licenses wraps old history entries and marks membership closures, writes nothing on a dry run, and nothing on a rerun", async () => {
   const t = await seeded();
   const review = { status: "declined" as const, at: 1, by: "user_staff", reason: "Not on the board" };
+  const held = { status: "declined" as const, at: 3, by: "user_staff", reason: MEMBERSHIP_DECLINED_RX_REASON };
+  const before = [
+    { state: "OK", number: "O-1", review: held, history: [{ number: "O-1", review: { ...held, at: 2 } }] },
+    { state: "TX", number: "D-2", review: { status: "requested" as const, at: 2, by: "a@x.example" }, history: [review] },
+  ];
   const clientId = await t.run((ctx) =>
     ctx.db.insert("clients", {
       slug: "old-shape",
@@ -920,17 +926,21 @@ test("upgrading licenses wraps history entries stored before records, writes not
       listsOtc: true,
       listsProviderOnly: false,
       hideSupplierIdentity: false,
-      licenses: [{ state: "TX", number: "D-2", review: { status: "requested", at: 2, by: "a@x.example" }, history: [review] }],
+      licenses: before,
     }),
   );
-  const stored = async () => (await t.run(async (ctx) => (await ctx.db.get(clientId))!.licenses))![0].history;
+  const stored = async () => (await t.run(async (ctx) => (await ctx.db.get(clientId))!.licenses))!;
 
-  expect((await t.query(api.clients.detail, { clientId }))!.rx.licenses[0].history).toEqual([
+  expect((await t.query(api.clients.detail, { clientId }))!.rx.licenses[1].history).toEqual([
     { number: null, practitioner: null, document: null, review },
   ]);
   expect((await t.mutation(internal.migrations.upgradeLicenses, {})).tally).toMatchObject({ changed: 1 });
-  expect(await stored()).toEqual([review]);
+  expect(await stored()).toEqual(before);
   await t.mutation(internal.migrations.upgradeLicenses, { dryRun: false });
-  expect(await stored()).toEqual([{ review }]);
+  const marked = { ...held, cause: "membership" };
+  expect(await stored()).toEqual([
+    { state: "OK", number: "O-1", review: marked, history: [{ number: "O-1", review: { ...marked, at: 2 } }] },
+    { ...before[1], history: [{ review }] },
+  ]);
   expect((await t.mutation(internal.migrations.upgradeLicenses, { dryRun: false })).tally).toMatchObject({ changed: 0 });
 });

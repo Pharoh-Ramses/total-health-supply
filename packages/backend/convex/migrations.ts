@@ -5,7 +5,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { assignOrderClient, clientRxHistory, refreshClient } from "./clients";
 import { INTAKE_KINDS, intakeContact, parseIntake, type IntakeKind } from "./intakePayload";
-import { licensesOf } from "./lib/licenses";
+import { licensesOf, MEMBERSHIP_DECLINED_RX_REASON, type LicenseReview } from "./lib/licenses";
 import { syncListingsForSku } from "./lib/listings";
 import { linesFromItems, writeOrderLines } from "./lib/orderLines";
 import { loadOrderFacts } from "./lib/orderFlow";
@@ -249,9 +249,18 @@ export const backfillRxHistory = internalMutation({
   },
 });
 
+/** A request a membership decline closed before closures carried their cause, marked with it. */
+function markMembershipClosure<R extends { review: LicenseReview }>(record: R): R {
+  const { review } = record;
+  return review.status === "declined" && review.reason === MEMBERSHIP_DECLINED_RX_REASON && !review.cause
+    ? { ...record, review: { ...review, cause: "membership" } }
+    : record;
+}
+
 /**
  * Rewrites licenses stored before history kept whole records: each history
- * entry that holds a review alone becomes `{ review }`. Writes only `licenses`
+ * entry that holds a review alone becomes `{ review }`, and each closure the
+ * membership decline wrote gets `cause: "membership"`. Writes only `licenses`
  * and deletes nothing. Dry run by default. Follow `continueCursor` until
  * `isDone`. A repeat writes nothing.
  */
@@ -267,7 +276,9 @@ export const upgradeLicenses = internalMutation({
     for (const client of page.page) {
       tally.clients += 1;
       if (!client.licenses) continue;
-      const licenses = licensesOf(client);
+      const licenses = licensesOf(client).map((license) =>
+        markMembershipClosure(license.history ? { ...license, history: license.history.map(markMembershipClosure) } : license),
+      );
       if (sameValue(client.licenses, licenses)) continue;
       tally.changed += 1;
       if (!dryRun) await ctx.db.patch(client._id, { licenses });

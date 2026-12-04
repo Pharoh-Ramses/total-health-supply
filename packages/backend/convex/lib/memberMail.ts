@@ -1,5 +1,6 @@
 import { v, type Infer } from "convex/values";
 
+import { REVIEW_TURNAROUND } from "./licenses";
 import { stateName } from "./members";
 
 export const DEFAULT_STAFF_EMAIL = "customercare@totalhealth.supply";
@@ -34,6 +35,8 @@ export const memberMailEventV = v.union(
     contactName: v.optional(v.string()),
     /** Current Rx approvals, which take effect with the membership. */
     rxApproved: v.optional(v.array(v.object({ state: v.string(), expiresOn: v.string() }))),
+    /** States whose request the earlier decline closed, open again for review. */
+    rxReopened: v.optional(v.array(v.string())),
   }),
   v.object({
     kind: v.literal("membership_declined"),
@@ -148,7 +151,7 @@ export function buildMemberMail(
           greeting(event.contactName),
           "",
           `We received your practice membership application for ${event.clientName}.`,
-          "Our team reviews license details within one business day and will email you when your account is approved.",
+          `We'll review the license details and email you when your account is approved, ${REVIEW_TURNAROUND}.`,
           event.rxState
             ? `You also asked for prescription access. We verify your ${stateName(event.rxState)} license with the ${stateName(event.rxState)} board and email you when it is verified.`
             : null,
@@ -190,6 +193,7 @@ export function buildMemberMail(
 
     case "membership_approved": {
       const rx = event.rxApproved ?? [];
+      const reopened = event.rxReopened ?? [];
       return {
         to: event.to,
         subject: `${event.clientName} is approved on Total Health Supply`,
@@ -201,6 +205,9 @@ export function buildMemberMail(
             ? `You can also order prescription products for delivery to ${listed(rx.map(({ state }) => stateName(state)))}.`
             : null,
           ...rx.map(({ state, expiresOn }) => `Your ${stateName(state)} license is verified until ${longDay(expiresOn)}.`),
+          reopened.length > 0
+            ? `Your prescription access ${reopened.length === 1 ? "request" : "requests"} for ${listed(reopened.map(stateName))} ${reopened.length === 1 ? "is" : "are"} open again. We'll verify the license and email you, ${REVIEW_TURNAROUND}.`
+            : null,
           `Sign in to view your account, negotiated pricing, and place orders: ${shopUrl}/account`,
           `Your membership status: ${statusUrl}`,
           "",

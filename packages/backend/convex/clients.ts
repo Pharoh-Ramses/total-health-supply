@@ -28,11 +28,16 @@ import {
   closeLicense,
   closeRequests,
   dispositionText,
+  isHeld,
   licenseDocumentV,
   licensesOf,
+  MEMBERSHIP_DECLINED_RX_REASON,
+  MEMBERSHIP_REVOKED_RX_REASON,
   mergeLicenses,
   oldestRequest,
   parseDocument,
+  reopenHeld,
+  requesterOf,
   rxHistoryOf,
   rxStanding,
   staffLicense,
@@ -539,9 +544,10 @@ const DECIDED = { approve: "approved", decline: "declined" } as const;
 const DECISION_REASON_MAX = 500;
 
 /**
- * Staff answer a pending membership. Declining also declines its open Rx
- * requests, and the result names their states. Deciding the same way twice
- * with the same reason/note changes nothing.
+ * Staff answer a pending membership. Declining also closes its open Rx
+ * requests, and approving a declined membership reopens the requests that
+ * decline closed. The result names both. Deciding the same way twice with the
+ * same reason/note changes nothing.
  */
 export const decideMembership = internalMutation({
   args: {
@@ -560,9 +566,24 @@ export const decideMembership = internalMutation({
     if (!client.membership) refuse("no_membership", `${client.name} has no membership.`);
 
     const at = Date.now();
-    const closed = decision === "decline" ? closeRequests(licensesOf(client), { at, by: actor.userId }) : null;
-    if (closed) await saveLicenses(ctx, clientId, closed.licenses);
-    const result = { rxClosed: closed?.states ?? [] };
+    const licenses = licensesOf(client);
+    const was = client.membership.status;
+    const closed =
+      decision === "decline"
+        ? closeRequests(licenses, { at, by: actor.userId }, was === "approved" ? MEMBERSHIP_REVOKED_RX_REASON : MEMBERSHIP_DECLINED_RX_REASON)
+        : null;
+    const reopened =
+      decision === "approve" && was === "declined"
+        ? reopenHeld(
+            licenses,
+            licenses.filter(isHeld).map((license) => license.state),
+            at,
+            (held) => requesterOf(held) ?? client.signup?.email ?? actor.userId,
+          )
+        : null;
+    const changed = closed ?? reopened;
+    if (changed) await saveLicenses(ctx, clientId, changed.licenses);
+    const result = { rxClosed: closed?.states ?? [], rxReopened: reopened?.states ?? [] };
 
     const targetStatus = DECIDED[decision];
     if (client.membership.status === targetStatus) {
@@ -623,6 +644,7 @@ export const decideMembership = internalMutation({
                 clientName: client.name,
                 ...(contactName ? { contactName } : {}),
                 ...(rxApproved.length > 0 ? { rxApproved } : {}),
+                ...(result.rxReopened.length > 0 ? { rxReopened: result.rxReopened } : {}),
               }
             : {
                 kind: "membership_declined",
