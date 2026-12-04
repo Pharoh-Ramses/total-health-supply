@@ -6,7 +6,7 @@ import {
   businessDay,
   closeLicense,
   declineRenewal,
-  dispositionText,
+  licenseDispositions,
   licensesOf,
   mergeLicenses,
   parseDocument,
@@ -300,67 +300,48 @@ test("the business day follows Pacific time, and days add across month ends", ()
   expect(addDays("2026-12-20", 30)).toBe("2027-01-19");
 });
 
-describe("mergeLicenses", () => {
+describe("linking a duplicate", () => {
   const at = (license: License, time: number): License => ({ ...license, review: { ...license.review, at: time } });
-  const reviews = (licenses: ReadonlyArray<License>) => licenses.flatMap((license) => [...(license.history ?? []), license.review]).length;
+  const records = (licenses: ReadonlyArray<License>) => licenses.flatMap((license) => [...(license.history ?? []), license]).length;
+  const choose = (keep: "pending" | "target", pending: License, target: License) => ({
+    state: pending.state,
+    keep,
+    pendingRevision: revisionOf(pending),
+    targetRevision: revisionOf(target),
+  });
 
   test.each([
-    [
-      "a state only the pending client has moves as it is",
-      [verified("TX")],
-      [],
-      { outcome: "moves", moving: "verified", replaces: null },
-      { status: "verified", history: [] },
-      "TX: verified license moves to Acme Clinic",
-    ],
-    [
-      "the target's current approval wins, and the request is kept in its history",
-      [at(requested("TX"), 9)],
-      [verified("TX")],
-      { outcome: "kept", moving: "requested" },
-      { status: "verified", history: ["requested"] },
-      "TX: Acme Clinic already has a current TX approval; this request is kept in its history",
-    ],
-    [
-      "a request replaces the target's expired license, which is kept in its history",
-      [at(requested("TX"), 9)],
-      [verified("TX", YESTERDAY)],
-      { outcome: "moves", moving: "requested", replaces: "expired" },
-      { status: "requested", history: ["verified"] },
-      "TX: request moves to Acme Clinic; its expired license is kept in its history",
-    ],
-    [
-      "a verified license replaces the target's revoked one",
-      [at(verified("TX"), 9)],
-      [revoked("TX")],
-      { outcome: "moves", moving: "verified", replaces: "revoked" },
-      { status: "verified", history: ["revoked"] },
-      "TX: verified license moves to Acme Clinic; its revoked license is kept in its history",
-    ],
-    [
-      "a declined request still moves, so its reason is not lost",
-      [at(declined("TX"), 9)],
-      [],
-      { outcome: "moves", moving: "declined", replaces: null },
-      { status: "declined", history: [] },
-      "TX: declined request moves to Acme Clinic",
-    ],
-  ] as const)("%s", (_name, source, target, disposition, record, text) => {
-    const merged = mergeLicenses(source, target, TODAY);
-    expect(merged.dispositions).toEqual([{ state: "TX", ...disposition }]);
-    expect(dispositionText(merged.dispositions[0], "Acme Clinic")).toBe(text);
-    const [license] = merged.licenses;
-    expect({ status: license.review.status, history: (license.history ?? []).map((row) => row.review.status) }).toEqual(record);
-    expect(reviews(merged.licenses)).toBe(reviews(source) + reviews(target));
+    ["a current target approval", at(requested("TX"), 9), verified("TX"), "target"],
+    ["an expired target license", at(requested("TX"), 9), verified("TX", YESTERDAY), "pending"],
+    ["a revoked target license", at(verified("TX"), 9), revoked("TX"), "pending"],
+  ] as const)("a state both hold is a conflict, and the suggestion keeps %s's side", (_name, pending, target, suggested) => {
+    expect(licenseDispositions([pending], [target], TODAY)).toEqual([{ state: "TX", kind: "conflict", pending, target, suggested }]);
   });
 
-  test("states only the target holds stay, and the result keeps one license per state sorted by state", () => {
-    const merged = mergeLicenses([requested("TX"), verified("CA")], [verified("OK"), at(requested("TX"), 0)], TODAY);
-    expect(merged.licenses.map((license) => [license.state, license.review.status])).toEqual([
-      ["CA", "verified"],
-      ["OK", "verified"],
-      ["TX", "requested"],
-    ]);
-    expect(merged.dispositions.map((row) => row.state)).toEqual(["CA", "TX"]);
+  test("a state only the pending client holds moves whole, and states only the target holds stay", () => {
+    const moving = { ...at(declined("CA"), 9), number: "C-1" };
+    expect(licenseDispositions([moving], [verified("OK")], TODAY)).toEqual([{ state: "CA", kind: "moves", moving }]);
+    expect(mergeLicenses([moving], [verified("OK")], [])).toEqual([moving, verified("OK")]);
+  });
+
+  test.each(["pending", "target"] as const)("keeping the %s license puts the other into its history as whole records", (keep) => {
+    const pending: License = { ...at(requested("TX"), 9), number: "P-1", practitioner: "Dr. Pat" };
+    const target: License = { ...verified("TX"), number: "T-1", practitioner: "Dr. Tia", history: [{ number: "T-0", review: at(declined(), 1).review }] };
+    const [kept] = mergeLicenses([pending], [target], [choose(keep, pending, target)]);
+    const [winner, other] = keep === "pending" ? [pending, target] : [target, pending];
+    expect(kept.number).toBe(winner.number);
+    expect(kept.review).toEqual(winner.review);
+    expect(kept.history).toContainEqual({ number: other.number, practitioner: other.practitioner, review: other.review });
+    expect(records([kept])).toBe(records([pending]) + records([target]));
+  });
+
+  test.each([
+    ["no choice for a conflict", []],
+    ["a stale pending revision", [{ state: "TX", keep: "pending", pendingRevision: 1, targetRevision: 2 }]],
+    ["a stale target revision", [{ state: "TX", keep: "target", pendingRevision: 9, targetRevision: 1 }]],
+    ["a choice for a state that is not a conflict", [{ state: "TX", keep: "pending", pendingRevision: 9, targetRevision: 2 }, { state: "CA", keep: "pending", pendingRevision: 9, targetRevision: 2 }]],
+  ] as const)("refuses %s", (_name, choices) => {
+    expect(refusal(() => mergeLicenses([at(requested("TX"), 9), at(verified("CA"), 9)], [verified("TX")], choices))).toBe("license_changed");
   });
 });
+

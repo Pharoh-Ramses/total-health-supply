@@ -708,12 +708,12 @@ test("mergeIntoExisting transfers users, saved products, and open price requests
   // Guard checks.
   expect(
     await refusal(() =>
-      staff.mutation(internal.clients.mergeIntoExisting, { actor, pendingClientId: acme, targetClientId: acme }),
+      staff.mutation(internal.clients.mergeIntoExisting, { actor, pendingClientId: acme, targetClientId: acme, licenseChoices: [] }),
     ),
   ).toMatchObject({ code: "same_client" });
   expect(
     await refusal(() =>
-      staff.mutation(internal.clients.mergeIntoExisting, { actor, pendingClientId: acme, targetClientId: pendingId }),
+      staff.mutation(internal.clients.mergeIntoExisting, { actor, pendingClientId: acme, targetClientId: pendingId, licenseChoices: [] }),
     ),
   ).toMatchObject({ code: "already_approved" });
 
@@ -721,6 +721,7 @@ test("mergeIntoExisting transfers users, saved products, and open price requests
     actor,
     pendingClientId: pendingId,
     targetClientId: acme,
+    licenseChoices: [],
   });
   expect(merged).toEqual({ mergedInto: acme, deletedPending: true });
 
@@ -810,6 +811,7 @@ test("mergeIntoExisting transfers users, saved products, and open price requests
     actor,
     pendingClientId: withOrderPendingId,
     targetClientId: acme,
+    licenseChoices: [],
   });
   expect(keptResult).toEqual({ mergedInto: acme, deletedPending: false });
 
@@ -1246,7 +1248,7 @@ test("approving a membership leaves its Rx request open for staff to decide", as
   ]);
 });
 
-test("linking a duplicate moves every license, including one staff already verified, and staff read each license's fate first", async () => {
+test("linking a duplicate moves every license, staff choose which license stays where both hold one, and a stale choice is refused", async () => {
   const { staff, ada } = await setup();
   const acme = await existingClient(staff, "Acme Clinic", "acmeclinic");
   await staff.mutation(internal.clients.verifyLicense, { actor, clientId: acme, state: "OK", number: "O-1", expiresOn: "2030-01-31", reviewedAt: null });
@@ -1265,19 +1267,51 @@ test("linking a duplicate moves every license, including one staff already verif
   });
   await ada.mutation(api.members.requestRxApproval, { state: "OK", number: "O-77", practitioner: "Dr. Ada Lovelace" });
 
-  expect(await staff.query(api.clients.licenseDispositions, { pendingClientId: pendingId, targetClientId: acme })).toEqual([
-    { state: "OK", outcome: "kept", moving: "requested", text: "OK: Acme Clinic already has a current OK approval; this request is kept in its history" },
-    { state: "TX", outcome: "moves", moving: "verified", replaces: null, text: "TX: verified license moves to Acme Clinic" },
+  const dispositions = await staff.query(api.clients.licenseDispositions, { pendingClientId: pendingId, targetClientId: acme });
+  expect(dispositions).toEqual([
+    {
+      state: "OK",
+      kind: "conflict",
+      pending: expect.objectContaining({ number: "O-77", review: expect.objectContaining({ status: "requested" }) }),
+      target: expect.objectContaining({ number: "O-1", review: expect.objectContaining({ status: "verified" }) }),
+      suggested: "target",
+    },
+    { state: "TX", kind: "moves", moving: expect.objectContaining({ number: "D-12345", review: expect.objectContaining({ status: "verified" }) }) },
   ]);
+  const [ok] = dispositions;
+  if (ok.kind !== "conflict") throw new Error("expected a conflict");
+  const link = (keep: "pending" | "target") =>
+    staff.mutation(internal.clients.mergeIntoExisting, {
+      actor,
+      pendingClientId: pendingId,
+      targetClientId: acme,
+      licenseChoices: [{ state: "OK", keep, pendingRevision: ok.pending.revision, targetRevision: ok.target.revision }],
+    });
 
-  expect(await staff.mutation(internal.clients.mergeIntoExisting, { actor, pendingClientId: pendingId, targetClientId: acme })).toEqual({
-    mergedInto: acme,
-    deletedPending: true,
+  expect((await refusal(() => staff.mutation(internal.clients.mergeIntoExisting, { actor, pendingClientId: pendingId, targetClientId: acme, licenseChoices: [] }))).code).toBe(
+    "license_changed",
+  );
+  await ada.mutation(api.members.requestRxApproval, { state: "OK", number: "O-78", practitioner: "Dr. Ada Lovelace" });
+  expect(await refusal(() => link("pending"))).toMatchObject({
+    code: "license_changed",
+    message: "These licenses changed while you were reviewing them. Check the states again before linking.",
   });
+  expect((await staff.run(async (ctx) => (await ctx.db.get(acme))!.licenses!)).map((license) => license.state)).toEqual(["OK"]);
+
+  const fresh = (await staff.query(api.clients.licenseDispositions, { pendingClientId: pendingId, targetClientId: acme }))[0];
+  if (fresh.kind !== "conflict") throw new Error("expected a conflict");
+  expect(
+    await staff.mutation(internal.clients.mergeIntoExisting, {
+      actor,
+      pendingClientId: pendingId,
+      targetClientId: acme,
+      licenseChoices: [{ state: "OK", keep: "pending", pendingRevision: fresh.pending.revision, targetRevision: fresh.target.revision }],
+    }),
+  ).toEqual({ mergedInto: acme, deletedPending: true });
   const licenses = await staff.run(async (ctx) => (await ctx.db.get(acme))!.licenses!);
-  expect(licenses.map((license) => [license.state, license.number, license.review.status, (license.history ?? []).map((row) => row.review.status)])).toEqual([
-    ["OK", "O-1", "verified", ["requested"]],
-    ["TX", "D-12345", "verified", ["requested"]],
+  expect(licenses.map((license) => [license.state, license.number, license.review.status, (license.history ?? []).map((row) => [row.number, row.review.status])])).toEqual([
+    ["OK", "O-78", "requested", [["O-1", "verified"]]],
+    ["TX", "D-12345", "verified", [["D-12345", "requested"]]],
   ]);
 });
 

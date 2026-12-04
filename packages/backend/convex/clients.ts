@@ -27,7 +27,7 @@ import {
   businessDay,
   closeLicense,
   closeRequests,
-  dispositionText,
+  licenseDispositions as licenseDispositionsOf,
   isHeld,
   licenseDocumentV,
   licensesOf,
@@ -46,6 +46,8 @@ import {
   verifyLicense as verifiedLicenses,
   verifyRenewal as renewalVerified,
   type License,
+  type LicenseDisposition,
+  type StaffLicense,
   type RxHistory,
 } from "./lib/licenses";
 import type { MemberMailEvent } from "./lib/memberMail";
@@ -875,8 +877,17 @@ export const mergeIntoExisting = internalMutation({
     actor: actorV,
     pendingClientId: v.id("clients"),
     targetClientId: v.id("clients"),
+    /** One answer per state both clients hold a license for, from `licenseDispositions`. */
+    licenseChoices: v.array(
+      v.object({
+        state: v.string(),
+        keep: v.union(v.literal("pending"), v.literal("target")),
+        pendingRevision: v.number(),
+        targetRevision: v.number(),
+      }),
+    ),
   },
-  handler: async (ctx, { actor, pendingClientId, targetClientId }) => {
+  handler: async (ctx, { actor, pendingClientId, targetClientId, licenseChoices }) => {
     if (pendingClientId === targetClientId) {
       refuse("same_client", "Choose a different client to merge into.");
     }
@@ -889,6 +900,9 @@ export const mergeIntoExisting = internalMutation({
     if (target.membership?.status !== "approved") {
       refuse("no_membership", `${target.name} has no approved membership.`);
     }
+    // Every license moves, decided or not, so linking never drops staff's Rx work.
+    const moving = licensesOf(pending);
+    const mergedLicenses = mergeLicenses(moving, licensesOf(target), licenseChoices);
 
     const pendingLinks = await ctx.db
       .query("clientUserLinks")
@@ -974,11 +988,7 @@ export const mergeIntoExisting = internalMutation({
     ]);
 
     const now = Date.now();
-    // Every license moves, decided or not, so linking never drops staff's Rx work.
-    const moving = licensesOf(pending);
-    if (moving.length > 0) {
-      await saveLicenses(ctx, targetClientId, mergeLicenses(moving, licensesOf(target), businessDay(now)).licenses);
-    }
+    if (moving.length > 0) await saveLicenses(ctx, targetClientId, mergedLicenses);
 
     let deletedPending: boolean;
     if (!firstOrder && !firstStorefront) {
@@ -1037,14 +1047,21 @@ export const mergeIntoExisting = internalMutation({
   },
 });
 
-/** What linking a pending client to `targetClientId` would do with each of its licenses, for staff to read before they link. */
+/**
+ * What linking a pending client to `targetClientId` would do with each of its
+ * licenses. Staff answer every conflict, and `mergeIntoExisting` takes the
+ * answers with the revisions shown here.
+ */
 export const licenseDispositions = staffQuery({
   args: { pendingClientId: v.id("clients"), targetClientId: v.id("clients") },
-  handler: async (ctx, { pendingClientId, targetClientId }) => {
+  handler: async (ctx, { pendingClientId, targetClientId }): Promise<LicenseDisposition<StaffLicense>[]> => {
     const [pending, target] = await Promise.all([ctx.db.get(pendingClientId), ctx.db.get(targetClientId)]);
     if (!pending || !target) return [];
-    const { dispositions } = mergeLicenses(licensesOf(pending), licensesOf(target), businessDay(Date.now()));
-    return dispositions.map((disposition) => ({ ...disposition, text: dispositionText(disposition, target.name) }));
+    return licenseDispositionsOf(licensesOf(pending), licensesOf(target), businessDay(Date.now())).map((disposition) =>
+      disposition.kind === "moves"
+        ? { ...disposition, moving: staffLicense(disposition.moving) }
+        : { ...disposition, pending: staffLicense(disposition.pending), target: staffLicense(disposition.target) },
+    );
   },
 });
 
