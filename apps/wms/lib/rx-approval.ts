@@ -14,6 +14,8 @@ export type RxFilter =
 
 type Filter = {
   label: string;
+  /** A line under the filter when its label alone could mislead. */
+  hint?: string;
   keep: (rx: RxStanding, today: string) => boolean;
   /** Replaces the directory's order while the filter is on, with the words the result line uses for it. */
   order?: { caption: string; compare: (a: RxStanding, b: RxStanding) => number };
@@ -27,7 +29,11 @@ type Filter = {
 export const RX_FILTERS: Record<RxFilter, Filter> = {
   any: { label: "Any", keep: () => true },
   approved: { label: "Rx approved", keep: (rx) => rx.approved.length > 0 },
-  requested: { label: "Rx requested", keep: RX_WORKLISTS.requested },
+  requested: {
+    label: "Rx requests",
+    hint: "Clients with a license waiting on review, including pending applications.",
+    keep: RX_WORKLISTS.requested,
+  },
   license_needed: {
     label: "License needed",
     keep: RX_WORKLISTS.license_needed,
@@ -59,7 +65,10 @@ export const RX_FILTERS: Record<RxFilter, Filter> = {
         ),
     },
   },
-  not_approved: { label: "No Rx", keep: (rx) => rx.approved.length === 0 },
+  not_approved: {
+    label: "No current Rx approval",
+    keep: (rx) => rx.approved.length === 0,
+  },
 };
 
 export const RX_FILTER_IDS = Object.keys(RX_FILTERS) as RxFilter[];

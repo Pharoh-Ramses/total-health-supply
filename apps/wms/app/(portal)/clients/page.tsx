@@ -85,6 +85,7 @@ export default function ClientsPage() {
     window.history.replaceState(null, "", clientsHref(show, next, search));
   }
 
+  const hint = RX_FILTERS[rx].hint;
   const scope = `${SHOWS[show].scope}${rx === "any" ? "" : ` under Rx approval “${RX_FILTERS[rx].label}”`}`;
 
   return (
@@ -105,33 +106,41 @@ export default function ClientsPage() {
         }))}
       />
 
-      <label className="block font-display text-sm sm:hidden">
-        <span className="mb-1 block font-medium text-ink-secondary">
+      <div className="grid gap-x-3 gap-y-1.5 font-display text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
+        <label className="block sm:hidden">
+          <span className="mb-1 block font-medium text-ink-secondary">
+            Rx approval
+          </span>
+          <select
+            value={rx}
+            onChange={(event) => onRx(rxFilterOf(event.target.value))}
+            aria-describedby={hint ? "rx-filter-hint" : undefined}
+            className={inputClass}
+          >
+            {rxCounts.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+                {option.count === null ? "" : ` (${option.count})`}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="hidden font-medium text-ink-secondary sm:block">
           Rx approval
         </span>
-        <select
-          value={rx}
-          onChange={(event) => onRx(rxFilterOf(event.target.value))}
-          className={inputClass}
-        >
-          {rxCounts.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.label}
-              {option.count === null ? "" : ` (${option.count})`}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="hidden min-w-0 items-center gap-3 sm:flex">
-        <span className="shrink-0 font-display text-sm font-medium text-ink-secondary">
-          Rx approval
-        </span>
-        <Segmented
-          label="Rx approval"
-          value={rx}
-          options={rxCounts}
-          onChange={onRx}
-        />
+        <div className="hidden min-w-0 sm:block">
+          <Segmented
+            label="Rx approval"
+            value={rx}
+            options={rxCounts}
+            onChange={onRx}
+          />
+        </div>
+        {hint ? (
+          <p id="rx-filter-hint" className="text-xs text-muted sm:col-start-2">
+            {hint}
+          </p>
+        ) : null}
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -297,7 +306,9 @@ function RxCell({ rx, phone, today }: { rx: Row["rx"]; phone: string | null; tod
       {rx.todo === "add_license" && rx.history ? (
         <span className="mt-0.5 block text-xs tabular-nums text-muted">
           {rxOrders(rx.history, today)}
-          {phone ? ` · ${formatPhone(phone)}` : null}
+          {phone ? (
+            <span className="block whitespace-nowrap">{formatPhone(phone)}</span>
+          ) : null}
         </span>
       ) : null}
     </>

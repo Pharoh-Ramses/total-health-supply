@@ -71,11 +71,11 @@ describe("RX_FILTERS", () => {
     expect(RX_FILTER_IDS.map((id) => RX_FILTERS[id].label)).toEqual([
       "Any",
       "Rx approved",
-      "Rx requested",
+      "Rx requests",
       "License needed",
       "Expiring soon",
       "Expired",
-      "No Rx",
+      "No current Rx approval",
     ]);
   });
 
