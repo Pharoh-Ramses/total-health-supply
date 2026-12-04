@@ -118,15 +118,15 @@ export default function ClientDetail() {
           <div className="mt-3 flex flex-wrap items-center gap-2 font-display text-sm text-ink-secondary">
             <Badge tone={tone}>{label}</Badge>
             <RxBadges rx={data.rx.standing} today={today} />
-            {/* Each dot wraps with the fact it introduces, never alone at a line end. */}
+            {/* On phones each fact takes its own line, so no dot starts a wrapped line. */}
             {data.membership ? (
-              <span className="flex items-center gap-2 tabular-nums">
+              <span className="flex w-full items-center gap-2 tabular-nums sm:w-auto">
                 <Dot />
                 {joined(data.membership)}
               </span>
             ) : null}
             {stats ? (
-              <span className="flex items-center gap-2 tabular-nums">
+              <span className="flex w-full items-center gap-2 tabular-nums sm:w-auto">
                 <Dot />
                 Ordering since {day(stats.firstOrderAt)}
               </span>
@@ -194,7 +194,7 @@ export default function ClientDetail() {
 
 function Dot() {
   return (
-    <span className="text-border-strong" aria-hidden="true">
+    <span className="hidden text-border-strong sm:inline" aria-hidden="true">
       ·
     </span>
   );
