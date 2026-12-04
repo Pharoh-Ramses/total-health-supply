@@ -1184,6 +1184,10 @@ export const reviewQueue = staffQuery({
             place: place(client),
             membershipStatus: client.membership?.status ?? null,
             license,
+            /** The practice's decided licenses in other states, so staff see a revocation next to the new request. */
+            otherLicenses: (client.licenses ?? [])
+              .filter((other) => other.state !== license.state && other.review.status !== "requested")
+              .map(staffLicense),
             rxHistory: client.rxHistory ?? null,
             contact: await contactFor(
               ctx,
@@ -1267,11 +1271,13 @@ export const directory = staffQuery({
             .collect(),
           openPriceRequest(ctx, client._id),
         ]);
+        const rx = rxStanding(client.licenses ?? [], client.rxHistory, today);
         return {
           _id: client._id,
           name: client.name,
           slug: client.slug,
           place: place(client),
+          phone: rx.todo === "add_license" ? await contactPhone(ctx, client) : null,
           companyNames: names.map((row) => row.name),
           membership: client.membership ?? null,
           storefront: storefront
@@ -1284,13 +1290,25 @@ export const directory = staffQuery({
           lastOrderAt: client.orderStats?.lastOrderAt ?? null,
           negotiatedPrices: prices.filter((row) => termsOf(row).kind !== "retail").length,
           openPriceRequest: openRequest !== null,
-          rx: rxStanding(client.licenses ?? [], client.rxHistory, today),
+          rx,
         };
       }),
     );
     return rows.sort((a, b) => (b.lastOrderAt ?? 0) - (a.lastOrderAt ?? 0) || a.name.localeCompare(b.name));
   },
 });
+
+/** A number staff can call: the signup phone, else the newest order's billing phone. */
+async function contactPhone(ctx: QueryCtx, client: Doc<"clients">): Promise<string | null> {
+  const signup = client.signup?.phone?.trim();
+  if (signup) return signup;
+  const latest = await ctx.db
+    .query("storefrontOrders")
+    .withIndex("by_client_created", (q) => q.eq("clientId", client._id))
+    .order("desc")
+    .first();
+  return latest?.billing.phone?.trim() || null;
+}
 
 export const detail = staffQuery({
   args: { clientId: v.id("clients") },

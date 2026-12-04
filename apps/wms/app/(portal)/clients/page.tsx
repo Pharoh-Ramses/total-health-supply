@@ -7,6 +7,7 @@ import { useRef } from "react";
 import { api } from "@ths/backend/api";
 import { SearchBox, Segmented } from "@/components/list-controls";
 import { Pager, usePagedRows, useUrlDraft } from "@/components/paging";
+import { formatPhone } from "@/components/membership-dialogs";
 import { RxBadges, useToday } from "@/components/rx-review";
 import {
   Badge,
@@ -286,8 +287,8 @@ export default function ClientsPage() {
   );
 }
 
-/** Rx badges, plus the Rx order count when the client needs a license. */
-function RxCell({ rx, today }: { rx: Row["rx"]; today: string }) {
+/** Rx badges, plus the Rx order count and a number to call when the client needs a license. */
+function RxCell({ rx, phone, today }: { rx: Row["rx"]; phone: string | null; today: string }) {
   return (
     <>
       <span className="flex flex-wrap gap-1">
@@ -296,6 +297,7 @@ function RxCell({ rx, today }: { rx: Row["rx"]; today: string }) {
       {rx.todo === "add_license" && rx.history ? (
         <span className="mt-0.5 block text-xs tabular-nums text-muted">
           {rxOrders(rx.history, today)}
+          {phone ? ` · ${formatPhone(phone)}` : null}
         </span>
       ) : null}
     </>
@@ -349,14 +351,14 @@ function ClientRow({
         </span>
         <span className="mt-1.5 block space-y-1 sm:hidden">
           <StandingBadges row={row} />
-          <RxCell rx={row.rx} today={today} />
+          <RxCell rx={row.rx} phone={row.phone} today={today} />
         </span>
       </td>
       <td className="hidden py-2.5 pr-4 sm:table-cell">
         <StandingBadges row={row} />
       </td>
       <td className="hidden py-2.5 pr-4 sm:table-cell">
-        <RxCell rx={row.rx} today={today} />
+        <RxCell rx={row.rx} phone={row.phone} today={today} />
       </td>
       <td className="hidden py-2.5 pr-4 text-right tabular-nums text-ink-secondary md:table-cell">
         {row.users.toLocaleString()}

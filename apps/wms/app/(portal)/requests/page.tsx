@@ -780,10 +780,21 @@ function RxRequestCard({
         </>
       }
       details={
-        item.rxHistory ? (
-          <p className="tabular-nums text-ink-secondary">
-            {rxOrders(item.rxHistory, today)}
-          </p>
+        item.rxHistory || item.otherLicenses.length > 0 ? (
+          <>
+            {item.rxHistory ? (
+              <p className="tabular-nums text-ink-secondary">
+                {rxOrders(item.rxHistory, today)}
+              </p>
+            ) : null}
+            {item.otherLicenses.length > 0 ? (
+              <ul aria-label="Other states on file" className="mt-1.5 space-y-1.5">
+                {item.otherLicenses.map((license) => (
+                  <DecidedLicense key={license.state} license={license} />
+                ))}
+              </ul>
+            ) : null}
+          </>
         ) : null
       }
       actions={null}
