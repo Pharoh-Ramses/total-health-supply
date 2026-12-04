@@ -23,6 +23,7 @@ import {
   shopperLicense,
   shopperLicenseV,
   rxStandingV,
+  waitsOnStaff,
   type License,
   type LicenseDocument,
   type RequestInput,
@@ -524,7 +525,7 @@ export const join = shopperMutation({
       await saveSku(ctx, clientId, skuId, email);
       saved.add(skuId);
     }
-    const rxStates = finalLicenses.filter((license) => license.review.status === "requested").map((license) => license.state);
+    const rxStates = finalLicenses.filter(waitsOnStaff).map((license) => license.state);
     return { clientId, saved: saved.size, rxStates };
   },
 });
@@ -585,7 +586,13 @@ export const requestRxApproval = shopperMutation({
  * pending or declined renewal. An expired approval takes `requestRxApproval`.
  */
 export const renewLicense = shopperMutation({
-  args: { state: v.string(), number: v.string(), practitioner: v.string(), document: v.optional(licenseDocumentV) },
+  args: {
+    state: v.string(),
+    number: v.string(),
+    practitioner: v.string(),
+    document: v.optional(licenseDocumentV),
+    removeDocument: v.optional(v.boolean()),
+  },
   returns: v.null(),
   handler: async (ctx, args) => {
     const { clientId, email } = await requireMember(ctx);
@@ -593,11 +600,12 @@ export const renewLicense = shopperMutation({
     const client = await ctx.db.get(clientId);
     if (!client) refuse("not_found", "Client not found.");
     const at = Date.now();
+    const today = businessDay(at);
     const changed = renewedLicenses(
       licensesOf(client),
       { ...args, document: shopperDocument(ctx.shopper, args.document) },
       { at, by: email },
-      businessDay(at),
+      today,
     );
     if (!changed) return null;
     await saveLicenses(ctx, clientId, changed.licenses);
@@ -623,6 +631,7 @@ export const renewLicense = shopperMutation({
       ...greeted(name),
       state,
       expiresOn: review.expiresOn,
+      stillCurrent: review.expiresOn >= today,
     }));
     return null;
   },

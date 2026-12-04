@@ -301,3 +301,28 @@ test("memberMail.send no-ops when unconfigured and handles SendGrid 202, non-202
     globalThis.fetch = originalFetch;
   }
 });
+
+test("renewal emails reflect expired prior approval when stillCurrent is false", () => {
+  const received = buildMemberMail({
+    kind: "rx_renewal_received",
+    to: "ada@bright.example",
+    clientName: "Bright Smiles Dental",
+    state: "TX",
+    expiresOn: "2026-12-01",
+    stillCurrent: false,
+  });
+  expect(received.text).toContain("expired on December 1, 2026");
+  expect(received.text).not.toContain("continues until");
+
+  const declined = buildMemberMail({
+    kind: "rx_renewal_declined",
+    to: "ada@bright.example",
+    clientName: "Bright Smiles Dental",
+    state: "TX",
+    reason: "Could not match license number",
+    expiresOn: "2026-12-01",
+    stillCurrent: false,
+  });
+  expect(declined.text).toContain("expired on December 1, 2026");
+  expect(declined.text).not.toContain("continues until");
+});

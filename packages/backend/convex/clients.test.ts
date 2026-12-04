@@ -913,11 +913,12 @@ test("Rx history appears after a refresh with a provider-only sale line, stays a
   const directory = await t.query(api.clients.directory, {});
   const acme = directory.find((row) => row.name === "Acme Clinic")!;
   const rx = directory.find((row) => row.name === "Rx Clinic")!;
-  expect(acme.rx).toEqual({ approved: [], requested: [], renewing: [], expired: [], closed: [], todo: null, history: null });
+  expect(acme.rx).toEqual({ approved: [], requested: [], renewing: [], renewalDeclined: [], expired: [], closed: [], todo: null, history: null });
   expect(rx.rx).toEqual({
     approved: [],
     requested: [],
     renewing: [],
+    renewalDeclined: [],
     expired: [],
     closed: [],
     todo: "add_license",

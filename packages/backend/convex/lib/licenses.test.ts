@@ -5,14 +5,19 @@ import {
   addDays,
   applicationTypeOf,
   businessDay,
+  clearHeldRenewals,
   closeLicense,
+  closeRequests,
   declineRenewal,
   hasCurrentRxApproval,
+  isHeldRenewal,
   licenseDispositions,
   licensesOf,
+  MEMBERSHIP_REVOKED_RX_REASON,
   mergeLicenses,
   parseDocument,
   renewLicense,
+  reopenHeld,
   requestLicense,
   revisionOf,
   rxAccess,
@@ -59,7 +64,7 @@ describe("rxAccess", () => {
 
 describe("rxStanding", () => {
   const history = { orderCount: 12, lastOrderAt: 5 };
-  const none = { approved: [], requested: [], renewing: [], expired: [], closed: [], todo: null, history: null };
+  const none = { approved: [], requested: [], renewing: [], renewalDeclined: [], expired: [], closed: [], todo: null, history: null };
   test.each([
     ["nothing at all", [], undefined, none],
     ["a request waits", [requested()], history, { ...none, requested: ["TX"], todo: "review_request", history }],
@@ -282,7 +287,7 @@ describe("renewal", () => {
     expect(declinedOnce.license.renewal).toMatchObject({ number: "D-1", declined: { at: 30, by: "user_staff", reason: "Photo unreadable" } });
     expect(revisionOf(declinedOnce.license)).toBe(30);
     expect(rxAccess(declinedOnce.licenses, "TX", TODAY)).toMatchObject({ kind: "approved" });
-    expect(rxStanding(declinedOnce.licenses, undefined, TODAY)).toMatchObject({ renewing: [], todo: null });
+    expect(rxStanding(declinedOnce.licenses, undefined, TODAY)).toMatchObject({ renewing: [], renewalDeclined: ["TX"], todo: null });
     expect(declineRenewal(declinedOnce.licenses, { state: "TX", reason: "Photo unreadable", reviewedAt: 20 }, staff)).toBeNull();
     expect(shopperLicense(declinedOnce.license).renewal).toEqual({
       number: "D-1",
@@ -297,6 +302,75 @@ describe("renewal", () => {
     expect(again.license.history).toEqual([
       { number: "D-1", practitioner: "Dr. Ada", document, review: { status: "declined", at: 30, by: "user_staff", reason: "Photo unreadable" } },
     ]);
+  });
+
+  test("updating an unanswered renewal preserves its document until replaced, removed, or renumbered, and stays editable after expiry", () => {
+    const { licenses } = renew([approval]);
+    const edited = renewLicense(
+      licenses,
+      { state: "TX", number: "D-1", practitioner: "Dr. Ada Lovelace" },
+      { at: 22, by: sent.by },
+      TODAY,
+    )!;
+    expect(edited.license.renewal?.document).toEqual(document);
+    // Still editable and protected even after the old approval has passed its expiry.
+    const afterExpiryDay = "2027-01-05";
+    expect(
+      refusal(() =>
+        requestLicense(
+          edited.licenses,
+          { state: "TX", number: "D-9", practitioner: "Dr. Ada" },
+          { at: 23, by: sent.by },
+          afterExpiryDay,
+        ),
+      ),
+    ).toBe("renewal_pending");
+    const updatedAfterExpiry = renewLicense(
+      edited.licenses,
+      { state: "TX", number: "D-1", practitioner: "Dr. Ada L." },
+      { at: 24, by: sent.by },
+      afterExpiryDay,
+    )!;
+    expect(updatedAfterExpiry.license.renewal?.document).toEqual(document);
+    // Explicitly removing drops the carried document; changing the number drops it too.
+    const removed = renewLicense(
+      updatedAfterExpiry.licenses,
+      { state: "TX", number: "D-1", practitioner: "Dr. Ada L.", removeDocument: true },
+      { at: 25, by: sent.by },
+      afterExpiryDay,
+    )!;
+    expect(removed.license.renewal?.document).toBeUndefined();
+    const renumbered = renewLicense(
+      edited.licenses,
+      { state: "TX", number: "D-2", practitioner: "Dr. Ada" },
+      { at: 26, by: sent.by },
+      TODAY,
+    )!;
+    expect(renumbered.license.renewal?.document).toBeUndefined();
+  });
+
+  test("membership closure marks a pending renewal with cause 'membership' and reopens or clears cleanly", () => {
+    const { licenses } = renew([approval]);
+    const closed = closeRequests(licenses, staff, MEMBERSHIP_REVOKED_RX_REASON)!;
+    expect(closed.states).toEqual(["TX"]);
+    expect(closed.licenses[0].renewal?.declined).toMatchObject({ cause: "membership", reason: MEMBERSHIP_REVOKED_RX_REASON });
+    expect(isHeldRenewal(closed.licenses[0])).toBe(true);
+    expect(rxStanding(closed.licenses, undefined, TODAY).renewalDeclined).toEqual([]);
+    expect(shopperLicense(closed.licenses[0]).renewal?.declined).toMatchObject({ cause: "membership" });
+
+    const reopened = reopenHeld(closed.licenses, ["TX"], 40, () => sent.by)!;
+    expect(reopened.states).toEqual(["TX"]);
+    expect(reopened.licenses[0].renewal?.declined).toBeUndefined();
+    expect(reopened.licenses[0].renewal?.document).toEqual(document);
+    expect(reopened.licenses[0].history).toContainEqual(
+      expect.objectContaining({ review: expect.objectContaining({ status: "declined", cause: "membership" }) }),
+    );
+
+    const cleared = clearHeldRenewals(closed.licenses)!;
+    expect(cleared[0].renewal).toBeUndefined();
+    expect(cleared[0].history).toContainEqual(
+      expect.objectContaining({ review: expect.objectContaining({ status: "declined", cause: "membership" }) }),
+    );
   });
 
   test("a new review of the state replaces a pending renewal", () => {
@@ -366,6 +440,24 @@ describe("linking a duplicate", () => {
     ["a choice for a state that is not a conflict", [{ state: "TX", keep: "pending", pendingRevision: 9, targetRevision: 2 }, { state: "CA", keep: "pending", pendingRevision: 9, targetRevision: 2 }]],
   ] as const)("refuses %s", (_name, choices) => {
     expect(refusal(() => mergeLicenses([at(requested("TX"), 9), at(verified("CA"), 9)], [verified("TX")], choices))).toBe("license_changed");
+  });
+
+  test("refuses linking when the unselected side has a pending renewal, and prefers keeping the renewing side", () => {
+    const pending: License = { ...at(requested("TX"), 9), number: "P-1", practitioner: "Dr. Pat" };
+    const target: License = {
+      ...verified("TX"),
+      number: "T-1",
+      practitioner: "Dr. Tia",
+      renewal: { number: "T-2", practitioner: "Dr. Tia", at: 20, by: "tia@clinic.example" },
+    };
+    expect(licenseDispositions([pending], [target], TODAY)).toEqual([
+      { state: "TX", kind: "conflict", pending, target, suggested: "target" },
+    ]);
+    expect(refusal(() => mergeLicenses([pending], [target], [choose("pending", pending, target)]))).toBe("renewal_waiting");
+    // Keeping the side with the pending renewal succeeds and retains the renewal intact.
+    const [kept] = mergeLicenses([pending], [target], [choose("target", pending, target)]);
+    expect(kept.renewal).toEqual(target.renewal);
+    expect(kept.history).toContainEqual({ number: "P-1", practitioner: "Dr. Pat", review: pending.review });
   });
 });
 

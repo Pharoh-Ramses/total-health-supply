@@ -71,8 +71,16 @@ export const licenseRenewalV = v.object({
   at: v.number(),
   /** The shopper's email. */
   by: v.string(),
-  /** Staff could not verify it. The approval still runs to its expiry, and the shopper can send another. */
-  declined: v.optional(v.object({ at: v.number(), by: v.string(), reason: v.string() })),
+  /** Staff could not verify it, or a membership decision closed it. The approval still runs to its expiry, and the shopper can send another. */
+  declined: v.optional(
+    v.object({
+      at: v.number(),
+      by: v.string(),
+      reason: v.string(),
+      /** Present when a membership decision closed the renewal, not a staff review of the license. */
+      cause: v.optional(v.literal("membership")),
+    }),
+  ),
 });
 export type LicenseRenewal = Infer<typeof licenseRenewalV>;
 
@@ -148,6 +156,8 @@ export const rxStandingV = v.object({
   requested: v.array(v.string()),
   /** States whose verified license has a renewal that waits on staff. */
   renewing: v.array(v.string()),
+  /** States whose current approval has a staff-declined renewal. */
+  renewalDeclined: v.array(v.string()),
   /** Verified licenses past their expiry, most recently expired first. */
   expired: v.array(v.object({ state: v.string(), expiresOn: v.string() })),
   /** States whose request was declined or whose license staff revoked, most recent first. `cause` marks a membership decision. */
@@ -217,6 +227,14 @@ export function rxStanding(licenses: ReadonlyArray<License>, history: RxHistory 
     .sort((a, b) => a.expiresOn.localeCompare(b.expiresOn) || a.state.localeCompare(b.state));
   const requested = licenses.filter((license) => license.review.status === "requested").map((license) => license.state);
   const renewing = licenses.filter((license) => pendingRenewal(license) !== null).map((license) => license.state);
+  const renewalDeclined = licenses
+    .filter(
+      (license) =>
+        isCurrent(license, today) &&
+        license.renewal?.declined !== undefined &&
+        license.renewal.declined.cause !== "membership",
+    )
+    .map((license) => license.state);
   const expired = licenses
     .flatMap((license) =>
       license.review.status === "verified" && license.review.expiresOn < today ? [{ state: license.state, expiresOn: license.review.expiresOn }] : [],
@@ -237,7 +255,7 @@ export function rxStanding(licenses: ReadonlyArray<License>, history: RxHistory 
       : history !== undefined && approved.length === 0 && closed.length === 0
         ? ("add_license" as const)
         : null;
-  return { approved, requested, renewing, expired, closed, todo, history: history ?? null };
+  return { approved, requested, renewing, renewalDeclined, expired, closed, todo, history: history ?? null };
 }
 
 /**
@@ -448,6 +466,9 @@ export function requestLicense(
   if (previous && isCurrent(previous, today)) {
     refuse("already_approved", `Prescription access for ${state} is already approved until ${previous.review.expiresOn}.`);
   }
+  if (previous && pendingRenewal(previous)) {
+    refuse("renewal_pending", `A renewed ${stateName(state)} license is already in review. Update that renewal instead.`);
+  }
   const document = input.document ?? carried(previous, number);
   const next = {
     state,
@@ -555,14 +576,15 @@ export function closeLicense(
 }
 
 /**
- * A shopper sends the renewed license for a current approval. The approval
- * stays in force while staff check it. Sending again replaces a pending or
- * declined renewal. An expired approval takes a new request instead. Null
- * means the same renewal already waits.
+ * A shopper sends the renewed license for a current approval, or updates an
+ * unanswered renewal even after the prior approval has expired. Sending again
+ * replaces a pending or declined renewal; updating an unanswered renewal with
+ * the same number keeps its uploaded document unless replaced or explicitly
+ * removed. Null means the same renewal already waits.
  */
 export function renewLicense(
   licenses: ReadonlyArray<License>,
-  input: RequestInput,
+  input: RequestInput & { removeDocument?: boolean },
   sent: { at: number; by: string },
   today: string,
 ): { licenses: License[]; license: VerifiedLicense } | null {
@@ -571,12 +593,14 @@ export function renewLicense(
   const practitioner = text(input.practitioner, PRACTITIONER_MAX);
   if (practitioner === "") refuse("invalid_practitioner", "Enter the licensed practitioner's name.");
   const current = find(licenses, state);
-  if (!current || !isCurrent(current, today)) {
+  const waiting = current ? pendingRenewal(current) : null;
+  if (!current || (!isCurrent(current, today) && !waiting)) {
     refuse("not_current", `There is no current ${stateName(state)} approval to renew. Send the license as a new request.`);
   }
-  const renewal = { number, practitioner, ...(input.document ? { document: input.document } : {}), ...sent };
-  const waiting = pendingRenewal(current);
-  if (waiting && waiting.number === number && waiting.practitioner === practitioner && waiting.document?.key === input.document?.key) {
+  const document =
+    input.document ?? (!input.removeDocument && waiting?.number === number ? waiting.document : undefined);
+  const renewal = { number, practitioner, ...(document ? { document } : {}), ...sent };
+  if (waiting && waiting.number === number && waiting.practitioner === practitioner && waiting.document?.key === document?.key) {
     return null;
   }
   const license = { ...withoutRenewal(current), renewal } as VerifiedLicense;
@@ -658,9 +682,18 @@ export function licenseDispositions(source: ReadonlyArray<License>, target: Read
     .sort((a, b) => a.state.localeCompare(b.state))
     .map((moving) => {
       const held = find(target, moving.state);
-      return held
-        ? { state: moving.state, kind: "conflict", pending: moving, target: held, suggested: isCurrent(held, today) ? "target" : "pending" }
-        : { state: moving.state, kind: "moves", moving };
+      if (!held) return { state: moving.state, kind: "moves", moving };
+      const pendingRenewing = pendingRenewal(moving) !== null;
+      const targetRenewing = pendingRenewal(held) !== null;
+      const suggested =
+        pendingRenewing !== targetRenewing
+          ? targetRenewing
+            ? "target"
+            : "pending"
+          : isCurrent(held, today)
+            ? "target"
+            : "pending";
+      return { state: moving.state, kind: "conflict", pending: moving, target: held, suggested };
     });
 }
 
@@ -698,6 +731,10 @@ export function mergeLicenses(
       continue;
     }
     if (!choice || choice.pendingRevision !== revisionOf(moving) || choice.targetRevision !== revisionOf(held)) linkChanged();
+    const dropped = choice.keep === "target" ? moving : held;
+    if (pendingRenewal(dropped) !== null) {
+      refuse("renewal_waiting", `${moving.state} has a renewal waiting. Review it before linking.`);
+    }
     merged.set(moving.state, choice.keep === "target" ? withHistory(held, recordsOf(moving)) : withHistory(moving, recordsOf(held)));
   }
   if (chosen.size > 0) linkChanged();
@@ -709,11 +746,23 @@ export const MEMBERSHIP_DECLINED_RX_REASON =
   "Your membership application was declined. You can ask for prescription access again when you reapply.";
 
 /** The reason a shopper reads on an Rx request that closed when staff ended an approved membership. */
-export const MEMBERSHIP_REVOKED_RX_REASON = "Your membership was revoked. Contact customer care to ask for prescription access again.";
+export const MEMBERSHIP_REVOKED_RX_REASON =
+  "Your membership was revoked, so open prescription requests were closed. They resume if your membership is reinstated or you reapply.";
 
 /** Whether the state's request waits on the membership: a membership decision closed it, and nothing has replaced it since. */
 export function isHeld(license: License): boolean {
   return license.review.status === "declined" && license.review.cause === "membership";
+}
+
+/** Whether the state holds a pending renewal closed by a membership decision. */
+export function isHeldRenewal(license: License): boolean {
+  return license.renewal?.declined?.cause === "membership";
+}
+
+/** Archives any membership-closed renewals into history so a re-approved practice does not carry a stale closure note. */
+export function clearHeldRenewals(licenses: ReadonlyArray<License>): License[] | null {
+  if (!licenses.some(isHeldRenewal)) return null;
+  return licenses.map((license) => (isHeldRenewal(license) ? withoutRenewal(license) : license));
 }
 
 /**
@@ -734,7 +783,7 @@ export function closeRequests(
     }
     const renewal = pendingRenewal(license);
     if (!renewal) return rows;
-    return swap(rows, { ...license, renewal: { ...renewal, declined: { ...review, reason } } });
+    return swap(rows, { ...license, renewal: { ...renewal, declined: { ...review, reason, cause: "membership" } } });
   }, [...licenses]);
   return { licenses: closed, states: open.map((license) => license.state) };
 }
@@ -745,9 +794,9 @@ export function requesterOf(license: License): string | undefined {
 }
 
 /**
- * Reopens held requests as requested, with the same credential and document.
- * The closure goes into history. Refuses a state that is not held. Null when
- * `states` is empty.
+ * Reopens held requests and membership-closed renewals, with the same
+ * credential and document. The closure goes into history. Refuses a state
+ * that is not held. Null when `states` is empty.
  */
 export function reopenHeld(
   licenses: ReadonlyArray<License>,
@@ -759,8 +808,14 @@ export function reopenHeld(
   if (reopened.length === 0) return null;
   const written = reopened.reduce<License[]>((rows, state) => {
     const held = find(rows, state);
-    if (!held || !isHeld(held)) refuse("not_on_hold", `The ${stateName(state)} request is no longer on hold. Reload to see where it stands.`);
-    return put(rows, { ...held, review: { status: "requested", at, by: by(held) } });
+    if (held && isHeld(held)) {
+      return put(rows, { ...held, review: { status: "requested", at, by: by(held) } });
+    }
+    if (held && isHeldRenewal(held) && held.renewal) {
+      const { declined: _declined, ...pending } = held.renewal;
+      return swap(rows, { ...withoutRenewal(held), renewal: { ...pending, at } });
+    }
+    refuse("not_on_hold", `The ${stateName(state)} request is no longer on hold. Reload to see where it stands.`);
   }, [...licenses]);
   return { licenses: written, states: reopened };
 }
@@ -784,7 +839,10 @@ export const shopperLicenseV = v.object({
       practitioner: v.string(),
       document: v.union(v.object({ name: v.string() }), v.null()),
       at: v.number(),
-      declined: v.union(v.null(), v.object({ at: v.number(), reason: v.string() })),
+      declined: v.union(
+        v.null(),
+        v.object({ at: v.number(), reason: v.string(), cause: v.optional(v.literal("membership")) }),
+      ),
     }),
   ),
 });
@@ -817,7 +875,13 @@ export function shopperLicense(license: License): ShopperLicense {
           practitioner: renewal.practitioner,
           document: renewal.document ? { name: renewal.document.name } : null,
           at: renewal.at,
-          declined: renewal.declined ? { at: renewal.declined.at, reason: renewal.declined.reason } : null,
+          declined: renewal.declined
+            ? {
+                at: renewal.declined.at,
+                reason: renewal.declined.reason,
+                ...(renewal.declined.cause ? { cause: renewal.declined.cause } : {}),
+              }
+            : null,
         }
       : null,
   };

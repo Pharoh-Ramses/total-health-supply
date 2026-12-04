@@ -1131,7 +1131,7 @@ test.each([
     "approved",
     ["decline"],
     "declined",
-    "Your membership was revoked. Contact customer care to ask for prescription access again.",
+    "Your membership was revoked, so open prescription requests were closed. They resume if your membership is reinstated or you reapply.",
   ],
 ] as const)("%s", async (_name, start, decisions, status, reason) => {
   const { staff, ada } = await setup();

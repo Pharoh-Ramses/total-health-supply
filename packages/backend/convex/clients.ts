@@ -26,10 +26,12 @@ import { actorV, refuse, requireMoney, type Actor } from "./lib/command";
 import {
   applicationTypeOf,
   businessDay,
+  clearHeldRenewals,
   closeLicense,
   closeRequests,
   licenseDispositions as licenseDispositionsOf,
   isHeld,
+  isHeldRenewal,
   licenseDocumentV,
   licensesOf,
   MEMBERSHIP_DECLINED_RX_REASON,
@@ -40,6 +42,7 @@ import {
   pendingRenewal,
   reopenHeld,
   requesterOf,
+  revisionOf,
   rxHistoryOf,
   rxStanding,
   staffLicense,
@@ -582,13 +585,15 @@ export const decideMembership = internalMutation({
       decision === "approve" && was === "declined"
         ? reopenHeld(
             licenses,
-            licenses.filter(isHeld).map((license) => license.state),
+            licenses.filter((license) => isHeld(license) || isHeldRenewal(license)).map((license) => license.state),
             at,
             (held) => requesterOf(held) ?? client.signup?.email ?? actor.userId,
           )
         : null;
+    const cleared = decision === "approve" && was !== "declined" ? clearHeldRenewals(licenses) : null;
     const changed = closed ?? reopened;
     if (changed) await saveLicenses(ctx, clientId, changed.licenses);
+    else if (cleared) await saveLicenses(ctx, clientId, cleared);
     const result = { rxClosed: closed?.states ?? [], rxReopened: reopened?.states ?? [] };
 
     const targetStatus = DECIDED[decision];
@@ -717,13 +722,17 @@ export const verifyLicense = internalMutation({
   handler: async (ctx, { actor, clientId, document, ...input }) => {
     const client = await requireClient(ctx, clientId);
     const at = Date.now();
+    const existing = licensesOf(client);
     const changed = verifiedLicenses(
-      licensesOf(client),
+      existing,
       { ...input, ...(document ? { document: parseDocument(document, { kind: "staff" }) } : {}) },
       { at, by: actor.userId },
       businessDay(at),
     );
-    if (!changed) return null;
+    if (!changed) {
+      const current = existing.find((row) => row.state === input.state.trim().toUpperCase());
+      return current ? { revision: revisionOf(current) } : null;
+    }
     await saveLicenses(ctx, clientId, changed.licenses);
     const { state, review } = changed.license;
     await mailRx(ctx, client, (to, contactName) => ({
@@ -735,7 +744,7 @@ export const verifyLicense = internalMutation({
       expiresOn: review.expiresOn,
       membershipApproved: client.membership?.status === "approved",
     }));
-    return null;
+    return { revision: revisionOf(changed.license) };
   },
 });
 
@@ -745,8 +754,12 @@ async function closeRx(
   status: "declined" | "revoked",
 ) {
   const client = await requireClient(ctx, clientId);
-  const changed = closeLicense(licensesOf(client), { status, ...close }, { at: Date.now(), by: actor.userId });
-  if (!changed) return null;
+  const existing = licensesOf(client);
+  const changed = closeLicense(existing, { status, ...close }, { at: Date.now(), by: actor.userId });
+  if (!changed) {
+    const current = existing.find((row) => row.state === close.state.trim().toUpperCase());
+    return current ? { revision: revisionOf(current) } : null;
+  }
   await saveLicenses(ctx, clientId, changed.licenses);
   const closed = changed.license.review as { reason: string };
   await mailRx(ctx, client, (to, contactName) => ({
@@ -757,7 +770,7 @@ async function closeRx(
     state: changed.license.state,
     reason: closed.reason,
   }));
-  return null;
+  return { revision: revisionOf(changed.license) };
 }
 
 const closeArgs = {
@@ -801,8 +814,12 @@ export const verifyRenewal = internalMutation({
   handler: async (ctx, { actor, clientId, ...input }) => {
     const client = await requireClient(ctx, clientId);
     const at = Date.now();
-    const changed = renewalVerified(licensesOf(client), input, { at, by: actor.userId }, businessDay(at));
-    if (!changed) return null;
+    const existing = licensesOf(client);
+    const changed = renewalVerified(existing, input, { at, by: actor.userId }, businessDay(at));
+    if (!changed) {
+      const current = existing.find((row) => row.state === input.state.trim().toUpperCase());
+      return current ? { revision: revisionOf(current) } : null;
+    }
     await saveLicenses(ctx, clientId, changed.licenses);
     const { state, review } = changed.license;
     await mailRx(ctx, client, (to, contactName) => ({
@@ -814,7 +831,7 @@ export const verifyRenewal = internalMutation({
       expiresOn: review.expiresOn,
       membershipApproved: client.membership?.status === "approved",
     }));
-    return null;
+    return { revision: revisionOf(changed.license) };
   },
 });
 
@@ -823,8 +840,13 @@ export const declineRenewal = internalMutation({
   args: closeArgs,
   handler: async (ctx, { actor, clientId, ...input }) => {
     const client = await requireClient(ctx, clientId);
-    const changed = renewalDeclined(licensesOf(client), input, { at: Date.now(), by: actor.userId });
-    if (!changed) return null;
+    const at = Date.now();
+    const existing = licensesOf(client);
+    const changed = renewalDeclined(existing, input, { at, by: actor.userId });
+    if (!changed) {
+      const current = existing.find((row) => row.state === input.state.trim().toUpperCase());
+      return current ? { revision: revisionOf(current) } : null;
+    }
     await saveLicenses(ctx, clientId, changed.licenses);
     const { state, review, renewal } = changed.license;
     await mailRx(ctx, client, (to, contactName) => ({
@@ -835,8 +857,9 @@ export const declineRenewal = internalMutation({
       state,
       reason: renewal!.declined!.reason,
       expiresOn: review.expiresOn,
+      stillCurrent: review.expiresOn >= businessDay(at),
     }));
-    return null;
+    return { revision: revisionOf(changed.license) };
   },
 });
 
