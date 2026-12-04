@@ -41,6 +41,8 @@ export const memberMailEventV = v.union(
     clientName: v.string(),
     contactName: v.optional(v.string()),
     reason: v.optional(v.string()),
+    /** States whose open Rx request closed with the membership. */
+    rxClosed: v.optional(v.array(v.string())),
   }),
   v.object({
     kind: v.literal("pricing_ready"),
@@ -209,6 +211,7 @@ export function buildMemberMail(
 
     case "membership_declined": {
       const reason = event.reason?.trim();
+      const rx = (event.rxClosed ?? []).map(stateName);
       return {
         to: event.to,
         subject: `Update on your Total Health Supply application for ${event.clientName}`,
@@ -218,6 +221,11 @@ export function buildMemberMail(
           `We were unable to approve your practice membership application for ${event.clientName} at this time.`,
           reason ? "" : null,
           reason ? `Reason: ${reason}` : null,
+          rx.length > 0 ? "" : null,
+          rx.length === 1 ? `Your request for prescription access in ${rx[0]} is closed too. You can ask for it again when you reapply.` : null,
+          rx.length > 1
+            ? `Your requests for prescription access in ${listed(rx)} are closed too. You can ask for them again when you reapply.`
+            : null,
           "",
           `Update your practice details to reapply at ${shopUrl}/welcome?edit=1, or contact customer care at ${staffEmail}.`,
           `Your membership status: ${statusUrl}`,

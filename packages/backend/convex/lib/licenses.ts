@@ -345,6 +345,27 @@ export function closeLicense(
   return { licenses: written, license: find(written, state)! };
 }
 
+/** The reason a shopper reads on an Rx request that closed with their membership application. */
+export const MEMBERSHIP_DECLINED_RX_REASON =
+  "Your membership application was declined. You can ask for prescription access again when you reapply.";
+
+/**
+ * Declining a membership declines its open Rx requests too, so no request
+ * waits on staff for a practice they turned away. Null when none was open.
+ */
+export function closeRequests(
+  licenses: ReadonlyArray<License>,
+  review: { at: number; by: string },
+): { licenses: License[]; states: string[] } | null {
+  const states = licenses.filter((license) => license.review.status === "requested").map((license) => license.state);
+  if (states.length === 0) return null;
+  const closed = states.reduce<License[]>(
+    (rows, state) => closeLicense(rows, { status: "declined", state, reason: MEMBERSHIP_DECLINED_RX_REASON }, review)!.licenses,
+    [...licenses],
+  );
+  return { licenses: closed, states };
+}
+
 /** What a shopper sees of a license: no keys, staff ids, or staff notes. */
 export const shopperLicenseV = v.object({
   state: v.string(),

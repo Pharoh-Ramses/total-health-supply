@@ -1044,3 +1044,49 @@ test("a license verified while the membership waits says it waits, and the appro
     expect.objectContaining({ to: "ada@bright.example", rxApproved: [{ state: "TX", expiresOn: "2030-06-30" }] }),
   ]);
 });
+
+test("declining a membership declines its open Rx request in the one decline email, and reapplying with Rx asks again", async () => {
+  const { staff, ada } = await setup();
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx: { practitioner: "Dr. Ada Lovelace" } });
+  const decline = { actor, clientId, decision: "decline" as const, reason: "License not found on the TX board" };
+  expect(await staff.mutation(internal.clients.decideMembership, decline)).toEqual({ rxClosed: ["TX"] });
+
+  expect(await ada.query(api.members.status, {})).toMatchObject({
+    client: { membership: "declined" },
+    rx: {
+      standing: { requested: [], todo: null },
+      licenses: [
+        {
+          state: "TX",
+          review: {
+            status: "declined",
+            reason: "Your membership application was declined. You can ask for prescription access again when you reapply.",
+          },
+        },
+      ],
+    },
+  });
+  expect(await staff.query(api.clients.reviewQueue, {})).toEqual([]);
+  expect((await staff.query(api.overview.totals, {})).requests).toMatchObject({ rxRequest: 0, total: 0 });
+  const shopperMail = (await mailOf(staff)).filter((event) => event.to === "ada@bright.example");
+  expect(shopperMail).toEqual([
+    expect.objectContaining({ kind: "application_received" }),
+    expect.objectContaining({ kind: "membership_declined", reason: decline.reason, rxClosed: ["TX"] }),
+  ]);
+  expect(await staff.mutation(internal.clients.decideMembership, decline)).toEqual({ rxClosed: [] });
+
+  await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], resubmit: true, rx: { practitioner: "Dr. Ada Lovelace" } });
+  expect(await ada.query(api.members.status, {})).toMatchObject({
+    client: { membership: "pending" },
+    rx: { standing: { requested: ["TX"] }, licenses: [{ state: "TX", review: { status: "requested" } }] },
+  });
+});
+
+test("approving a membership leaves its Rx request open for staff to decide", async () => {
+  const { staff, ada } = await setup();
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx: { practitioner: "Dr. Ada Lovelace" } });
+  expect(await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "approve" })).toEqual({ rxClosed: [] });
+  expect(await staff.query(api.clients.reviewQueue, {})).toEqual([
+    expect.objectContaining({ kind: "rx_request", clientId, membershipStatus: "approved", license: expect.objectContaining({ state: "TX" }) }),
+  ]);
+});

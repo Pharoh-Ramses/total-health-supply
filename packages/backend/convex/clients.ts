@@ -26,6 +26,7 @@ import { actorV, refuse, requireMoney, type Actor } from "./lib/command";
 import {
   businessDay,
   closeLicense,
+  closeRequests,
   isCurrent,
   licenseDocumentV,
   oldestRequest,
@@ -535,7 +536,11 @@ export const removeUser = internalMutation({
 const DECIDED = { approve: "approved", decline: "declined" } as const;
 const DECISION_REASON_MAX = 500;
 
-/** Staff answer a pending membership. Deciding the same way twice with the same reason/note changes nothing. */
+/**
+ * Staff answer a pending membership. Declining also declines its open Rx
+ * requests, and the result names their states. Deciding the same way twice
+ * with the same reason/note changes nothing.
+ */
 export const decideMembership = internalMutation({
   args: {
     actor: actorV,
@@ -552,10 +557,15 @@ export const decideMembership = internalMutation({
     if (!client) refuse("not_found", "Client not found.");
     if (!client.membership) refuse("no_membership", `${client.name} has no membership.`);
 
+    const at = Date.now();
+    const closed = decision === "decline" ? closeRequests(client.licenses ?? [], { at, by: actor.userId }) : null;
+    if (closed) await saveLicenses(ctx, clientId, closed.licenses);
+    const result = { rxClosed: closed?.states ?? [] };
+
     const targetStatus = DECIDED[decision];
     if (client.membership.status === targetStatus) {
       if (client.membership.status === "approved") {
-        if (client.membership.note === trimmed) return null;
+        if (client.membership.note === trimmed) return result;
         await ctx.db.patch(clientId, {
           membership: {
             status: "approved",
@@ -565,10 +575,10 @@ export const decideMembership = internalMutation({
             ...(trimmed ? { note: trimmed } : {}),
           },
         });
-        return null;
+        return result;
       }
       if (client.membership.status === "declined") {
-        if (client.membership.reason === trimmed) return null;
+        if (client.membership.reason === trimmed) return result;
         await ctx.db.patch(clientId, {
           membership: {
             status: "declined",
@@ -577,11 +587,10 @@ export const decideMembership = internalMutation({
             ...(trimmed ? { reason: trimmed } : {}),
           },
         });
-        return null;
+        return result;
       }
     }
 
-    const at = Date.now();
     const rxApproved = rxStanding(client.licenses ?? [], undefined, businessDay(at)).approved;
     await ctx.db.patch(clientId, {
       membership:
@@ -619,10 +628,11 @@ export const decideMembership = internalMutation({
                 clientName: client.name,
                 ...(contactName ? { contactName } : {}),
                 ...(trimmed ? { reason: trimmed } : {}),
+                ...(result.rxClosed.length > 0 ? { rxClosed: result.rxClosed } : {}),
               },
       });
     }
-    return null;
+    return result;
   },
 });
 
