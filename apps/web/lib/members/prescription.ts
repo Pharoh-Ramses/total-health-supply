@@ -6,6 +6,7 @@ import {
   LICENSE_DOCUMENT_MAX_BYTES,
   LICENSE_DOCUMENT_TYPES,
   type LicenseDocument,
+  MEMBERSHIP_DECLINED_RX_REASON,
   type RxStanding,
   type ShopperLicense,
 } from "@ths/backend/licenses";
@@ -265,8 +266,10 @@ export function rxSummary(rows: ReadonlyArray<RxRow>, todo: RxStanding["todo"]):
  * What the practice form shows for prescription access. A request or approval
  * on file shows read-only, with the membership page to manage it. Otherwise
  * the form asks, starting from the most recently closed license when there is one.
+ * `resume` is true when that request closed only because the membership was
+ * declined, so reapplying asks for it again unless the applicant says no.
  */
-export type SignupRxPrompt = { kind: "on_file"; rows: RxRow[] } | { kind: "ask"; previous: RxRow | null };
+export type SignupRxPrompt = { kind: "on_file"; rows: RxRow[] } | { kind: "ask"; previous: RxRow | null; resume: boolean };
 
 export function signupRxPrompt(
   licenses: ReadonlyArray<ShopperLicense>,
@@ -278,7 +281,8 @@ export function signupRxPrompt(
   const open = rows.filter((row) => row.status === "in_review" || row.status === "verified" || row.status === "approved");
   if (open.length > 0) return { kind: "on_file", rows: open };
   const [previous] = [...rows].sort((a, b) => b.license.review.at - a.license.review.at);
-  return { kind: "ask", previous: previous ?? null };
+  const resume = membership === "declined" && previous?.reason === MEMBERSHIP_DECLINED_RX_REASON;
+  return { kind: "ask", previous: previous ?? null, resume };
 }
 
 /** A prompt about prescription access on account pages other than the membership page. */

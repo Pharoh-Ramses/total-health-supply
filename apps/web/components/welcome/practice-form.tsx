@@ -76,9 +76,9 @@ export function PracticeForm({
   const [contactName, setContactName] = useState(editing?.contactName ?? defaultContactName ?? "");
   const [licenseState, setLicenseState] = useState(editing?.licenseState ?? "");
   const [licenseNumber, setLicenseNumber] = useState(editing?.licenseNumber ?? "");
-  const [rxChoice, setRxChoice] = useState<RxChoice>("no");
-  const [upload, setUpload] = useState<UploadStatus>("none");
   const rxPrompt = signupRxPrompt(licenses, membership, today);
+  const [rxChoice, setRxChoice] = useState<RxChoice>(rxPrompt.kind === "ask" && rxPrompt.resume ? "yes" : "no");
+  const [upload, setUpload] = useState<UploadStatus>("none");
   /** Only a document the applicant still means to send holds the form. */
   const sendingRx = rxPrompt.kind === "ask" && rxChoice === "yes";
   const awaitingUpload = sendingRx && upload === "uploading";
@@ -472,7 +472,9 @@ function PrescriptionAccess({
           <ul>
             <RxLicenseRow row={prompt.previous} />
           </ul>
-          <p className="mt-2 text-sm text-ink-secondary">You can ask again below.</p>
+          <p className="mt-2 text-sm text-ink-secondary">
+            {prompt.resume ? "Your earlier request is filled in below." : "You can ask again below."}
+          </p>
         </div>
       ) : null}
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -542,10 +544,16 @@ function PrescriptionAccess({
           </Field>
           <Field
             field={SIGNUP_RX_FIELDS.document}
-            label="Copy of the license"
+            label={previous?.document ? "New copy of the license" : "Copy of the license"}
             optional
             className="sm:col-span-6"
           >
+            {previous?.document ? (
+              <p className="mb-2 font-display text-xs leading-relaxed text-ink-secondary">
+                On file: <span className="font-medium text-ink">{previous.document.name}</span>. We keep it unless you
+                change the license or choose a new file.
+              </p>
+            ) : null}
             <LicenseDocumentInput
               id={fieldId(SIGNUP_RX_FIELDS.document)}
               available={uploadsAvailable}

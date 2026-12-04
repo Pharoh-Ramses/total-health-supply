@@ -1,6 +1,11 @@
 import { expect, test } from "vitest";
 import type { Id } from "@ths/backend/dataModel";
-import { LICENSE_DOCUMENT_MAX_BYTES, type RxStanding, type ShopperLicense } from "@ths/backend/licenses";
+import {
+  LICENSE_DOCUMENT_MAX_BYTES,
+  MEMBERSHIP_DECLINED_RX_REASON,
+  type RxStanding,
+  type ShopperLicense,
+} from "@ths/backend/licenses";
 
 import {
   readRefusal,
@@ -261,12 +266,21 @@ test("editing the practice asks again after a decline, a revocation, or an expir
 
   const lapsed = license("TX", { status: "verified", at: AT, expiresOn: "2026-12-02" });
   expect(signupRxPrompt([lapsed], "approved", TODAY)).toMatchObject({ kind: "ask", previous: { status: "expired" } });
-  expect(signupRxPrompt([], "pending", TODAY)).toEqual({ kind: "ask", previous: null });
+  expect(signupRxPrompt([], "pending", TODAY)).toEqual({ kind: "ask", previous: null, resume: false });
 });
 
-test("reapplying after a declined membership shows the closed request as it stands, not on hold", () => {
-  const closed = license("TX", { status: "declined", at: AT, reason: "Your membership application was declined." });
-  expect(signupRxPrompt([closed], "declined", TODAY)).toMatchObject({ kind: "ask", previous: { status: "declined" } });
+test("reapplying after a declined membership starts from the request that closed with it", () => {
+  const closed = license("TX", { status: "declined", at: AT, reason: MEMBERSHIP_DECLINED_RX_REASON });
+  expect(signupRxPrompt([closed], "declined", TODAY)).toMatchObject({
+    kind: "ask",
+    previous: { status: "declined", license: { state: "TX" } },
+    resume: true,
+  });
+  // Once the practice has reapplied without it, editing does not ask for it again.
+  expect(signupRxPrompt([closed], "pending", TODAY)).toMatchObject({ kind: "ask", resume: false });
+
+  const refused = license("TX", { status: "declined", at: AT, reason: "License number not found." });
+  expect(signupRxPrompt([refused], "declined", TODAY)).toMatchObject({ kind: "ask", resume: false });
 });
 
 test("each state reads its own status, what it means, and what the shopper can do", () => {
