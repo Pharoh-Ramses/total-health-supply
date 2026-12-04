@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AccountShell } from "./account-shell";
 import { getAccountPortal, type AccountPortal } from "@/lib/commerce/account";
 import { businessToday, rxNotices, stateName } from "@/lib/members/prescription";
+import { TURNAROUND } from "@/lib/members/onboarding";
 import { getMemberStatus } from "@/lib/members/queries";
 
 /**
@@ -171,8 +172,8 @@ function MembershipNotice({
       >
         <p className="font-semibold">Your practice application is in review.</p>
         <p className="mt-1 text-ink-secondary">
-          Our team typically reviews applications within one business day and
-          emails you when approved.{" "}
+          Our team reviews each application, {TURNAROUND}, and emails you the
+          decision.{" "}
           {requested.length > 0
             ? `We're also verifying your ${requested.join(" and ")} ${requested.length === 1 ? "license" : "licenses"} for prescription access. `
             : null}

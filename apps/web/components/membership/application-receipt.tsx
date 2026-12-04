@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 
 import { AccountIcon } from "@/components/account/account-icon";
+import { TURNAROUND } from "@/lib/members/onboarding";
 import { stateName } from "@/lib/members/prescription";
 
 type ApplicationReceiptProps = {
@@ -44,12 +45,11 @@ export function ApplicationReceipt({ practiceName, email, rxRequests, trackLink 
             Application sent
           </h2>
           <div className="mt-1.5 space-y-1.5 font-display text-sm leading-relaxed text-ink-secondary">
-            <p>We&apos;ll review {practiceName} within one business day.</p>
+            <p>We&apos;ll review {practiceName}, {TURNAROUND}.</p>
             {rxRequests.map(({ state, practitioner }) => (
               <p key={state}>
                 We&apos;ll also verify the {stateName(state)} license
-                {practitioner ? ` for ${practitioner}` : ""} with the {stateName(state)} board. This usually takes one
-                business day.
+                {practitioner ? ` for ${practitioner}` : ""} with the {stateName(state)} board, {TURNAROUND}.
               </p>
             ))}
             <p>

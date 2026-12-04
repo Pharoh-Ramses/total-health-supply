@@ -5,6 +5,9 @@ export type MemberStatus = FunctionReturnType<typeof api.members.status>;
 export type Member = Extract<MemberStatus, { kind: "member" }>;
 export type JoinRequested = Extract<MemberStatus, { kind: "join_requested" }>;
 
+/** How soon we usually decide on an application or a license. Every screen that promises a turnaround says it this way. */
+export const TURNAROUND = "usually within one business day";
+
 export type WelcomeStep = "practice" | "products" | "pricing";
 
 export const WELCOME_STEPS: ReadonlyArray<{ step: WelcomeStep; label: string; href: string }> = [

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { AccountIcon } from "@/components/account/account-icon";
 import { PrescriptionAccess, ReasonNote, type RxRequestDefaults } from "@/components/membership/prescription-access";
 import { Badge } from "@/components/ui/badge";
-import type { Member } from "@/lib/members/onboarding";
+import { TURNAROUND, type Member } from "@/lib/members/onboarding";
 import { formatAt, rxRows, rxSummary, TONE_BADGE, type StepTone } from "@/lib/members/prescription";
 import { cn } from "@/lib/utils";
 
@@ -57,8 +57,7 @@ export function MembershipTracker({
           {client.membership === "pending" ? (
             <>
               <p>
-                In review since {formatAt(client.membershipAt)}. We typically review applications within one business
-                day.
+                In review since {formatAt(client.membershipAt)}. Our team reviews each application, {TURNAROUND}.
               </p>
               <p className="mt-2">
                 While you wait, you can save products and request pricing.{" "}

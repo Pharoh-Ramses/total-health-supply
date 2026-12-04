@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { US_STATES } from "@/lib/checkout/address";
 import { CONTACT_EMAIL } from "@/lib/contact-config";
-import type { Refusal } from "@/lib/members/onboarding";
+import { TURNAROUND, type Refusal } from "@/lib/members/onboarding";
 import {
   readRxRequest,
   RX_FIELDS,
@@ -201,9 +201,9 @@ export function PrescriptionAccess({
           <>
             <AccountIcon name="check" className="mt-0.5 size-4 shrink-0" />
             <span>
-              {sent.mode === "update"
-                ? `Request updated for ${stateName(sent.state)}. We'll email ${email} once we've verified it.`
-                : `Request sent for ${stateName(sent.state)}. We'll verify the license with the ${stateName(sent.state)} board and email ${email} when it's done. This usually takes one business day.`}
+              Request {sent.mode === "update" ? "updated" : "sent"} for {stateName(sent.state)}. We&apos;ll verify the
+              license with the {stateName(sent.state)} board, {TURNAROUND}, and email{" "}
+              <span className="[overflow-wrap:anywhere]">{email}</span> when it&apos;s done.
             </span>
           </>
         ) : null}

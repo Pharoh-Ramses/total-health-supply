@@ -226,7 +226,7 @@ export function LicenseDocumentInput({ id, available, emailWhen, error, onStatus
         : null}
 
       <p id={hintId} className="mt-1.5 font-display text-xs leading-relaxed text-muted">
-        PDF, JPG, PNG, or WebP, up to 10 MB. Only our verification team sees this file.
+        PDF, JPG, PNG, or WebP, up to 10 MB. Authorized THS staff can view this file to verify your license.
       </p>
       {message ? (
         <p id={errorId} role="alert" className="mt-1 font-display text-xs text-danger">

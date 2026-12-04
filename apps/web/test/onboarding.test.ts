@@ -294,7 +294,7 @@ test("each state reads its own status, what it means, and what the shopper can d
 
   expect(row({ status: "requested", at: AT })).toMatchObject({
     status: "in_review",
-    detail: "Requested on Dec 1, 2026. We're verifying it with the Texas board. This usually takes one business day.",
+    detail: "Requested on Dec 1, 2026. We're verifying it with the Texas board, usually within one business day.",
     action: "update",
   });
   expect(row({ status: "verified", at: AT, expiresOn: "2027-12-31" })).toMatchObject({

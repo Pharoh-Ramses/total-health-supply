@@ -1,8 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { TURNAROUND } from "@/lib/members/onboarding";
+
 const steps = (email: string | null): Array<{ title: string; body: ReactNode }> => [
-  { title: "We review your practice", body: "Typically within one business day." },
+  { title: "We review your practice", body: `Our team checks your details, ${TURNAROUND}.` },
   {
     title: "We verify the license",
     body: "If you asked for prescription access, we verify the license with the state board.",

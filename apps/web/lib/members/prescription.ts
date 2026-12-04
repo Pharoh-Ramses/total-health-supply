@@ -13,7 +13,7 @@ import {
 import type { FunctionArgs } from "convex/server";
 
 import { US_STATES } from "@/lib/checkout/address";
-import type { Member, Refusal } from "@/lib/members/onboarding";
+import { TURNAROUND, type Member, type Refusal } from "@/lib/members/onboarding";
 
 export type RxRequestInput = FunctionArgs<typeof api.members.requestRxApproval>;
 export type SignupRx = NonNullable<FunctionArgs<typeof api.members.join>["rx"]>;
@@ -216,7 +216,7 @@ export function rxRow(license: ShopperLicense, membership: Membership, today: st
     case "requested":
       return row(
         "in_review",
-        `Requested on ${formatAt(review.at)}. We're verifying it with the ${name} board. This usually takes one business day.`,
+        `Requested on ${formatAt(review.at)}. We're verifying it with the ${name} board, ${TURNAROUND}.`,
         "update",
       );
     case "declined":
