@@ -26,7 +26,11 @@ import {
 } from "@/components/ui";
 import { useCommand } from "@/components/use-command";
 import { clientsHref } from "@/lib/client-list";
-import { RX_FILTERS, RX_WORKLIST_IDS } from "@/lib/rx-approval";
+import {
+  RX_FILTERS,
+  RX_WORKLIST_IDS,
+  licensesToReview,
+} from "@/lib/rx-approval";
 
 import { missingSetup } from "./settings/setup-status";
 
@@ -103,7 +107,9 @@ function requestsSubtitle(read: TotalsRead | undefined): string {
     membership > 0 ? plural(membership, "membership", "memberships") : null,
     pricing > 0 ? `${pricing.toLocaleString()} pricing` : null,
     joinRequest > 0 ? plural(joinRequest, "team join", "team joins") : null,
-    rxRequest > 0 ? plural(rxRequest, "Rx request", "Rx requests") : null,
+    rxRequest > 0
+      ? plural(rxRequest, "member Rx request", "member Rx requests")
+      : null,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(" · ") : "Nothing waiting";
 }
@@ -230,7 +236,7 @@ export default function OverviewPage() {
             tone="info"
             subtitle={requestsSubtitle(read)}
           />
-          <RxLicensesCard counts={rxCounts} />
+          <RxLicensesCard counts={rxCounts} queue={queue} />
           <AttentionCard
             label="Form submissions"
             href="/intake?view=new"
@@ -361,14 +367,22 @@ function AttentionCard({
 
 /**
  * The Rx worklists in one tile. Each count links to the clients list under
- * the same filter, which uses the same predicate, so the numbers match.
+ * the same filter. Waiting requests count licenses, so the number reads apart
+ * from the member Rx requests on the approvals tile; the rest count clients.
  */
-function RxLicensesCard({ counts }: { counts: RxCounts | undefined }) {
+function RxLicensesCard({
+  counts,
+  queue,
+}: {
+  counts: RxCounts | undefined;
+  queue: ReviewItem[] | undefined;
+}) {
   const active =
     counts !== undefined && RX_WORKLIST_IDS.some((id) => counts[id] > 0);
   const styles = active
     ? ACTIVE_CARD_STYLES.caution
     : { card: "border-border bg-bg", count: "text-muted" };
+  const review = queue && licensesToReview(queue);
   return (
     <section
       aria-labelledby="overview-rx-licenses"
@@ -382,7 +396,13 @@ function RxLicensesCard({ counts }: { counts: RxCounts | undefined }) {
       </h3>
       <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
         {RX_WORKLIST_IDS.map((id) => {
-          const count = counts?.[id];
+          const count = id === "requested" ? review?.total : counts?.[id];
+          const label =
+            id === "requested"
+              ? count === 1
+                ? "License to review"
+                : "Licenses to review"
+              : RX_FILTERS[id].label;
           return (
             <li key={id}>
               <Link
@@ -394,8 +414,17 @@ function RxLicensesCard({ counts }: { counts: RxCounts | undefined }) {
                 >
                   {count === undefined ? "…" : count.toLocaleString()}
                 </span>
-                <span className="text-sm text-ink-secondary underline-offset-2 hover:underline">
-                  {RX_FILTERS[id].label}
+                <span className="min-w-0">
+                  <span className="text-sm text-ink-secondary underline-offset-2 hover:underline">
+                    {label}
+                  </span>
+                  {id === "requested" && review && review.onApplication > 0 ? (
+                    <span className="block text-xs text-ink-secondary">
+                      {review.onApplication === 1
+                        ? "1 on a new application"
+                        : `${review.onApplication.toLocaleString()} on new applications`}
+                    </span>
+                  ) : null}
                 </span>
               </Link>
             </li>

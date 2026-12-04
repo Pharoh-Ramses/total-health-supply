@@ -170,6 +170,36 @@ export function byState<T extends { state: string }>(licenses: readonly T[]): T[
   return [...licenses].sort((a, b) => a.state.localeCompare(b.state));
 }
 
+type QueueEntry =
+  | {
+      kind: "membership";
+      licenses: ReadonlyArray<{ review: Pick<LicenseReview, "status"> }>;
+    }
+  | { kind: "rx_request" | "pricing" | "join_request" };
+
+/**
+ * Licenses waiting on staff across the review queue. `onApplication` counts
+ * those on a new application, decided on its membership card; the rest are
+ * member Rx requests.
+ */
+export function licensesToReview(queue: ReadonlyArray<QueueEntry>): {
+  total: number;
+  onApplication: number;
+} {
+  let onApplication = 0;
+  let members = 0;
+  for (const item of queue) {
+    if (item.kind === "membership") {
+      onApplication += item.licenses.filter(
+        (license) => license.review.status === "requested",
+      ).length;
+    } else if (item.kind === "rx_request") {
+      members += 1;
+    }
+  }
+  return { total: onApplication + members, onApplication };
+}
+
 /** "TX", "TX and OK", "TX, OK, and CO". */
 export function listed(items: readonly string[]): string {
   return items.length < 3

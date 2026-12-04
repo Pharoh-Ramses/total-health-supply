@@ -8,6 +8,7 @@ import {
   byState,
   decidedText,
   fileSize,
+  licensesToReview,
   rxBadges,
   rxFilterOf,
   rxOrders,
@@ -309,5 +310,31 @@ describe("rxSentence", () => {
     ).toBe(
       "Not Rx approved. They asked for OK on Nov 3. TX was revoked on Nov 3. Check the license with the state board, then verify or decline it.",
     );
+  });
+});
+
+describe("licensesToReview", () => {
+  const status = (value: "requested" | "verified" | "declined") => ({
+    review: { status: value },
+  });
+
+  it("counts each waiting license, and the ones on a new application", () => {
+    expect(
+      licensesToReview([
+        {
+          kind: "membership",
+          licenses: [status("requested"), status("requested"), status("verified")],
+        },
+        { kind: "membership", licenses: [status("declined")] },
+        { kind: "rx_request" },
+        { kind: "rx_request" },
+        { kind: "pricing" },
+        { kind: "join_request" },
+      ]),
+    ).toEqual({ total: 4, onApplication: 2 });
+  });
+
+  it("counts nothing for an empty queue", () => {
+    expect(licensesToReview([])).toEqual({ total: 0, onApplication: 0 });
   });
 });
