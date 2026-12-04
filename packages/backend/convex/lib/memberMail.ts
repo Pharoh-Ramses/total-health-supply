@@ -1,5 +1,7 @@
 import { v, type Infer } from "convex/values";
 
+import { stateName } from "./members";
+
 export const DEFAULT_STAFF_EMAIL = "customercare@totalhealth.supply";
 export const DEFAULT_SHOP_URL = "https://shop.totalhealth.supply";
 
@@ -30,6 +32,8 @@ export const memberMailEventV = v.union(
     to: v.string(),
     clientName: v.string(),
     contactName: v.optional(v.string()),
+    /** Current Rx approvals, which take effect with the membership. */
+    rxApproved: v.optional(v.array(v.object({ state: v.string(), expiresOn: v.string() }))),
   }),
   v.object({
     kind: v.literal("membership_declined"),
@@ -67,6 +71,8 @@ export const memberMailEventV = v.union(
     state: v.string(),
     /** YYYY-MM-DD. */
     expiresOn: v.string(),
+    /** False while the membership waits: the license is verified, but nothing can be ordered yet. */
+    membershipApproved: v.boolean(),
   }),
   v.object({
     kind: v.literal("rx_declined"),
@@ -113,6 +119,10 @@ function lines(parts: ReadonlyArray<string | null>): string {
   return parts.filter((line): line is string => line !== null).join("\n");
 }
 
+function listed(items: ReadonlyArray<string>): string {
+  return items.length < 3 ? items.join(" and ") : `${items.slice(0, -1).join(", ")}, and ${items.at(-1)}`;
+}
+
 /** "2027-06-30" as "June 30, 2027". */
 function longDay(day: string): string {
   const [year, month, date] = day.split("-").map(Number);
@@ -138,7 +148,7 @@ export function buildMemberMail(
           `We received your practice membership application for ${event.clientName}.`,
           "Our team reviews license details within one business day and will email you when your account is approved.",
           event.rxState
-            ? `You also asked for prescription access. We verify your license with the ${event.rxState} state board and email you when it is approved.`
+            ? `You also asked for prescription access. We verify your ${stateName(event.rxState)} license with the ${stateName(event.rxState)} board and email you when it is verified.`
             : null,
           "",
           `Check where your application stands anytime: ${statusUrl}`,
@@ -170,13 +180,14 @@ export function buildMemberMail(
             ? `Rx approval: requested for ${event.licenseState}, practitioner ${event.rx.practitioner}, ${event.rx.document ? "license document attached" : "no document attached"}`
             : "Rx approval: not requested",
           "",
-          "Review pending applications in the WMS Requests queue.",
+          "Review pending applications in the WMS under Approvals & Pricing.",
         ]),
         replyTo: { email: event.applicantEmail, ...(contact ? { name: contact } : {}) },
       };
     }
 
-    case "membership_approved":
+    case "membership_approved": {
+      const rx = event.rxApproved ?? [];
       return {
         to: event.to,
         subject: `${event.clientName} is approved on Total Health Supply`,
@@ -184,12 +195,17 @@ export function buildMemberMail(
           greeting(event.contactName),
           "",
           `Your practice membership for ${event.clientName} is approved.`,
+          rx.length > 0
+            ? `You can also order prescription products for delivery to ${listed(rx.map(({ state }) => stateName(state)))}.`
+            : null,
+          ...rx.map(({ state, expiresOn }) => `Your ${stateName(state)} license is verified until ${longDay(expiresOn)}.`),
           `Sign in to view your account, negotiated pricing, and place orders: ${shopUrl}/account`,
           `Your membership status: ${statusUrl}`,
           "",
           "Total Health Supply",
         ]),
       };
+    }
 
     case "membership_declined": {
       const reason = event.reason?.trim();
@@ -256,42 +272,49 @@ export function buildMemberMail(
           `Practitioner: ${event.practitioner}`,
           `Document: ${event.document ? "attached" : "none"}`,
           "",
-          "Check the license with the state board, then verify or decline it in the WMS Requests queue under Rx requests.",
+          "Check the license with the state board, then verify or decline it in the WMS under Approvals & Pricing, Rx requests.",
         ]),
         replyTo: { email: event.applicantEmail, ...(contact ? { name: contact } : {}) },
       };
     }
 
-    case "rx_approved":
+    case "rx_approved": {
+      const state = stateName(event.state);
       return {
         to: event.to,
-        subject: `Prescription access approved for ${event.clientName} in ${event.state}`,
+        subject: event.membershipApproved
+          ? `Prescription access approved for ${event.clientName} in ${state}`
+          : `Your ${state} license is verified for ${event.clientName}`,
         text: lines([
           greeting(event.contactName),
           "",
-          `We verified your license, and ${event.clientName} now has prescription access for ${event.state}.`,
-          `It lasts until your license expires on ${longDay(event.expiresOn)}. Send us the renewed license before then to keep ordering prescription products.`,
+          event.membershipApproved
+            ? `We verified your ${state} license, and ${event.clientName} can now order prescription products for delivery to ${state}.`
+            : `Your ${state} license is verified. You can order prescription products for delivery to ${state} once your membership is approved.`,
+          `${event.membershipApproved ? "Prescription access" : "The verification"} lasts until your license expires on ${longDay(event.expiresOn)}. Send us the renewed license before then to keep ordering prescription products.`,
           "",
           `Your membership status: ${statusUrl}`,
           "",
           "Total Health Supply",
         ]),
       };
+    }
 
     case "rx_declined":
-    case "rx_revoked":
+    case "rx_revoked": {
+      const state = stateName(event.state);
       return {
         to: event.to,
         subject:
           event.kind === "rx_declined"
             ? `Update on prescription access for ${event.clientName}`
-            : `Prescription access ended for ${event.clientName} in ${event.state}`,
+            : `Prescription access ended for ${event.clientName} in ${state}`,
         text: lines([
           greeting(event.contactName),
           "",
           event.kind === "rx_declined"
-            ? `We could not approve prescription access for ${event.clientName} in ${event.state}.`
-            : `Prescription access for ${event.clientName} in ${event.state} has ended.`,
+            ? `We could not approve prescription access for ${event.clientName} in ${state}.`
+            : `Prescription access for ${event.clientName} in ${state} has ended.`,
           `Reason: ${event.reason}`,
           "",
           `You can send a corrected license from your membership page: ${statusUrl}`,
@@ -300,5 +323,6 @@ export function buildMemberMail(
           "Total Health Supply",
         ]),
       };
+    }
   }
 }

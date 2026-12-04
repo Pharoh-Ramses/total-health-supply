@@ -45,14 +45,56 @@ test("prescription access mail says what was asked, links every shopper to the s
   expect(requested.subject).toBe("Rx approval requested: Bright (OK)");
   expect(requested.replyTo).toEqual({ email: "ada@bright.example" });
 
-  const approved = buildMemberMail({ kind: "rx_approved", to: "ada@bright.example", clientName: "Bright", state: "TX", expiresOn: "2027-06-30" });
+  const approved = buildMemberMail({
+    kind: "rx_approved",
+    to: "ada@bright.example",
+    clientName: "Bright",
+    state: "TX",
+    expiresOn: "2027-06-30",
+    membershipApproved: true,
+  });
+  expect(approved.subject).toBe("Prescription access approved for Bright in Texas");
+  expect(approved.text).toContain("Bright can now order prescription products for delivery to Texas.");
   expect(approved.text).toContain("June 30, 2027");
+  expect(approved.text).toContain(status);
   for (const kind of ["rx_declined", "rx_revoked"] as const) {
     const closed = buildMemberMail({ kind, to: "ada@bright.example", clientName: "Bright", state: "TX", reason: "Not on the board" });
     expect(closed.text).toContain("Reason: Not on the board");
+    expect(closed.text).toContain("in Texas");
     expect(closed.text).toContain(status);
   }
-  expect(approved.text).toContain(status);
+});
+
+test("shopper mail never says a practice can order Rx before its membership is approved, and names states in full", () => {
+  const verified = buildMemberMail({
+    kind: "rx_approved",
+    to: "ada@bright.example",
+    clientName: "Bright",
+    state: "TX",
+    expiresOn: "2027-06-30",
+    membershipApproved: false,
+  });
+  expect(verified.subject).toBe("Your Texas license is verified for Bright");
+  expect(verified.text).toContain(
+    "Your Texas license is verified. You can order prescription products for delivery to Texas once your membership is approved.",
+  );
+  expect(verified.text).not.toContain("can now order");
+
+  const approved = buildMemberMail({
+    kind: "membership_approved",
+    to: "ada@bright.example",
+    clientName: "Bright",
+    rxApproved: [
+      { state: "OK", expiresOn: "2027-01-03" },
+      { state: "TX", expiresOn: "2027-06-30" },
+    ],
+  });
+  expect(approved.text).toContain("You can also order prescription products for delivery to Oklahoma and Texas.");
+  expect(approved.text).toContain("Your Texas license is verified until June 30, 2027.");
+  expect(buildMemberMail({ kind: "membership_approved", to: "ada@bright.example", clientName: "Bright" }).text).not.toContain("prescription");
+
+  const received = buildMemberMail({ kind: "application_received", to: "ada@bright.example", clientName: "Bright", rxState: "TX" });
+  expect(received.text).toContain("We verify your Texas license with the Texas board");
 });
 
 test("buildMemberMail produces expected copy and routing for every lifecycle event", () => {

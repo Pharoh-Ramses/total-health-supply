@@ -1029,3 +1029,18 @@ test("an approved member's Rx request leaves the membership queue for its own it
     expect.objectContaining({ to: "ada@bright.example", state: "OK" }),
   ]);
 });
+
+test("a license verified while the membership waits says it waits, and the approval email names the Rx approval", async () => {
+  const { staff, ada } = await setup();
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx: { practitioner: "Dr. Ada Lovelace" } });
+  await staff.mutation(internal.clients.verifyLicense, { actor, clientId, state: "TX", number: "D-12345", expiresOn: "2030-06-30" });
+  await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "approve" });
+
+  const mail = await mailOf(staff);
+  expect(mail.filter((event) => event.kind === "rx_approved")).toEqual([
+    expect.objectContaining({ to: "ada@bright.example", state: "TX", membershipApproved: false }),
+  ]);
+  expect(mail.filter((event) => event.kind === "membership_approved")).toEqual([
+    expect.objectContaining({ to: "ada@bright.example", rxApproved: [{ state: "TX", expiresOn: "2030-06-30" }] }),
+  ]);
+});

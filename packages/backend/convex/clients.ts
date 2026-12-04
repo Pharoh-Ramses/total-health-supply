@@ -582,6 +582,7 @@ export const decideMembership = internalMutation({
     }
 
     const at = Date.now();
+    const rxApproved = rxStanding(client.licenses ?? [], undefined, businessDay(at)).approved;
     await ctx.db.patch(clientId, {
       membership:
         decision === "approve"
@@ -610,6 +611,7 @@ export const decideMembership = internalMutation({
                 to: recipient,
                 clientName: client.name,
                 ...(contactName ? { contactName } : {}),
+                ...(rxApproved.length > 0 ? { rxApproved } : {}),
               }
             : {
                 kind: "membership_declined",
@@ -689,6 +691,7 @@ export const verifyLicense = internalMutation({
       ...greeted(contactName),
       state,
       expiresOn: review.expiresOn,
+      membershipApproved: client.membership?.status === "approved",
     }));
     return null;
   },
