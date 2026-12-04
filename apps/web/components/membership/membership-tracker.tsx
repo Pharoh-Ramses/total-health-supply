@@ -5,7 +5,7 @@ import { AccountIcon } from "@/components/account/account-icon";
 import { PrescriptionAccess, ReasonNote, type RxRequestDefaults } from "@/components/membership/prescription-access";
 import { Badge } from "@/components/ui/badge";
 import type { Member } from "@/lib/members/onboarding";
-import { formatAt, rxRow, rxSummary, TONE_BADGE, type StepTone } from "@/lib/members/prescription";
+import { formatAt, rxRows, rxSummary, TONE_BADGE, type StepTone } from "@/lib/members/prescription";
 import { cn } from "@/lib/utils";
 
 type MembershipTrackerProps = {
@@ -35,10 +35,7 @@ export function MembershipTracker({
 }: MembershipTrackerProps) {
   const { client, rx } = member;
   const review = REVIEW[client.membership];
-  const prescription = rxSummary(
-    rx.licenses.map((license) => rxRow(license, client.membership, today)),
-    rx.standing.todo,
-  );
+  const prescription = rxSummary(rxRows(rx.licenses, client.membership, today), rx.standing.todo);
 
   return (
     <section aria-labelledby="membership-status" className="rounded-xl border border-border bg-bg p-5 sm:p-6">

@@ -22,6 +22,7 @@ import {
   RX_FIELDS,
   rxNotices,
   rxRow,
+  rxRows,
   rxSummary,
   SIGNUP_RX_CHOICE,
   SIGNUP_RX_FIELDS,
@@ -252,8 +253,12 @@ test("editing the practice shows a request or approval on file instead of asking
     rows: [{ status: "in_review" }],
   });
 
-  const current = license("TX", { status: "verified", at: AT, expiresOn: TODAY });
-  expect(signupRxPrompt([current], "approved", TODAY)).toMatchObject({ kind: "on_file", rows: [{ status: "approved" }] });
+  const current = license("TX", { status: "verified", at: AT, expiresOn: "2027-12-31" });
+  const lastDay = license("NM", { status: "verified", at: AT, expiresOn: TODAY });
+  expect(signupRxPrompt([current, lastDay], "approved", TODAY)).toMatchObject({
+    kind: "on_file",
+    rows: [{ status: "expiring" }, { status: "approved" }],
+  });
 });
 
 test("editing the practice asks again after a decline, a revocation, or an expiry, starting from the latest", () => {
@@ -298,7 +303,8 @@ test("each state reads its own status, what it means, and what the shopper can d
     action: null,
   });
   expect(row({ status: "verified", at: AT, expiresOn: "2026-12-20" })).toMatchObject({
-    status: "approved",
+    status: "expiring",
+    detail: "Valid until Dec 20, 2026. Send your renewed license before then to keep ordering prescription products.",
     action: "renew_by_email",
   });
   expect(row({ status: "verified", at: AT, expiresOn: "2026-11-30" })).toMatchObject({
@@ -334,10 +340,18 @@ test("the prescription step counts states and takes the tone of the one that mos
   const revoked = row("CO", { status: "revoked", at: AT, reason: "Suspended." });
 
   expect(rxSummary([approved], null)).toEqual({ tone: "done", label: "Approved" });
-  expect(rxSummary([approved, inReview], "review_request")).toEqual({ tone: "current", label: "1 approved · 1 in review" });
-  expect(rxSummary([inReview, revoked], "review_request")).toEqual({ tone: "danger", label: "1 in review · 1 revoked" });
+  expect(rxSummary([approved, inReview], "review_request")).toEqual({ tone: "current", label: "1 in review · 1 approved" });
+  expect(rxSummary([inReview, revoked], "review_request")).toEqual({ tone: "danger", label: "1 revoked · 1 in review" });
+  const expiring = row("NM", { status: "verified", at: AT, expiresOn: "2026-12-20" });
+  expect(rxSummary([approved, expiring], null)).toEqual({ tone: "warning", label: "1 expires soon · 1 approved" });
   expect(rxSummary([], "add_license")).toEqual({ tone: "warning", label: "License needed" });
   expect(rxSummary([], null)).toEqual({ tone: "idle", label: "Not requested" });
+
+  expect(rxRows([approved.license, inReview.license, revoked.license], "approved", TODAY).map((r) => r.status)).toEqual([
+    "revoked",
+    "in_review",
+    "approved",
+  ]);
 
   const held = [inReview, approved].map((r) => rxRow(r.license, "declined", TODAY));
   expect(rxSummary(held, null)).toEqual({ tone: "idle", label: "On hold" });

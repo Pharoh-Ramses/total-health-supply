@@ -17,7 +17,7 @@ import {
   readRxRequest,
   RX_FIELDS,
   RX_ROW_BADGE,
-  rxRow,
+  rxRows,
   stateName,
   TONE_BADGE,
   UPLOAD_FAILED_REFUSAL,
@@ -87,13 +87,13 @@ export function PrescriptionAccess({
   const [sent, setSent] = useState<{ state: string; mode: FormMode } | null>(null);
   const status = useRef<HTMLParagraphElement>(null);
 
-  const rows = licenses.map((license) => rxRow(license, membership, today));
+  const rows = rxRows(licenses, membership, today);
   /** States that take no new request: one is in review, or an approval is current. */
   const taken = new Map<string, string>(
     rows.flatMap((row): Array<[string, string]> =>
       row.status === "in_review"
         ? [[row.license.state, "in review"]]
-        : row.status === "approved" || row.status === "verified"
+        : row.status === "approved" || row.status === "expiring" || row.status === "verified"
           ? [[row.license.state, "approved"]]
           : [],
     ),

@@ -146,7 +146,15 @@ export function stateName(code: string): string {
 export type Membership = Member["client"]["membership"];
 
 /** One state's prescription access as the shopper reads it. */
-export type RxRowStatus = "approved" | "verified" | "in_review" | "expired" | "declined" | "revoked" | "on_hold";
+export type RxRowStatus =
+  | "approved"
+  | "expiring"
+  | "verified"
+  | "in_review"
+  | "expired"
+  | "declined"
+  | "revoked"
+  | "on_hold";
 
 export type StepTone = "done" | "current" | "warning" | "danger" | "idle";
 
@@ -161,6 +169,7 @@ export const TONE_BADGE: Record<StepTone, "success" | "default" | "warning" | "d
 /** Each status's badge, in the order the step's counts list them. */
 export const RX_ROW_BADGE: Record<RxRowStatus, { label: string; tone: StepTone }> = {
   approved: { label: "Approved", tone: "done" },
+  expiring: { label: "Expires soon", tone: "warning" },
   verified: { label: "Verified", tone: "done" },
   in_review: { label: "In review", tone: "current" },
   expired: { label: "Expired", tone: "warning" },
@@ -229,7 +238,7 @@ export function rxRow(license: ShopperLicense, membership: Membership, today: st
       }
       if (review.expiresOn <= addDays(today, EXPIRING_DAYS)) {
         return row(
-          "approved",
+          "expiring",
           `Valid until ${until}. Send your renewed license before then to keep ordering prescription products.`,
           "renew_by_email",
         );
@@ -240,25 +249,36 @@ export function rxRow(license: ShopperLicense, membership: Membership, today: st
 }
 
 const TONE_PRIORITY: ReadonlyArray<StepTone> = ["danger", "warning", "current", "done", "idle"];
-const ROW_ORDER = Object.keys(RX_ROW_BADGE) as RxRowStatus[];
+const STATUS_ORDER = Object.keys(RX_ROW_BADGE) as RxRowStatus[];
+/** Lower comes first: the tone that most needs the shopper, then the badge order. */
+const urgency = (status: RxRowStatus) =>
+  TONE_PRIORITY.indexOf(RX_ROW_BADGE[status].tone) * STATUS_ORDER.length + STATUS_ORDER.indexOf(status);
+
+/** Every state's row, the ones that need the shopper first. */
+export function rxRows(licenses: ReadonlyArray<ShopperLicense>, membership: Membership, today: string): RxRow[] {
+  return licenses
+    .map((license) => rxRow(license, membership, today))
+    .sort((a, b) => urgency(a.status) - urgency(b.status));
+}
 
 /**
  * The prescription step at a glance. Its tone is the most urgent row's, so a
  * state that needs the shopper never hides behind one in review. With two or
- * more states the label counts them, such as "1 approved · 1 in review".
+ * more states the label counts them, most urgent first, such as
+ * "1 revoked · 1 in review".
  */
 export function rxSummary(rows: ReadonlyArray<RxRow>, todo: RxStanding["todo"]): { tone: StepTone; label: string } {
   if (rows.length === 0) {
     return todo === "add_license" ? { tone: "warning", label: "License needed" } : { tone: "idle", label: "Not requested" };
   }
-  const tone = TONE_PRIORITY.find((candidate) => rows.some((row) => RX_ROW_BADGE[row.status].tone === candidate)) ?? "idle";
-  if (rows.length === 1 || rows.every((row) => row.status === "on_hold")) {
-    return { tone, label: RX_ROW_BADGE[rows[0].status].label };
+  const statuses = [...new Set(rows.map((row) => row.status))].sort((a, b) => urgency(a) - urgency(b));
+  const { tone } = RX_ROW_BADGE[statuses[0]];
+  if (statuses.length === 1 && (rows.length === 1 || statuses[0] === "on_hold")) {
+    return { tone, label: RX_ROW_BADGE[statuses[0]].label };
   }
-  const counts = ROW_ORDER.flatMap((status) => {
-    const count = rows.filter((row) => row.status === status).length;
-    return count > 0 ? [`${count} ${RX_ROW_BADGE[status].label.toLowerCase()}`] : [];
-  });
+  const counts = statuses.map(
+    (status) => `${rows.filter((row) => row.status === status).length} ${RX_ROW_BADGE[status].label.toLowerCase()}`,
+  );
   return { tone, label: counts.join(" · ") };
 }
 
@@ -271,14 +291,17 @@ export function rxSummary(rows: ReadonlyArray<RxRow>, todo: RxStanding["todo"]):
  */
 export type SignupRxPrompt = { kind: "on_file"; rows: RxRow[] } | { kind: "ask"; previous: RxRow | null; resume: boolean };
 
+/** A request in review or an approval that still runs. Neither takes a new request. */
+const OPEN_STATUSES: ReadonlySet<RxRowStatus> = new Set(["in_review", "verified", "approved", "expiring"]);
+
 export function signupRxPrompt(
   licenses: ReadonlyArray<ShopperLicense>,
   membership: Membership,
   today: string,
 ): SignupRxPrompt {
   // Reapplying puts the membership back in review, so a declined practice reads its licenses as a pending one would.
-  const rows = licenses.map((license) => rxRow(license, membership === "declined" ? "pending" : membership, today));
-  const open = rows.filter((row) => row.status === "in_review" || row.status === "verified" || row.status === "approved");
+  const rows = rxRows(licenses, membership === "declined" ? "pending" : membership, today);
+  const open = rows.filter((row) => OPEN_STATUSES.has(row.status));
   if (open.length > 0) return { kind: "on_file", rows: open };
   const [previous] = [...rows].sort((a, b) => b.license.review.at - a.license.review.at);
   const resume = membership === "declined" && previous?.reason === MEMBERSHIP_DECLINED_RX_REASON;
