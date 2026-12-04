@@ -1,15 +1,20 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { ApplicationReceipt } from "@/components/membership/application-receipt";
 import { SavedProductsEditor } from "@/components/welcome/saved-products-editor";
 import { WelcomeShell } from "@/components/welcome/welcome-shell";
+import { getAuthUser } from "@/lib/auth";
 import { welcomeRedirect, type WelcomeStep } from "@/lib/members/onboarding";
 import { getMemberStatus, getSavedProductItems } from "@/lib/members/queries";
 
-type PageProps = { searchParams: Promise<{ brought?: string }> };
+type PageProps = { searchParams: Promise<{ brought?: string; applied?: string }> };
+
+const skipLink =
+  "inline-flex h-12 items-center rounded-md px-4 font-display text-sm font-medium text-ink-secondary transition-colors hover:bg-surface hover:text-ink";
 
 export default async function WelcomeProductsPage({ searchParams }: PageProps) {
-  const [{ brought }, status] = await Promise.all([searchParams, getMemberStatus()]);
+  const [{ brought, applied }, status, user] = await Promise.all([searchParams, getMemberStatus(), getAuthUser()]);
   const to = welcomeRedirect("products", status);
   if (to || status.kind !== "member") redirect(to ?? "/welcome");
 
@@ -26,6 +31,17 @@ export default async function WelcomeProductsPage({ searchParams }: PageProps) {
       stepLinks={stepLinks}
       title="Save the products you buy"
       description="Your saved products are what we price for your practice. Add the ones you order regularly."
+      notice={
+        applied === "1" ? (
+          <ApplicationReceipt
+            practiceName={status.client.name}
+            email={user?.primaryEmailAddress?.emailAddress ?? null}
+            rxRequests={status.rx.licenses.flatMap((license) =>
+              license.review.status === "requested" ? [{ state: license.state, practitioner: license.practitioner }] : [],
+            )}
+          />
+        ) : undefined
+      }
     >
       {Number.isInteger(broughtCount) && broughtCount > 0 ? (
         <p className="mb-6 rounded-md border border-border bg-surface px-4 py-3 font-display text-sm text-ink-secondary">
@@ -43,19 +59,16 @@ export default async function WelcomeProductsPage({ searchParams }: PageProps) {
               >
                 Continue to pricing
               </Link>
-              <Link
-                href="/account"
-                className="inline-flex h-12 items-center rounded-md px-4 font-display text-sm font-medium text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
-              >
-                Skip for now
+              <Link href="/account/practice" className={skipLink}>
+                Skip to your Membership page
               </Link>
             </>
           ) : (
             <Link
-              href="/account"
-              className="inline-flex h-12 items-center justify-center rounded-md bg-primary px-6 font-display text-base font-medium text-bg transition-colors hover:bg-primary-hover"
+              href="/account/practice"
+              className="inline-flex h-12 items-center justify-center rounded-md border border-border bg-surface px-6 font-display text-base font-medium text-ink transition-colors hover:bg-surface-raised"
             >
-              Skip to account
+              Skip to your Membership page
             </Link>
           )}
         </div>

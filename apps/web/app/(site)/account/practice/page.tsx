@@ -1,9 +1,10 @@
 import Link from "next/link";
 
 import { PortalFrame } from "@/components/account/portal-frame";
+import { ApplicationReceipt } from "@/components/membership/application-receipt";
 import { MembershipTracker } from "@/components/membership/membership-tracker";
 import { getAccountPortal } from "@/lib/commerce/account";
-import { businessToday } from "@/lib/members/prescription";
+import { businessToday, stateName } from "@/lib/members/prescription";
 import { getLicenseUploadsAvailable, getMemberStatus } from "@/lib/members/queries";
 
 function phone(raw: string): string {
@@ -16,8 +17,10 @@ function phone(raw: string): string {
 
 const TITLE = "Membership";
 
-export default async function MembershipPage() {
-  const portal = await getAccountPortal();
+type PageProps = { searchParams: Promise<{ applied?: string }> };
+
+export default async function MembershipPage({ searchParams }: PageProps) {
+  const [portal, { applied }] = await Promise.all([getAccountPortal(), searchParams]);
   if (portal.kind !== "client") return <PortalFrame title={TITLE}>{null}</PortalFrame>;
   const [status, uploadsAvailable] = await Promise.all([getMemberStatus(), getLicenseUploadsAvailable()]);
   const { client, me } = portal;
@@ -29,6 +32,18 @@ export default async function MembershipPage() {
       description="Where your application stands, and the details behind your membership."
       membershipNotice={false}
     >
+      {status.kind === "member" && applied === "1" && status.client.membership === "pending" ? (
+        <div className="mb-6">
+          <ApplicationReceipt
+            practiceName={status.client.name}
+            email={me.email}
+            rxRequests={status.rx.licenses.flatMap((license) =>
+              license.review.status === "requested" ? [{ state: license.state, practitioner: license.practitioner }] : [],
+            )}
+            trackLink={false}
+          />
+        </div>
+      ) : null}
       {status.kind === "member" ? (
         <MembershipTracker
           member={status}
@@ -85,9 +100,9 @@ export default async function MembershipPage() {
                 </dd>
               </div>
               <div>
-                <dt className="text-muted">License</dt>
+                <dt className="text-muted">Practice license</dt>
                 <dd className="mt-1.5">
-                  {client.practice.licenseNumber} · {client.practice.licenseState}
+                  {client.practice.licenseNumber} · {stateName(client.practice.licenseState)}
                 </dd>
               </div>
             </>
