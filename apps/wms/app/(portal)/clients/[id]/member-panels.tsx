@@ -2,11 +2,19 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import {
   DeclineMembershipDialog,
   MergeDuplicateDialog,
   REFERRAL_LABELS,
+  declinedText,
+  formatPhone,
 } from "@/components/membership-dialogs";
 import { usePagedRows } from "@/components/paging";
 import { CardNotice, Panel } from "@/components/panels";
@@ -28,7 +36,7 @@ import {
 } from "@/components/ui";
 import { useCommand } from "@/components/use-command";
 import { standing } from "@/lib/client-standing";
-import { rxSentence } from "@/lib/rx-approval";
+import { byState, rxSentence } from "@/lib/rx-approval";
 import {
   PAGE,
   PRICE_REQUEST_EDIT,
@@ -135,12 +143,12 @@ export function JoinedPanel({
             className={`${linkClass} tabular-nums`}
             href={`tel:${signup.phone}`}
           >
-            {signup.phone}
+            {formatPhone(signup.phone)}
           </a>
         </Term>
         <Term label="Email">
           <a
-            className={`${linkClass} break-all`}
+            className={`${linkClass} [overflow-wrap:anywhere]`}
             href={`mailto:${signup.email}`}
           >
             {signup.email}
@@ -176,6 +184,8 @@ export function JoinedPanel({
       {canLink && duplicate ? (
         <MergeDuplicateDialog
           dialogRef={mergeDialog}
+          pendingClientId={data._id}
+          targetClientId={duplicate._id}
           pendingName={data.name}
           targetName={duplicate.name}
           busy={mergeCommand.busy}
@@ -196,13 +206,14 @@ function MembershipBar({ data }: { data: Detail }) {
   const pending = status === "pending";
   const approved = status === "approved";
   const clientId = data._id;
+  const requested = data.rx.standing.requested;
 
   async function onDecline(reason: string | undefined): Promise<boolean> {
     const outcome = await command.run(
       "client.decideMembership",
       { clientId, decision: "decline", ...(reason ? { reason } : {}) },
-      () =>
-        approved ? `Revoked ${data.name}'s membership.` : `Declined ${data.name}.`,
+      ({ rxClosed }) =>
+        declinedText(data.name, rxClosed, approved ? "revoke" : "decline"),
     );
     return outcome.ok;
   }
@@ -216,19 +227,6 @@ function MembershipBar({ data }: { data: Detail }) {
         </p>
         {pending || status === "declined" ? (
           <div className="flex flex-wrap gap-2">
-            {pending ? (
-              <button
-                type="button"
-                className={secondaryButton}
-                disabled={command.busy}
-                onClick={() => {
-                  command.setNotice(null);
-                  declineDialog.current?.showModal();
-                }}
-              >
-                Decline…
-              </button>
-            ) : null}
             <button
               type="button"
               className={primaryButton}
@@ -243,6 +241,19 @@ function MembershipBar({ data }: { data: Detail }) {
             >
               Approve membership
             </button>
+            {pending ? (
+              <button
+                type="button"
+                className={secondaryButton}
+                disabled={command.busy}
+                onClick={() => {
+                  command.setNotice(null);
+                  declineDialog.current?.showModal();
+                }}
+              >
+                Decline membership…
+              </button>
+            ) : null}
           </div>
         ) : approved ? (
           <button
@@ -277,6 +288,7 @@ function MembershipBar({ data }: { data: Detail }) {
           dialogRef={declineDialog}
           clientName={data.name}
           mode={approved ? "revoke" : "decline"}
+          closes={requested}
           busy={command.busy}
           notice={command.notice}
           onConfirm={onDecline}
@@ -284,6 +296,19 @@ function MembershipBar({ data }: { data: Detail }) {
       ) : null}
     </div>
   );
+}
+
+/**
+ * A row from an Rx worklist links here with `#rx-approval`. The page renders
+ * after its data loads, so the panel scrolls itself into view and takes focus
+ * once, instead of relying on the browser's hash jump.
+ */
+function useArrival(target: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    if (window.location.hash !== "#rx-approval") return;
+    target.current?.scrollIntoView({ block: "start" });
+    target.current?.focus({ preventScroll: true });
+  }, [target]);
 }
 
 /**
@@ -295,8 +320,17 @@ export function RxPanel({ data }: { data: Detail }) {
   const nameOf = useStaffName();
   // The latest finished action, so an older one never sits beside a changed license.
   const [notice, setNotice] = useState<Notice>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useArrival(heading);
+  // A finished action takes focus to its result, since the form that held focus is gone.
+  useEffect(() => {
+    if (notice) noticeRef.current?.focus();
+  }, [notice]);
   const onResolved = (text: string) => setNotice({ tone: "ok", text });
-  const { standing: rx, licenses } = data.rx;
+  const rx = data.rx.standing;
+  const licenses = byState(data.rx.licenses);
+  const membershipPending = data.membership?.status === "pending";
   const claim = data.signup
     ? { state: data.signup.licenseState, number: data.signup.licenseNumber }
     : null;
@@ -311,7 +345,12 @@ export function RxPanel({ data }: { data: Detail }) {
     >
       <div className="px-5 pb-4 pt-5">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 id="rx-approval" className="font-display text-lg font-semibold">
+          <h2
+            id="rx-approval"
+            ref={heading}
+            tabIndex={-1}
+            className="-mx-1 scroll-mt-20 rounded-sm px-1 font-display text-lg font-semibold lg:scroll-mt-6"
+          >
             Rx approval
           </h2>
           <RxBadges rx={rx} today={today} />
@@ -319,7 +358,7 @@ export function RxPanel({ data }: { data: Detail }) {
         <p className="mt-1 max-w-[65ch] font-display text-sm text-ink-secondary">
           {rxSentence(rx, licenses, nameOf, today)}
         </p>
-        <CardNotice notice={notice} />
+        <CardNotice notice={notice} ref={noticeRef} />
       </div>
       {licenses.length > 0 ? (
         <ul className="divide-y divide-border border-t border-border">
@@ -329,6 +368,7 @@ export function RxPanel({ data }: { data: Detail }) {
                 clientId={data._id}
                 clientName={data.name}
                 license={license}
+                membershipPending={membershipPending}
                 onResolved={onResolved}
               />
             </li>
@@ -341,6 +381,7 @@ export function RxPanel({ data }: { data: Detail }) {
         licenses={licenses}
         initial={initial}
         defaultOpen={rx.todo === "add_license"}
+        membershipPending={membershipPending}
         onResolved={onResolved}
       />
     </section>

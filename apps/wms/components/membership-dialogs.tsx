@@ -1,6 +1,10 @@
 "use client";
 
+import { useQuery } from "convex/react";
 import { useId, useState, type RefObject } from "react";
+
+import { api } from "@ths/backend/api";
+import type { Id } from "@ths/backend/dataModel";
 
 import {
   Field,
@@ -11,6 +15,7 @@ import {
   textareaClass,
   type Notice,
 } from "@/components/ui";
+import { listed } from "@/lib/rx-approval";
 
 export const REFERRAL_LABELS = {
   search: "Search engine",
@@ -34,8 +39,10 @@ export function formatPhone(raw: string): string {
 
 const DAY = 24 * 60 * 60 * 1000;
 
-export function waitingAge(at: number): string {
-  const days = Math.floor((Date.now() - at) / DAY);
+/** Calendar days on the viewer's clock, so a request from last night reads "1 day", not "today". */
+export function waitingAge(at: number, now: number = Date.now()): string {
+  const midnight = (time: number) => new Date(time).setHours(0, 0, 0, 0);
+  const days = Math.round((midnight(now) - midnight(at)) / DAY);
   const date = new Date(at).toLocaleDateString("en-US", {
     dateStyle: "medium",
   });
@@ -43,10 +50,27 @@ export function waitingAge(at: number): string {
   return `Waiting ${days} ${days === 1 ? "day" : "days"} · ${date}`;
 }
 
+/** "Declined Acme. Its TX Rx request closed with it." from a decline's `rxClosed`. */
+export function declinedText(
+  clientName: string,
+  rxClosed: readonly string[],
+  mode: "decline" | "revoke" = "decline",
+): string {
+  const done =
+    mode === "revoke"
+      ? `Revoked ${clientName}'s membership.`
+      : `Declined ${clientName}.`;
+  if (rxClosed.length === 0) return `${done} The practice was emailed.`;
+  const requests = rxClosed.length === 1 ? "request" : "requests";
+  return `${done} Its ${listed(rxClosed)} Rx ${requests} closed with it. The practice was emailed.`;
+}
+
+/** `closes` names the states whose open Rx requests the decline closes. */
 export function DeclineMembershipDialog({
   dialogRef,
   clientName,
   mode = "decline",
+  closes = [],
   busy,
   notice,
   onConfirm,
@@ -54,6 +78,7 @@ export function DeclineMembershipDialog({
   dialogRef: RefObject<HTMLDialogElement | null>;
   clientName: string;
   mode?: "decline" | "revoke";
+  closes?: readonly string[];
   busy: boolean;
   notice: Notice;
   onConfirm: (reason: string | undefined) => Promise<boolean>;
@@ -92,6 +117,15 @@ export function DeclineMembershipDialog({
           ? "This moves the practice to declined status and emails the practice contact."
           : "This declines the membership application and emails the practice contact."}
       </p>
+      {closes.length > 0 ? (
+        <p
+          role="note"
+          className="mt-3 rounded-md bg-warning-bg px-3 py-2 font-display text-sm text-warning-ink"
+        >
+          This also closes the {listed(closes)} prescription access{" "}
+          {closes.length === 1 ? "request" : "requests"}.
+        </p>
+      ) : null}
       <form
         className="mt-4 space-y-3"
         onSubmit={async (event) => {
@@ -122,7 +156,16 @@ export function DeclineMembershipDialog({
           />
         </Field>
         <NoticeLine notice={notice} />
-        <div className="flex justify-end gap-2 pt-1">
+        <div className="flex flex-wrap gap-2 pt-1">
+          <button type="submit" className={dangerButton} disabled={busy}>
+            {busy
+              ? isRevoke
+                ? "Revoking…"
+                : "Declining…"
+              : isRevoke
+                ? "Revoke membership"
+                : "Decline membership"}
+          </button>
           <button
             type="button"
             className={secondaryButton}
@@ -131,23 +174,17 @@ export function DeclineMembershipDialog({
           >
             Cancel
           </button>
-          <button type="submit" className={dangerButton} disabled={busy}>
-            {busy
-              ? isRevoke
-                ? "Revoking…"
-                : "Declining…"
-              : isRevoke
-                ? "Revoke membership"
-                : "Confirm decline"}
-          </button>
         </div>
       </form>
     </dialog>
   );
 }
 
+/** Says what happens to each Rx license before staff link a duplicate, so no license work is lost unseen. */
 export function MergeDuplicateDialog({
   dialogRef,
+  pendingClientId,
+  targetClientId,
   pendingName,
   targetName,
   busy,
@@ -155,6 +192,8 @@ export function MergeDuplicateDialog({
   onConfirm,
 }: {
   dialogRef: RefObject<HTMLDialogElement | null>;
+  pendingClientId: Id<"clients">;
+  targetClientId: Id<"clients">;
   pendingName: string;
   targetName: string;
   busy: boolean;
@@ -162,6 +201,10 @@ export function MergeDuplicateDialog({
   onConfirm: () => Promise<boolean>;
 }) {
   const titleId = useId();
+  const dispositions = useQuery(api.clients.licenseDispositions, {
+    pendingClientId,
+    targetClientId,
+  });
 
   return (
     <dialog
@@ -182,10 +225,35 @@ export function MergeDuplicateDialog({
         Linking attaches the applicant to {targetName}, moves any saved products
         and open price requests over, and removes the duplicate application.
       </p>
+      {dispositions === undefined ? (
+        <p className="mt-3 font-display text-sm text-muted">
+          Checking Rx licenses…
+        </p>
+      ) : dispositions.length > 0 ? (
+        <div className="mt-3 rounded-md bg-surface px-3 py-2 font-display text-sm">
+          <h3 className="text-xs text-muted">Rx licenses</h3>
+          <ul className="mt-1 space-y-1 text-ink">
+            {dispositions.map((disposition) => (
+              <li key={disposition.state}>{disposition.text}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <div className="mt-3">
         <NoticeLine notice={notice} />
       </div>
-      <div className="mt-4 flex justify-end gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className={primaryButton}
+          disabled={busy || dispositions === undefined}
+          onClick={async () => {
+            const ok = await onConfirm();
+            if (ok) dialogRef.current?.close();
+          }}
+        >
+          {busy ? "Linking…" : "Link to existing"}
+        </button>
         <button
           type="button"
           className={secondaryButton}
@@ -193,17 +261,6 @@ export function MergeDuplicateDialog({
           onClick={() => dialogRef.current?.close()}
         >
           Cancel
-        </button>
-        <button
-          type="button"
-          className={primaryButton}
-          disabled={busy}
-          onClick={async () => {
-            const ok = await onConfirm();
-            if (ok) dialogRef.current?.close();
-          }}
-        >
-          {busy ? "Linking…" : "Link to existing"}
         </button>
       </div>
     </dialog>

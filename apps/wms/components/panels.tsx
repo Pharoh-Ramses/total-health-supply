@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 import { primaryButton, type Notice } from "@/components/ui";
 
@@ -124,19 +124,24 @@ export function Card({
   );
 }
 
+/** Takes focus through `ref` when a parent moves focus to a result, so it can be focused without a tab stop. */
 export function CardNotice({
   notice,
   inline,
+  ref,
 }: {
   notice: Notice;
   inline?: boolean;
+  ref?: Ref<HTMLParagraphElement>;
 }) {
   if (!notice) return null;
   return (
     <p
+      ref={ref}
+      tabIndex={-1}
       role={notice.tone === "error" ? "alert" : "status"}
       className={[
-        "font-display text-sm",
+        "rounded-sm font-display text-sm",
         inline ? "" : "mt-3",
         notice.tone === "error"
           ? "font-medium text-danger"

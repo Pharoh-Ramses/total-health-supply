@@ -3,10 +3,12 @@
 import { useAction, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import {
+  useEffect,
   useRef,
   useState,
-  type ChangeEvent,
+  type DragEvent,
   type FormEvent,
+  type KeyboardEvent,
   type ReactNode,
 } from "react";
 
@@ -35,7 +37,14 @@ import {
   textareaClass,
 } from "@/components/ui";
 import { useCommand } from "@/components/use-command";
-import { eventDay, fileSize, isExpired, rxBadges } from "@/lib/rx-approval";
+import {
+  calendarDay,
+  eventDay,
+  fileSize,
+  isExpired,
+  rxBadges,
+} from "@/lib/rx-approval";
+import { US_STATES } from "@/lib/us-states";
 
 /** Today on the business calendar, fixed when the component mounts. */
 export function useToday(): string {
@@ -54,6 +63,8 @@ export function RxBadges({ rx, today }: { rx: RxStanding; today: string }) {
 const quietDanger =
   "inline-flex h-10 items-center rounded-md border border-border bg-bg px-4 font-display text-sm font-medium text-ink-secondary hover:bg-surface-raised hover:text-danger disabled:opacity-60";
 
+const REASON_MAX = 500;
+
 type Status = LicenseReview["status"];
 
 const STATUS_BADGE: Record<
@@ -66,8 +77,22 @@ const STATUS_BADGE: Record<
   revoked: { label: "Revoked", tone: "critical" },
 };
 
+/** A license's status badge, with a verified license past its expiry shown as expired. */
+export function licenseBadge(review: LicenseReview, today: string) {
+  return isExpired(review, today)
+    ? { label: "Expired", tone: "caution" as const }
+    : STATUS_BADGE[review.status];
+}
+
 type Action = "verify" | "renew" | "decline" | "revoke";
-type Outcome = { clientName: string; state: string; expiresOn: string };
+
+/** What a finished action reports. `membershipPending` changes what an approval means. */
+type Outcome = {
+  clientName: string;
+  state: string;
+  expiresOn: string;
+  membershipPending: boolean;
+};
 
 /** What staff can do to a license in each review state. An expired license is a verified one, renewed the same way. */
 const ACTIONS_FOR: Record<Status, Action[]> = {
@@ -77,38 +102,51 @@ const ACTIONS_FOR: Record<Status, Action[]> = {
   revoked: [],
 };
 
+/** "Ana Ruiz is Rx approved for TX until Dec 31, 2027. They were emailed.", or what that waits on. */
+export function approvedText({
+  clientName,
+  state,
+  expiresOn,
+  membershipPending,
+}: Outcome): string {
+  const until = calendarDay(expiresOn, businessDay(Date.now()));
+  return membershipPending
+    ? `${clientName} is Rx approved for ${state} until ${until} once you approve the membership. Their membership still needs your decision.`
+    : `${clientName} is Rx approved for ${state} until ${until}. They were emailed.`;
+}
+
 const ACTIONS: Record<
   Action,
   {
-    open: string;
-    openClass: string;
+    open: (expired: boolean) => string;
+    openClass: (expired: boolean) => string;
     form: "expiry" | "reason";
-    submit: (state: string) => string;
+    submit: (state: string, expired: boolean) => string;
     effect: (state: string) => string;
     done: (outcome: Outcome) => string;
   }
 > = {
   verify: {
-    open: "Verify license…",
-    openClass: primaryButton,
+    open: () => "Verify license…",
+    openClass: () => primaryButton,
     form: "expiry",
     submit: (state) => `Verify ${state} license`,
     effect: (state) => `Approves Rx for ${state} and emails the practice.`,
-    done: ({ clientName, state, expiresOn }) =>
-      `${clientName} is Rx approved for ${state} until ${expiresOn}. They were emailed.`,
+    done: approvedText,
   },
   renew: {
-    open: "Update expiry…",
-    openClass: secondaryButton,
+    open: (expired) => (expired ? "Renew license…" : "Update expiry…"),
+    // An expired license has one next step, so it leads the row.
+    openClass: (expired) => (expired ? primaryButton : secondaryButton),
     form: "expiry",
-    submit: () => "Save expiry",
+    submit: (state, expired) => (expired ? `Renew ${state} license` : "Save expiry"),
     effect: () => "Emails the practice the new date.",
     done: ({ state, expiresOn }) =>
-      `The ${state} license is valid through ${expiresOn}. The practice was emailed.`,
+      `The ${state} license is valid through ${calendarDay(expiresOn, businessDay(Date.now()))}. The practice was emailed.`,
   },
   decline: {
-    open: "Decline license…",
-    openClass: secondaryButton,
+    open: () => "Decline license…",
+    openClass: () => secondaryButton,
     form: "reason",
     submit: () => "Decline license",
     effect: () => "Emails the practice the reason.",
@@ -116,8 +154,8 @@ const ACTIONS: Record<
       `Declined ${clientName}'s ${state} license. They were emailed the reason.`,
   },
   revoke: {
-    open: "Revoke Rx approval…",
-    openClass: quietDanger,
+    open: () => "Revoke Rx approval…",
+    openClass: () => quietDanger,
     form: "reason",
     submit: (state) => `Revoke ${state} Rx approval`,
     effect: (state) =>
@@ -137,7 +175,7 @@ function reviewText(
     case "requested":
       return `Requested ${on} by ${review.by}`;
     case "verified":
-      return `Verified ${on} by ${nameOf(review.by)}, valid through ${review.expiresOn}${review.note ? `. Checked: ${review.note}` : ""}`;
+      return `Verified ${on} by ${nameOf(review.by)}, valid through ${calendarDay(review.expiresOn, today)}${review.note ? `. Checked: ${review.note}` : ""}`;
     case "declined":
       return `Declined ${on} by ${nameOf(review.by)}: ${review.reason}`;
     case "revoked":
@@ -173,68 +211,126 @@ function ExpiryFields({ today, focus }: { today: string; focus: boolean }) {
 }
 
 /**
+ * Hands focus back to the button that opened an inline form once the form
+ * closes, since that button only renders while the form is closed.
+ */
+function useOpener<K extends string>(open: K | null) {
+  const buttons = useRef<Partial<Record<K, HTMLButtonElement | null>>>({});
+  const restore = useRef<K | null>(null);
+  useEffect(() => {
+    if (open !== null || restore.current === null) return;
+    const opener = buttons.current[restore.current];
+    restore.current = null;
+    opener?.focus();
+  }, [open]);
+  return {
+    ref: (key: K) => (button: HTMLButtonElement | null) => {
+      buttons.current[key] = button;
+    },
+    returnTo: (key: K) => {
+      restore.current = key;
+    },
+  };
+}
+
+/**
  * One state's license with its review history and the actions its review
  * allows, done in place. A refusal shows here; a finished action goes to
  * `onResolved`, since the row changes or leaves once the license is answered.
+ * A decision carries the review stamp from when staff opened the form, so a
+ * license the practice changed meanwhile is refused, not decided unseen.
  */
 export function RxReview({
   clientId,
   clientName,
   license,
+  membershipPending = false,
   onResolved,
 }: {
   clientId: Id<"clients">;
   clientName: string;
   license: StaffLicense;
+  /** The membership still waits on staff, so a verified license grants nothing yet. */
+  membershipPending?: boolean;
   onResolved: (text: string) => void;
 }) {
   const today = useToday();
   const nameOf = useStaffName();
   const command = useCommand();
-  const [open, setOpen] = useState<Action | null>(null);
+  const [open, setOpen] = useState<{
+    action: Action;
+    reviewedAt: number;
+  } | null>(null);
+  const [reason, setReason] = useState("");
+  const opener = useOpener(open?.action ?? null);
   const { state, review } = license;
-  const badge = isExpired(review, today)
-    ? { label: "Expired", tone: "caution" as const }
-    : STATUS_BADGE[review.status];
+  const expired = isExpired(review, today);
+  const badge = licenseBadge(review, today);
   const earlier = [...license.history].reverse();
+
+  function start(action: Action) {
+    command.setNotice(null);
+    setReason("");
+    setOpen({ action, reviewedAt: review.at });
+  }
+
+  function cancel() {
+    if (!open || command.busy) return;
+    opener.returnTo(open.action);
+    setOpen(null);
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLFormElement>) {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    cancel();
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!open) return;
+    const { action, reviewedAt } = open;
     const form = new FormData(event.currentTarget);
     const text = (name: string) => String(form.get(name) ?? "").trim();
-    const done = ACTIONS[open].done({
+    const done = ACTIONS[action].done({
       clientName,
       state,
       expiresOn: text("expiresOn"),
+      membershipPending,
     });
     const outcome =
-      ACTIONS[open].form === "expiry"
-        ? await command.run(
-            "client.license.verify",
-            {
-              clientId,
-              state,
-              number: license.number,
-              expiresOn: text("expiresOn"),
-              ...(text("note") ? { note: text("note") } : {}),
-              reviewedAt: review.at,
-            },
-          )
+      ACTIONS[action].form === "expiry"
+        ? await command.run("client.license.verify", {
+            clientId,
+            state,
+            number: license.number,
+            expiresOn: text("expiresOn"),
+            ...(text("note") ? { note: text("note") } : {}),
+            reviewedAt,
+          })
         : await command.run(
-            open === "decline"
+            action === "decline"
               ? "client.license.decline"
               : "client.license.revoke",
-            { clientId, state, reason: text("reason"), reviewedAt: review.at },
+            { clientId, state, reason: reason.trim(), reviewedAt },
           );
-    if (!outcome.ok) return;
+    if (!outcome.ok) {
+      // The row above already shows the latest license; staff reopen the form to decide on it.
+      if (outcome.code === "license_changed") {
+        opener.returnTo(action);
+        setOpen(null);
+      }
+      return;
+    }
     setOpen(null);
     onResolved(done);
   }
 
+  const action = open ? ACTIONS[open.action] : null;
+
   return (
     <div className="space-y-3 font-display text-sm">
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-6">
         <div className="min-w-0 space-y-1">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-ink">
             <span className="font-semibold">{state}</span>
@@ -259,7 +355,9 @@ export function RxReview({
             document={license.document}
           />
         ) : (
-          <p className="text-xs text-muted">No document</p>
+          <p className="text-xs text-muted sm:pt-3 sm:text-right">
+            No document
+          </p>
         )}
       </div>
 
@@ -278,68 +376,68 @@ export function RxReview({
 
       {open === null && ACTIONS_FOR[review.status].length > 0 ? (
         <div className="flex flex-wrap gap-2">
-          {ACTIONS_FOR[review.status].map((action) => (
+          {ACTIONS_FOR[review.status].map((id) => (
             <button
-              key={action}
+              key={id}
+              ref={opener.ref(id)}
               type="button"
-              className={ACTIONS[action].openClass}
+              className={ACTIONS[id].openClass(expired)}
               disabled={command.busy}
-              onClick={() => {
-                command.setNotice(null);
-                setOpen(action);
-              }}
+              onClick={() => start(id)}
             >
-              {ACTIONS[action].open}
+              {ACTIONS[id].open(expired)}
             </button>
           ))}
         </div>
       ) : null}
 
-      {open ? (
+      {open && action ? (
         <form
           onSubmit={onSubmit}
-          aria-label={ACTIONS[open].submit(state)}
+          onKeyDown={onKeyDown}
+          aria-label={action.submit(state, expired)}
           className="space-y-3 rounded-md bg-surface p-3 sm:p-4"
         >
-          {ACTIONS[open].form === "expiry" ? (
+          {action.form === "expiry" ? (
             <ExpiryFields today={today} focus />
           ) : (
-            <Field label="Reason, emailed to the practice">
+            <Field
+              label="Reason, emailed to the practice"
+              hint={`${reason.length}/${REASON_MAX}`}
+            >
               <textarea
                 name="reason"
                 required
-                maxLength={500}
+                maxLength={REASON_MAX}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
                 // Opened by a click, so the reason is what staff type next.
                 autoFocus
                 className={`${textareaClass} min-h-20`}
                 placeholder={
-                  open === "decline"
+                  open.action === "decline"
                     ? "The number is not on the state board, the name does not match…"
                     : "The board lists the license as suspended…"
                 }
               />
             </Field>
           )}
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <p className="w-full text-xs text-muted sm:mr-auto sm:w-auto">
-              {ACTIONS[open].effect(state)}
-            </p>
+          <p className="text-xs text-muted">{action.effect(state)}</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="submit"
+              className={action.form === "reason" ? dangerButton : primaryButton}
+              disabled={command.busy}
+            >
+              {command.busy ? "Saving…" : action.submit(state, expired)}
+            </button>
             <button
               type="button"
               className={secondaryButton}
               disabled={command.busy}
-              onClick={() => setOpen(null)}
+              onClick={cancel}
             >
               Cancel
-            </button>
-            <button
-              type="submit"
-              className={
-                ACTIONS[open].form === "reason" ? dangerButton : primaryButton
-              }
-              disabled={command.busy}
-            >
-              {command.busy ? "Saving…" : ACTIONS[open].submit(state)}
             </button>
           </div>
         </form>
@@ -427,7 +525,7 @@ function ViewDocument({
         {document.name} · {fileSize(document.size)}
       </p>
       {problem ? (
-        <p role="alert" className="text-xs font-medium text-ink sm:text-right">
+        <p role="alert" className="text-xs font-medium text-danger sm:text-right">
           {problem}
         </p>
       ) : null}
@@ -439,9 +537,10 @@ const DOCUMENT_TYPES: readonly string[] = LICENSE_DOCUMENT_TYPES;
 
 function documentProblem(file: File): string | null {
   if (!DOCUMENT_TYPES.includes(file.type))
-    return "Upload a PDF, JPG, PNG, or WebP file.";
-  if (file.size === 0) return "The file is empty.";
-  if (file.size > LICENSE_DOCUMENT_MAX_BYTES) return "The file is over 10 MB.";
+    return "Choose a PDF, JPG, PNG, or WebP file.";
+  if (file.size === 0) return "That file is empty. Choose another.";
+  if (file.size > LICENSE_DOCUMENT_MAX_BYTES)
+    return "That file is over 10 MB. Choose a smaller file.";
   return null;
 }
 
@@ -456,6 +555,146 @@ function convexMessage(error: unknown): string | null {
   return typeof message === "string" ? message : null;
 }
 
+function FileIcon({ name }: { name: "upload" | "file" }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      className="size-5 shrink-0 text-primary"
+      aria-hidden="true"
+    >
+      {name === "upload" ? (
+        <path
+          d="M10 13V4m0 0L6.5 7.5M10 4l3.5 3.5M4 13v1.5A1.5 1.5 0 005.5 16h9a1.5 1.5 0 001.5-1.5V13"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : (
+        <path
+          d="M11.5 3H6.5A1.5 1.5 0 005 4.5v11A1.5 1.5 0 006.5 17h7a1.5 1.5 0 001.5-1.5V6.5L11.5 3zm0 0v3.5H15"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+      )}
+    </svg>
+  );
+}
+
+/**
+ * The license file, picked or dropped, in the shop's drop-zone style. It
+ * uploads when the license is added, so a cancelled form leaves no file behind.
+ */
+function DocumentPicker({
+  file,
+  busy,
+  onFile,
+}: {
+  file: File | null;
+  busy: boolean;
+  onFile: (file: File | null) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const id = "add-license-document";
+
+  function pick(picked: File | undefined) {
+    if (input.current) input.current.value = "";
+    if (!picked) return;
+    const found = documentProblem(picked);
+    setProblem(found);
+    if (!found) onFile(picked);
+  }
+
+  function onDrop(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    setDragging(false);
+    if (!busy) pick(event.dataTransfer.files[0]);
+  }
+
+  return (
+    <div className="font-display text-sm">
+      <span className="mb-1 block text-ink-secondary">
+        License document
+      </span>
+      {file ? (
+        <div className="flex items-start gap-3 rounded-md border border-border bg-bg px-4 py-3">
+          <FileIcon name="file" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-medium text-ink" title={file.name}>
+              {file.name}
+            </p>
+            <p className="mt-0.5 text-xs text-ink-secondary">
+              {fileSize(file.size)} · Uploads when you add the license
+            </p>
+          </div>
+          <button
+            type="button"
+            className="-my-1 -mr-2 inline-flex h-11 shrink-0 items-center rounded-md px-3 font-medium text-primary hover:bg-surface disabled:opacity-60 sm:h-9"
+            disabled={busy}
+            onClick={() => {
+              onFile(null);
+              // The drop zone comes back in place of the file, so focus goes to its input.
+              requestAnimationFrame(() => input.current?.focus());
+            }}
+          >
+            Remove<span className="sr-only"> {file.name}</span>
+          </button>
+        </div>
+      ) : null}
+      <input
+        ref={input}
+        id={id}
+        type="file"
+        accept={LICENSE_DOCUMENT_TYPES.join(",")}
+        disabled={busy}
+        className="peer sr-only"
+        aria-describedby={problem ? `${id}-hint ${id}-error` : `${id}-hint`}
+        aria-invalid={problem ? true : undefined}
+        onChange={(event) => pick(event.target.files?.[0])}
+        hidden={file !== null}
+      />
+      {file ? null : (
+        <label
+          htmlFor={id}
+          onDragOver={(event) => {
+            event.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={onDrop}
+          className={[
+            "flex min-h-16 cursor-pointer items-center gap-3 rounded-md border border-dashed bg-bg px-4 py-3 text-ink-secondary transition-colors hover:border-primary hover:bg-primary-subtle/40 peer-focus-visible:border-primary peer-focus-visible:ring-2 peer-focus-visible:ring-primary/25",
+            dragging
+              ? "border-primary bg-primary-subtle/60"
+              : problem
+                ? "border-danger"
+                : "border-border-strong",
+          ].join(" ")}
+        >
+          <FileIcon name="upload" />
+          <span>
+            <span className="font-medium text-primary">Choose a file</span>
+            <span className="hidden sm:inline"> or drag it here</span>
+          </span>
+        </label>
+      )}
+      <p id={`${id}-hint`} className="mt-1.5 text-xs text-muted">
+        Optional. PDF, JPG, PNG, or WebP, up to 10 MB. Only staff can open it.
+      </p>
+      {problem ? (
+        <p id={`${id}-error`} role="alert" className="mt-1 text-xs text-danger">
+          {problem}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * Staff add a license they collected by phone or email, which approves the
  * client for Rx in that state. Adding a state that has a license replaces it.
@@ -466,6 +705,7 @@ export function AddLicense({
   licenses,
   initial,
   defaultOpen,
+  membershipPending,
   onResolved,
 }: {
   clientId: Id<"clients">;
@@ -473,6 +713,7 @@ export function AddLicense({
   licenses: readonly StaffLicense[];
   initial: { state: string; number: string };
   defaultOpen: boolean;
+  membershipPending: boolean;
   onResolved: (text: string) => void;
 }) {
   const today = useToday();
@@ -482,7 +723,7 @@ export function AddLicense({
   const [code, setCode] = useState(initial.state);
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
+  const opener = useOpener<"add">(open ? "add" : null);
   const uploaded = useRef<{ file: File; document: LicenseDocument } | null>(
     null,
   );
@@ -491,17 +732,11 @@ export function AddLicense({
   const replacing = licenses.find((license) => license.state === code);
   const busy = command.busy || uploading;
 
-  function onPick(event: ChangeEvent<HTMLInputElement>) {
-    const picked = event.target.files?.[0] ?? null;
-    const problem = picked ? documentProblem(picked) : null;
-    command.setNotice(problem ? { tone: "error", text: problem } : null);
-    if (problem) event.target.value = "";
-    setFile(problem ? null : picked);
-  }
-
-  function onRemove() {
-    setFile(null);
-    if (fileInput.current) fileInput.current.value = "";
+  function cancel() {
+    if (busy) return;
+    command.setNotice(null);
+    opener.returnTo("add");
+    setOpen(false);
   }
 
   /** Uploads once per picked file, so a refused save can be retried without a second copy. */
@@ -568,64 +803,71 @@ export function AddLicense({
       document = result.document;
     }
     const expiresOn = text("expiresOn");
-    const outcome = await command.run(
-      "client.license.verify",
-      {
-        clientId,
-        state: code,
-        number: text("number"),
-        ...(text("practitioner") ? { practitioner: text("practitioner") } : {}),
-        expiresOn,
-        ...(text("note") ? { note: text("note") } : {}),
-        ...(document ? { document } : {}),
-        reviewedAt: replacing?.review.at ?? null,
-      },
-    );
+    const outcome = await command.run("client.license.verify", {
+      clientId,
+      state: code,
+      number: text("number"),
+      ...(text("practitioner") ? { practitioner: text("practitioner") } : {}),
+      expiresOn,
+      ...(text("note") ? { note: text("note") } : {}),
+      ...(document ? { document } : {}),
+      reviewedAt: replacing?.review.at ?? null,
+    });
     if (!outcome.ok) return;
     element.reset();
-    onRemove();
+    setFile(null);
     uploaded.current = null;
     setCode(initial.state);
     setOpen(false);
     onResolved(
-      `Added the ${code} license. ${clientName} is Rx approved for ${code} until ${expiresOn}. They were emailed.`,
+      `Added the ${code} license. ${approvedText({ clientName, state: code, expiresOn, membershipPending })}`,
     );
   }
 
   return (
     <div className="space-y-3 rounded-b-lg border-t border-border bg-surface px-5 py-3 font-display text-sm">
       {open ? (
-        <form onSubmit={onSubmit} aria-label="Add license" className="space-y-4 pt-1">
+        <form
+          onSubmit={onSubmit}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            cancel();
+          }}
+          aria-labelledby="add-license-title"
+          className="space-y-4 pt-1"
+        >
           <div>
-            <h3 className="font-medium text-ink">Add license</h3>
+            <h3 id="add-license-title" className="font-medium text-ink">
+              Add license
+            </h3>
             <p className="mt-0.5 text-xs text-muted">
               For a license you collected by phone or email. Check it with the
               state board first.
             </p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-[6rem_minmax(0,1fr)_minmax(0,1fr)]">
-            <Field label="State">
-              <input
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_minmax(0,1fr)]">
+            <Field label="Issuing state">
+              <select
                 name="state"
                 required
                 value={code}
-                onChange={(event) =>
-                  setCode(
-                    event.target.value
-                      .toUpperCase()
-                      .replace(/[^A-Z]/g, "")
-                      .slice(0, 2),
-                  )
-                }
-                pattern="[A-Z]{2}"
-                title="Two-letter state code, like TX"
-                autoCapitalize="characters"
-                autoComplete="off"
-                placeholder="TX"
-                // Opened by a click, so the state is what staff type next.
+                onChange={(event) => setCode(event.target.value)}
+                // Opened by a click, so the state is what staff pick next.
                 autoFocus={clicked}
-                className={`${inputClass} uppercase`}
-              />
+                className={inputClass}
+              >
+                {code === "" ? (
+                  <option value="" disabled>
+                    Choose a state
+                  </option>
+                ) : null}
+                {US_STATES.map((state) => (
+                  <option key={state.code} value={state.code}>
+                    {state.name} ({state.code})
+                  </option>
+                ))}
+              </select>
             </Field>
             <Field label="License number">
               <input
@@ -653,37 +895,14 @@ export function AddLicense({
               is saved without a file.
             </p>
           ) : (
-            <div className="space-y-1.5">
-              <Field
-                label="License document"
-                hint="Optional. PDF, JPG, PNG, or WebP up to 10 MB. Only staff can open it."
-              >
-                <input
-                  ref={fileInput}
-                  type="file"
-                  name="document"
-                  accept={LICENSE_DOCUMENT_TYPES.join(",")}
-                  disabled={available === undefined || busy}
-                  onChange={onPick}
-                  className="block w-full max-w-full text-sm text-ink-secondary file:mr-3 file:h-9 file:cursor-pointer file:rounded-md file:border file:border-border file:bg-bg file:px-3 file:font-display file:text-sm file:font-medium file:text-ink hover:file:bg-surface-raised"
-                />
-              </Field>
-              {file ? (
-                <p className="flex flex-wrap items-center gap-x-2 text-xs text-ink-secondary">
-                  <span className="min-w-0 truncate">
-                    {file.name} · {fileSize(file.size)}
-                  </span>
-                  <button
-                    type="button"
-                    className="font-medium text-primary underline-offset-2 hover:underline disabled:opacity-60"
-                    disabled={busy}
-                    onClick={onRemove}
-                  >
-                    Remove
-                  </button>
-                </p>
-              ) : null}
-            </div>
+            <DocumentPicker
+              file={file}
+              busy={busy || available === undefined}
+              onFile={(next) => {
+                setFile(next);
+                command.setNotice(null);
+              }}
+            />
           )}
           {replacing ? (
             <p
@@ -698,27 +917,26 @@ export function AddLicense({
               ).
             </p>
           ) : null}
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <p className="w-full text-xs text-muted sm:mr-auto sm:w-auto">
-              Approves Rx for the state and emails the practice.
-            </p>
-            <button
-              type="button"
-              className={secondaryButton}
-              disabled={busy}
-              onClick={() => {
-                command.setNotice(null);
-                setOpen(false);
-              }}
-            >
-              Cancel
-            </button>
+          <p className="text-xs text-muted">
+            {code === ""
+              ? "Approves Rx for the state you choose and emails the practice."
+              : `Approves Rx for ${code} and emails the practice.`}
+          </p>
+          <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryButton} disabled={busy}>
               {uploading
                 ? "Uploading document…"
                 : command.busy
                   ? "Saving…"
-                  : "Add license"}
+                  : "Verify and add license"}
+            </button>
+            <button
+              type="button"
+              className={secondaryButton}
+              disabled={busy}
+              onClick={cancel}
+            >
+              Cancel
             </button>
           </div>
         </form>
@@ -728,6 +946,7 @@ export function AddLicense({
             Collected a license by phone or email?
           </p>
           <button
+            ref={opener.ref("add")}
             type="button"
             className={secondaryButton}
             onClick={() => {

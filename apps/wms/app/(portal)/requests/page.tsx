@@ -4,7 +4,14 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { api } from "@ths/backend/api";
 
@@ -12,11 +19,17 @@ import {
   DeclineMembershipDialog,
   MergeDuplicateDialog,
   REFERRAL_LABELS,
+  declinedText,
   formatPhone,
   waitingAge,
 } from "@/components/membership-dialogs";
 import { Segmented } from "@/components/list-controls";
-import { RxReview, useToday } from "@/components/rx-review";
+import {
+  RxReview,
+  licenseBadge,
+  useToday,
+} from "@/components/rx-review";
+import { useStaffName } from "@/components/staff-directory";
 import {
   Badge,
   Empty,
@@ -26,16 +39,39 @@ import {
   linkClass,
   primaryButton,
   secondaryButton,
-  type Notice,
 } from "@/components/ui";
 import { useCommand } from "@/components/use-command";
-import { rxOrders } from "@/lib/rx-approval";
+import {
+  byState,
+  calendarDay,
+  decidedText,
+  isExpired,
+  listed,
+  rxOrders,
+} from "@/lib/rx-approval";
 
 import { PRICE_REQUEST_EDIT } from "../clients/[id]/table";
 
 type Item = FunctionReturnType<typeof api.clients.reviewQueue>[number];
 type Contact = NonNullable<Item["contact"]>;
 type MembershipItem = Extract<Item, { kind: "membership" }>;
+type StaffLicense = MembershipItem["licenses"][number];
+
+/** The page's result banner. `link` leads to where the work moved, such as the Rx requests tab. */
+type PageNotice = {
+  tone: "ok" | "error";
+  text: string;
+  link?: { href: string; label: string };
+};
+
+/**
+ * How a card reports a finished decision. `focus: false` means the card keeps
+ * focus itself, because it stays on the page with its next action.
+ */
+type Announce = (notice: PageNotice, options?: { focus: boolean }) => void;
+
+/** This page's own URL, so a client page can lead back to it. */
+const FromHere = createContext("/requests");
 
 const SHOWS = {
   all: { label: "All", keep: () => true },
@@ -59,19 +95,22 @@ const SHOWS = {
 
 type Show = keyof typeof SHOWS;
 
-const isRequested = (license: MembershipItem["licenses"][number]) =>
+const isRequested = (license: StaffLicense) =>
   license.review.status === "requested";
 
-/** Membership applications by type: an Rx application also asks for Rx approval. */
+/**
+ * Membership applications by type. An Rx application asked for Rx approval,
+ * and stays one after staff decide its license, until the membership is decided.
+ */
 const TYPES = {
   all: { label: "All", keep: () => true },
   general: {
     label: "General",
-    keep: (item: MembershipItem) => !item.licenses.some(isRequested),
+    keep: (item: MembershipItem) => item.applicationType === "general",
   },
   rx: {
     label: "Rx",
-    keep: (item: MembershipItem) => item.licenses.some(isRequested),
+    keep: (item: MembershipItem) => item.applicationType === "rx",
   },
 } satisfies Record<
   string,
@@ -117,21 +156,43 @@ const KINDS: Array<{ kind: Item["kind"]; badge: ReactNode; text: string }> = [
   },
 ];
 
+/** What each kind of request asks of staff, folded away so the queue starts high on the page. */
 function RequestKinds({ show }: { show: Show }) {
   const kinds =
     show === "all" ? KINDS : KINDS.filter((entry) => entry.kind === show);
   return (
-    <dl className="space-y-3 rounded-lg border border-border bg-surface px-4 py-3 font-display text-sm">
-      {kinds.map((entry) => (
-        <div
-          key={entry.kind}
-          className="grid gap-1.5 sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:gap-4"
+    <details className="group rounded-lg border border-border bg-surface font-display text-sm">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 py-2 font-medium text-ink-secondary hover:text-ink [&::-webkit-details-marker]:hidden">
+        {show === "all"
+          ? "What each request type asks of you"
+          : "What this request type asks of you"}
+        <svg
+          viewBox="0 0 16 16"
+          className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180"
+          aria-hidden="true"
         >
-          <dt className="sm:pt-0.5">{entry.badge}</dt>
-          <dd className="max-w-[75ch] text-ink-secondary">{entry.text}</dd>
-        </div>
-      ))}
-    </dl>
+          <path
+            d="M4.5 6.5L8 10l3.5-3.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </summary>
+      <dl className="space-y-3 border-t border-border px-4 py-3">
+        {kinds.map((entry) => (
+          <div
+            key={entry.kind}
+            className="grid gap-1.5 sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:gap-4"
+          >
+            <dt className="sm:pt-0.5">{entry.badge}</dt>
+            <dd className="max-w-[75ch] text-ink-secondary">{entry.text}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }
 
@@ -172,7 +233,21 @@ export default function RequestsPage() {
         item.kind !== "membership" ||
         TYPES[type].keep(item)),
   );
-  const [pageNotice, setPageNotice] = useState<Notice>(null);
+  const here = params.toString() === "" ? "/requests" : `/requests?${params}`;
+  const [pageNotice, setPageNotice] = useState<PageNotice | null>(null);
+  const banner = useRef<HTMLDivElement>(null);
+  const focusBanner = useRef(false);
+  // A decided card leaves the list, so focus goes to the banner that says what happened.
+  useEffect(() => {
+    if (pageNotice && focusBanner.current) {
+      focusBanner.current = false;
+      banner.current?.focus();
+    }
+  }, [pageNotice]);
+  const announce: Announce = (notice, options = { focus: true }) => {
+    focusBanner.current = options.focus;
+    setPageNotice(notice);
+  };
 
   return (
     <div className="space-y-6">
@@ -183,18 +258,33 @@ export default function RequestsPage() {
 
       {pageNotice ? (
         <div
+          ref={banner}
+          tabIndex={-1}
           role={pageNotice.tone === "error" ? "alert" : "status"}
           className={[
-            "flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 font-display text-sm",
+            "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border px-4 py-3 font-display text-sm",
             pageNotice.tone === "error"
               ? "border-danger/40 bg-danger-subtle text-danger"
               : "border-accent/40 bg-accent-subtle text-success-ink",
           ].join(" ")}
         >
-          <p className="min-w-0 font-medium">{pageNotice.text}</p>
+          <p className="min-w-0 font-medium">
+            {pageNotice.text}
+            {pageNotice.link ? (
+              <>
+                {" "}
+                <Link
+                  href={pageNotice.link.href}
+                  className="underline underline-offset-2 hover:opacity-80"
+                >
+                  {pageNotice.link.label}
+                </Link>
+              </>
+            ) : null}
+          </p>
           <button
             type="button"
-            className="shrink-0 rounded-md px-2 py-1 text-xs font-medium underline underline-offset-2 hover:opacity-80"
+            className="-mr-2 inline-flex h-11 shrink-0 items-center rounded-md px-2 text-xs font-medium underline underline-offset-2 hover:opacity-80 sm:h-8"
             onClick={() => setPageNotice(null)}
           >
             Dismiss
@@ -254,21 +344,23 @@ export default function RequestsPage() {
           </p>
         </div>
       ) : (
-        <ul className="space-y-3">
-          {rows.map((item) => (
-            <li key={itemKey(item)}>
-              {item.kind === "membership" ? (
-                <MembershipCard item={item} onResolved={setPageNotice} />
-              ) : item.kind === "pricing" ? (
-                <PricingCard item={item} onResolved={setPageNotice} />
-              ) : item.kind === "rx_request" ? (
-                <RxRequestCard item={item} onResolved={setPageNotice} />
-              ) : (
-                <JoinRequestCard item={item} onResolved={setPageNotice} />
-              )}
-            </li>
-          ))}
-        </ul>
+        <FromHere.Provider value={here}>
+          <ul className="space-y-3">
+            {rows.map((item) => (
+              <li key={itemKey(item)}>
+                {item.kind === "membership" ? (
+                  <MembershipCard item={item} announce={announce} />
+                ) : item.kind === "pricing" ? (
+                  <PricingCard item={item} announce={announce} />
+                ) : item.kind === "rx_request" ? (
+                  <RxRequestCard item={item} announce={announce} />
+                ) : (
+                  <JoinRequestCard item={item} announce={announce} />
+                )}
+              </li>
+            ))}
+          </ul>
+        </FromHere.Provider>
       )}
     </div>
   );
@@ -288,8 +380,15 @@ function Card({
   /** A full-width section under the card, for the Rx license review. */
   extra?: ReactNode;
 }) {
+  const from = useContext(FromHere);
   return (
-    <article className="grid gap-4 rounded-lg border border-border bg-bg p-4 font-display text-sm sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)_auto] lg:items-start">
+    <article
+      className={`grid gap-4 rounded-lg border border-border bg-bg p-4 font-display text-sm sm:p-5 lg:items-start ${
+        actions
+          ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)_auto]"
+          : "lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]"
+      }`}
+    >
       <div className="min-w-0 space-y-1.5">
         <div className="flex flex-wrap items-center gap-2">
           {badges}
@@ -299,7 +398,7 @@ function Card({
         </div>
         <h2 className="text-base font-semibold">
           <Link
-            href={`/clients/${item.clientId}`}
+            href={`/clients/${item.clientId}?from=${encodeURIComponent(from)}`}
             className="hover:text-primary hover:underline"
           >
             {item.clientName}
@@ -311,11 +410,13 @@ function Card({
         {details}
       </div>
       <ContactBlock contact={item.contact} />
-      <div className="flex flex-wrap gap-2 empty:hidden lg:justify-end">
-        {actions}
-      </div>
+      {actions ? (
+        <div className="flex flex-wrap gap-2 lg:justify-end">{actions}</div>
+      ) : null}
       {extra ? (
-        <div className="min-w-0 border-t border-border pt-4 lg:col-span-3">
+        <div
+          className={`min-w-0 border-t border-border pt-4 ${actions ? "lg:col-span-3" : "lg:col-span-2"}`}
+        >
           {extra}
         </div>
       ) : null}
@@ -359,25 +460,50 @@ function ContactBlock({ contact }: { contact: Contact | null }) {
   );
 }
 
+/** What a decided license on an application says, in one line with its badge. */
+function DecidedLicense({ license }: { license: StaffLicense }) {
+  const today = useToday();
+  const nameOf = useStaffName();
+  const { review } = license;
+  if (review.status === "requested") return null;
+  const badge = licenseBadge(review, today);
+  return (
+    <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+      <Badge tone={badge.tone}>{badge.label}</Badge>
+      <span className="min-w-0 text-ink-secondary [overflow-wrap:anywhere]">
+        {decidedText(license.state, review, nameOf, today)}
+        <span className="tabular-nums text-muted">
+          {" "}
+          · License {license.number}
+        </span>
+      </span>
+    </li>
+  );
+}
+
 function MembershipCard({
   item,
-  onResolved,
+  announce,
 }: {
-  item: Extract<Item, { kind: "membership" }>;
-  onResolved: (notice: NonNullable<Notice>) => void;
+  item: MembershipItem;
+  announce: Announce;
 }) {
   const command = useCommand();
   const today = useToday();
   const declineDialog = useRef<HTMLDialogElement>(null);
   const mergeDialog = useRef<HTMLDialogElement>(null);
+  const approveButton = useRef<HTMLButtonElement>(null);
   const dup = item.possibleDuplicateOf;
-  const rx = item.licenses.filter(isRequested);
-  // An Rx request outlives the membership decision; say where it went.
-  const rxLeft =
-    rx.length > 0
-      ? ` Its Rx request for ${rx.map((license) => license.state).join(", ")} is now under Rx requests.`
-      : "";
-  const claimIsRequested = rx.some(
+  const rx = item.applicationType === "rx";
+  const licenses = byState(item.licenses);
+  const requested = licenses.filter(isRequested);
+  const decided = licenses.filter((license) => !isRequested(license));
+  const current = decided.flatMap((license) =>
+    license.review.status === "verified" && !isExpired(license.review, today)
+      ? [`${license.state} until ${calendarDay(license.review.expiresOn, today)}`]
+      : [],
+  );
+  const claimOnFile = item.licenses.some(
     (license) =>
       license.state === item.license?.state &&
       license.number === item.license.number,
@@ -388,9 +514,21 @@ function MembershipCard({
       clientId: item.clientId,
       decision: "approve",
     });
-    if (outcome.ok) {
-      onResolved({ tone: "ok", text: `Approved ${item.clientName}.${rxLeft}` });
-    }
+    if (!outcome.ok) return;
+    const access =
+      current.length > 0
+        ? ` They can order prescription products for ${listed(current)}.`
+        : "";
+    // An open request outlives the membership decision and moves to its own tab.
+    announce(
+      requested.length > 0
+        ? {
+            tone: "ok",
+            text: `Approved ${item.clientName}.${access} Its Rx request for ${listed(requested.map((license) => license.state))} is now under Rx requests.`,
+            link: { href: "/requests?show=rx_request", label: "Open Rx requests" },
+          }
+        : { tone: "ok", text: `Approved ${item.clientName}.${access}` },
+    );
   }
 
   async function onDecline(reason: string | undefined): Promise<boolean> {
@@ -400,7 +538,10 @@ function MembershipCard({
       ...(reason ? { reason } : {}),
     });
     if (outcome.ok) {
-      onResolved({ tone: "ok", text: `Declined ${item.clientName}.${rxLeft}` });
+      announce({
+        tone: "ok",
+        text: declinedText(item.clientName, outcome.result.rxClosed),
+      });
     }
     return outcome.ok;
   }
@@ -412,12 +553,18 @@ function MembershipCard({
       targetClientId: dup._id,
     });
     if (outcome.ok) {
-      onResolved({
+      announce({
         tone: "ok",
         text: `Linked ${item.clientName} to ${dup.name}.`,
       });
     }
     return outcome.ok;
+  }
+
+  /** A license decision leaves the membership to decide, so focus goes to its approval. */
+  function onLicense(text: string) {
+    announce({ tone: "ok", text }, { focus: false });
+    approveButton.current?.focus();
   }
 
   return (
@@ -427,7 +574,7 @@ function MembershipCard({
         badges={
           <>
             <Badge tone="caution">Membership</Badge>
-            {rx.length > 0 ? (
+            {rx ? (
               <Badge tone="info">Rx</Badge>
             ) : (
               <Badge tone="neutral">General</Badge>
@@ -456,7 +603,7 @@ function MembershipCard({
               </address>
             ) : null}
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-secondary">
-              {item.license && !claimIsRequested ? (
+              {item.license && !claimOnFile ? (
                 <span className="tabular-nums">
                   License {item.license.number} · {item.license.state}
                 </span>
@@ -495,14 +642,14 @@ function MembershipCard({
                 {dup.canMerge ? (
                   <button
                     type="button"
-                    className="inline-flex h-8 shrink-0 items-center rounded-md border border-warning-ink/30 bg-bg px-3 font-display text-xs font-medium text-ink hover:bg-surface disabled:opacity-60"
+                    className="inline-flex h-9 shrink-0 items-center rounded-md border border-warning-ink/30 bg-bg px-3 font-display text-xs font-medium text-ink hover:bg-surface disabled:opacity-60"
                     disabled={command.busy}
                     onClick={() => {
                       command.setNotice(null);
                       mergeDialog.current?.showModal();
                     }}
                   >
-                    Link to existing
+                    Link to existing…
                   </button>
                 ) : null}
               </div>
@@ -513,6 +660,15 @@ function MembershipCard({
         actions={
           <>
             <button
+              ref={approveButton}
+              type="button"
+              className={primaryButton}
+              disabled={command.busy}
+              onClick={() => void onApprove()}
+            >
+              Approve membership
+            </button>
+            <button
               type="button"
               className={secondaryButton}
               disabled={command.busy}
@@ -521,20 +677,12 @@ function MembershipCard({
                 declineDialog.current?.showModal();
               }}
             >
-              Decline…
-            </button>
-            <button
-              type="button"
-              className={primaryButton}
-              disabled={command.busy}
-              onClick={() => void onApprove()}
-            >
-              Approve
+              Decline membership…
             </button>
           </>
         }
         extra={
-          rx.length > 0 ? (
+          rx ? (
             <section
               aria-label={`${item.clientName} Rx approval`}
               className="space-y-3"
@@ -542,25 +690,39 @@ function MembershipCard({
               <div>
                 <h3 className="font-medium text-ink">Rx approval</h3>
                 <p className="mt-0.5 text-xs text-ink-secondary">
-                  They also asked for Rx approval. Decide the license on its
-                  own: it does not wait on the membership.
+                  {requested.length > 0
+                    ? "They also asked for Rx approval. Decide each license on its own: it does not wait on the membership."
+                    : "They also asked for Rx approval, and the license is decided. The membership still needs your decision."}
                   {item.rxHistory
                     ? ` ${rxOrders(item.rxHistory, today)}.`
                     : ""}
                 </p>
               </div>
-              <ul className="space-y-4">
-                {rx.map((license) => (
-                  <li key={license.state}>
-                    <RxReview
-                      clientId={item.clientId}
-                      clientName={item.clientName}
-                      license={license}
-                      onResolved={(text) => onResolved({ tone: "ok", text })}
-                    />
-                  </li>
-                ))}
-              </ul>
+              {requested.length > 0 ? (
+                <ul className="space-y-4">
+                  {requested.map((license) => (
+                    <li key={license.state}>
+                      <RxReview
+                        clientId={item.clientId}
+                        clientName={item.clientName}
+                        license={license}
+                        membershipPending
+                        onResolved={onLicense}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {decided.length > 0 ? (
+                <ul
+                  aria-label="Decided licenses"
+                  className={`space-y-1.5 ${requested.length > 0 ? "border-t border-border pt-3" : ""}`}
+                >
+                  {decided.map((license) => (
+                    <DecidedLicense key={license.state} license={license} />
+                  ))}
+                </ul>
+              ) : null}
             </section>
           ) : null
         }
@@ -568,6 +730,7 @@ function MembershipCard({
       <DeclineMembershipDialog
         dialogRef={declineDialog}
         clientName={item.clientName}
+        closes={requested.map((license) => license.state)}
         busy={command.busy}
         notice={command.notice}
         onConfirm={onDecline}
@@ -575,6 +738,8 @@ function MembershipCard({
       {dup?.canMerge ? (
         <MergeDuplicateDialog
           dialogRef={mergeDialog}
+          pendingClientId={item.clientId}
+          targetClientId={dup._id}
           pendingName={item.clientName}
           targetName={dup.name}
           busy={command.busy}
@@ -598,10 +763,10 @@ const MEMBERSHIP_BADGE: Record<
 
 function RxRequestCard({
   item,
-  onResolved,
+  announce,
 }: {
   item: Extract<Item, { kind: "rx_request" }>;
-  onResolved: (notice: NonNullable<Notice>) => void;
+  announce: Announce;
 }) {
   const today = useToday();
   const membership = MEMBERSHIP_BADGE[item.membershipStatus ?? "none"];
@@ -627,7 +792,7 @@ function RxRequestCard({
           clientId={item.clientId}
           clientName={item.clientName}
           license={item.license}
-          onResolved={(text) => onResolved({ tone: "ok", text })}
+          onResolved={(text) => announce({ tone: "ok", text })}
         />
       }
     />
@@ -636,10 +801,10 @@ function RxRequestCard({
 
 function JoinRequestCard({
   item,
-  onResolved,
+  announce,
 }: {
   item: Extract<Item, { kind: "join_request" }>;
-  onResolved: (notice: NonNullable<Notice>) => void;
+  announce: Announce;
 }) {
   const command = useCommand();
   const person = item.contact?.name ?? item.email;
@@ -650,7 +815,7 @@ function JoinRequestCard({
       email: item.email,
     });
     if (outcome.ok) {
-      onResolved({
+      announce({
         tone: "ok",
         text: `Approved ${person} to join ${item.clientName}.`,
       });
@@ -663,7 +828,7 @@ function JoinRequestCard({
       email: item.email,
     });
     if (outcome.ok) {
-      onResolved({
+      announce({
         tone: "ok",
         text: `Declined ${person} from ${item.clientName}.`,
       });
@@ -688,19 +853,19 @@ function JoinRequestCard({
         <>
           <button
             type="button"
-            className={secondaryButton}
-            disabled={command.busy}
-            onClick={() => void onDecline()}
-          >
-            Decline
-          </button>
-          <button
-            type="button"
             className={primaryButton}
             disabled={command.busy}
             onClick={() => void onApprove()}
           >
             Approve
+          </button>
+          <button
+            type="button"
+            className={secondaryButton}
+            disabled={command.busy}
+            onClick={() => void onDecline()}
+          >
+            Decline
           </button>
         </>
       }
@@ -710,10 +875,10 @@ function JoinRequestCard({
 
 function PricingCard({
   item,
-  onResolved,
+  announce,
 }: {
   item: Extract<Item, { kind: "pricing" }>;
-  onResolved: (notice: NonNullable<Notice>) => void;
+  announce: Announce;
 }) {
   const command = useCommand();
   const membershipPending = item.membershipStatus === "pending";
@@ -724,7 +889,7 @@ function PricingCard({
       decision: "approve",
     });
     if (outcome.ok) {
-      onResolved({
+      announce({
         tone: "ok",
         text: `Approved ${item.clientName}'s membership.`,
       });
@@ -736,7 +901,7 @@ function PricingCard({
       requestId: item.requestId,
     });
     if (outcome.ok) {
-      onResolved({
+      announce({
         tone: "ok",
         text: `Marked ${item.clientName}'s price request priced.`,
       });
@@ -765,6 +930,20 @@ function PricingCard({
       }
       actions={
         <>
+          <button
+            type="button"
+            className={primaryButton}
+            disabled={command.busy || item.priced < item.products}
+            onClick={() => void onMarkPriced()}
+          >
+            Mark priced
+          </button>
+          <Link
+            href={`/clients/${item.clientId}?tab=prices&edit=${PRICE_REQUEST_EDIT}#client-history`}
+            className={secondaryButton}
+          >
+            Set prices
+          </Link>
           {membershipPending ? (
             <button
               type="button"
@@ -775,20 +954,6 @@ function PricingCard({
               Approve membership
             </button>
           ) : null}
-          <Link
-            href={`/clients/${item.clientId}?tab=prices&edit=${PRICE_REQUEST_EDIT}#client-history`}
-            className={secondaryButton}
-          >
-            Set prices
-          </Link>
-          <button
-            type="button"
-            className={primaryButton}
-            disabled={command.busy || item.priced < item.products}
-            onClick={() => void onMarkPriced()}
-          >
-            Mark priced
-          </button>
         </>
       }
     />
