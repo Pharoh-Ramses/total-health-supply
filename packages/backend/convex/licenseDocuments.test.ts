@@ -74,11 +74,49 @@ test("with the keys, an upload URL signs the type and size under the caller's ow
       ],
     }),
   );
-  expect(await code(() => ada.action(api.licenseDocuments.viewUrl, { clientId, state: "TX" }))).toBe("forbidden");
-  const view = await staff.action(api.licenseDocuments.viewUrl, { clientId, state: "TX" });
+  expect(await code(() => ada.action(api.licenseDocuments.viewUrl, { clientId, state: "TX", key: upload.key }))).toBe("forbidden");
+  const view = await staff.action(api.licenseDocuments.viewUrl, { clientId, state: "TX", key: upload.key });
   if (view.kind !== "ready") throw new Error("expected a view URL");
-  const viewed = new URL(view.url).searchParams;
-  expect(viewed.get("X-Amz-Expires")).toBe("300");
-  expect(viewed.get("response-content-disposition")).toBe(`inline; filename="tx-license.pdf"; filename*=UTF-8''tx-license.pdf`);
-  expect(await staff.action(api.licenseDocuments.viewUrl, { clientId, state: "OK" })).toEqual({ kind: "missing" });
+  const viewed = new URL(view.url);
+  expect(viewed.pathname).toBe(`/ths-licenses/${upload.key}`);
+  expect(viewed.searchParams.get("X-Amz-Expires")).toBe("300");
+  expect(viewed.searchParams.get("response-content-disposition")).toBe(`inline; filename="tx-license.pdf"; filename*=UTF-8''tx-license.pdf`);
+  expect(await staff.action(api.licenseDocuments.viewUrl, { clientId, state: "OK", key: upload.key })).toEqual({ kind: "changed" });
+});
+
+test("staff open the document a card showed by its key: the current license's, a renewal's, or a past record's, and a replaced one reports changed", async () => {
+  tigris();
+  const t = convexTest(schema, modules);
+  await t.mutation(internal.seed.demo, {});
+  const staff = t.withIdentity(STAFF);
+  const doc = (id: string, name: string) => ({ key: `license-documents/user_ada/${id}`, name, contentType: "application/pdf", size: 1000 });
+  const current = doc("0f8fad5b-d9cb-469f-a165-70867728950e", "current.pdf");
+  const renewed = doc("1f8fad5b-d9cb-469f-a165-70867728950e", "renewed.pdf");
+  const past = doc("2f8fad5b-d9cb-469f-a165-70867728950e", "past.pdf");
+  const gone = doc("3f8fad5b-d9cb-469f-a165-70867728950e", "gone.pdf");
+  const clientId = await t.run(async (ctx) =>
+    ctx.db.insert("clients", {
+      slug: "bright",
+      name: "Bright",
+      status: "active",
+      listsOtc: true,
+      listsProviderOnly: false,
+      hideSupplierIdentity: false,
+      licenses: [
+        {
+          state: "TX",
+          number: "D-2",
+          document: current,
+          review: { status: "verified", at: 5, by: "user_staff", expiresOn: "2030-06-30" },
+          renewal: { number: "D-3", practitioner: "Dr. Ada", document: renewed, at: 6, by: "ada@bright.example" },
+          history: [{ number: "D-1", document: past, review: { status: "requested", at: 1, by: "ada@bright.example" } }],
+        },
+      ],
+    }),
+  );
+  for (const shown of [current, renewed, past]) {
+    const view = await staff.action(api.licenseDocuments.viewUrl, { clientId, state: "TX", key: shown.key });
+    expect(view.kind === "ready" && new URL(view.url).pathname).toBe(`/ths-licenses/${shown.key}`);
+  }
+  expect(await staff.action(api.licenseDocuments.viewUrl, { clientId, state: "TX", key: gone.key })).toEqual({ kind: "changed" });
 });

@@ -99,6 +99,12 @@ export function revisionOf(license: License): number {
   return license.renewal?.declined?.at ?? license.renewal?.at ?? license.review.at;
 }
 
+/** The document with `key` on the license, its renewal, or one of its records, or null when none holds it any more. */
+export function documentWithKey(license: License, key: string): LicenseDocument | null {
+  const documents = [license.document, license.renewal?.document, ...(license.history ?? []).map((record) => record.document)];
+  return documents.find((document) => document?.key === key) ?? null;
+}
+
 /** A renewal staff have not answered yet. */
 export function pendingRenewal(license: License): LicenseRenewal | null {
   return license.renewal && !license.renewal.declined ? license.renewal : null;

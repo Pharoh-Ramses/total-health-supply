@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalQuery } from "./_generated/server";
 import { shopperAction, shopperQuery, staffAction } from "./lib/access";
-import { documentKey, parseUpload, type DocumentOwner } from "./lib/licenses";
+import { documentKey, documentWithKey, licensesOf, parseUpload, type DocumentOwner } from "./lib/licenses";
 
 /** License documents live in a private Tigris bucket. The browser uploads and staff view through short-lived presigned URLs. */
 type Bucket = { accessKeyId: string; secretAccessKey: string; bucket: string; endpoint: string };
@@ -89,12 +89,15 @@ export const staffUploadUrl = staffAction({
   handler: async (_ctx, args) => await signedUpload({ kind: "staff" }, args),
 });
 
+const viewArgs = { clientId: v.id("clients"), state: v.string(), key: v.string() };
+
 export const documentOf = internalQuery({
-  args: { clientId: v.id("clients"), state: v.string() },
+  args: viewArgs,
   returns: v.union(v.object({ key: v.string(), name: v.string() }), v.null()),
-  handler: async (ctx, { clientId, state }) => {
+  handler: async (ctx, { clientId, state, key }) => {
     const client = await ctx.db.get(clientId);
-    const document = client?.licenses?.find((license) => license.state === state)?.document;
+    const license = client ? licensesOf(client).find((row) => row.state === state) : undefined;
+    const document = license ? documentWithKey(license, key) : null;
     return document ? { key: document.key, name: document.name } : null;
   },
 });
@@ -109,17 +112,22 @@ function inlineDisposition(name: string): string {
   return `inline; filename="${ascii}"; filename*=UTF-8''${exact}`;
 }
 
-/** A GET URL for the document on one state's license, good for five minutes. Staff only. */
+/**
+ * A GET URL for the document staff saw, good for five minutes. `key` must
+ * belong to the state's license, its renewal, or one of its records, so the
+ * file opened is the one the card showed. Otherwise it reports `changed`.
+ * Staff only.
+ */
 export const viewUrl = staffAction({
-  args: { clientId: v.id("clients"), state: v.string() },
+  args: viewArgs,
   returns: v.union(
     v.object({ kind: v.literal("ready"), url: v.string() }),
     v.object({ kind: v.literal("unavailable") }),
-    v.object({ kind: v.literal("missing") }),
+    v.object({ kind: v.literal("changed") }),
   ),
-  handler: async (ctx, args): Promise<{ kind: "ready"; url: string } | { kind: "unavailable" } | { kind: "missing" }> => {
+  handler: async (ctx, args): Promise<{ kind: "ready"; url: string } | { kind: "unavailable" } | { kind: "changed" }> => {
     const document: { key: string; name: string } | null = await ctx.runQuery(internal.licenseDocuments.documentOf, args);
-    if (document === null) return { kind: "missing" };
+    if (document === null) return { kind: "changed" };
     const target = bucket();
     if (!target) return { kind: "unavailable" };
     const query = { "response-content-disposition": inlineDisposition(document.name) };
