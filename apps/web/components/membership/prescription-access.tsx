@@ -30,8 +30,12 @@ import { cn } from "@/lib/utils";
 /** What the request form starts with: the practice's own license and contact, or the state's license on file. */
 export type RxRequestDefaults = { state: string; number: string; practitioner: string };
 
-/** Why the form is open: a first request, a correction, a new try after a decline or revocation, or a renewal. */
-type FormMode = "new" | "update" | "again" | "renew";
+/**
+ * Why the form is open: a first request, which starts from the practice
+ * license, another state beside the rows, a correction, a new try after a
+ * decline or revocation, or a renewal.
+ */
+type FormMode = "new" | "add" | "update" | "again" | "renew";
 
 type OpenForm = {
   mode: FormMode;
@@ -204,7 +208,8 @@ export function PrescriptionAccess({
             <span>
               Request {sent.mode === "update" ? "updated" : "sent"} for {stateName(sent.state)}. We&apos;ll verify the
               license with the {stateName(sent.state)} board, {TURNAROUND}, and email{" "}
-              <span className="[overflow-wrap:anywhere]">{email}</span> when it&apos;s done.
+              <span className="[overflow-wrap:anywhere]">{email}</span>{" "}
+              when it&apos;s done.
             </span>
           </>
         ) : null}
@@ -228,7 +233,7 @@ export function PrescriptionAccess({
             className="mt-2 inline-flex min-h-11 items-center gap-1.5 px-4 font-medium text-primary hover:underline sm:px-0"
             onClick={() =>
               open({
-                mode: "new",
+                mode: "add",
                 defaults: { ...defaults, state: "", number: "" },
                 documentOnFile: null,
                 row: null,
@@ -288,11 +293,23 @@ export function ReasonNote({ reason, className }: { reason: string; className?: 
 
 const fieldId = (field: string) => `rx-request-${field.replace(".", "-")}`;
 
-const FORM_COPY: Record<FormMode, { title: (state: string) => string; lead: (state: string) => string; submit: string }> = {
+const VERIFY_LEAD = "We verify the prescriber's license with the state board before we ship prescription products.";
+
+const FORM_COPY: Record<
+  FormMode,
+  { title: (state: string) => string; lead: (state: string, prefilled: boolean) => string; submit: string }
+> = {
   new: {
     title: () => "Request prescription access",
-    lead: () =>
-      "State law requires us to verify a prescriber's license before we ship prescription products, and our team checks each one with the state board.",
+    lead: (_, prefilled) =>
+      prefilled
+        ? `${VERIFY_LEAD} It starts as your practice license. Change it if the prescriber's license is different.`
+        : VERIFY_LEAD,
+    submit: "Send request",
+  },
+  add: {
+    title: () => "Add another state",
+    lead: () => `${VERIFY_LEAD} Choose the state and enter the prescriber's license for it.`,
     submit: "Send request",
   },
   update: {
@@ -336,7 +353,7 @@ function RxRequestForm({
     if (status !== "failed") setRefusal((current) => (current?.code === "upload_failed" ? null : current));
   };
   const heading = useRef<HTMLHeadingElement>(null);
-  const fixedState = mode === "new" ? null : defaults.state;
+  const fixedState = mode === "new" || mode === "add" ? null : defaults.state;
   const copy = FORM_COPY[mode];
   const name = stateName(defaults.state);
 
@@ -377,13 +394,20 @@ function RxRequestForm({
       <h4 id="rx-request-title" ref={heading} tabIndex={-1} className="text-base font-semibold text-ink outline-none">
         {copy.title(name)}
       </h4>
-      <p className="mt-1 text-pretty text-sm leading-relaxed text-ink-secondary">{copy.lead(name)}</p>
+      <p className="mt-1 text-pretty text-sm leading-relaxed text-ink-secondary">
+        {copy.lead(name, defaults.number !== "")}
+      </p>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-6">
         {fixedState ? (
           <input type="hidden" name={RX_FIELDS.state} value={fixedState} />
         ) : (
-          <Field field={RX_FIELDS.state} label="License state" error={errorFor(RX_FIELDS.state)} className="sm:col-span-3">
+          <Field
+            field={RX_FIELDS.state}
+            label="Prescriber license state"
+            error={errorFor(RX_FIELDS.state)}
+            className="sm:col-span-3"
+          >
             <Select {...inputProps(RX_FIELDS.state, errorFor(RX_FIELDS.state))} defaultValue={defaults.state} required>
               <option value="">Select</option>
               {US_STATES.map((state) => {
@@ -399,7 +423,7 @@ function RxRequestForm({
         )}
         <Field
           field={RX_FIELDS.number}
-          label={fixedState ? `${name} license number` : "License number"}
+          label={fixedState ? `${name} license number` : "Prescriber license number"}
           error={errorFor(RX_FIELDS.number)}
           className={fixedState ? "sm:col-span-6" : "sm:col-span-3"}
         >
