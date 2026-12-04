@@ -203,11 +203,11 @@ function MembershipNotice({
             <p className="text-ink">{client.declineReason}</p>
           </>
         ) : null}
-        <div className="mt-2 flex flex-wrap items-center gap-x-4">
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
           {client.canEditPractice ? (
             <Link
               href="/welcome?edit=1"
-              className={`inline-flex min-h-11 items-center ${trackLink}`}
+              className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 font-semibold text-bg transition-colors hover:bg-primary-hover"
             >
               Update details &amp; reapply
             </Link>
