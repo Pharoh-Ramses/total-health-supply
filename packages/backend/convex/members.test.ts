@@ -1215,3 +1215,29 @@ test("an Rx request at signup can name a prescriber license other than the pract
   });
   expect((await licensesOf(northId))?.map((license) => [license.state, license.number])).toEqual([["TX", "D-12345"]]);
 });
+
+test("the overview counts the clients on each Rx worklist", async () => {
+  const { staff } = await setup();
+  // Date.now is mocked near the epoch, so the business day is 1969-12-31.
+  const client = (name: string, fields: { licenses?: Array<Record<string, unknown>>; rxHistory?: { orderCount: number; lastOrderAt: number } }) =>
+    staff.run((ctx) =>
+      ctx.db.insert("clients", {
+        slug: name,
+        name,
+        status: "active",
+        listsOtc: true,
+        listsProviderOnly: false,
+        hideSupplierIdentity: false,
+        membership: { status: "approved", approvedAt: 1, basis: "order_history" },
+        ...(fields as object),
+      }),
+    );
+  const verified = (expiresOn: string) => ({ state: "TX", number: "N-1", review: { status: "verified", at: 1, by: "user_staff", expiresOn } });
+  expect(await staff.query(api.overview.rxCounts, {})).toEqual({ requested: 0, license_needed: 0, expiring: 0, expired: 0 });
+  await client("ordered-rx", { rxHistory: { orderCount: 3, lastOrderAt: 1 } });
+  await client("asked", { licenses: [{ state: "TX", number: "N-1", practitioner: "Dr. A", review: { status: "requested", at: 1, by: "a@x.example" } }] });
+  await client("ends-soon", { licenses: [verified("1970-01-10")] });
+  await client("lapsed", { licenses: [verified("1969-06-30")] });
+  await client("current", { licenses: [verified("2030-01-01")] });
+  expect(await staff.query(api.overview.rxCounts, {})).toEqual({ requested: 1, license_needed: 1, expiring: 1, expired: 1 });
+});

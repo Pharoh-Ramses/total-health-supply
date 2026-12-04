@@ -12,8 +12,10 @@ import {
   rxAccess,
   rxHistoryOf,
   rxStanding,
+  RX_WORKLISTS,
   verifyLicense,
   type License,
+  type RxWorklist,
 } from "./licenses";
 
 const TODAY = "2026-12-03";
@@ -49,21 +51,64 @@ describe("rxAccess", () => {
 
 describe("rxStanding", () => {
   const history = { orderCount: 12, lastOrderAt: 5 };
+  const none = { approved: [], requested: [], expired: [], closed: [], todo: null, history: null };
   test.each([
-    ["nothing at all", [], undefined, { approved: [], requested: [], todo: null, history: null }],
-    ["a request waits", [requested()], history, { approved: [], requested: ["TX"], todo: "review_request", history }],
-    ["Rx history, no license", [], history, { approved: [], requested: [], todo: "add_license", history }],
-    ["Rx history, expired license", [verified("TX", YESTERDAY)], history, { approved: [], requested: [], todo: "add_license", history }],
-    ["Rx history, staff declined", [declined()], history, { approved: [], requested: [], todo: null, history }],
-    ["Rx history, staff revoked", [revoked()], history, { approved: [], requested: [], todo: null, history }],
+    ["nothing at all", [], undefined, none],
+    ["a request waits", [requested()], history, { ...none, requested: ["TX"], todo: "review_request", history }],
+    ["Rx history, no license", [], history, { ...none, todo: "add_license", history }],
+    [
+      "Rx history, expired license",
+      [verified("TX", YESTERDAY)],
+      history,
+      { ...none, expired: [{ state: "TX", expiresOn: YESTERDAY }], todo: "add_license", history },
+    ],
+    ["Rx history, staff declined", [declined()], history, { ...none, closed: [{ state: "TX", status: "declined", at: 3 }], history }],
+    ["Rx history, staff revoked", [revoked()], history, { ...none, closed: [{ state: "TX", status: "revoked", at: 4 }], history }],
     [
       "approved in two states, soonest expiry first",
       [verified("TX", "2027-06-30"), verified("OK", "2027-01-03")],
       history,
-      { approved: [{ state: "OK", expiresOn: "2027-01-03" }, { state: "TX", expiresOn: "2027-06-30" }], requested: [], todo: null, history },
+      { ...none, approved: [{ state: "OK", expiresOn: "2027-01-03" }, { state: "TX", expiresOn: "2027-06-30" }], history },
+    ],
+    [
+      "expired and closed states, most recent first, beside a current approval",
+      [verified("CA", "2026-01-31"), verified("TX", YESTERDAY), declined("CO"), revoked("OK"), verified("NM")],
+      undefined,
+      {
+        ...none,
+        approved: [{ state: "NM", expiresOn: "2027-06-30" }],
+        expired: [
+          { state: "TX", expiresOn: YESTERDAY },
+          { state: "CA", expiresOn: "2026-01-31" },
+        ],
+        closed: [
+          { state: "OK", status: "revoked", at: 4 },
+          { state: "CO", status: "declined", at: 3 },
+        ],
+      },
     ],
   ] as const)("%s", (_name, licenses, rx, expected) => {
     expect(rxStanding(licenses, rx, TODAY)).toEqual(expected);
+  });
+});
+
+describe("RX_WORKLISTS", () => {
+  const history = { orderCount: 12, lastOrderAt: 5 };
+  const lists = (licenses: License[], rx?: typeof history) =>
+    (Object.keys(RX_WORKLISTS) as RxWorklist[]).filter((list) => RX_WORKLISTS[list](rxStanding(licenses, rx, TODAY), TODAY));
+  test.each([
+    ["no license and no Rx orders", [], undefined, []],
+    ["a waiting request", [requested()], undefined, ["requested"]],
+    ["Rx orders and no license", [], history, ["license_needed"]],
+    ["approved until next year", [verified("TX", "2027-06-30")], undefined, []],
+    ["approved for 30 more days", [verified("TX", "2027-01-02")], undefined, ["expiring"]],
+    ["approved for 31 more days", [verified("TX", "2027-01-03")], undefined, []],
+    ["expired with nothing else current", [verified("TX", YESTERDAY)], undefined, ["expired"]],
+    ["expired in TX, current in OK", [verified("TX", YESTERDAY), verified("OK")], undefined, []],
+    ["expired, and a request for another state waits", [verified("TX", YESTERDAY), requested("OK")], undefined, ["requested", "expired"]],
+    ["staff revoked it", [revoked()], history, []],
+  ] as const)("%s", (_name, licenses, rx, expected) => {
+    expect(lists([...licenses], rx)).toEqual(expected);
   });
 });
 

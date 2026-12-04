@@ -18,7 +18,7 @@ const NOV_3 = Date.UTC(2026, 10, 3, 12);
 const OCT_1 = Date.UTC(2026, 9, 1, 12);
 
 function standing(over: Partial<RxStanding>): RxStanding {
-  return { approved: [], requested: [], todo: null, history: null, ...over };
+  return { approved: [], requested: [], expired: [], closed: [], todo: null, history: null, ...over };
 }
 
 const CLIENTS: Record<string, RxStanding> = {

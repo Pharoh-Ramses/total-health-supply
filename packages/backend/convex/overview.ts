@@ -1,5 +1,6 @@
 import { internal } from "./_generated/api";
 import { staffQuery } from "./lib/access";
+import { businessDay, RX_WORKLISTS, rxStanding, type RxWorklist } from "./lib/licenses";
 import { postingPolicy } from "./lib/qboJobs";
 import { readIntakeNewCounts, readTotals } from "./lib/queues";
 
@@ -72,5 +73,20 @@ export const totals = staffQuery({
           : { kind: "unconfigured" as const },
       },
     };
+  },
+});
+
+/** How many clients sit on each staff Rx worklist, for the overview's to-do tile. Keys match `RX_WORKLISTS`. */
+export const rxCounts = staffQuery({
+  args: {},
+  handler: async (ctx): Promise<Record<RxWorklist, number>> => {
+    const today = businessDay(Date.now());
+    const lists = Object.keys(RX_WORKLISTS) as RxWorklist[];
+    const counts = { requested: 0, license_needed: 0, expiring: 0, expired: 0 };
+    for await (const client of ctx.db.query("clients")) {
+      const rx = rxStanding(client.licenses ?? [], client.rxHistory, today);
+      for (const list of lists) if (RX_WORKLISTS[list](rx, today)) counts[list] += 1;
+    }
+    return counts;
   },
 });

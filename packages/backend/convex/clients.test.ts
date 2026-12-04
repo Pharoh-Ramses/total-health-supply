@@ -887,8 +887,15 @@ test("Rx history appears after a refresh with a provider-only sale line, stays a
   const directory = await t.query(api.clients.directory, {});
   const acme = directory.find((row) => row.name === "Acme Clinic")!;
   const rx = directory.find((row) => row.name === "Rx Clinic")!;
-  expect(acme.rx).toEqual({ approved: [], requested: [], todo: null, history: null });
-  expect(rx.rx).toEqual({ approved: [], requested: [], todo: "add_license", history: { orderCount: 2, lastOrderAt: Date.UTC(2026, 9, 9) } });
+  expect(acme.rx).toEqual({ approved: [], requested: [], expired: [], closed: [], todo: null, history: null });
+  expect(rx.rx).toEqual({
+    approved: [],
+    requested: [],
+    expired: [],
+    closed: [],
+    todo: "add_license",
+    history: { orderCount: 2, lastOrderAt: Date.UTC(2026, 9, 9) },
+  });
   expect(await t.run(async (ctx) => "rxHistory" in (await ctx.db.get(acme._id))!)).toBe(false);
 
   await t.mutation(internal.clients.verifyLicense, { actor, clientId: rx._id, state: "TX", number: "D-9", expiresOn: "2030-06-30", reviewedAt: null });

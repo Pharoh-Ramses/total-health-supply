@@ -44,7 +44,7 @@ const ANSWERS = {
   referral: { source: "colleague" as const },
 };
 
-const NO_RX: RxStanding = { approved: [], requested: [], todo: null, history: null };
+const NO_RX: RxStanding = { approved: [], requested: [], expired: [], closed: [], todo: null, history: null };
 
 function member({
   via = "signup",

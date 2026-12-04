@@ -75,6 +75,7 @@ export const ACCESS = {
   "invoices:getByOrder": "staff",
   "licenseDocuments:staffUploadUrl": "staff",
   "licenseDocuments:viewUrl": "staff",
+  "overview:rxCounts": "staff",
   "overview:totals": "staff",
   "procurement:tasksPage": "staff",
   "promotions:setEnabled": "staff",

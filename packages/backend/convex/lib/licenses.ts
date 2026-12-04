@@ -70,6 +70,10 @@ export const rxStandingV = v.object({
   approved: v.array(v.object({ state: v.string(), expiresOn: v.string() })),
   /** States with a request that waits on staff. */
   requested: v.array(v.string()),
+  /** Verified licenses past their expiry, most recently expired first. */
+  expired: v.array(v.object({ state: v.string(), expiresOn: v.string() })),
+  /** States whose request staff declined or whose license staff revoked, most recent first. */
+  closed: v.array(v.object({ state: v.string(), status: v.union(v.literal("declined"), v.literal("revoked")), at: v.number() })),
   /** The staff to-do, if any. */
   todo: v.union(v.null(), v.literal("review_request"), v.literal("add_license")),
   history: v.union(v.null(), rxHistoryV),
@@ -127,15 +131,43 @@ export function rxStanding(licenses: ReadonlyArray<License>, history: RxHistory 
     .map((license) => ({ state: license.state, expiresOn: (license as VerifiedLicense).review.expiresOn }))
     .sort((a, b) => a.expiresOn.localeCompare(b.expiresOn) || a.state.localeCompare(b.state));
   const requested = licenses.filter((license) => license.review.status === "requested").map((license) => license.state);
-  const staffSaidNo = licenses.some((license) => license.review.status === "declined" || license.review.status === "revoked");
+  const expired = licenses
+    .flatMap((license) =>
+      license.review.status === "verified" && license.review.expiresOn < today ? [{ state: license.state, expiresOn: license.review.expiresOn }] : [],
+    )
+    .sort((a, b) => b.expiresOn.localeCompare(a.expiresOn) || a.state.localeCompare(b.state));
+  const closed = licenses
+    .flatMap(({ state, review }) =>
+      review.status === "declined" || review.status === "revoked" ? [{ state, status: review.status, at: review.at }] : [],
+    )
+    .sort((a, b) => b.at - a.at);
   const todo =
     requested.length > 0
       ? ("review_request" as const)
-      : history !== undefined && approved.length === 0 && !staffSaidNo
+      : history !== undefined && approved.length === 0 && closed.length === 0
         ? ("add_license" as const)
         : null;
-  return { approved, requested, todo, history: history ?? null };
+  return { approved, requested, expired, closed, todo, history: history ?? null };
 }
+
+/** A soonest approval ending within this many days counts as expiring soon. */
+export const EXPIRING_DAYS = 30;
+
+/**
+ * The staff Rx worklists, as predicates over a client's standing. The WMS
+ * overview counts them and the clients list can filter by them.
+ */
+export const RX_WORKLISTS = {
+  /** A request waits on staff. */
+  requested: (rx: RxStanding) => rx.requested.length > 0,
+  /** Ordered Rx before, with nothing approved, requested, or closed by staff. */
+  license_needed: (rx: RxStanding) => rx.todo === "add_license",
+  /** The soonest current approval ends within EXPIRING_DAYS. */
+  expiring: (rx: RxStanding, today: string) => rx.approved.length > 0 && rx.approved[0].expiresOn <= addDays(today, EXPIRING_DAYS),
+  /** Was approved, and no approval is current any more. */
+  expired: (rx: RxStanding) => rx.approved.length === 0 && rx.expired.length > 0,
+} as const satisfies Record<string, (rx: RxStanding, today: string) => boolean>;
+export type RxWorklist = keyof typeof RX_WORKLISTS;
 
 /** When the oldest open request arrived, or undefined when none waits. The review queue finds requests by this. */
 export function oldestRequest(licenses: ReadonlyArray<License>): number | undefined {
