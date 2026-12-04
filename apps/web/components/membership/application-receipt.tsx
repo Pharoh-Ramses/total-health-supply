@@ -20,7 +20,7 @@ export function ApplicationReceipt({ practiceName, email, rxRequests, trackLink 
   const panel = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    window.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0, behavior: "instant" });
     panel.current?.focus({ preventScroll: true });
   }, []);
 
