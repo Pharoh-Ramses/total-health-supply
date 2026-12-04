@@ -25,12 +25,15 @@ import {
   when,
 } from "@/components/ui";
 import { useCommand } from "@/components/use-command";
+import { clientsHref } from "@/lib/client-list";
+import { RX_FILTERS, RX_WORKLIST_IDS } from "@/lib/rx-approval";
 
 import { missingSetup } from "./settings/setup-status";
 
 type TotalsRead = FunctionReturnType<typeof api.overview.totals>;
 type Counted = Extract<TotalsRead["totals"], { kind: "counted" }>["counts"];
 type ReviewItem = FunctionReturnType<typeof api.clients.reviewQueue>[number];
+type RxCounts = FunctionReturnType<typeof api.overview.rxCounts>;
 
 type AttentionTone = "info" | "critical" | "caution";
 
@@ -146,6 +149,7 @@ function qboSubtitle(
 export default function OverviewPage() {
   const read = useQuery(api.overview.totals, {});
   const queue = useQuery(api.clients.reviewQueue, {});
+  const rxCounts = useQuery(api.overview.rxCounts, {});
   const counts = read?.totals.kind === "counted" ? read.totals.counts : null;
   const setupGaps = read ? missingSetup(read.setup) : [];
 
@@ -217,7 +221,7 @@ export default function OverviewPage() {
       ) : null}
 
       <Section title="Needs attention">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <AttentionCard
             label="Approvals & pricing"
             href="/requests"
@@ -226,6 +230,7 @@ export default function OverviewPage() {
             tone="info"
             subtitle={requestsSubtitle(read)}
           />
+          <RxLicensesCard counts={rxCounts} />
           <AttentionCard
             label="Form submissions"
             href="/intake?view=new"
@@ -354,6 +359,53 @@ function AttentionCard({
   );
 }
 
+/**
+ * The Rx worklists in one tile. Each count links to the clients list under
+ * the same filter, which uses the same predicate, so the numbers match.
+ */
+function RxLicensesCard({ counts }: { counts: RxCounts | undefined }) {
+  const active =
+    counts !== undefined && RX_WORKLIST_IDS.some((id) => counts[id] > 0);
+  const styles = active
+    ? ACTIVE_CARD_STYLES.caution
+    : { card: "border-border bg-bg", count: "text-muted" };
+  return (
+    <section
+      aria-labelledby="overview-rx-licenses"
+      className={`rounded-lg border p-4 font-display ${styles.card}`}
+    >
+      <h3
+        id="overview-rx-licenses"
+        className="text-sm font-semibold text-ink"
+      >
+        Rx licenses
+      </h3>
+      <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
+        {RX_WORKLIST_IDS.map((id) => {
+          const count = counts?.[id];
+          return (
+            <li key={id}>
+              <Link
+                href={clientsHref("all", id, "")}
+                className="-mx-1 flex min-h-11 items-baseline gap-2 rounded-sm px-1 py-1 hover:bg-bg/60 sm:min-h-0"
+              >
+                <span
+                  className={`text-xl font-semibold tabular-nums ${count ? styles.count : "text-muted"}`}
+                >
+                  {count === undefined ? "…" : count.toLocaleString()}
+                </span>
+                <span className="text-sm text-ink-secondary underline-offset-2 hover:underline">
+                  {RX_FILTERS[id].label}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 function requestKindBadge(kind: ReviewItem["kind"]) {
   switch (kind) {
     case "membership":
@@ -372,9 +424,7 @@ function requestSummary(item: ReviewItem): string {
     case "membership":
       return [
         item.place ?? "New practice application",
-        item.licenses.some((license) => license.review.status === "requested")
-          ? "asks for Rx approval"
-          : null,
+        item.applicationType === "rx" ? "Rx application" : null,
       ]
         .filter(Boolean)
         .join(" · ");
