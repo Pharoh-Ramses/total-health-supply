@@ -107,6 +107,34 @@ test("shopper mail never says a practice can order Rx before its membership is a
   );
 });
 
+test("renewal mail tells the practice its approval continues, and links to that state's row", () => {
+  const row = `${DEFAULT_SHOP_URL}/account/practice#rx-TX`;
+  const base = { to: "ada@bright.example", clientName: "Bright", state: "TX" };
+  const received = buildMemberMail({ kind: "rx_renewal_received", ...base, expiresOn: "2026-12-31" });
+  expect(received.subject).toBe("We received your renewed Texas license");
+  expect(received.text).toContain("Your prescription access for Texas continues until December 31, 2026 while we check it.");
+  expect(received.text).toContain(row);
+
+  const verified = buildMemberMail({ kind: "rx_renewal_verified", ...base, expiresOn: "2028-06-30", membershipApproved: true });
+  expect(verified.text).toContain("Prescription access for Texas now lasts until June 30, 2028.");
+
+  const declined = buildMemberMail({ kind: "rx_renewal_declined", ...base, reason: "The scan is unreadable", expiresOn: "2026-12-31" });
+  expect(declined.text).toContain("Reason: The scan is unreadable");
+  expect(declined.text).toContain(`Your current approval continues until December 31, 2026. Send the renewed license again from your membership page: ${row}`);
+
+  const alert = buildMemberMail({
+    kind: "rx_requested",
+    clientName: "Bright",
+    applicantEmail: "ada@bright.example",
+    state: "TX",
+    licenseNumber: "D-1",
+    practitioner: "Dr. Ada",
+    document: true,
+    renewal: true,
+  });
+  expect(alert).toMatchObject({ to: DEFAULT_STAFF_EMAIL, subject: "Rx license renewal sent: Bright (TX)" });
+});
+
 test("buildMemberMail produces expected copy and routing for every lifecycle event", () => {
   const received = buildMemberMail({
     kind: "application_received",

@@ -5,16 +5,21 @@ import {
   addDays,
   businessDay,
   closeLicense,
+  declineRenewal,
   dispositionText,
   licensesOf,
   mergeLicenses,
   parseDocument,
+  renewLicense,
   requestLicense,
+  revisionOf,
   rxAccess,
   rxHistoryOf,
   rxStanding,
   RX_WORKLISTS,
+  shopperLicense,
   verifyLicense,
+  verifyRenewal,
   type License,
   type RxWorklist,
 } from "./licenses";
@@ -52,7 +57,7 @@ describe("rxAccess", () => {
 
 describe("rxStanding", () => {
   const history = { orderCount: 12, lastOrderAt: 5 };
-  const none = { approved: [], requested: [], expired: [], closed: [], todo: null, history: null };
+  const none = { approved: [], requested: [], renewing: [], expired: [], closed: [], todo: null, history: null };
   test.each([
     ["nothing at all", [], undefined, none],
     ["a request waits", [requested()], history, { ...none, requested: ["TX"], todo: "review_request", history }],
@@ -198,6 +203,83 @@ describe("license transitions", () => {
     expect(refusal(() => parseDocument(document, { kind: "staff" }))).toBe("invalid_document");
     expect(refusal(() => parseDocument({ ...document, size: 11 * 1024 * 1024 }, { kind: "shopper", clerkUserId: "user_ada" }))).toBe("invalid_document");
     expect(refusal(() => parseDocument({ ...document, contentType: "text/html" }, { kind: "shopper", clerkUserId: "user_ada" }))).toBe("invalid_document");
+  });
+});
+
+describe("renewal", () => {
+  const document = { key: "license-documents/user_ada/0f8fad5b-d9cb-469f-a165-70867728950e", name: "tx-2028.pdf", contentType: "application/pdf", size: 1000 };
+  const approval: License = { ...verified("TX", "2027-01-02"), practitioner: "Dr. Ada" };
+  const sent = { at: 20, by: "ada@bright.example" };
+  const staff = { at: 30, by: "user_staff" };
+  const renew = (licenses: License[], number = "D-1") =>
+    renewLicense(licenses, { state: "TX", number, practitioner: "Dr. Ada", document }, sent, TODAY)!;
+
+  test("only a current approval takes a renewal, and the approval stays in force while it waits", () => {
+    for (const held of [[], [requested()], [verified("TX", YESTERDAY)], [revoked()]]) {
+      expect(refusal(() => renew(held))).toBe("not_current");
+    }
+    const { licenses } = renew([approval, verified("OK")]);
+    expect(rxAccess(licenses, "TX", TODAY)).toMatchObject({ kind: "approved", license: { number: "D-1" } });
+    expect(rxStanding(licenses, undefined, TODAY)).toMatchObject({ renewing: ["TX"], todo: "review_request" });
+    expect((Object.keys(RX_WORKLISTS) as RxWorklist[]).filter((list) => RX_WORKLISTS[list](rxStanding(licenses, undefined, TODAY), TODAY))).toEqual([
+      "requested",
+      "expiring",
+    ]);
+    expect(renewLicense(licenses, { state: "TX", number: "D-1", practitioner: "Dr. Ada", document }, { at: 21, by: sent.by }, TODAY)).toBeNull();
+  });
+
+  test("a renewal moves the revision, so a decision staff opened before it is refused", () => {
+    const { licenses, license } = renew([approval]);
+    expect(revisionOf(license)).toBe(20);
+    expect(refusal(() => closeLicense(licenses, { status: "revoked", state: "TX", reason: "No", reviewedAt: 2 }, staff))).toBe("license_changed");
+    expect(refusal(() => verifyRenewal(licenses, { state: "TX", expiresOn: "2028-06-30", reviewedAt: 2 }, staff, TODAY))).toBe("license_changed");
+  });
+
+  test("verifying a renewal makes its credential the license, keeps the approval it replaced in history, and converges", () => {
+    const { licenses } = renew([approval], "D-9");
+    const done = verifyRenewal(licenses, { state: "TX", expiresOn: "2028-06-30", reviewedAt: 20 }, staff, TODAY)!;
+    expect(done.license).toEqual({
+      state: "TX",
+      number: "D-9",
+      practitioner: "Dr. Ada",
+      document,
+      review: { status: "verified", at: 30, by: "user_staff", expiresOn: "2028-06-30" },
+      history: [{ number: "D-1", practitioner: "Dr. Ada", review: approval.review }],
+    });
+    expect(rxStanding(done.licenses, undefined, TODAY)).toMatchObject({ renewing: [], todo: null, approved: [{ state: "TX", expiresOn: "2028-06-30" }] });
+    expect(verifyRenewal(done.licenses, { state: "TX", expiresOn: "2028-06-30", reviewedAt: 20 }, staff, TODAY)).toBeNull();
+    expect(refusal(() => verifyRenewal(done.licenses, { state: "TX", expiresOn: "2029-06-30", reviewedAt: 30 }, staff, TODAY))).toBe("no_renewal");
+    expect(refusal(() => verifyRenewal(licenses, { state: "TX", expiresOn: YESTERDAY, reviewedAt: 20 }, staff, TODAY))).toBe("expired");
+  });
+
+  test("declining a renewal leaves the approval in force, and sending again keeps the declined one in history", () => {
+    const { licenses } = renew([approval]);
+    const declinedOnce = declineRenewal(licenses, { state: "TX", reason: "Photo unreadable", reviewedAt: 20 }, staff)!;
+    expect(declinedOnce.license.renewal).toMatchObject({ number: "D-1", declined: { at: 30, by: "user_staff", reason: "Photo unreadable" } });
+    expect(revisionOf(declinedOnce.license)).toBe(30);
+    expect(rxAccess(declinedOnce.licenses, "TX", TODAY)).toMatchObject({ kind: "approved" });
+    expect(rxStanding(declinedOnce.licenses, undefined, TODAY)).toMatchObject({ renewing: [], todo: null });
+    expect(declineRenewal(declinedOnce.licenses, { state: "TX", reason: "Photo unreadable", reviewedAt: 20 }, staff)).toBeNull();
+    expect(shopperLicense(declinedOnce.license).renewal).toEqual({
+      number: "D-1",
+      practitioner: "Dr. Ada",
+      document: { name: "tx-2028.pdf" },
+      at: 20,
+      declined: { at: 30, reason: "Photo unreadable" },
+    });
+
+    const again = renewLicense(declinedOnce.licenses, { state: "TX", number: "D-1", practitioner: "Dr. Ada" }, { at: 40, by: sent.by }, TODAY)!;
+    expect(again.license.renewal).toEqual({ number: "D-1", practitioner: "Dr. Ada", at: 40, by: sent.by });
+    expect(again.license.history).toEqual([
+      { number: "D-1", practitioner: "Dr. Ada", document, review: { status: "declined", at: 30, by: "user_staff", reason: "Photo unreadable" } },
+    ]);
+  });
+
+  test("a new review of the state replaces a pending renewal", () => {
+    const { licenses } = renew([approval]);
+    const gone = closeLicense(licenses, { status: "revoked", state: "TX", reason: "Board suspended it", reviewedAt: 20 }, staff)!;
+    expect(gone.license.renewal).toBeUndefined();
+    expect(rxStanding(gone.licenses, undefined, TODAY).renewing).toEqual([]);
   });
 });
 

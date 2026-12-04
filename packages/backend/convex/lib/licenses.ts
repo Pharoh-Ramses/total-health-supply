@@ -62,6 +62,19 @@ export const licenseRecordV = v.object({
 });
 export type LicenseRecord = Infer<typeof licenseRecordV>;
 
+/** A renewed license the shopper sent for a current approval. The approval stays in force while staff check it. */
+export const licenseRenewalV = v.object({
+  number: v.string(),
+  practitioner: v.string(),
+  document: v.optional(licenseDocumentV),
+  at: v.number(),
+  /** The shopper's email. */
+  by: v.string(),
+  /** Staff could not verify it. The approval still runs to its expiry, and the shopper can send another. */
+  declined: v.optional(v.object({ at: v.number(), by: v.string(), reason: v.string() })),
+});
+export type LicenseRenewal = Infer<typeof licenseRenewalV>;
+
 /** A client holds at most one license per issuing state. Rx approval is derived from it, never stored. */
 export const licenseV = v.object({
   /** Two-letter code of the issuing state. */
@@ -71,10 +84,30 @@ export const licenseV = v.object({
   practitioner: v.optional(v.string()),
   document: v.optional(licenseDocumentV),
   review: licenseReviewV,
+  /** Only beside a verified review. Any new review replaces it. */
+  renewal: v.optional(licenseRenewalV),
   /** Earlier records of this state's license, oldest first. */
   history: v.optional(v.array(licenseRecordV)),
 });
 export type License = Infer<typeof licenseV>;
+
+/**
+ * Which version of a state's license someone saw. Every change to the review
+ * or the renewal moves it, so a staff decision names the revision it answers.
+ */
+export function revisionOf(license: License): number {
+  return license.renewal?.declined?.at ?? license.renewal?.at ?? license.review.at;
+}
+
+/** A renewal staff have not answered yet. */
+export function pendingRenewal(license: License): LicenseRenewal | null {
+  return license.renewal && !license.renewal.declined ? license.renewal : null;
+}
+
+/** Whether the license holds a request or a renewal that waits on staff. */
+export function waitsOnStaff(license: License): boolean {
+  return license.review.status === "requested" || pendingRenewal(license) !== null;
+}
 
 /**
  * The stored shape until `migrations.upgradeLicenses` has run: history
@@ -106,10 +139,19 @@ export const rxStandingV = v.object({
   approved: v.array(v.object({ state: v.string(), expiresOn: v.string() })),
   /** States with a request that waits on staff. */
   requested: v.array(v.string()),
+  /** States whose verified license has a renewal that waits on staff. */
+  renewing: v.array(v.string()),
   /** Verified licenses past their expiry, most recently expired first. */
   expired: v.array(v.object({ state: v.string(), expiresOn: v.string() })),
-  /** States whose request staff declined or whose license staff revoked, most recent first. */
-  closed: v.array(v.object({ state: v.string(), status: v.union(v.literal("declined"), v.literal("revoked")), at: v.number() })),
+  /** States whose request was declined or whose license staff revoked, most recent first. `cause` marks a membership decision. */
+  closed: v.array(
+    v.object({
+      state: v.string(),
+      status: v.union(v.literal("declined"), v.literal("revoked")),
+      at: v.number(),
+      cause: v.optional(v.literal("membership")),
+    }),
+  ),
   /** The staff to-do, if any. */
   todo: v.union(v.null(), v.literal("review_request"), v.literal("add_license")),
   history: v.union(v.null(), rxHistoryV),
@@ -167,23 +209,28 @@ export function rxStanding(licenses: ReadonlyArray<License>, history: RxHistory 
     .map((license) => ({ state: license.state, expiresOn: (license as VerifiedLicense).review.expiresOn }))
     .sort((a, b) => a.expiresOn.localeCompare(b.expiresOn) || a.state.localeCompare(b.state));
   const requested = licenses.filter((license) => license.review.status === "requested").map((license) => license.state);
+  const renewing = licenses.filter((license) => pendingRenewal(license) !== null).map((license) => license.state);
   const expired = licenses
     .flatMap((license) =>
       license.review.status === "verified" && license.review.expiresOn < today ? [{ state: license.state, expiresOn: license.review.expiresOn }] : [],
     )
     .sort((a, b) => b.expiresOn.localeCompare(a.expiresOn) || a.state.localeCompare(b.state));
   const closed = licenses
-    .flatMap(({ state, review }) =>
-      review.status === "declined" || review.status === "revoked" ? [{ state, status: review.status, at: review.at }] : [],
+    .flatMap(({ state, review }): RxStanding["closed"] =>
+      review.status === "declined"
+        ? [{ state, status: review.status, at: review.at, ...(review.cause ? { cause: review.cause } : {}) }]
+        : review.status === "revoked"
+          ? [{ state, status: review.status, at: review.at }]
+          : [],
     )
     .sort((a, b) => b.at - a.at);
   const todo =
-    requested.length > 0
+    requested.length > 0 || renewing.length > 0
       ? ("review_request" as const)
       : history !== undefined && approved.length === 0 && closed.length === 0
         ? ("add_license" as const)
         : null;
-  return { approved, requested, expired, closed, todo, history: history ?? null };
+  return { approved, requested, renewing, expired, closed, todo, history: history ?? null };
 }
 
 /** A soonest approval ending within this many days counts as expiring soon. */
@@ -194,8 +241,8 @@ export const EXPIRING_DAYS = 30;
  * overview counts them and the clients list can filter by them.
  */
 export const RX_WORKLISTS = {
-  /** A request waits on staff. */
-  requested: (rx: RxStanding) => rx.requested.length > 0,
+  /** A request or a renewal waits on staff. */
+  requested: (rx: RxStanding) => rx.requested.length > 0 || rx.renewing.length > 0,
   /** Ordered Rx before, with nothing approved, requested, or closed by staff. */
   license_needed: (rx: RxStanding) => rx.todo === "add_license",
   /** The soonest current approval ends within EXPIRING_DAYS. */
@@ -205,9 +252,11 @@ export const RX_WORKLISTS = {
 } as const satisfies Record<string, (rx: RxStanding, today: string) => boolean>;
 export type RxWorklist = keyof typeof RX_WORKLISTS;
 
-/** When the oldest open request arrived, or undefined when none waits. The review queue finds requests by this. */
+/** When the oldest open request or renewal arrived, or undefined when none waits. The review queue finds them by this. */
 export function oldestRequest(licenses: ReadonlyArray<License>): number | undefined {
-  const times = licenses.flatMap((license) => (license.review.status === "requested" ? [license.review.at] : []));
+  const times = licenses.flatMap((license) =>
+    license.review.status === "requested" ? [license.review.at] : license.renewal && !license.renewal.declined ? [license.renewal.at] : [],
+  );
   return times.length > 0 ? Math.min(...times) : undefined;
 }
 
@@ -289,15 +338,42 @@ function recordOf({ number, practitioner, document, review }: License): LicenseR
   return { number, ...(practitioner ? { practitioner } : {}), ...(document ? { document } : {}), review };
 }
 
-/** `licenses` with `next` in its state's place, sorted by state. A superseded request leaves no history entry. */
+/** A declined renewal as a history record. An unanswered one was never decided, so it leaves none. */
+function declinedRenewal({ renewal }: License): LicenseRecord[] {
+  if (!renewal?.declined) return [];
+  const { number, practitioner, document, declined } = renewal;
+  return [{ number, practitioner, ...(document ? { document } : {}), review: { status: "declined", ...declined } }];
+}
+
+/** `license` with `records` added to its history, oldest first. */
+function withHistory(license: License, records: ReadonlyArray<LicenseRecord>): License {
+  const { history: kept = [], ...rest } = license;
+  const history = [...kept, ...records].sort((a, b) => a.review.at - b.review.at).slice(-HISTORY_MAX);
+  return { ...rest, ...(history.length > 0 ? { history } : {}) };
+}
+
+/** `license` without its renewal. A declined renewal goes into history. */
+function withoutRenewal(license: License): License {
+  const { renewal: _renewal, ...rest } = license;
+  return withHistory(rest, declinedRenewal(license));
+}
+
+/** `licenses` with `license` in its state's place, sorted by state. */
+function swap(licenses: ReadonlyArray<License>, license: License): License[] {
+  return [...licenses.filter((row) => row.state !== license.state), license].sort((a, b) => a.state.localeCompare(b.state));
+}
+
+/**
+ * `licenses` with `next` in its state's place. The record it replaces goes
+ * into history, except a request superseded by another request. A new review
+ * always clears the renewal.
+ */
 function put(licenses: ReadonlyArray<License>, next: License): License[] {
-  const previous = find(licenses, next.state);
-  const kept = previous?.history ?? [];
+  const found = find(licenses, next.state);
+  const previous = found && withoutRenewal(found);
   const decided = previous && !(previous.review.status === "requested" && next.review.status === "requested");
-  const history = (decided ? [...kept, recordOf(previous)] : kept).slice(-HISTORY_MAX);
-  const { history: _replaced, ...fields } = next;
-  const license: License = { ...fields, ...(history.length > 0 ? { history } : {}) };
-  return [...licenses.filter((row) => row.state !== next.state), license].sort((a, b) => a.state.localeCompare(b.state));
+  const { history: _history, renewal: _renewal, ...fields } = next;
+  return swap(licenses, withHistory({ ...fields, history: previous?.history }, decided ? [recordOf(previous)] : []));
 }
 
 /** A document stays with its license while the number is unchanged. */
@@ -348,7 +424,7 @@ export function requestLicense(
 }
 
 /**
- * Which revision of a state's license staff decided on: the `review.at` the
+ * Which revision of a state's license staff decided on: the `revisionOf` the
  * WMS showed, or null when it showed no license for the state. A staff
  * decision applies only to that revision.
  */
@@ -356,7 +432,7 @@ export type ReviewedAt = number | null;
 
 /** Refuses when the state's license is no longer the revision staff reviewed. */
 function requireReviewed(previous: License | undefined, reviewedAt: ReviewedAt): void {
-  if ((previous?.review.at ?? null) !== reviewedAt) {
+  if ((previous ? revisionOf(previous) : null) !== reviewedAt) {
     refuse(
       "license_changed",
       "Not done: someone changed this license while your form was open. The row now shows the latest details. Check them and decide again.",
@@ -440,6 +516,91 @@ export function closeLicense(
   return { licenses: written, license: find(written, state)! };
 }
 
+/**
+ * A shopper sends the renewed license for a current approval. The approval
+ * stays in force while staff check it. Sending again replaces a pending or
+ * declined renewal. An expired approval takes a new request instead. Null
+ * means the same renewal already waits.
+ */
+export function renewLicense(
+  licenses: ReadonlyArray<License>,
+  input: RequestInput,
+  sent: { at: number; by: string },
+  today: string,
+): { licenses: License[]; license: VerifiedLicense } | null {
+  const state = parseState(input.state);
+  const number = parseNumber(input.number);
+  const practitioner = text(input.practitioner, PRACTITIONER_MAX);
+  if (practitioner === "") refuse("invalid_practitioner", "Enter the licensed practitioner's name.");
+  const current = find(licenses, state);
+  if (!current || !isCurrent(current, today)) {
+    refuse("not_current", `There is no current ${stateName(state)} approval to renew. Send the license as a new request.`);
+  }
+  const renewal = { number, practitioner, ...(input.document ? { document: input.document } : {}), ...sent };
+  const waiting = pendingRenewal(current);
+  if (waiting && waiting.number === number && waiting.practitioner === practitioner && waiting.document?.key === input.document?.key) {
+    return null;
+  }
+  const license = { ...withoutRenewal(current), renewal } as VerifiedLicense;
+  return { licenses: swap(licenses, license), license };
+}
+
+/**
+ * Staff verify a pending renewal with its credential and document, and a new
+ * expiry. The approval it renews goes into history. `number` corrects a typo
+ * in the sent number. Null when the same verification is already recorded.
+ */
+export function verifyRenewal(
+  licenses: ReadonlyArray<License>,
+  input: { state: string; expiresOn: string; note?: string; number?: string; reviewedAt: ReviewedAt },
+  review: { at: number; by: string },
+  today: string,
+): { licenses: License[]; license: VerifiedLicense } | null {
+  const state = parseState(input.state);
+  if (!isDay(input.expiresOn)) refuse("invalid_expiry", "Enter the expiry date as YYYY-MM-DD.");
+  if (input.expiresOn < today) refuse("expired", "That expiry date has passed. Check the license with the state board.");
+  const corrected = input.number === undefined ? undefined : parseNumber(input.number);
+  const note = text(input.note, TEXT_MAX);
+  const previous = find(licenses, state);
+  const renewal = previous && pendingRenewal(previous);
+  if (
+    !renewal &&
+    previous?.review.status === "verified" &&
+    previous.review.expiresOn === input.expiresOn &&
+    (previous.review.note ?? "") === note &&
+    (corrected === undefined || corrected === previous.number)
+  ) {
+    return null;
+  }
+  requireReviewed(previous, input.reviewedAt);
+  if (!renewal) refuse("no_renewal", `No renewed ${stateName(state)} license waits for review.`);
+  const written = put(licenses, {
+    state,
+    number: corrected ?? renewal.number,
+    practitioner: renewal.practitioner,
+    ...(renewal.document ? { document: renewal.document } : {}),
+    review: { status: "verified", ...review, expiresOn: input.expiresOn, ...(note ? { note } : {}) },
+  });
+  return { licenses: written, license: find(written, state) as VerifiedLicense };
+}
+
+/** Staff decline a pending renewal with a reason. The approval runs to its expiry. Repeating it changes nothing. */
+export function declineRenewal(
+  licenses: ReadonlyArray<License>,
+  input: { state: string; reason: string; reviewedAt: ReviewedAt },
+  review: { at: number; by: string },
+): { licenses: License[]; license: VerifiedLicense } | null {
+  const state = parseState(input.state);
+  const reason = requireReason(input.reason);
+  const previous = find(licenses, state);
+  if (previous?.renewal?.declined?.reason === reason) return null;
+  requireReviewed(previous, input.reviewedAt);
+  const renewal = previous && pendingRenewal(previous);
+  if (!renewal) refuse("no_renewal", `No renewed ${stateName(state)} license waits for review.`);
+  const license = { ...previous, renewal: { ...renewal, declined: { ...review, reason } } } as VerifiedLicense;
+  return { licenses: swap(licenses, license), license };
+}
+
 /** What a license is on `today`: its review, with a verified license past its expiry counted as expired. */
 export type LicenseStatus = LicenseReview["status"] | "expired";
 
@@ -454,13 +615,7 @@ export type LicenseDisposition =
   /** The target's current approval stays, and the moving record goes into that license's history. */
   | { state: string; outcome: "kept"; moving: LicenseStatus };
 
-/** `license` with `records` added to its history, oldest first. */
-function withHistory(license: License, records: ReadonlyArray<LicenseRecord>): License {
-  const history = [...(license.history ?? []), ...records].sort((a, b) => a.review.at - b.review.at).slice(-HISTORY_MAX);
-  return { ...license, ...(history.length > 0 ? { history } : {}) };
-}
-
-const recordsOf = (license: License): LicenseRecord[] => [...(license.history ?? []), recordOf(license)];
+const recordsOf = (license: License): LicenseRecord[] => [...(license.history ?? []), recordOf(license), ...declinedRenewal(license)];
 
 /**
  * Linking a pending duplicate moves every one of its licenses to the target.
@@ -576,6 +731,16 @@ export const shopperLicenseV = v.object({
     v.object({ status: v.literal("declined"), at: v.number(), reason: v.string(), cause: v.optional(v.literal("membership")) }),
     v.object({ status: v.literal("revoked"), at: v.number(), reason: v.string() }),
   ),
+  renewal: v.union(
+    v.null(),
+    v.object({
+      number: v.string(),
+      practitioner: v.string(),
+      document: v.union(v.object({ name: v.string() }), v.null()),
+      at: v.number(),
+      declined: v.union(v.null(), v.object({ at: v.number(), reason: v.string() })),
+    }),
+  ),
 });
 export type ShopperLicense = Infer<typeof shopperLicenseV>;
 
@@ -593,23 +758,49 @@ function shopperReview(review: LicenseReview): ShopperLicense["review"] {
 }
 
 export function shopperLicense(license: License): ShopperLicense {
+  const { renewal } = license;
   return {
     state: license.state,
     number: license.number,
     practitioner: license.practitioner ?? null,
     document: license.document ? { name: license.document.name } : null,
     review: shopperReview(license.review),
+    renewal: renewal
+      ? {
+          number: renewal.number,
+          practitioner: renewal.practitioner,
+          document: renewal.document ? { name: renewal.document.name } : null,
+          at: renewal.at,
+          declined: renewal.declined ? { at: renewal.declined.at, reason: renewal.declined.reason } : null,
+        }
+      : null,
   };
 }
 
-/** What staff see of a license, past records included. A document's key opens it through `licenseDocuments.viewUrl`. */
+/**
+ * What staff see of a license, its renewal and past records included. A
+ * decision sends back `revision`, and a document's key opens it through
+ * `licenseDocuments.viewUrl`.
+ */
 export function staffLicense(license: License) {
+  const { renewal } = license;
   return {
     state: license.state,
     number: license.number,
     practitioner: license.practitioner ?? null,
     document: license.document ?? null,
     review: license.review,
+    revision: revisionOf(license),
+    renewal: renewal
+      ? {
+          number: renewal.number,
+          practitioner: renewal.practitioner,
+          document: renewal.document ?? null,
+          at: renewal.at,
+          by: renewal.by,
+          declined: renewal.declined ?? null,
+        }
+      : null,
     history: (license.history ?? []).map((record) => ({
       number: record.number ?? null,
       practitioner: record.practitioner ?? null,

@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { customerName, freeSlug, namesForKey, openPriceRequest, pendingJoinPractices, saveLicenses } from "./clients";
+import { customerName, freeSlug, greeted, mailRx, namesForKey, openPriceRequest, pendingJoinPractices, saveLicenses } from "./clients";
 import { ensureThsCustomer, shopperMemberships, thsAccount } from "./commerce";
 import { shopperMutation, shopperQuery, type Shopper } from "./lib/access";
 import { isStaffEmail, type ClientSignup } from "./lib/clients";
@@ -16,6 +16,7 @@ import {
   parseDocument,
   parseNumber,
   parseState,
+  renewLicense as renewedLicenses,
   requestLicense,
   rxStanding,
   shopperLicense,
@@ -458,6 +459,55 @@ export const requestRxApproval = shopperMutation({
         document: license.document !== undefined,
       },
     });
+    return null;
+  },
+});
+
+/**
+ * A client user sends the renewed license for a current approval. The
+ * approval stays in force while staff check it. Sending again replaces a
+ * pending or declined renewal. An expired approval takes `requestRxApproval`.
+ */
+export const renewLicense = shopperMutation({
+  args: { state: v.string(), number: v.string(), practitioner: v.string(), document: v.optional(licenseDocumentV) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { clientId, email } = await requireMember(ctx);
+    await refuseIfDeclined(ctx, clientId);
+    const client = await ctx.db.get(clientId);
+    if (!client) refuse("not_found", "Client not found.");
+    const at = Date.now();
+    const changed = renewedLicenses(
+      licensesOf(client),
+      { ...args, document: shopperDocument(ctx.shopper, args.document) },
+      { at, by: email },
+      businessDay(at),
+    );
+    if (!changed) return null;
+    await saveLicenses(ctx, clientId, changed.licenses);
+    const { state, review, renewal } = changed.license;
+    const contactName = client.signup?.email === email ? client.signup.contactName : undefined;
+    await ctx.scheduler.runAfter(0, internal.memberMail.send, {
+      event: {
+        kind: "rx_requested",
+        clientName: client.name,
+        applicantEmail: email,
+        ...(contactName ? { contactName } : {}),
+        state,
+        licenseNumber: renewal!.number,
+        practitioner: renewal!.practitioner,
+        document: renewal!.document !== undefined,
+        renewal: true,
+      },
+    });
+    await mailRx(ctx, client, (to, name) => ({
+      kind: "rx_renewal_received",
+      to,
+      clientName: client.name,
+      ...greeted(name),
+      state,
+      expiresOn: review.expiresOn,
+    }));
     return null;
   },
 });

@@ -67,6 +67,37 @@ export const memberMailEventV = v.union(
     licenseNumber: v.string(),
     practitioner: v.string(),
     document: v.boolean(),
+    /** The renewed license for a current approval, which stays in force meanwhile. */
+    renewal: v.optional(v.boolean()),
+  }),
+  v.object({
+    kind: v.literal("rx_renewal_received"),
+    to: v.string(),
+    clientName: v.string(),
+    contactName: v.optional(v.string()),
+    state: v.string(),
+    /** YYYY-MM-DD, when the current approval ends. */
+    expiresOn: v.string(),
+  }),
+  v.object({
+    kind: v.literal("rx_renewal_verified"),
+    to: v.string(),
+    clientName: v.string(),
+    contactName: v.optional(v.string()),
+    state: v.string(),
+    /** YYYY-MM-DD, the renewed license's expiry. */
+    expiresOn: v.string(),
+    membershipApproved: v.boolean(),
+  }),
+  v.object({
+    kind: v.literal("rx_renewal_declined"),
+    to: v.string(),
+    clientName: v.string(),
+    contactName: v.optional(v.string()),
+    state: v.string(),
+    reason: v.string(),
+    /** YYYY-MM-DD, when the current approval ends. */
+    expiresOn: v.string(),
   }),
   v.object({
     kind: v.literal("rx_approved"),
@@ -276,9 +307,13 @@ export function buildMemberMail(
       const contact = event.contactName?.trim();
       return {
         to: staffEmail,
-        subject: `Rx approval requested: ${event.clientName} (${event.state})`,
+        subject: event.renewal
+          ? `Rx license renewal sent: ${event.clientName} (${event.state})`
+          : `Rx approval requested: ${event.clientName} (${event.state})`,
         text: lines([
-          "A client asked for Rx approval.",
+          event.renewal
+            ? "A client sent a renewed license. Their current approval stays in force while you check it."
+            : "A client asked for Rx approval.",
           "",
           `Practice: ${event.clientName}`,
           contact ? `Contact: ${contact}` : null,
@@ -287,9 +322,67 @@ export function buildMemberMail(
           `Practitioner: ${event.practitioner}`,
           `Document: ${event.document ? "attached" : "none"}`,
           "",
-          "Check the license with the state board, then verify or decline it in the WMS under Approvals & Pricing, Rx requests.",
+          `Check the license with the state board, then verify or decline ${event.renewal ? "the renewal" : "it"} in the WMS under Approvals & Pricing, Rx requests.`,
         ]),
         replyTo: { email: event.applicantEmail, ...(contact ? { name: contact } : {}) },
+      };
+    }
+
+    case "rx_renewal_received": {
+      const state = stateName(event.state);
+      return {
+        to: event.to,
+        subject: `We received your renewed ${state} license`,
+        text: lines([
+          greeting(event.contactName),
+          "",
+          `We received the renewed ${state} license for ${event.clientName}. We'll check it with the ${state} board, ${REVIEW_TURNAROUND}.`,
+          `Your prescription access for ${state} continues until ${longDay(event.expiresOn)} while we check it.`,
+          "",
+          `Your membership status: ${statusUrl}#rx-${event.state}`,
+          "",
+          "Total Health Supply",
+        ]),
+      };
+    }
+
+    case "rx_renewal_verified": {
+      const state = stateName(event.state);
+      return {
+        to: event.to,
+        subject: `Your renewed ${state} license is verified`,
+        text: lines([
+          greeting(event.contactName),
+          "",
+          `We verified the renewed ${state} license for ${event.clientName}.`,
+          event.membershipApproved
+            ? `Prescription access for ${state} now lasts until ${longDay(event.expiresOn)}.`
+            : `The verification lasts until ${longDay(event.expiresOn)}. You can order prescription products for delivery to ${state} once your membership is approved.`,
+          "Send the next renewal from your membership page before then.",
+          "",
+          `Your membership status: ${statusUrl}#rx-${event.state}`,
+          "",
+          "Total Health Supply",
+        ]),
+      };
+    }
+
+    case "rx_renewal_declined": {
+      const state = stateName(event.state);
+      return {
+        to: event.to,
+        subject: `Update on your renewed ${state} license`,
+        text: lines([
+          greeting(event.contactName),
+          "",
+          `We could not verify the renewed ${state} license you sent for ${event.clientName}.`,
+          `Reason: ${event.reason}`,
+          "",
+          `Your current approval continues until ${longDay(event.expiresOn)}. Send the renewed license again from your membership page: ${statusUrl}#rx-${event.state}`,
+          `Questions? Reply to this email or contact ${staffEmail}.`,
+          "",
+          "Total Health Supply",
+        ]),
       };
     }
 
@@ -306,7 +399,7 @@ export function buildMemberMail(
           event.membershipApproved
             ? `We verified your ${state} license, and ${event.clientName} can now order prescription products for delivery to ${state}.`
             : `Your ${state} license is verified. You can order prescription products for delivery to ${state} once your membership is approved.`,
-          `${event.membershipApproved ? "Prescription access" : "The verification"} lasts until your license expires on ${longDay(event.expiresOn)}. Send us the renewed license before then to keep ordering prescription products.`,
+          `${event.membershipApproved ? "Prescription access" : "The verification"} lasts until your license expires on ${longDay(event.expiresOn)}. Send your renewed license from your membership page before then to keep ordering prescription products.`,
           "",
           `Your membership status: ${statusUrl}`,
           "",

@@ -1173,6 +1173,70 @@ test("a staff decline carries no membership cause, so approving a declined membe
   expect(license.review).not.toHaveProperty("cause");
 });
 
+test("a member renews a current approval in the app, staff see a renewal card, and verifying or declining it mails the practice", async () => {
+  const { staff, ada } = await setup();
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [] });
+  await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "approve" });
+  await staff.mutation(internal.clients.verifyLicense, { actor, clientId, state: "TX", number: "D-12345", expiresOn: "2030-06-30", reviewedAt: null });
+  const renewal = { state: "TX", number: "D-12345", practitioner: "Dr. Ada Lovelace", document: DOCUMENT };
+
+  await ada.mutation(api.members.renewLicense, renewal);
+  const [card] = await staff.query(api.clients.reviewQueue, {});
+  expect(card).toMatchObject({
+    kind: "rx_request",
+    request: "renewal",
+    license: {
+      state: "TX",
+      review: { status: "verified", expiresOn: "2030-06-30" },
+      renewal: { number: "D-12345", practitioner: "Dr. Ada Lovelace", document: DOCUMENT, by: "ada@bright.example", declined: null },
+      requestedBy: "ada@bright.example",
+    },
+    contact: { email: "ada@bright.example" },
+  });
+  if (card.kind !== "rx_request") throw new Error("expected an Rx request card");
+  expect(card.license.revision).toBe(card.license.renewal!.at);
+  expect((await staff.query(api.overview.totals, {})).requests).toMatchObject({ rxRequest: 1 });
+  expect(await staff.query(api.overview.rxCounts, {})).toMatchObject({ requested: 1 });
+  expect(await ada.query(api.members.status, {})).toMatchObject({
+    rx: {
+      standing: { approved: [{ state: "TX", expiresOn: "2030-06-30" }], renewing: ["TX"] },
+      licenses: [{ state: "TX", renewal: { number: "D-12345", document: { name: "tx-license.pdf" }, declined: null } }],
+    },
+  });
+  const sent = await mailOf(staff);
+  expect(sent.find((event) => event.kind === "rx_requested")).toMatchObject({ renewal: true, state: "TX", document: true });
+  expect(sent.filter((event) => event.kind === "rx_renewal_received")).toEqual([
+    expect.objectContaining({ to: "ada@bright.example", state: "TX", expiresOn: "2030-06-30" }),
+  ]);
+
+  const decline = { actor, clientId, state: "TX", reason: "The scan is unreadable", reviewedAt: card.license.revision };
+  await staff.mutation(internal.clients.declineRenewal, decline);
+  expect(await staff.query(api.clients.reviewQueue, {})).toEqual([]);
+  expect(await ada.query(api.members.status, {})).toMatchObject({
+    rx: { standing: { approved: [{ state: "TX" }], renewing: [] }, licenses: [{ renewal: { declined: { reason: "The scan is unreadable" } } }] },
+  });
+  expect((await mailOf(staff)).filter((event) => event.kind === "rx_renewal_declined")).toEqual([
+    expect.objectContaining({ to: "ada@bright.example", reason: "The scan is unreadable", expiresOn: "2030-06-30" }),
+  ]);
+
+  await ada.mutation(api.members.renewLicense, renewal);
+  const [again] = await staff.query(api.clients.reviewQueue, {});
+  if (again.kind !== "rx_request") throw new Error("expected an Rx request card");
+  expect((await refusal(() => staff.mutation(internal.clients.verifyRenewal, { actor, clientId, state: "TX", expiresOn: "2032-06-30", reviewedAt: card.license.revision }))).code).toBe(
+    "license_changed",
+  );
+  await staff.mutation(internal.clients.verifyRenewal, { actor, clientId, state: "TX", expiresOn: "2032-06-30", reviewedAt: again.license.revision });
+  const [license] = (await staff.query(api.clients.detail, { clientId }))!.rx.licenses;
+  expect(license).toMatchObject({ review: { status: "verified", expiresOn: "2032-06-30" }, renewal: null, document: DOCUMENT });
+  expect(license.history.map((row) => [row.review.status, "reason" in row.review ? row.review.reason : null])).toEqual([
+    ["verified", null],
+    ["declined", "The scan is unreadable"],
+  ]);
+  expect((await mailOf(staff)).filter((event) => event.kind === "rx_renewal_verified")).toEqual([
+    expect.objectContaining({ to: "ada@bright.example", expiresOn: "2032-06-30", membershipApproved: true }),
+  ]);
+});
+
 test("approving a membership leaves its Rx request open for staff to decide", async () => {
   const { staff, ada } = await setup();
   const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx: { practitioner: "Dr. Ada Lovelace" } });

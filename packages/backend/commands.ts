@@ -43,6 +43,8 @@ export const WMS_COMMANDS = {
   "client.license.verify": internal.clients.verifyLicense,
   "client.license.decline": internal.clients.declineLicense,
   "client.license.revoke": internal.clients.revokeLicense,
+  "client.license.verifyRenewal": internal.clients.verifyRenewal,
+  "client.license.declineRenewal": internal.clients.declineRenewal,
   "client.closePriceRequest": internal.clients.closePriceRequest,
   "client.mergeIntoExisting": internal.clients.mergeIntoExisting,
   "salesperson.save": internal.salespeople.save,
