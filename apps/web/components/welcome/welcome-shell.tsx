@@ -18,7 +18,7 @@ type WelcomeShellProps = {
 
 export function WelcomeShell({ step, stepLinks, title, description, notice, aside, children }: WelcomeShellProps) {
   return (
-    <div className={cn("mx-auto w-full px-4 py-10 sm:px-6 lg:py-14", aside ? "max-w-6xl" : "max-w-3xl")}>
+    <div className={cn("mx-auto w-full px-4 py-10 font-display sm:px-6 lg:py-14", aside ? "max-w-6xl" : "max-w-3xl")}>
       <div className={aside ? "grid gap-10 lg:grid-cols-[minmax(0,48rem)_18rem] lg:justify-between" : undefined}>
         <div className="min-w-0">
           <WelcomeProgress current={step} stepLinks={stepLinks} />
