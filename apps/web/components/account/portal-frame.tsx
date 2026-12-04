@@ -2,6 +2,7 @@ import type { RxStanding } from "@ths/backend/licenses";
 import Link from "next/link";
 import { AccountShell } from "./account-shell";
 import { getAccountPortal, type AccountPortal } from "@/lib/commerce/account";
+import { businessToday, rxNotices, stateName } from "@/lib/members/prescription";
 import { getMemberStatus } from "@/lib/members/queries";
 
 /**
@@ -161,7 +162,7 @@ function MembershipNotice({
   client: Extract<AccountPortal, { kind: "client" }>["client"];
   rx: RxStanding | null;
 }) {
-  const requested = rx?.requested ?? [];
+  const requested = (rx?.requested ?? []).map(stateName);
   if (client.membership === "pending")
     return (
       <div
@@ -173,7 +174,7 @@ function MembershipNotice({
           Our team typically reviews applications within one business day and
           emails you when approved.{" "}
           {requested.length > 0
-            ? `We're also verifying your license for prescription access in ${requested.join(", ")}. `
+            ? `We're also verifying your ${requested.join(" and ")} ${requested.length === 1 ? "license" : "licenses"} for prescription access. `
             : null}
           You can save products and request pricing while you wait; negotiated
           prices and team invitations apply once approved.
@@ -196,24 +197,52 @@ function MembershipNotice({
           Your practice membership was declined.
         </p>
         {client.declineReason ? (
-          <p className="mt-1 text-ink">{client.declineReason}</p>
+          <>
+            <p className="mt-2 text-xs font-semibold text-danger">Note from our team</p>
+            <p className="text-ink">{client.declineReason}</p>
+          </>
         ) : null}
-        <div className="mt-3 flex flex-wrap items-center gap-4">
+        <div className="mt-2 flex flex-wrap items-center gap-x-4">
           {client.canEditPractice ? (
             <Link
               href="/welcome?edit=1"
-              className="font-semibold text-primary hover:underline"
+              className={`inline-flex min-h-11 items-center ${trackLink}`}
             >
               Update details &amp; reapply
             </Link>
           ) : null}
           <Link
             href="/contact"
-            className="font-medium text-ink-secondary hover:text-ink hover:underline"
+            className="inline-flex min-h-11 items-center font-medium text-ink-secondary hover:text-ink hover:underline"
           >
             Contact customer care
           </Link>
         </div>
+      </div>
+    );
+  const notices = rx ? rxNotices(rx, businessToday()) : [];
+  if (notices.length > 0)
+    return (
+      <div className="mb-6 space-y-3">
+        {notices.map((notice) => (
+          <div
+            key={notice.text}
+            role="status"
+            className={
+              notice.tone === "warning"
+                ? "flex flex-wrap items-center justify-between gap-x-4 rounded-lg border border-warning-ink/25 bg-warning-bg px-4 py-2 text-sm leading-6 text-ink"
+                : "flex flex-wrap items-center justify-between gap-x-4 rounded-lg border border-primary/20 bg-primary-subtle px-4 py-2 text-sm leading-6 text-ink"
+            }
+          >
+            <p className="py-1.5 font-semibold">{notice.text}</p>
+            <Link
+              href="/account/practice"
+              className={`inline-flex min-h-11 items-center ${trackLink}`}
+            >
+              {notice.action}
+            </Link>
+          </div>
+        ))}
       </div>
     );
   if (rx?.todo === "add_license")
