@@ -41,7 +41,6 @@ type LicenseDocumentInputProps = {
   emailWhen: string;
   /** A refusal from the form's own submit. */
   error?: string;
-  /** A state setter or other stable callback: a new identity ends the upload in flight. */
   onStatusChange?: (status: UploadStatus) => void;
 };
 
@@ -58,14 +57,19 @@ export function LicenseDocumentInput({ id, available, emailWhen, error, onStatus
   const request = useRef<XMLHttpRequest | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const refocus = useRef(false);
+  // The parent's callback changes identity on every render; reading it through a ref keeps an upload alive across them.
+  const statusChange = useRef(onStatusChange);
+  useEffect(() => {
+    statusChange.current = onStatusChange;
+  });
 
   useEffect(() => {
     const pending = request;
     return () => {
       pending.current?.abort();
-      onStatusChange?.("none");
+      statusChange.current?.("none");
     };
-  }, [onStatusChange]);
+  }, []);
   useEffect(() => {
     if (refocus.current && upload.kind === "empty") {
       refocus.current = false;
@@ -75,7 +79,7 @@ export function LicenseDocumentInput({ id, available, emailWhen, error, onStatus
 
   function show(next: Upload) {
     setUpload(next);
-    onStatusChange?.(STATUS[next.kind]);
+    statusChange.current?.(STATUS[next.kind]);
   }
 
   function stop() {
