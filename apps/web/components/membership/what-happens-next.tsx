@@ -1,4 +1,7 @@
-const steps = (email: string | null) => [
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+const steps = (email: string | null): Array<{ title: string; body: ReactNode }> => [
   { title: "We review your practice", body: "Typically within one business day." },
   {
     title: "We verify the license",
@@ -6,7 +9,22 @@ const steps = (email: string | null) => [
   },
   {
     title: "We keep you posted",
-    body: `We email you${email ? ` at ${email}` : ""} at each step. Check your status anytime under Account, then Membership.`,
+    body: (
+      <>
+        We email you
+        {email ? (
+          <>
+            {" "}
+            at <span className="font-medium text-ink [overflow-wrap:anywhere]">{email}</span>
+          </>
+        ) : null}{" "}
+        at each step. Track it anytime on your{" "}
+        <Link href="/account/practice" className="font-medium text-primary hover:underline">
+          Membership page
+        </Link>
+        .
+      </>
+    ),
   },
 ];
 
@@ -27,7 +45,7 @@ export function WhatHappensNext({ email }: { email: string | null }) {
             </span>
             <div className="min-w-0">
               <p className="font-display text-sm font-semibold text-ink">{step.title}</p>
-              <p className="mt-0.5 break-words font-display text-sm leading-relaxed text-ink-secondary">{step.body}</p>
+              <p className="mt-0.5 font-display text-sm leading-relaxed text-ink-secondary">{step.body}</p>
             </div>
           </li>
         ))}
