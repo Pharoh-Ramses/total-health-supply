@@ -22,10 +22,20 @@ function bucket(): Bucket | null {
   return { accessKeyId, secretAccessKey, bucket: name, endpoint };
 }
 
-/** A presigned URL for one object. Every header given is signed, so the request must send it unchanged. */
-async function presign(target: Bucket, method: "PUT" | "GET", key: string, seconds: number, headers: Record<string, string> = {}) {
+/**
+ * A presigned URL for one object. Every header and query parameter given is
+ * signed, so the request must send them unchanged.
+ */
+async function presign(
+  target: Bucket,
+  method: "PUT" | "GET",
+  key: string,
+  seconds: number,
+  { headers = {}, query = {} }: { headers?: Record<string, string>; query?: Record<string, string> } = {},
+) {
   const url = new URL(`${target.endpoint}/${target.bucket}/${key}`);
   url.searchParams.set("X-Amz-Expires", String(seconds));
+  for (const [name, value] of Object.entries(query)) url.searchParams.set(name, value);
   const signed = await new AwsV4Signer({
     method,
     url: url.toString(),
@@ -53,8 +63,7 @@ async function signedUpload(owner: DocumentOwner, input: { name: string; content
   if (!target) return { kind: "unavailable" as const };
   const key = documentKey(owner, crypto.randomUUID());
   const url = await presign(target, "PUT", key, UPLOAD_SECONDS, {
-    "content-type": upload.contentType,
-    "content-length": String(upload.size),
+    headers: { "content-type": upload.contentType, "content-length": String(upload.size) },
   });
   return { kind: "ready" as const, url, key };
 }
@@ -80,14 +89,25 @@ export const staffUploadUrl = staffAction({
   handler: async (_ctx, args) => await signedUpload({ kind: "staff" }, args),
 });
 
-export const documentKeyOf = internalQuery({
+export const documentOf = internalQuery({
   args: { clientId: v.id("clients"), state: v.string() },
-  returns: v.union(v.string(), v.null()),
+  returns: v.union(v.object({ key: v.string(), name: v.string() }), v.null()),
   handler: async (ctx, { clientId, state }) => {
     const client = await ctx.db.get(clientId);
-    return client?.licenses?.find((license) => license.state === state)?.document?.key ?? null;
+    const document = client?.licenses?.find((license) => license.state === state)?.document;
+    return document ? { key: document.key, name: document.name } : null;
   },
 });
+
+/**
+ * Opens the file in the browser under the name it was uploaded with, not its
+ * key. `filename` is an ASCII fallback; `filename*` carries the exact name.
+ */
+function inlineDisposition(name: string): string {
+  const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, "_");
+  const exact = encodeURIComponent(name).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `inline; filename="${ascii}"; filename*=UTF-8''${exact}`;
+}
 
 /** A GET URL for the document on one state's license, good for five minutes. Staff only. */
 export const viewUrl = staffAction({
@@ -98,10 +118,11 @@ export const viewUrl = staffAction({
     v.object({ kind: v.literal("missing") }),
   ),
   handler: async (ctx, args): Promise<{ kind: "ready"; url: string } | { kind: "unavailable" } | { kind: "missing" }> => {
-    const key: string | null = await ctx.runQuery(internal.licenseDocuments.documentKeyOf, args);
-    if (key === null) return { kind: "missing" };
+    const document: { key: string; name: string } | null = await ctx.runQuery(internal.licenseDocuments.documentOf, args);
+    if (document === null) return { kind: "missing" };
     const target = bucket();
     if (!target) return { kind: "unavailable" };
-    return { kind: "ready", url: await presign(target, "GET", key, VIEW_SECONDS) };
+    const query = { "response-content-disposition": inlineDisposition(document.name) };
+    return { kind: "ready", url: await presign(target, "GET", document.key, VIEW_SECONDS, { query }) };
   },
 });

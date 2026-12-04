@@ -76,6 +76,9 @@ test("with the keys, an upload URL signs the type and size under the caller's ow
   );
   expect(await code(() => ada.action(api.licenseDocuments.viewUrl, { clientId, state: "TX" }))).toBe("forbidden");
   const view = await staff.action(api.licenseDocuments.viewUrl, { clientId, state: "TX" });
-  expect(view.kind === "ready" && new URL(view.url).searchParams.get("X-Amz-Expires")).toBe("300");
+  if (view.kind !== "ready") throw new Error("expected a view URL");
+  const viewed = new URL(view.url).searchParams;
+  expect(viewed.get("X-Amz-Expires")).toBe("300");
+  expect(viewed.get("response-content-disposition")).toBe(`inline; filename="tx-license.pdf"; filename*=UTF-8''tx-license.pdf`);
   expect(await staff.action(api.licenseDocuments.viewUrl, { clientId, state: "OK" })).toEqual({ kind: "missing" });
 });
