@@ -222,7 +222,7 @@ export function PrescriptionAccess({
           <button
             id={openerId(null)}
             type="button"
-            className="mt-2 inline-flex min-h-11 items-center gap-1.5 font-medium text-primary hover:underline"
+            className="-ml-11 mt-2 inline-flex min-h-11 items-center gap-1.5 px-4 font-medium text-primary hover:underline sm:ml-0 sm:px-0"
             onClick={() =>
               open({
                 mode: "new",

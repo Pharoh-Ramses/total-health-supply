@@ -64,7 +64,7 @@ export function MembershipTracker({
                 While you wait, you can save products and request pricing.{" "}
                 <Link
                   href="/account/products"
-                  className="inline-flex min-h-11 items-center font-medium text-primary hover:underline sm:min-h-0"
+                  className="font-medium text-primary hover:underline"
                 >
                   Save products
                 </Link>
