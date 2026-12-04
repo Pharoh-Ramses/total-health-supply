@@ -422,7 +422,8 @@ const reviewsOf = (license: License): LicenseReview[] => [...(license.history ??
  * Linking a pending duplicate moves every one of its licenses to the target.
  * Per state, a current verified license on the target wins and the moving
  * record goes into its history. Otherwise the moving record wins and the
- * target's old record goes into history. No review is dropped.
+ * target's old record goes into history. Every review is kept, up to the
+ * history limit every license has.
  */
 export function mergeLicenses(
   source: ReadonlyArray<License>,
