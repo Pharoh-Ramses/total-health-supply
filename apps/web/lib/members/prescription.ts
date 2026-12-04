@@ -308,8 +308,17 @@ export function signupRxPrompt(
   return { kind: "ask", previous: previous ?? null, resume };
 }
 
+/** Where a notice about prescription access lands on the membership page: the whole step, or one state's row. */
+export const RX_STEP_ID = "prescription-access";
+export const rxRowId = (state: string) => `rx-${state}`;
+
+/** A link to the row for one state, or to the whole step when a notice covers several. */
+function rxLink(states: ReadonlyArray<string>): string {
+  return `/account/practice#${states.length === 1 ? rxRowId(states[0]) : RX_STEP_ID}`;
+}
+
 /** A prompt about prescription access on account pages other than the membership page. */
-export type RxNotice = { tone: "info" | "warning"; text: string; action: string };
+export type RxNotice = { tone: "info" | "warning"; text: string; action: string; href: string };
 
 function listStates(states: ReadonlyArray<string>): string {
   const names = states.map(stateName);
@@ -318,13 +327,20 @@ function listStates(states: ReadonlyArray<string>): string {
 
 /**
  * What an approved member should know about prescription access, most urgent
- * first. Each notice links to the membership page.
+ * first. Each notice links to the row it is about on the membership page.
  */
 export function rxNotices(standing: RxStanding, today: string): RxNotice[] {
   const closed = (status: "declined" | "revoked"): RxNotice[] => {
     const states = standing.closed.filter((row) => row.status === status).map((row) => row.state);
     return states.length > 0
-      ? [{ tone: "warning", text: `Prescription access for ${listStates(states)} was ${status}.`, action: "See why and request again" }]
+      ? [
+          {
+            tone: "warning",
+            text: `Prescription access for ${listStates(states)} was ${status}.`,
+            action: "See why and request again",
+            href: rxLink(states),
+          },
+        ]
       : [];
   };
   const renew = "Send your renewed license";
@@ -337,6 +353,7 @@ export function rxNotices(standing: RxStanding, today: string): RxNotice[] {
         tone: "warning",
         text: `Your ${stateName(state)} approval expired ${formatDay(expiresOn)}.`,
         action: renew,
+        href: rxLink([state]),
       }),
     ),
     ...standing.approved
@@ -347,6 +364,7 @@ export function rxNotices(standing: RxStanding, today: string): RxNotice[] {
           text: `Your ${stateName(state)} approval expires ${formatDay(expiresOn)}.`,
           // A current approval renews by email; the membership page row says the same.
           action: "Email your renewed license",
+          href: rxLink([state]),
         }),
       ),
     ...(standing.requested.length > 0
@@ -355,6 +373,7 @@ export function rxNotices(standing: RxStanding, today: string): RxNotice[] {
             tone: "info" as const,
             text: `We're verifying your ${listStates(standing.requested)} ${standing.requested.length === 1 ? "license" : "licenses"}.`,
             action: "Track it",
+            href: rxLink(standing.requested),
           },
         ]
       : []),

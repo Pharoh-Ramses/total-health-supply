@@ -371,12 +371,45 @@ test("approved members hear about Rx results outside the membership page, most u
       TODAY,
     ),
   ).toEqual([
-    { tone: "warning", text: "Prescription access for Colorado was declined.", action: "See why and request again" },
-    { tone: "warning", text: "Your Texas approval expires Dec 31, 2026.", action: "Email your renewed license" },
-    { tone: "info", text: "We're verifying your Oklahoma license.", action: "Track it" },
+    {
+      tone: "warning",
+      text: "Prescription access for Colorado was declined.",
+      action: "See why and request again",
+      href: "/account/practice#rx-CO",
+    },
+    {
+      tone: "warning",
+      text: "Your Texas approval expires Dec 31, 2026.",
+      action: "Email your renewed license",
+      href: "/account/practice#rx-TX",
+    },
+    { tone: "info", text: "We're verifying your Oklahoma license.", action: "Track it", href: "/account/practice#rx-OK" },
   ]);
   expect(rxNotices({ ...NO_RX, expired: [{ state: "TX", expiresOn: "2026-11-30" }] }, TODAY)).toEqual([
-    { tone: "warning", text: "Your Texas approval expired Nov 30, 2026.", action: "Send your renewed license" },
+    {
+      tone: "warning",
+      text: "Your Texas approval expired Nov 30, 2026.",
+      action: "Send your renewed license",
+      href: "/account/practice#rx-TX",
+    },
   ]);
   expect(rxNotices({ ...NO_RX, approved: [{ state: "TX", expiresOn: "2027-12-31" }] }, TODAY)).toEqual([]);
+});
+
+test("a notice that covers several states links to the whole prescription step", () => {
+  const notices = rxNotices(
+    {
+      ...NO_RX,
+      requested: ["OK", "NM"],
+      closed: [
+        { state: "CO", status: "revoked", at: AT },
+        { state: "TX", status: "revoked", at: AT },
+      ],
+    },
+    TODAY,
+  );
+  expect(notices.map(({ text, href }) => ({ text, href }))).toEqual([
+    { text: "Prescription access for Colorado and Texas was revoked.", href: "/account/practice#prescription-access" },
+    { text: "We're verifying your Oklahoma and New Mexico licenses.", href: "/account/practice#prescription-access" },
+  ]);
 });

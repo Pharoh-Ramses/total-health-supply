@@ -2,7 +2,7 @@ import type { RxStanding } from "@ths/backend/licenses";
 import Link from "next/link";
 import { AccountShell } from "./account-shell";
 import { getAccountPortal, type AccountPortal } from "@/lib/commerce/account";
-import { businessToday, rxNotices, stateName } from "@/lib/members/prescription";
+import { businessToday, RX_STEP_ID, rxNotices, stateName } from "@/lib/members/prescription";
 import { TURNAROUND } from "@/lib/members/onboarding";
 import { getMemberStatus } from "@/lib/members/queries";
 
@@ -237,7 +237,7 @@ function MembershipNotice({
           >
             <p className="py-1.5 font-semibold">{notice.text}</p>
             <Link
-              href="/account/practice"
+              href={notice.href}
               className={`inline-flex min-h-11 items-center ${trackLink}`}
             >
               {notice.action}
@@ -258,7 +258,7 @@ function MembershipNotice({
           no license on file. Add it so we can verify it with the state board.
         </p>
         <Link
-          href="/account/practice"
+          href={`/account/practice#${RX_STEP_ID}`}
           className={`mt-2 inline-flex min-h-11 items-center ${trackLink}`}
         >
           Add your license

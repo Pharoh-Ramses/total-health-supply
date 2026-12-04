@@ -5,7 +5,7 @@ import { AccountIcon } from "@/components/account/account-icon";
 import { PrescriptionAccess, ReasonNote, type RxRequestDefaults } from "@/components/membership/prescription-access";
 import { Badge } from "@/components/ui/badge";
 import { TURNAROUND, type Member } from "@/lib/members/onboarding";
-import { formatAt, rxRows, rxSummary, TONE_BADGE, type StepTone } from "@/lib/members/prescription";
+import { formatAt, RX_STEP_ID, rxRows, rxSummary, TONE_BADGE, type StepTone } from "@/lib/members/prescription";
 import { cn } from "@/lib/utils";
 
 type MembershipTrackerProps = {
@@ -95,7 +95,13 @@ export function MembershipTracker({
           )}
         </Step>
 
-        <Step tone={prescription.tone} title="Prescription access" label={prescription.label} last>
+        <Step
+          tone={prescription.tone}
+          title="Prescription access"
+          label={prescription.label}
+          headingId={RX_STEP_ID}
+          last
+        >
           <PrescriptionAccess
             licenses={rx.licenses}
             todo={rx.standing.todo}
@@ -117,12 +123,15 @@ function Step({
   tone,
   title,
   label,
+  headingId,
   last = false,
   children,
 }: {
   tone: StepTone;
   title: string;
   label: string;
+  /** Lets a link elsewhere land on this step. */
+  headingId?: string;
   last?: boolean;
   children: ReactNode;
 }) {
@@ -131,7 +140,13 @@ function Step({
       {!last ? <span aria-hidden className="absolute bottom-0 left-[13px] top-8 w-px bg-border" /> : null}
       <Marker tone={tone} />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h3 className="font-display text-base font-semibold text-ink">{title}</h3>
+        <h3
+          id={headingId}
+          data-arrival={headingId !== undefined || undefined}
+          className="scroll-mt-24 font-display text-base font-semibold text-ink outline-none"
+        >
+          {title}
+        </h3>
         <Badge variant={TONE_BADGE[tone]}>{label}</Badge>
       </div>
       <div className="mt-1.5 font-display text-sm leading-relaxed text-ink-secondary">{children}</div>

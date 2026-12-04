@@ -17,6 +17,7 @@ import {
   readRxRequest,
   RX_FIELDS,
   RX_ROW_BADGE,
+  rxRowId,
   rxRows,
   stateName,
   TONE_BADGE,
@@ -90,6 +91,7 @@ export function PrescriptionAccess({
   const [form, setForm] = useState<OpenForm | null>(null);
   const [sent, setSent] = useState<{ state: string; mode: FormMode } | null>(null);
   const status = useRef<HTMLParagraphElement>(null);
+  useArrival();
 
   const rows = rxRows(licenses, membership, today);
   /** States that take no new request: one is in review, or an approval is current. */
@@ -259,6 +261,22 @@ export function PrescriptionAccess({
 }
 
 /**
+ * A notice on another account page links to one state's row or to the whole
+ * step. The target scrolls into view and takes focus once, so the shopper
+ * lands on what the notice was about, after a reload too.
+ */
+function useArrival() {
+  useEffect(() => {
+    const target = document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
+    if (!target?.hasAttribute("data-arrival")) return;
+    target.tabIndex = -1;
+    target.addEventListener("blur", () => target.removeAttribute("tabindex"), { once: true });
+    target.scrollIntoView({ block: "start" });
+    target.focus({ preventScroll: true });
+  }, []);
+}
+
+/**
  * One state's prescription access: its name and badge, what it means, and the
  * license behind it. The badge is left out where a badge above already says it.
  */
@@ -266,7 +284,11 @@ export function RxLicenseRow({ row, badge = true, children }: { row: RxRow; badg
   const { license } = row;
   const { tone, label } = RX_ROW_BADGE[row.status];
   return (
-    <li className="rounded-lg border border-border bg-bg px-4 py-3">
+    <li
+      id={rxRowId(license.state)}
+      data-arrival
+      className="scroll-mt-32 rounded-lg border border-border bg-bg px-4 py-3 outline-none focus:ring-2 focus:ring-primary/60"
+    >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="font-display text-sm font-semibold text-ink">{stateName(license.state)}</p>
         {badge ? <Badge variant={TONE_BADGE[tone]}>{label}</Badge> : null}
