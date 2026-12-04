@@ -29,6 +29,7 @@ import {
 } from "@/components/ui";
 import { RxBadges, useToday } from "@/components/rx-review";
 import { useCommand } from "@/components/use-command";
+import { backTo } from "@/lib/client-list";
 import { standing } from "@/lib/client-standing";
 import { inviteClientUser } from "@/lib/invite-actions";
 import {
@@ -86,6 +87,7 @@ function joined(membership: Membership): string {
 
 export default function ClientDetail() {
   const { id } = useParams<{ id: Id<"clients"> }>();
+  const back = backTo(useSearchParams().get("from"));
   const data = useQuery(api.clients.detail, { clientId: id });
   const today = useToday();
   if (data === undefined) return <PageSkeleton label="Loading client" />;
@@ -93,8 +95,8 @@ export default function ClientDetail() {
     return (
       <div className="space-y-3">
         <Empty>This client does not exist.</Empty>
-        <Link href="/clients" className={linkClass}>
-          Back to clients
+        <Link href={back.href} className={linkClass}>
+          {back.label === "Clients" ? "Back to clients" : back.label}
         </Link>
       </div>
     );
@@ -109,26 +111,25 @@ export default function ClientDetail() {
     <div className="space-y-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <BackLink href="/clients">Clients</BackLink>
+          <BackLink href={back.href}>{back.label}</BackLink>
           <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight [text-wrap:balance]">
             {data.name}
           </h1>
           <div className="mt-3 flex flex-wrap items-center gap-2 font-display text-sm text-ink-secondary">
             <Badge tone={tone}>{label}</Badge>
             <RxBadges rx={data.rx.standing} today={today} />
+            {/* Each dot wraps with the fact it introduces, never alone at a line end. */}
             {data.membership ? (
-              <>
+              <span className="flex items-center gap-2 tabular-nums">
                 <Dot />
-                <span className="tabular-nums">{joined(data.membership)}</span>
-              </>
+                {joined(data.membership)}
+              </span>
             ) : null}
             {stats ? (
-              <>
+              <span className="flex items-center gap-2 tabular-nums">
                 <Dot />
-                <span className="tabular-nums">
-                  Ordering since {day(stats.firstOrderAt)}
-                </span>
-              </>
+                Ordering since {day(stats.firstOrderAt)}
+              </span>
             ) : null}
           </div>
         </div>
@@ -722,10 +723,12 @@ function PeopleCard({ data, people }: { data: Detail; people: Person[] }) {
                   {emails.map((email) => (
                     <a
                       key={email}
-                      className={`${linkClass} block break-all`}
+                      className={`${linkClass} block [overflow-wrap:anywhere]`}
                       href={`mailto:${email}`}
                     >
-                      {email}
+                      {email.slice(0, email.lastIndexOf("@"))}
+                      <wbr />
+                      {email.slice(email.lastIndexOf("@"))}
                     </a>
                   ))}
                   {phones.map((phone) => (

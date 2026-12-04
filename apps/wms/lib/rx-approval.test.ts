@@ -5,6 +5,9 @@ import type { RxStanding, StaffLicense } from "@ths/backend/licenses";
 import {
   RX_FILTERS,
   RX_FILTER_IDS,
+  byState,
+  decidedText,
+  fileSize,
   rxBadges,
   rxFilterOf,
   rxOrders,
@@ -45,14 +48,21 @@ const CLIENTS: Record<string, RxStanding> = {
     history: { orderCount: 12, lastOrderAt: NOV_3 },
   }),
   declinedWithHistory: standing({
+    closed: [{ state: "CO", status: "declined", at: NOV_3 }],
     history: { orderCount: 2, lastOrderAt: NOV_3 },
+  }),
+  expiredOld: standing({
+    expired: [{ state: "TX", expiresOn: "2026-10-31" }],
+  }),
+  expiredNew: standing({
+    expired: [{ state: "OK", expiresOn: "2026-11-30" }],
   }),
 };
 
 function kept(filter: RxFilter): string[] {
   const { keep, order } = RX_FILTERS[filter];
   const rows = Object.entries(CLIENTS).filter(([, rx]) => keep(rx, TODAY));
-  if (order) rows.sort(([, a], [, b]) => order(a, b));
+  if (order) rows.sort(([, a], [, b]) => order.compare(a, b));
   return rows.map(([name]) => name);
 }
 
@@ -60,11 +70,12 @@ describe("RX_FILTERS", () => {
   it("lists the filters in the order staff see them", () => {
     expect(RX_FILTER_IDS.map((id) => RX_FILTERS[id].label)).toEqual([
       "Any",
-      "Approved",
-      "Requested",
+      "Rx approved",
+      "Rx requested",
       "License needed",
-      "Expiring in 30 days",
-      "Not approved",
+      "Expiring soon",
+      "Expired",
+      "No Rx",
     ]);
   });
 
@@ -85,6 +96,8 @@ describe("RX_FILTERS", () => {
       "neededOld",
       "neededNew",
       "declinedWithHistory",
+      "expiredOld",
+      "expiredNew",
     ]);
   });
 
@@ -98,6 +111,13 @@ describe("RX_FILTERS", () => {
 
   it("counts an expiry 30 days out as expiring, and 31 days out as not", () => {
     expect(kept("expiring")).toEqual(["expiresIn30"]);
+  });
+
+  it("lists lapsed approvals under Expired, most recently expired first", () => {
+    expect(kept("expired")).toEqual(["expiredNew", "expiredOld"]);
+    expect(RX_FILTERS.expired.order?.caption).toBe(
+      "most recently expired first",
+    );
   });
 
   it("reads the URL value, and falls back to Any", () => {
@@ -138,7 +158,74 @@ describe("rxBadges", () => {
       { label: "License needed", tone: "caution" },
     ]);
     expect(rxBadges(CLIENTS.none, TODAY)).toEqual([]);
-    expect(rxBadges(CLIENTS.declinedWithHistory, TODAY)).toEqual([]);
+  });
+
+  it("never leaves a closed Rx state blank", () => {
+    expect(rxBadges(CLIENTS.expiredNew, TODAY)).toEqual([
+      { label: "OK expired Nov 30", tone: "caution" },
+    ]);
+    expect(rxBadges(CLIENTS.declinedWithHistory, TODAY)).toEqual([
+      { label: "CO declined", tone: "neutral" },
+    ]);
+    expect(
+      rxBadges(
+        standing({
+          approved: [{ state: "OK", expiresOn: "2027-06-30" }],
+          closed: [{ state: "TX", status: "revoked", at: NOV_3 }],
+        }),
+        TODAY,
+      ),
+    ).toEqual([
+      { label: "Rx OK", tone: "positive" },
+      { label: "TX revoked", tone: "critical" },
+    ]);
+  });
+});
+
+describe("byState", () => {
+  it("keeps rows in state order whatever order they were saved in", () => {
+    const rows = [{ state: "TX" }, { state: "CO" }, { state: "OK" }];
+    expect(byState(rows).map((row) => row.state)).toEqual(["CO", "OK", "TX"]);
+    expect(rows[0].state).toBe("TX");
+  });
+});
+
+describe("fileSize", () => {
+  it("writes sizes the way the shop does", () => {
+    expect(fileSize(405)).toBe("405 B");
+    expect(fileSize(2048)).toBe("2 KB");
+    expect(fileSize(1.4 * 1024 * 1024)).toBe("1.4 MB");
+  });
+});
+
+describe("decidedText", () => {
+  const names = (by: string) => (by === "user_ana" ? "Ana" : by);
+
+  it("says what staff decided in one line", () => {
+    expect(
+      decidedText(
+        "TX",
+        { status: "verified", at: NOV_3, by: "user_ana", expiresOn: "2027-12-31" },
+        names,
+        TODAY,
+      ),
+    ).toBe("TX verified until Dec 31, 2027 by Ana");
+    expect(
+      decidedText(
+        "TX",
+        { status: "verified", at: OCT_1, by: "user_ana", expiresOn: "2026-11-30" },
+        names,
+        TODAY,
+      ),
+    ).toBe("TX expired Nov 30");
+    expect(
+      decidedText(
+        "CO",
+        { status: "declined", at: NOV_3, by: "user_ana", reason: "Not on the board." },
+        names,
+        TODAY,
+      ),
+    ).toBe("CO declined: Not on the board.");
   });
 });
 
@@ -182,7 +269,7 @@ describe("rxSentence", () => {
         names,
         TODAY,
       ),
-    ).toBe("Rx approved for TX until 2027-06-30, verified by Ana on Nov 3.");
+    ).toBe("Rx approved for TX until Jun 30, 2027, verified by Ana on Nov 3.");
   });
 
   it("leads a License needed client with its Rx orders", () => {
@@ -195,22 +282,32 @@ describe("rxSentence", () => {
     expect(rxSentence(CLIENTS.none, [], names, TODAY)).toBe(
       "Not Rx approved. No license on file.",
     );
+    expect(rxSentence(CLIENTS.expiredNew, [], names, TODAY)).toBe(
+      "Not Rx approved. The OK license expired on Nov 30. Check the state board for the renewed expiry, then renew the license.",
+    );
+    expect(rxSentence(CLIENTS.declinedWithHistory, [], names, TODAY)).toBe(
+      "Not Rx approved. The CO request was declined on Nov 3.",
+    );
+  });
+
+  it("drops \"yet\" when a waiting request follows a closed state", () => {
+    const asked = license({ state: "OK" });
+    expect(rxSentence(CLIENTS.requested, [asked], names, TODAY)).toBe(
+      "Not Rx approved yet. They asked for CA on Nov 3. Check the license with the state board, then verify or decline it.",
+    );
     expect(
       rxSentence(
-        CLIENTS.none,
-        [
-          license({
-            review: {
-              status: "verified",
-              at: OCT_1,
-              by: "user_ana",
-              expiresOn: "2026-11-30",
-            },
-          }),
-        ],
+        standing({
+          requested: ["OK"],
+          closed: [{ state: "TX", status: "revoked", at: NOV_3 }],
+          todo: "review_request",
+        }),
+        [asked],
         names,
         TODAY,
       ),
-    ).toBe("Not Rx approved. The TX license expired on 2026-11-30.");
+    ).toBe(
+      "Not Rx approved. They asked for OK on Nov 3. TX was revoked on Nov 3. Check the license with the state board, then verify or decline it.",
+    );
   });
 });
