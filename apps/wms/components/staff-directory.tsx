@@ -23,3 +23,10 @@ export function useStaffName(): (userId: string) => string {
   if (!staff) throw new Error("useStaffName needs a StaffDirectoryProvider.");
   return (userId) => resolveStaffName(staff, userId);
 }
+
+/** The signed-in staff user's id. */
+export function useStaffUserId(): string {
+  const staff = useContext(Directory);
+  if (!staff) throw new Error("useStaffUserId needs a StaffDirectoryProvider.");
+  return staff.you;
+}

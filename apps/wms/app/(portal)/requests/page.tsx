@@ -14,6 +14,7 @@ import {
 } from "react";
 
 import { api } from "@ths/backend/api";
+import type { LicenseChoice } from "@ths/backend/licenses";
 
 import {
   DeclineMembershipDialog,
@@ -45,9 +46,12 @@ import {
   byState,
   calendarDay,
   decidedText,
+  hasPendingRenewal,
   isExpired,
   listed,
   rxOrders,
+  rxRequestAnchor,
+  rxRequestHref,
 } from "@/lib/rx-approval";
 
 import { PRICE_REQUEST_EDIT } from "../clients/[id]/table";
@@ -95,8 +99,8 @@ const SHOWS = {
 
 type Show = keyof typeof SHOWS;
 
-const isRequested = (license: StaffLicense) =>
-  license.review.status === "requested";
+const isWaiting = (license: StaffLicense) =>
+  license.review.status === "requested" || hasPendingRenewal(license);
 
 /**
  * Membership applications by type. An Rx application asked for Rx approval,
@@ -152,7 +156,7 @@ const KINDS: Array<{ kind: Item["kind"]; badge: ReactNode; text: string }> = [
   {
     kind: "rx_request",
     badge: <Badge tone="info">Rx request</Badge>,
-    text: "A practice asked for Rx approval in a state. State law requires a verified prescriber license before THS ships prescription products. Look the license up with the state board, then verify it with the expiry the board lists, or decline it with a reason the practice can act on.",
+    text: "A practice asked for Rx approval or sent a renewed license in a state. State law requires a verified prescriber license before THS ships prescription products. Look the license up with the state board, then verify it with the expiry the board lists, or decline it with a reason the practice can act on.",
   },
 ];
 
@@ -203,11 +207,6 @@ function showOf(raw: string | null): Show {
     raw === "rx_request"
     ? raw
     : "all";
-}
-
-/** The id of a member's Rx request card, so a link can land on it. */
-function rxRequestAnchor(clientId: string, state: string): string {
-  return `rx-${clientId}-${state}`;
 }
 
 function itemKey(item: Item): string {
@@ -512,13 +511,14 @@ function MembershipCard({
   const command = useCommand();
   const today = useToday();
   const declineDialog = useRef<HTMLDialogElement>(null);
-  const mergeDialog = useRef<HTMLDialogElement>(null);
+  const mergeTrigger = useRef<HTMLButtonElement>(null);
+  const [mergeOpen, setMergeOpen] = useState(false);
   const approveButton = useRef<HTMLButtonElement>(null);
   const dup = item.possibleDuplicateOf;
   const rx = item.applicationType === "rx";
   const licenses = byState(item.licenses);
-  const requested = licenses.filter(isRequested);
-  const decided = licenses.filter((license) => !isRequested(license));
+  const requested = licenses.filter(isWaiting);
+  const decided = licenses.filter((license) => !isWaiting(license));
   const current = decided.flatMap((license) =>
     license.review.status === "verified" && !isExpired(license.review, today)
       ? [`${license.state} until ${calendarDay(license.review.expiresOn, today)}`]
@@ -547,7 +547,7 @@ function MembershipCard({
             tone: "ok",
             text: `Approved ${item.clientName}.${access} Its Rx request for ${listed(requested.map((license) => license.state))} is now under Rx requests.`,
             link: {
-              href: `/requests?show=rx_request#${rxRequestAnchor(item.clientId, requested[0].state)}`,
+              href: rxRequestHref(item.clientId, requested[0].state),
               label: `Review the ${requested[0].state} request`,
             },
           }
@@ -570,19 +570,26 @@ function MembershipCard({
     return outcome.ok;
   }
 
-  async function onMerge(): Promise<boolean> {
-    if (!dup) return false;
+  async function onMerge(
+    licenseChoices: LicenseChoice[],
+  ): Promise<{ ok: boolean; code?: string }> {
+    if (!dup) return { ok: false };
     const outcome = await command.run("client.mergeIntoExisting", {
       pendingClientId: item.clientId,
       targetClientId: dup._id,
+      licenseChoices,
     });
     if (outcome.ok) {
       announce({
         tone: "ok",
         text: `Linked ${item.clientName} to ${dup.name}.`,
+        link: {
+          href: `/clients/${dup._id}#rx-approval`,
+          label: `View ${dup.name}'s Rx approval`,
+        },
       });
     }
-    return outcome.ok;
+    return outcome.ok ? { ok: true } : { ok: false, code: outcome.code };
   }
 
   /** A license decision leaves the membership to decide, so focus goes to its approval. */
@@ -666,12 +673,13 @@ function MembershipCard({
                 </p>
                 {dup.canMerge ? (
                   <button
+                    ref={mergeTrigger}
                     type="button"
                     className="inline-flex h-11 shrink-0 items-center rounded-md border border-warning-ink/30 bg-bg px-3 font-display text-xs font-medium text-ink hover:bg-surface disabled:opacity-60 sm:h-9"
                     disabled={command.busy}
                     onClick={() => {
                       command.setNotice(null);
-                      mergeDialog.current?.showModal();
+                      setMergeOpen(true);
                     }}
                   >
                     Link to existing…
@@ -731,7 +739,7 @@ function MembershipCard({
                         clientId={item.clientId}
                         clientName={item.clientName}
                         license={license}
-                        membershipPending
+                        membershipStatus="pending"
                         onResolved={onLicense}
                       />
                     </li>
@@ -760,16 +768,20 @@ function MembershipCard({
         notice={command.notice}
         onConfirm={onDecline}
       />
-      {dup?.canMerge ? (
+      {dup?.canMerge && mergeOpen ? (
         <MergeDuplicateDialog
-          dialogRef={mergeDialog}
           pendingClientId={item.clientId}
           targetClientId={dup._id}
           pendingName={item.clientName}
           targetName={dup.name}
           busy={command.busy}
           notice={command.notice}
+          onClearNotice={() => command.setNotice(null)}
           onConfirm={onMerge}
+          onClose={() => {
+            setMergeOpen(false);
+            mergeTrigger.current?.focus();
+          }}
         />
       ) : null}
     </>
@@ -795,12 +807,14 @@ function RxRequestCard({
 }) {
   const today = useToday();
   const membership = MEMBERSHIP_BADGE[item.membershipStatus ?? "none"];
+  const isRenewal = item.request === "renewal";
   return (
     <Card
       item={item}
       badges={
         <>
           <Badge tone="info">Rx request</Badge>
+          {isRenewal ? <Badge tone="caution">Renewal</Badge> : null}
           <Badge tone={membership.tone}>{membership.label}</Badge>
         </>
       }
@@ -829,6 +843,7 @@ function RxRequestCard({
           clientId={item.clientId}
           clientName={item.clientName}
           license={item.license}
+          membershipStatus={item.membershipStatus}
           onResolved={(text) => announce({ tone: "ok", text })}
         />
       }

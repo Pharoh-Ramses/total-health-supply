@@ -9,6 +9,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import type { LicenseChoice } from "@ths/backend/licenses";
 import {
   DeclineMembershipDialog,
   MergeDuplicateDialog,
@@ -36,7 +37,14 @@ import {
 } from "@/components/ui";
 import { useCommand } from "@/components/use-command";
 import { standing } from "@/lib/client-standing";
-import { byState, rxSentence } from "@/lib/rx-approval";
+import {
+  approvedMembershipText,
+  byState,
+  isMembershipClosure,
+  listed,
+  rxRequestHref,
+  rxSentence,
+} from "@/lib/rx-approval";
 import {
   PAGE,
   PRICE_REQUEST_EDIT,
@@ -69,27 +77,39 @@ export function JoinedPanel({
 }) {
   const router = useRouter();
   const mergeCommand = useCommand();
-  const mergeDialog = useRef<HTMLDialogElement>(null);
+  const mergeTrigger = useRef<HTMLButtonElement>(null);
+  const [mergeOpen, setMergeOpen] = useState(false);
   const { address, referral } = signup;
   const duplicate = data.possibleDuplicateOf;
   const canLink = Boolean(
     duplicate?.canMerge && data.membership?.status !== "approved",
   );
 
-  async function onMerge(): Promise<boolean> {
-    if (!duplicate) return false;
+  async function onMerge(
+    licenseChoices: LicenseChoice[],
+  ): Promise<{ ok: boolean; code?: string }> {
+    if (!duplicate) return { ok: false };
     const outcome = await mergeCommand.run(
       "client.mergeIntoExisting",
-      { pendingClientId: data._id, targetClientId: duplicate._id },
-      (result) =>
-        result.deletedPending
+      {
+        pendingClientId: data._id,
+        targetClientId: duplicate._id,
+        licenseChoices,
+      },
+      (result) => ({
+        text: result.deletedPending
           ? `Linked ${data.name} to ${duplicate.name}.`
           : `Linked ${data.name} to ${duplicate.name}. This record stayed because it has order or storefront history.`,
+        link: {
+          href: `/clients/${duplicate._id}#rx-approval`,
+          label: `View ${duplicate.name}'s Rx approval`,
+        },
+      }),
     );
     if (outcome.ok && outcome.result.deletedPending) {
-      router.push(`/clients/${duplicate._id}`);
+      router.push(`/clients/${duplicate._id}#rx-approval`);
     }
-    return outcome.ok;
+    return outcome.ok ? { ok: true } : { ok: false, code: outcome.code };
   }
 
   return (
@@ -118,12 +138,13 @@ export function JoinedPanel({
             </p>
             {canLink ? (
               <button
+                ref={mergeTrigger}
                 type="button"
                 className="inline-flex h-11 shrink-0 items-center rounded-md border border-warning-ink/30 bg-bg px-3 font-display text-xs font-medium text-ink hover:bg-surface disabled:opacity-60 sm:h-8"
                 disabled={mergeCommand.busy}
                 onClick={() => {
                   mergeCommand.setNotice(null);
-                  mergeDialog.current?.showModal();
+                  setMergeOpen(true);
                 }}
               >
                 Link to existing…
@@ -181,16 +202,20 @@ export function JoinedPanel({
         </Term>
       </dl>
       <MembershipBar data={data} />
-      {canLink && duplicate ? (
+      {canLink && duplicate && mergeOpen ? (
         <MergeDuplicateDialog
-          dialogRef={mergeDialog}
           pendingClientId={data._id}
           targetClientId={duplicate._id}
           pendingName={data.name}
           targetName={duplicate.name}
           busy={mergeCommand.busy}
           notice={mergeCommand.notice}
+          onClearNotice={() => mergeCommand.setNotice(null)}
           onConfirm={onMerge}
+          onClose={() => {
+            setMergeOpen(false);
+            mergeTrigger.current?.focus();
+          }}
         />
       ) : null}
     </Panel>
@@ -206,7 +231,12 @@ function MembershipBar({ data }: { data: Detail }) {
   const pending = status === "pending";
   const approved = status === "approved";
   const clientId = data._id;
-  const requested = data.rx.standing.requested;
+  const openRx = [
+    ...new Set([...data.rx.standing.requested, ...data.rx.standing.renewing]),
+  ].sort();
+  const held = byState(data.rx.licenses)
+    .filter((license) => isMembershipClosure(license.review))
+    .map((license) => license.state);
 
   async function onDecline(reason: string | undefined): Promise<boolean> {
     const outcome = await command.run(
@@ -235,7 +265,16 @@ function MembershipBar({ data }: { data: Detail }) {
                 command.run(
                   "client.decideMembership",
                   { clientId, decision: "approve" },
-                  () => `${data.name} is now a member.`,
+                  ({ rxReopened }) =>
+                    rxReopened.length > 0
+                      ? {
+                          text: approvedMembershipText(data.name, rxReopened),
+                          link: {
+                            href: rxRequestHref(clientId, rxReopened[0]),
+                            label: `Review the ${rxReopened[0]} request`,
+                          },
+                        }
+                      : approvedMembershipText(data.name, rxReopened),
                 )
               }
             >
@@ -282,13 +321,19 @@ function MembershipBar({ data }: { data: Detail }) {
           Invites and requests to join open once the membership is approved.
         </p>
       ) : null}
+      {status === "declined" && held.length > 0 ? (
+        <p className="text-xs text-muted">
+          Approving also reopens the {listed(held)} prescription access{" "}
+          {held.length === 1 ? "request" : "requests"}.
+        </p>
+      ) : null}
       <NoticeLine notice={command.notice} />
       {pending || approved ? (
         <DeclineMembershipDialog
           dialogRef={declineDialog}
           clientName={data.name}
           mode={approved ? "revoke" : "decline"}
-          closes={requested}
+          closes={openRx}
           busy={command.busy}
           notice={command.notice}
           onConfirm={onDecline}
@@ -305,7 +350,12 @@ function MembershipBar({ data }: { data: Detail }) {
  */
 function useArrival(target: RefObject<HTMLElement | null>) {
   useEffect(() => {
-    if (window.location.hash !== "#rx-approval") return;
+    if (
+      window.location.hash !== "#rx-approval" &&
+      window.location.hash !== "#rx"
+    ) {
+      return;
+    }
     target.current?.scrollIntoView({ block: "start" });
     target.current?.focus({ preventScroll: true });
   }, [target]);
@@ -330,7 +380,7 @@ export function RxPanel({ data }: { data: Detail }) {
   const onResolved = (text: string) => setNotice({ tone: "ok", text });
   const rx = data.rx.standing;
   const licenses = byState(data.rx.licenses);
-  const membershipPending = data.membership?.status === "pending";
+  const membershipStatus = data.membership?.status ?? null;
   const claim = data.signup
     ? { state: data.signup.licenseState, number: data.signup.licenseNumber }
     : null;
@@ -340,6 +390,7 @@ export function RxPanel({ data }: { data: Detail }) {
       : { state: data.company?.address?.state ?? "", number: "" };
   return (
     <section
+      id="rx"
       aria-labelledby="rx-approval"
       className="rounded-lg border border-border bg-bg"
     >
@@ -353,10 +404,14 @@ export function RxPanel({ data }: { data: Detail }) {
           >
             Rx approval
           </h2>
-          <RxBadges rx={rx} today={today} />
+          <RxBadges
+            rx={rx}
+            today={today}
+            membershipStatus={membershipStatus}
+          />
         </div>
         <p className="mt-1 max-w-[65ch] font-display text-sm text-ink-secondary">
-          {rxSentence(rx, licenses, nameOf, today)}
+          {rxSentence(rx, licenses, nameOf, today, membershipStatus)}
         </p>
         <CardNotice notice={notice} ref={noticeRef} />
       </div>
@@ -368,7 +423,7 @@ export function RxPanel({ data }: { data: Detail }) {
                 clientId={data._id}
                 clientName={data.name}
                 license={license}
-                membershipPending={membershipPending}
+                membershipStatus={membershipStatus}
                 onResolved={onResolved}
               />
             </li>
@@ -381,7 +436,7 @@ export function RxPanel({ data }: { data: Detail }) {
         licenses={licenses}
         initial={initial}
         defaultOpen={rx.todo === "add_license"}
-        membershipPending={membershipPending}
+        membershipStatus={membershipStatus}
         onResolved={onResolved}
       />
     </section>

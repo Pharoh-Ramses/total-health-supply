@@ -57,7 +57,11 @@ export function Field({
   );
 }
 
-export type Notice = { tone: "ok" | "error"; text: string } | null;
+export type Notice = {
+  tone: "ok" | "error";
+  text: string;
+  link?: { href: string; label: string };
+} | null;
 
 export function NoticeLine({ notice }: { notice: Notice }) {
   if (!notice) return null;
@@ -66,8 +70,18 @@ export function NoticeLine({ notice }: { notice: Notice }) {
       role={notice.tone === "error" ? "alert" : "status"}
       className={`font-display text-sm ${notice.tone === "error" ? "font-medium text-danger" : "text-ink-secondary"}`}
     >
-      {notice.tone === "error" ? "Not done: " : ""}
+      {notice.tone === "error" && !notice.text.startsWith("Not done:")
+        ? "Not done: "
+        : ""}
       {notice.text}
+      {notice.link ? (
+        <>
+          {" "}
+          <Link href={notice.link.href} className={linkClass}>
+            {notice.link.label}
+          </Link>
+        </>
+      ) : null}
     </p>
   );
 }

@@ -117,7 +117,11 @@ export default function ClientDetail() {
           </h1>
           <div className="mt-3 flex flex-wrap items-center gap-2 font-display text-sm text-ink-secondary">
             <Badge tone={tone}>{label}</Badge>
-            <RxBadges rx={data.rx.standing} today={today} />
+            <RxBadges
+              rx={data.rx.standing}
+              today={today}
+              membershipStatus={data.membership?.status ?? null}
+            />
             {/* On phones each fact takes its own line, so no dot starts a wrapped line. */}
             {data.membership ? (
               <span className="flex w-full items-center gap-2 tabular-nums sm:w-auto">

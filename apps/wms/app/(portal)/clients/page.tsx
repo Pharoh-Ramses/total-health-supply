@@ -32,6 +32,7 @@ import {
   RX_FILTER_IDS,
   rxFilterOf,
   rxOrders,
+  type MembershipStatus,
   type RxFilter,
 } from "@/lib/rx-approval";
 
@@ -58,7 +59,7 @@ export default function ClientsPage() {
   const clients = useQuery(api.clients.directory, {});
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const keepRx = (id: RxFilter) => (row: Row) =>
-    RX_FILTERS[id].keep(row.rx, today);
+    RX_FILTERS[id].keep(row.rx, today, row.membership?.status ?? null);
   const order = RX_FILTERS[rx].order;
   const filtered = clients?.filter(SHOWS[show].keep).filter(keepRx(rx));
   const shown = order
@@ -297,11 +298,21 @@ export default function ClientsPage() {
 }
 
 /** Rx badges, plus the Rx order count and a number to call when the client needs a license. */
-function RxCell({ rx, phone, today }: { rx: Row["rx"]; phone: string | null; today: string }) {
+function RxCell({
+  rx,
+  membershipStatus,
+  phone,
+  today,
+}: {
+  rx: Row["rx"];
+  membershipStatus: MembershipStatus;
+  phone: string | null;
+  today: string;
+}) {
   return (
     <>
       <span className="flex flex-wrap gap-1">
-        <RxBadges rx={rx} today={today} />
+        <RxBadges rx={rx} today={today} membershipStatus={membershipStatus} />
       </span>
       {rx.todo === "add_license" && rx.history ? (
         <span className="mt-0.5 block text-xs tabular-nums text-muted">
@@ -362,14 +373,24 @@ function ClientRow({
         </span>
         <span className="mt-1.5 block space-y-1 sm:hidden">
           <StandingBadges row={row} />
-          <RxCell rx={row.rx} phone={row.phone} today={today} />
+          <RxCell
+            rx={row.rx}
+            membershipStatus={row.membership?.status ?? null}
+            phone={row.phone}
+            today={today}
+          />
         </span>
       </td>
       <td className="hidden py-2.5 pr-4 sm:table-cell">
         <StandingBadges row={row} />
       </td>
       <td className="hidden py-2.5 pr-4 sm:table-cell">
-        <RxCell rx={row.rx} phone={row.phone} today={today} />
+        <RxCell
+          rx={row.rx}
+          membershipStatus={row.membership?.status ?? null}
+          phone={row.phone}
+          today={today}
+        />
       </td>
       <td className="hidden py-2.5 pr-4 text-right tabular-nums text-ink-secondary md:table-cell">
         {row.users.toLocaleString()}

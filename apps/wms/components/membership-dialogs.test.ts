@@ -1,6 +1,31 @@
 import { describe, expect, it } from "vitest";
 
-import { declinedText, waitingAge } from "./membership-dialogs";
+import type { StaffLicense } from "@ths/backend/licenses";
+
+import {
+  buildLicenseChoices,
+  declinedText,
+  dispositionsChanged,
+  waitingAge,
+  type StaffDisposition,
+} from "./membership-dialogs";
+
+function license(
+  state: string,
+  revision: number,
+  number = `${state}-1`,
+): StaffLicense {
+  return {
+    state,
+    number,
+    practitioner: "Dr. Ana",
+    document: null,
+    review: { status: "requested", at: revision, by: "a@clinic.test" },
+    revision,
+    renewal: null,
+    history: [],
+  };
+}
 
 describe("waitingAge", () => {
   it("counts calendar days on the viewer's clock", () => {
@@ -28,5 +53,57 @@ describe("declinedText", () => {
     expect(declinedText("Acme Clinic", ["TX", "OK"], "revoke")).toBe(
       "Revoked Acme Clinic's membership. Its TX and OK Rx requests closed with it. The practice was emailed.",
     );
+  });
+});
+
+describe("buildLicenseChoices and dispositionsChanged", () => {
+  const dispositions: StaffDisposition[] = [
+    { state: "CO", kind: "moves", moving: license("CO", 100) },
+    {
+      state: "TX",
+      kind: "conflict",
+      pending: license("TX", 200, "TX-NEW"),
+      target: license("TX", 150, "TX-OLD"),
+      suggested: "target",
+    },
+  ];
+
+  it("defaults each conflict to suggested and applies staff overrides", () => {
+    expect(buildLicenseChoices(dispositions, {})).toEqual([
+      {
+        state: "TX",
+        keep: "target",
+        pendingRevision: 200,
+        targetRevision: 150,
+      },
+    ]);
+    expect(buildLicenseChoices(dispositions, { TX: "pending" })).toEqual([
+      {
+        state: "TX",
+        keep: "pending",
+        pendingRevision: 200,
+        targetRevision: 150,
+      },
+    ]);
+  });
+
+  it("detects revision or shape changes in live dispositions", () => {
+    expect(dispositionsChanged(dispositions, dispositions)).toBe(false);
+    expect(
+      dispositionsChanged(
+        [
+          dispositions[0],
+          {
+            state: "TX",
+            kind: "conflict",
+            pending: license("TX", 201, "TX-NEW"),
+            target: license("TX", 150, "TX-OLD"),
+            suggested: "target",
+          },
+        ],
+        dispositions,
+      ),
+    ).toBe(true);
+    expect(dispositionsChanged([dispositions[0]], dispositions)).toBe(true);
   });
 });

@@ -24,7 +24,7 @@ import {
   type StaffLicense,
 } from "@ths/backend/licenses";
 
-import { useStaffName } from "@/components/staff-directory";
+import { useStaffName, useStaffUserId } from "@/components/staff-directory";
 import {
   Badge,
   Field,
@@ -41,8 +41,14 @@ import {
   calendarDay,
   eventDay,
   fileSize,
+  hasPendingRenewal,
   isExpired,
+  isMembershipClosure,
+  reviewText,
+  revisionBy,
   rxBadges,
+  shownLicense,
+  type MembershipStatus,
 } from "@/lib/rx-approval";
 import { US_STATES } from "@/lib/us-states";
 
@@ -52,8 +58,16 @@ export function useToday(): string {
   return today;
 }
 
-export function RxBadges({ rx, today }: { rx: RxStanding; today: string }) {
-  return rxBadges(rx, today).map((badge) => (
+export function RxBadges({
+  rx,
+  today,
+  membershipStatus,
+}: {
+  rx: RxStanding;
+  today: string;
+  membershipStatus: MembershipStatus;
+}) {
+  return rxBadges(rx, today, membershipStatus).map((badge) => (
     <Badge key={badge.label} tone={badge.tone}>
       {badge.label}
     </Badge>
@@ -62,6 +76,12 @@ export function RxBadges({ rx, today }: { rx: RxStanding; today: string }) {
 
 const quietDanger =
   "inline-flex h-11 items-center rounded-md border border-border bg-bg px-4 font-display text-sm font-medium text-ink-secondary hover:bg-surface-raised hover:text-danger disabled:opacity-60 sm:h-10";
+
+const compactButton =
+  "inline-flex min-h-11 items-center rounded-md border border-border bg-bg px-3 font-display text-xs font-medium text-ink hover:bg-surface disabled:opacity-60 sm:min-h-8";
+
+const updateButton =
+  "inline-flex h-11 shrink-0 items-center rounded-md border border-warning-ink/30 bg-bg px-3 font-display text-xs font-medium text-ink hover:bg-surface sm:h-9";
 
 const REASON_MAX = 500;
 
@@ -77,48 +97,75 @@ const STATUS_BADGE: Record<
   revoked: { label: "Revoked", tone: "critical" },
 };
 
-/** A license's status badge, with a verified license past its expiry shown as expired. */
+/** A license's status badge, showing expired verifications and membership closures clearly. */
 export function licenseBadge(review: LicenseReview, today: string) {
-  return isExpired(review, today)
-    ? { label: "Expired", tone: "caution" as const }
-    : STATUS_BADGE[review.status];
+  if (isExpired(review, today)) {
+    return { label: "Expired", tone: "caution" as const };
+  }
+  if (isMembershipClosure(review)) {
+    return { label: "Closed", tone: "neutral" as const };
+  }
+  return STATUS_BADGE[review.status];
 }
 
-type Action = "verify" | "renew" | "decline" | "revoke";
+type Action =
+  | "verify"
+  | "renew"
+  | "decline"
+  | "revoke"
+  | "verify_renewal"
+  | "decline_renewal";
 
-/** What a finished action reports. `membershipPending` changes what an approval means. */
+/** What a finished action reports. `membershipStatus` changes what an approval means. */
 type Outcome = {
   clientName: string;
   state: string;
   expiresOn: string;
-  membershipPending: boolean;
+  currentExpiresOn?: string;
+  membershipStatus: MembershipStatus;
 };
 
-/** What staff can do to a license in each review state. An expired license is a verified one, renewed the same way. */
-const ACTIONS_FOR: Record<Status, Action[]> = {
-  requested: ["verify", "decline"],
-  verified: ["renew", "revoke"],
-  declined: [],
-  revoked: [],
-};
+/** What staff can do to a license, accounting for a pending renewal. */
+function actionsFor(license: StaffLicense): Action[] {
+  if (license.review.status === "verified" && hasPendingRenewal(license)) {
+    return ["verify_renewal", "decline_renewal", "revoke"];
+  }
+  switch (license.review.status) {
+    case "requested":
+      return ["verify", "decline"];
+    case "verified":
+      return ["renew", "revoke"];
+    case "declined":
+    case "revoked":
+      return [];
+  }
+}
 
 /** "Ana Ruiz is Rx approved for TX until Dec 31, 2027. They were emailed.", or what that waits on. */
 export function approvedText({
   clientName,
   state,
   expiresOn,
-  membershipPending,
+  membershipStatus,
 }: Outcome): string {
   const until = calendarDay(expiresOn, businessDay(Date.now()));
-  return membershipPending
-    ? `${clientName} is Rx approved for ${state} until ${until} once you approve the membership. Their membership still needs your decision.`
-    : `${clientName} is Rx approved for ${state} until ${until}. They were emailed.`;
+  if (membershipStatus === "pending") {
+    return `${clientName} is Rx approved for ${state} until ${until} once you approve the membership. Their membership still needs your decision.`;
+  }
+  if (membershipStatus !== "approved") {
+    return `Verified ${clientName}'s ${state} license until ${until}. Rx requires an approved membership.`;
+  }
+  return `${clientName} is Rx approved for ${state} until ${until}. They were emailed.`;
 }
 
 /** What verifying does, said under the form. `state` is empty until staff pick one. */
-function verifyEffect(state: string, membershipPending: boolean): string {
-  if (membershipPending) {
-    return `Verifies ${state === "" ? "the license" : `the ${state} license`} and emails the practice. Rx starts once you approve the membership.`;
+function verifyEffect(state: string, membershipStatus: MembershipStatus): string {
+  const target = state === "" ? "the license" : `the ${state} license`;
+  if (membershipStatus === "pending") {
+    return `Verifies ${target} and emails the practice. Rx starts once you approve the membership.`;
+  }
+  if (membershipStatus !== "approved") {
+    return `Verifies ${target} and emails the practice. Rx requires an approved membership.`;
   }
   return `Approves Rx for ${state === "" ? "the state you choose" : state} and emails the practice.`;
 }
@@ -128,9 +175,14 @@ const ACTIONS: Record<
   {
     open: (expired: boolean) => string;
     openClass: (expired: boolean) => string;
-    form: "expiry" | "reason";
+    form: "expiry" | "renewal_expiry" | "reason";
     submit: (state: string, expired: boolean) => string;
-    effect: (state: string, membershipPending: boolean) => string;
+    effect: (
+      state: string,
+      membershipStatus: MembershipStatus,
+      currentExpiresOn?: string,
+      today?: string,
+    ) => string;
     done: (outcome: Outcome) => string;
   }
 > = {
@@ -147,7 +199,8 @@ const ACTIONS: Record<
     // An expired license has one next step, so it leads the row.
     openClass: (expired) => (expired ? primaryButton : secondaryButton),
     form: "expiry",
-    submit: (state, expired) => (expired ? `Renew ${state} license` : "Save expiry"),
+    submit: (state, expired) =>
+      expired ? `Renew ${state} license` : "Save expiry",
     effect: () => "Emails the practice the new date.",
     done: ({ state, expiresOn }) =>
       `The ${state} license is valid through ${calendarDay(expiresOn, businessDay(Date.now()))}. The practice was emailed.`,
@@ -171,25 +224,43 @@ const ACTIONS: Record<
     done: ({ clientName, state }) =>
       `Revoked ${clientName}'s Rx approval for ${state}. They were emailed the reason.`,
   },
+  verify_renewal: {
+    open: () => "Verify renewal…",
+    openClass: () => primaryButton,
+    form: "renewal_expiry",
+    submit: (state) => `Verify ${state} renewal`,
+    effect: (state, membershipStatus) =>
+      membershipStatus === "pending"
+        ? `Verifies the renewed ${state} license and emails the practice. Rx starts once you approve the membership.`
+        : `Replaces the current ${state} approval with the renewed license and emails the practice the new expiry.`,
+    done: ({ clientName, state, expiresOn, membershipStatus }) => {
+      const until = calendarDay(expiresOn, businessDay(Date.now()));
+      if (membershipStatus === "pending") {
+        return `Verified ${clientName}'s renewed ${state} license through ${until}. Rx starts once you approve the membership.`;
+      }
+      if (membershipStatus !== "approved") {
+        return `Verified ${clientName}'s renewed ${state} license through ${until}. Rx requires an approved membership.`;
+      }
+      return `Verified ${clientName}'s renewed ${state} license through ${until}. They were emailed.`;
+    },
+  },
+  decline_renewal: {
+    open: () => "Decline renewal…",
+    openClass: () => secondaryButton,
+    form: "reason",
+    submit: () => "Decline renewal",
+    effect: (state, _membershipStatus, currentExpiresOn, today) =>
+      currentExpiresOn && today
+        ? `Emails the practice the reason. Their current ${state} approval continues until ${calendarDay(currentExpiresOn, today)}.`
+        : "Emails the practice the reason. Their current approval continues until it expires.",
+    done: ({ clientName, state, currentExpiresOn }) => {
+      const until = currentExpiresOn
+        ? ` Their current approval continues until ${calendarDay(currentExpiresOn, businessDay(Date.now()))}.`
+        : "";
+      return `Declined ${clientName}'s ${state} renewal.${until} They were emailed the reason.`;
+    },
+  },
 };
-
-function reviewText(
-  review: LicenseReview,
-  nameOf: (by: string) => string,
-  today: string,
-): string {
-  const on = eventDay(review.at, today);
-  switch (review.status) {
-    case "requested":
-      return `Requested ${on} by ${review.by}`;
-    case "verified":
-      return `Verified ${on} by ${nameOf(review.by)}, valid through ${calendarDay(review.expiresOn, today)}${review.note ? `. Checked: ${review.note}` : ""}`;
-    case "declined":
-      return `Declined ${on} by ${nameOf(review.by)}: ${review.reason}`;
-    case "revoked":
-      return `Revoked ${on} by ${nameOf(review.by)}: ${review.reason}`;
-  }
-}
 
 function ExpiryFields({ today, focus }: { today: string; focus: boolean }) {
   return (
@@ -203,6 +274,48 @@ function ExpiryFields({ today, focus }: { today: string; focus: boolean }) {
           // Opened by a click, so the date is what staff type next.
           autoFocus={focus}
           className={inputClass}
+        />
+      </Field>
+      <Field label="Where you checked it" hint="Optional, kept with the review.">
+        <input
+          name="note"
+          maxLength={500}
+          autoComplete="off"
+          placeholder="State board license lookup"
+          className={inputClass}
+        />
+      </Field>
+    </div>
+  );
+}
+
+function RenewalExpiryFields({
+  today,
+  initialNumber,
+}: {
+  today: string;
+  initialNumber: string;
+}) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-[11rem_minmax(0,12rem)_minmax(0,1fr)]">
+      <Field label="Valid through" hint="The new expiry the state board lists.">
+        <input
+          type="date"
+          name="expiresOn"
+          required
+          min={today}
+          autoFocus
+          className={inputClass}
+        />
+      </Field>
+      <Field label="License number" hint="Correct if mistyped.">
+        <input
+          name="number"
+          required
+          maxLength={64}
+          autoComplete="off"
+          defaultValue={initialNumber}
+          className={`${inputClass} tabular-nums`}
         />
       </Field>
       <Field label="Where you checked it" hint="Optional, kept with the review.">
@@ -242,44 +355,64 @@ function useOpener<K extends string>(open: K | null) {
 }
 
 /**
- * One state's license with its review history and the actions its review
- * allows, done in place. A refusal shows here; a finished action goes to
- * `onResolved`, since the row changes or leaves once the license is answered.
- * A decision carries the review stamp from when staff opened the form, so a
- * license the practice changed meanwhile is refused, not decided unseen.
+ * One state's license with its pending renewal, review history, and allowed
+ * actions, done in place. Each card binds to the revision it first showed: if
+ * someone else changes the license while the card is open, decisions wait
+ * until staff press "Show the update".
  */
 export function RxReview({
   clientId,
   clientName,
   license,
-  membershipPending = false,
+  membershipStatus,
   onResolved,
 }: {
   clientId: Id<"clients">;
   clientName: string;
   license: StaffLicense;
-  /** The membership still waits on staff, so a verified license grants nothing yet. */
-  membershipPending?: boolean;
+  membershipStatus: MembershipStatus;
   onResolved: (text: string) => void;
 }) {
   const today = useToday();
   const nameOf = useStaffName();
+  const you = useStaffUserId();
   const command = useCommand();
+  const [seen, setSeen] = useState(license);
   const [open, setOpen] = useState<{
     action: Action;
     reviewedAt: number;
   } | null>(null);
   const [reason, setReason] = useState("");
   const opener = useOpener(open?.action ?? null);
-  const { state, review } = license;
+
+  const { license: shown, changed } = shownLicense(license, seen, you);
+  if (
+    !changed &&
+    (seen.revision !== license.revision || seen.state !== license.state)
+  ) {
+    setSeen(license);
+  }
+
+  const { state, review } = shown;
   const expired = isExpired(review, today);
   const badge = licenseBadge(review, today);
-  const earlier = [...license.history].reverse();
+  const pendingRenewal = hasPendingRenewal(shown) ? shown.renewal : null;
+  const declinedRenewal = shown.renewal?.declined ? shown.renewal : null;
+  const earlier = [...shown.history].reverse();
+  const availableActions = actionsFor(shown);
+  const currentExpiresOn =
+    review.status === "verified" ? review.expiresOn : undefined;
+
+  function showUpdate() {
+    command.setNotice(null);
+    setOpen(null);
+    setSeen(license);
+  }
 
   function start(action: Action) {
     command.setNotice(null);
     setReason("");
-    setOpen({ action, reviewedAt: review.at });
+    setOpen({ action, reviewedAt: shown.revision });
   }
 
   function cancel() {
@@ -296,7 +429,7 @@ export function RxReview({
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!open) return;
+    if (!open || changed) return;
     const { action, reviewedAt } = open;
     const form = new FormData(event.currentTarget);
     const text = (name: string) => String(form.get(name) ?? "").trim();
@@ -304,29 +437,46 @@ export function RxReview({
       clientName,
       state,
       expiresOn: text("expiresOn"),
-      membershipPending,
+      currentExpiresOn,
+      membershipStatus,
     });
     const outcome =
-      ACTIONS[action].form === "expiry"
+      action === "verify" || action === "renew"
         ? await command.run("client.license.verify", {
             clientId,
             state,
-            number: license.number,
+            number: shown.number,
             expiresOn: text("expiresOn"),
             ...(text("note") ? { note: text("note") } : {}),
             reviewedAt,
           })
-        : await command.run(
-            action === "decline"
-              ? "client.license.decline"
-              : "client.license.revoke",
-            { clientId, state, reason: reason.trim(), reviewedAt },
-          );
+        : action === "verify_renewal"
+          ? await command.run("client.license.verifyRenewal", {
+              clientId,
+              state,
+              expiresOn: text("expiresOn"),
+              ...(text("number") ? { number: text("number") } : {}),
+              ...(text("note") ? { note: text("note") } : {}),
+              reviewedAt,
+            })
+          : action === "decline_renewal"
+            ? await command.run("client.license.declineRenewal", {
+                clientId,
+                state,
+                reason: reason.trim(),
+                reviewedAt,
+              })
+            : await command.run(
+                action === "decline"
+                  ? "client.license.decline"
+                  : "client.license.revoke",
+                { clientId, state, reason: reason.trim(), reviewedAt },
+              );
     if (!outcome.ok) {
-      // The row above already shows the latest license; staff reopen the form to decide on it.
       if (outcome.code === "license_changed") {
         opener.returnTo(action);
         setOpen(null);
+        if (license.revision !== seen.revision) setSeen(license);
       }
       return;
     }
@@ -338,29 +488,45 @@ export function RxReview({
 
   return (
     <div className="space-y-3 font-display text-sm">
+      {changed ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-warning-bg px-3 py-2 text-warning-ink"
+        >
+          <p className="min-w-0">
+            This license changed since you opened it. Review the update before
+            deciding.
+          </p>
+          <button type="button" className={updateButton} onClick={showUpdate}>
+            Show the update
+          </button>
+        </div>
+      ) : null}
+
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-6">
         <div className="min-w-0 space-y-1">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-ink">
             <span className="font-semibold">{state}</span>
             <span className="tabular-nums [overflow-wrap:anywhere]">
-              License {license.number}
+              License {shown.number}
             </span>
             <Badge tone={badge.tone}>{badge.label}</Badge>
           </p>
           <p className="text-ink-secondary">
-            {license.practitioner
-              ? `Practitioner: ${license.practitioner}`
+            {shown.practitioner
+              ? `Practitioner: ${shown.practitioner}`
               : "No practitioner named"}
           </p>
           <p className="text-xs tabular-nums text-muted">
             {reviewText(review, nameOf, today)}
           </p>
         </div>
-        {license.document ? (
+        {shown.document ? (
           <ViewDocument
+            key={shown.document.key}
             clientId={clientId}
             state={state}
-            document={license.document}
+            document={shown.document}
           />
         ) : (
           <p className="text-xs text-muted sm:pt-3 sm:text-right">
@@ -369,28 +535,114 @@ export function RxReview({
         )}
       </div>
 
+      {pendingRenewal ? (
+        <div className="grid gap-3 rounded-md border border-border bg-surface p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-6 sm:p-4">
+          <div className="min-w-0 space-y-1">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-ink">
+              <Badge tone="caution">Renewal</Badge>
+              <span className="font-medium tabular-nums [overflow-wrap:anywhere]">
+                License {pendingRenewal.number}
+              </span>
+            </p>
+            <p className="text-ink-secondary">
+              Practitioner: {pendingRenewal.practitioner}
+            </p>
+            <p className="text-xs tabular-nums text-muted">
+              Renewal sent {eventDay(pendingRenewal.at, today)} by{" "}
+              {pendingRenewal.by}
+            </p>
+          </div>
+          {pendingRenewal.document ? (
+            <ViewDocument
+              key={pendingRenewal.document.key}
+              clientId={clientId}
+              state={state}
+              document={pendingRenewal.document}
+            />
+          ) : (
+            <p className="text-xs text-muted sm:pt-3 sm:text-right">
+              No document
+            </p>
+          )}
+        </div>
+      ) : null}
+
+      {declinedRenewal?.declined ? (
+        <div className="flex flex-wrap items-start justify-between gap-3 rounded-md bg-surface px-3 py-2.5 text-xs text-ink-secondary">
+          <div className="min-w-0 space-y-0.5">
+            <p className="font-medium text-ink [overflow-wrap:anywhere]">
+              Renewal declined {eventDay(declinedRenewal.declined.at, today)} by{" "}
+              {nameOf(declinedRenewal.declined.by)}:{" "}
+              {declinedRenewal.declined.reason}
+            </p>
+            <p className="tabular-nums text-muted [overflow-wrap:anywhere]">
+              Sent {eventDay(declinedRenewal.at, today)} by {declinedRenewal.by}{" "}
+              · License {declinedRenewal.number} · {declinedRenewal.practitioner}
+            </p>
+          </div>
+          {declinedRenewal.document ? (
+            <ViewDocument
+              key={declinedRenewal.document.key}
+              clientId={clientId}
+              state={state}
+              document={declinedRenewal.document}
+              compact
+            />
+          ) : null}
+        </div>
+      ) : null}
+
       {earlier.length > 0 ? (
         <div>
           <h4 className="text-xs text-muted">Earlier reviews</h4>
-          <ul className="mt-1 space-y-0.5 text-xs tabular-nums text-ink-secondary">
-            {earlier.map((entry) => (
-              <li key={`${entry.status}:${entry.at}`}>
-                {reviewText(entry, nameOf, today)}
-              </li>
-            ))}
+          <ul className="mt-1 divide-y divide-border/60 text-xs tabular-nums text-ink-secondary">
+            {earlier.map((record, index) => {
+              const credential = [
+                record.number ? `License ${record.number}` : null,
+                record.practitioner,
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              return (
+                <li
+                  key={`${record.review.status}:${record.review.at}:${index}`}
+                  className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5 py-1.5 first:pt-0.5"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="[overflow-wrap:anywhere]">
+                      {reviewText(record.review, nameOf, today)}
+                    </p>
+                    {credential ? (
+                      <p className="text-muted [overflow-wrap:anywhere]">
+                        {credential}
+                      </p>
+                    ) : null}
+                  </div>
+                  {record.document ? (
+                    <ViewDocument
+                      key={record.document.key}
+                      clientId={clientId}
+                      state={state}
+                      document={record.document}
+                      compact
+                    />
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         </div>
       ) : null}
 
-      {open === null && ACTIONS_FOR[review.status].length > 0 ? (
+      {open === null && availableActions.length > 0 ? (
         <div className="flex flex-wrap gap-2">
-          {ACTIONS_FOR[review.status].map((id) => (
+          {availableActions.map((id) => (
             <button
               key={id}
               ref={opener.ref(id)}
               type="button"
               className={ACTIONS[id].openClass(expired)}
-              disabled={command.busy}
+              disabled={command.busy || changed}
               onClick={() => start(id)}
             >
               {ACTIONS[id].open(expired)}
@@ -408,6 +660,11 @@ export function RxReview({
         >
           {action.form === "expiry" ? (
             <ExpiryFields today={today} focus />
+          ) : action.form === "renewal_expiry" && pendingRenewal ? (
+            <RenewalExpiryFields
+              today={today}
+              initialNumber={pendingRenewal.number}
+            />
           ) : (
             <Field
               label="Reason, emailed to the practice"
@@ -425,19 +682,23 @@ export function RxReview({
                 placeholder={
                   open.action === "decline"
                     ? "The number is not on the state board, the name does not match…"
-                    : "The board lists the license as suspended…"
+                    : open.action === "decline_renewal"
+                      ? "The renewed expiry is not on the state board yet, the file is unreadable…"
+                      : "The board lists the license as suspended…"
                 }
               />
             </Field>
           )}
           <p className="text-xs text-muted">
-            {action.effect(state, membershipPending)}
+            {action.effect(state, membershipStatus, currentExpiresOn, today)}
           </p>
           <div className="flex flex-wrap gap-2">
             <button
               type="submit"
-              className={action.form === "reason" ? dangerButton : primaryButton}
-              disabled={command.busy}
+              className={
+                action.form === "reason" ? dangerButton : primaryButton
+              }
+              disabled={command.busy || changed}
             >
               {command.busy ? "Saving…" : action.submit(state, expired)}
             </button>
@@ -459,23 +720,27 @@ export function RxReview({
 }
 
 const VIEW_PROBLEM = {
-  missing: "No document is on file for this license any more.",
+  changed:
+    "This document changed since you opened it. Show the update or reload to view the latest file.",
   unavailable:
     "Document storage is not set up on this deployment, so the file can't be opened.",
 } as const;
 
 /**
- * Asks for a five-minute link on click. The tab opens inside the click, so
- * pop-up blockers allow it, and moves to the file once the link arrives.
+ * Asks for a five-minute link on click for the exact file key shown. The tab
+ * opens inside the click, so pop-up blockers allow it, and moves to the file
+ * once the link arrives.
  */
-function ViewDocument({
+export function ViewDocument({
   clientId,
   state,
   document,
+  compact = false,
 }: {
   clientId: Id<"clients">;
   state: string;
   document: NonNullable<StaffLicense["document"]>;
+  compact?: boolean;
 }) {
   const viewUrl = useAction(api.licenseDocuments.viewUrl);
   const [busy, setBusy] = useState(false);
@@ -491,7 +756,7 @@ function ViewDocument({
     }
     setBusy(true);
     try {
-      const view = await viewUrl({ clientId, state });
+      const view = await viewUrl({ clientId, state, key: document.key });
       if (view.kind !== "ready") {
         tab?.close();
         setProblem(VIEW_PROBLEM[view.kind]);
@@ -522,20 +787,32 @@ function ViewDocument({
   }
 
   return (
-    <div className="flex min-w-0 max-w-full flex-col items-start gap-1 sm:max-w-64 sm:items-end">
+    <div
+      className={
+        compact
+          ? "flex min-w-0 max-w-full flex-col items-start gap-1"
+          : "flex min-w-0 max-w-full flex-col items-start gap-1 sm:max-w-64 sm:items-end"
+      }
+    >
       <button
         type="button"
-        className={secondaryButton}
+        className={compact ? compactButton : secondaryButton}
         disabled={busy}
         onClick={() => void onView()}
       >
         {busy ? "Opening…" : "View document"}
       </button>
-      <p className="max-w-full truncate text-xs text-muted" title={document.name}>
+      <p
+        className="max-w-full truncate text-xs text-muted"
+        title={document.name}
+      >
         {document.name} · {fileSize(document.size)}
       </p>
       {problem ? (
-        <p role="alert" className="text-xs font-medium text-danger sm:text-right">
+        <p
+          role="alert"
+          className={`text-xs font-medium text-danger ${compact ? "" : "sm:text-right"}`}
+        >
           {problem}
         </p>
       ) : null}
@@ -628,9 +905,7 @@ function DocumentPicker({
 
   return (
     <div className="font-display text-sm">
-      <span className="mb-1 block text-ink-secondary">
-        License document
-      </span>
+      <span className="mb-1 block text-ink-secondary">License document</span>
       {file ? (
         <div className="flex items-start gap-3 rounded-md border border-border bg-bg px-4 py-3">
           <FileIcon name="file" />
@@ -708,6 +983,8 @@ function DocumentPicker({
 /**
  * Staff add a license they collected by phone or email, which approves the
  * client for Rx in that state. Adding a state that has a license replaces it.
+ * Records the state's revision when the form opens and whenever the state
+ * changes, so another change is never overwritten unseen.
  */
 export function AddLicense({
   clientId,
@@ -715,7 +992,7 @@ export function AddLicense({
   licenses,
   initial,
   defaultOpen,
-  membershipPending,
+  membershipStatus,
   onResolved,
 }: {
   clientId: Id<"clients">;
@@ -723,14 +1000,22 @@ export function AddLicense({
   licenses: readonly StaffLicense[];
   initial: { state: string; number: string };
   defaultOpen: boolean;
-  membershipPending: boolean;
+  membershipStatus: MembershipStatus;
   onResolved: (text: string) => void;
 }) {
   const today = useToday();
+  const you = useStaffUserId();
   const command = useCommand();
   const [open, setOpen] = useState(defaultOpen);
   const [clicked, setClicked] = useState(false);
   const [code, setCode] = useState(initial.state);
+  const [seenForState, setSeenForState] = useState<{
+    state: string;
+    license: StaffLicense | null;
+  }>(() => ({
+    state: initial.state,
+    license: licenses.find((row) => row.state === initial.state) ?? null,
+  }));
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const opener = useOpener<"add">(open ? "add" : null);
@@ -739,8 +1024,43 @@ export function AddLicense({
   );
   const available = useQuery(api.licenseDocuments.available, {});
   const uploadUrl = useAction(api.licenseDocuments.staffUploadUrl);
-  const replacing = licenses.find((license) => license.state === code);
+
+  const liveForCode = licenses.find((row) => row.state === code) ?? null;
+  const replacing = seenForState.state === code ? seenForState.license : null;
+  const liveRevision = liveForCode?.revision ?? null;
+  const seenRevision = replacing?.revision ?? null;
+  const ownChange = liveForCode !== null && revisionBy(liveForCode) === you;
+  const changedWhileOpen =
+    open && code !== "" && liveRevision !== seenRevision && !ownChange;
+  if (open && code !== "" && liveRevision !== seenRevision && ownChange) {
+    setSeenForState({ state: code, license: liveForCode });
+  }
+
   const busy = command.busy || uploading;
+
+  function openForm() {
+    command.setNotice(null);
+    setClicked(true);
+    setSeenForState({
+      state: code,
+      license: licenses.find((row) => row.state === code) ?? null,
+    });
+    setOpen(true);
+  }
+
+  function onStateChange(nextState: string) {
+    command.setNotice(null);
+    setCode(nextState);
+    setSeenForState({
+      state: nextState,
+      license: licenses.find((row) => row.state === nextState) ?? null,
+    });
+  }
+
+  function showUpdate() {
+    command.setNotice(null);
+    setSeenForState({ state: code, license: liveForCode });
+  }
 
   function cancel() {
     if (busy) return;
@@ -797,6 +1117,7 @@ export function AddLicense({
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (changedWhileOpen) return;
     const element = event.currentTarget;
     const form = new FormData(element);
     const text = (name: string) => String(form.get(name) ?? "").trim();
@@ -821,16 +1142,21 @@ export function AddLicense({
       expiresOn,
       ...(text("note") ? { note: text("note") } : {}),
       ...(document ? { document } : {}),
-      reviewedAt: replacing?.review.at ?? null,
+      reviewedAt: seenRevision,
     });
-    if (!outcome.ok) return;
+    if (!outcome.ok) {
+      if (outcome.code === "license_changed") {
+        setSeenForState({ state: code, license: liveForCode });
+      }
+      return;
+    }
     element.reset();
     setFile(null);
     uploaded.current = null;
     setCode(initial.state);
     setOpen(false);
     onResolved(
-      `Added the ${code} license. ${approvedText({ clientName, state: code, expiresOn, membershipPending })}`,
+      `Added the ${code} license. ${approvedText({ clientName, state: code, expiresOn, membershipStatus })}`,
     );
   }
 
@@ -856,13 +1182,31 @@ export function AddLicense({
               state board first.
             </p>
           </div>
+          {changedWhileOpen ? (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-warning-bg px-3 py-2 text-warning-ink"
+            >
+              <p className="min-w-0">
+                This license changed since you opened it. Review the update
+                before deciding.
+              </p>
+              <button
+                type="button"
+                className={updateButton}
+                onClick={showUpdate}
+              >
+                Show the update
+              </button>
+            </div>
+          ) : null}
           <div className="grid gap-3 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_minmax(0,1fr)]">
             <Field label="Issuing state">
               <select
                 name="state"
                 required
                 value={code}
-                onChange={(event) => setCode(event.target.value)}
+                onChange={(event) => onStateChange(event.target.value)}
                 // Opened by a click, so the state is what staff pick next.
                 autoFocus={clicked}
                 className={inputClass}
@@ -921,17 +1265,18 @@ export function AddLicense({
             >
               This replaces the {code} license on file (number{" "}
               {replacing.number},{" "}
-              {isExpired(replacing.review, today)
-                ? "expired"
-                : STATUS_BADGE[replacing.review.status].label.toLowerCase()}
-              ).
+              {licenseBadge(replacing.review, today).label.toLowerCase()}).
             </p>
           ) : null}
           <p className="text-xs text-muted">
-            {verifyEffect(code, membershipPending)}
+            {verifyEffect(code, membershipStatus)}
           </p>
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className={primaryButton} disabled={busy}>
+            <button
+              type="submit"
+              className={primaryButton}
+              disabled={busy || changedWhileOpen}
+            >
               {uploading
                 ? "Uploading document…"
                 : command.busy
@@ -957,11 +1302,7 @@ export function AddLicense({
             ref={opener.ref("add")}
             type="button"
             className={secondaryButton}
-            onClick={() => {
-              command.setNotice(null);
-              setClicked(true);
-              setOpen(true);
-            }}
+            onClick={openForm}
           >
             Add license
           </button>

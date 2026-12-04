@@ -30,6 +30,7 @@ import {
   RX_FILTERS,
   RX_WORKLIST_IDS,
   licensesToReview,
+  rxRequestHref,
 } from "@/lib/rx-approval";
 
 import { missingSetup } from "./settings/setup-status";
@@ -435,8 +436,8 @@ function RxLicensesCard({
   );
 }
 
-function requestKindBadge(kind: ReviewItem["kind"]) {
-  switch (kind) {
+function requestKindBadge(item: ReviewItem) {
+  switch (item.kind) {
     case "membership":
       return <Badge tone="caution">Membership</Badge>;
     case "pricing":
@@ -444,7 +445,11 @@ function requestKindBadge(kind: ReviewItem["kind"]) {
     case "join_request":
       return <Badge tone="neutral">Team join</Badge>;
     case "rx_request":
-      return <Badge tone="info">Rx request</Badge>;
+      return item.request === "renewal" ? (
+        <Badge tone="info">Rx renewal</Badge>
+      ) : (
+        <Badge tone="info">Rx request</Badge>
+      );
   }
 }
 
@@ -464,7 +469,9 @@ function requestSummary(item: ReviewItem): string {
         ? `${item.contact.name} (${item.email})`
         : item.email;
     case "rx_request":
-      return `${item.license.state} license ${item.license.number}`;
+      return item.request === "renewal" && item.license.renewal
+        ? `${item.license.state} renewal · license ${item.license.renewal.number}`
+        : `${item.license.state} license ${item.license.number}`;
   }
 }
 
@@ -496,11 +503,15 @@ function PendingRequests({ queue }: { queue: ReviewItem[] }) {
         {preview.map((item) => (
           <li key={requestKey(item)}>
             <Link
-              href={`/requests?show=${item.kind}`}
+              href={
+                item.kind === "rx_request"
+                  ? rxRequestHref(item.clientId, item.license.state)
+                  : `/requests?show=${item.kind}`
+              }
               className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-4 py-3 hover:bg-surface"
             >
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                {requestKindBadge(item.kind)}
+                {requestKindBadge(item)}
                 <span className="font-semibold text-ink">
                   {item.clientName}
                 </span>

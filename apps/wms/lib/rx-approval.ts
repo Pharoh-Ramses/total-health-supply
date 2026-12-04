@@ -1,10 +1,14 @@
 import {
+  MEMBERSHIP_REVOKED_RX_REASON,
   RX_WORKLISTS,
+  hasCurrentRxApproval,
   type LicenseReview,
   type RxStanding,
   type RxWorklist,
   type StaffLicense,
 } from "@ths/backend/licenses";
+
+export type MembershipStatus = "pending" | "approved" | "declined" | null;
 
 export type RxFilter =
   | "any"
@@ -16,7 +20,11 @@ type Filter = {
   label: string;
   /** A line under the filter when its label alone could mislead. */
   hint?: string;
-  keep: (rx: RxStanding, today: string) => boolean;
+  keep: (
+    rx: RxStanding,
+    today: string,
+    membershipStatus: MembershipStatus,
+  ) => boolean;
   /** Replaces the directory's order while the filter is on, with the words the result line uses for it. */
   order?: { caption: string; compare: (a: RxStanding, b: RxStanding) => number };
 };
@@ -28,7 +36,11 @@ type Filter = {
  */
 export const RX_FILTERS: Record<RxFilter, Filter> = {
   any: { label: "Any", keep: () => true },
-  approved: { label: "Rx approved", keep: (rx) => rx.approved.length > 0 },
+  approved: {
+    label: "Rx approved",
+    keep: (rx, _today, membershipStatus) =>
+      hasCurrentRxApproval(rx, membershipStatus),
+  },
   requested: {
     label: "Rx requests",
     hint: "Clients with a license waiting on review, including pending applications.",
@@ -67,7 +79,8 @@ export const RX_FILTERS: Record<RxFilter, Filter> = {
   },
   not_approved: {
     label: "No current Rx approval",
-    keep: (rx) => rx.approved.length === 0,
+    keep: (rx, _today, membershipStatus) =>
+      !hasCurrentRxApproval(rx, membershipStatus),
   },
 };
 
@@ -121,21 +134,65 @@ export function rxOrders(
   return `${orderCount.toLocaleString()} Rx ${orderCount === 1 ? "order" : "orders"}, last ${eventDay(lastOrderAt, today)}`;
 }
 
+/** Whether a declined review was closed by a membership decision, not a license review. */
+export function isMembershipClosure(
+  review: LicenseReview,
+): review is Extract<LicenseReview, { status: "declined" }> & {
+  cause: "membership";
+} {
+  return review.status === "declined" && review.cause === "membership";
+}
+
+function membershipClosureVerb(reason: string): "revoked" | "declined" {
+  return reason === MEMBERSHIP_REVOKED_RX_REASON || /\brevoked\b/i.test(reason)
+    ? "revoked"
+    : "declined";
+}
+
+/** Whether the license has a renewal waiting on staff. */
+export function hasPendingRenewal(
+  license: Pick<StaffLicense, "renewal">,
+): boolean {
+  return license.renewal !== null && license.renewal.declined === null;
+}
+
 export type RxBadge = {
   label: string;
   tone: "positive" | "caution" | "critical" | "neutral";
 };
 
+function membershipQualification(
+  membershipStatus: Exclude<MembershipStatus, "approved">,
+): string {
+  switch (membershipStatus) {
+    case "pending":
+      return "membership pending";
+    case "declined":
+      return "membership declined";
+    case null:
+      return "no membership";
+  }
+}
+
 /** What the clients list and the client header show about Rx approval, closed states included. */
-export function rxBadges(rx: RxStanding, today: string): RxBadge[] {
+export function rxBadges(
+  rx: RxStanding,
+  today: string,
+  membershipStatus: MembershipStatus,
+): RxBadge[] {
   const badges: RxBadge[] = [];
   if (rx.approved.length > 0) {
-    badges.push({
-      label: `Rx ${rx.approved.map((approval) => approval.state).join(", ")}`,
-      tone: "positive",
-    });
+    const states = rx.approved.map((approval) => approval.state).join(", ");
+    if (membershipStatus === "approved") {
+      badges.push({ label: `Rx ${states}`, tone: "positive" });
+    } else {
+      badges.push({
+        label: `${states} verified · ${membershipQualification(membershipStatus)}`,
+        tone: "neutral",
+      });
+    }
   }
-  if (RX_WORKLISTS.expiring(rx, today)) {
+  if (RX_WORKLISTS.expiring(rx, today, membershipStatus)) {
     const soon = rx.approved[0];
     const when = calendarDay(soon.expiresOn, today);
     badges.push({
@@ -146,19 +203,24 @@ export function rxBadges(rx: RxStanding, today: string): RxBadge[] {
       tone: "caution",
     });
   }
-  if (rx.requested.length > 0)
+  if (rx.requested.length > 0) {
     badges.push({ label: "Rx requested", tone: "caution" });
-  if (rx.todo === "add_license")
+  }
+  for (const state of rx.renewing) {
+    badges.push({ label: `${state} renewal`, tone: "caution" });
+  }
+  if (rx.todo === "add_license") {
     badges.push({ label: "License needed", tone: "caution" });
+  }
   for (const { state, expiresOn } of rx.expired) {
     badges.push({
       label: `${state} expired ${calendarDay(expiresOn, today)}`,
       tone: "caution",
     });
   }
-  for (const { state, status } of rx.closed) {
+  for (const { state, status, cause } of rx.closed) {
     badges.push({
-      label: `${state} ${status}`,
+      label: cause === "membership" ? `${state} closed` : `${state} ${status}`,
       tone: status === "revoked" ? "critical" : "neutral",
     });
   }
@@ -173,7 +235,10 @@ export function byState<T extends { state: string }>(licenses: readonly T[]): T[
 type QueueEntry =
   | {
       kind: "membership";
-      licenses: ReadonlyArray<{ review: Pick<LicenseReview, "status"> }>;
+      licenses: ReadonlyArray<{
+        review: Pick<LicenseReview, "status">;
+        renewal?: { declined: unknown } | null;
+      }>;
     }
   | { kind: "rx_request" | "pricing" | "join_request" };
 
@@ -191,7 +256,9 @@ export function licensesToReview(queue: ReadonlyArray<QueueEntry>): {
   for (const item of queue) {
     if (item.kind === "membership") {
       onApplication += item.licenses.filter(
-        (license) => license.review.status === "requested",
+        (license) =>
+          license.review.status === "requested" ||
+          (license.renewal != null && license.renewal.declined == null),
       ).length;
     } else if (item.kind === "rx_request") {
       members += 1;
@@ -212,11 +279,65 @@ export function isExpired(review: LicenseReview, today: string): boolean {
   return review.status === "verified" && review.expiresOn < today;
 }
 
+type Revisioned = Pick<StaffLicense, "revision" | "review" | "renewal">;
+
+/** The revision of a license that a staff decision applies to. */
+export function revisionOf(license: Pick<StaffLicense, "revision">): number {
+  return license.revision;
+}
+
+/** Who wrote the license's current revision: a staff user id or a shopper email. */
+export function revisionBy(
+  license: Pick<StaffLicense, "review" | "renewal">,
+): string {
+  return (
+    license.renewal?.declined?.by ?? license.renewal?.by ?? license.review.by
+  );
+}
+
+/**
+ * What a license card shows, given the license live now, the one staff last
+ * saw, and the viewer's staff id. Someone else's change waits until staff ask
+ * for it, so a decision never applies to a version they did not see. The
+ * viewer's own change shows at once.
+ */
+export function shownLicense<T extends Revisioned>(
+  live: T,
+  seen: T,
+  you: string,
+): { license: T; changed: boolean } {
+  const changed =
+    revisionOf(live) !== revisionOf(seen) && revisionBy(live) !== you;
+  return { license: changed ? seen : live, changed };
+}
+
 /** "405 B", "2 KB", "1.4 MB", the same as the shop's document input. */
 export function fileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** One review event in plain words, for the license row and its history. */
+export function reviewText(
+  review: LicenseReview,
+  nameOf: (by: string) => string,
+  today: string,
+): string {
+  const on = eventDay(review.at, today);
+  switch (review.status) {
+    case "requested":
+      return `Requested ${on} by ${review.by}`;
+    case "verified":
+      return `Verified ${on} by ${nameOf(review.by)}, valid through ${calendarDay(review.expiresOn, today)}${review.note ? `. Checked: ${review.note}` : ""}`;
+    case "declined":
+      if (isMembershipClosure(review)) {
+        return `Closed ${on} when ${nameOf(review.by)} ${membershipClosureVerb(review.reason)} the membership`;
+      }
+      return `Declined ${on} by ${nameOf(review.by)}: ${review.reason}`;
+    case "revoked":
+      return `Revoked ${on} by ${nameOf(review.by)}: ${review.reason}`;
+  }
 }
 
 /** A license staff already decided, in one line: "TX verified until Dec 31, 2027 by Ana". */
@@ -232,15 +353,41 @@ export function decidedText(
         ? `${state} expired ${calendarDay(review.expiresOn, today)}`
         : `${state} verified until ${calendarDay(review.expiresOn, today)} by ${nameOf(review.by)}`;
     case "declined":
+      if (isMembershipClosure(review)) {
+        return membershipClosureVerb(review.reason) === "revoked"
+          ? `${state} closed when the membership was revoked`
+          : `${state} closed with the membership decline`;
+      }
       return `${state} declined: ${review.reason}`;
     case "revoked":
       return `${state} revoked: ${review.reason}`;
   }
 }
 
+/** The id of a member's Rx request card, so a link can land on it. */
+export function rxRequestAnchor(clientId: string, state: string): string {
+  return `rx-${clientId}-${state}`;
+}
+
+/** Link straight to a client's state card in the Rx requests queue. */
+export function rxRequestHref(clientId: string, state: string): string {
+  return `/requests?show=rx_request#${rxRequestAnchor(clientId, state)}`;
+}
+
+/** Success banner after approving a membership, noting any held Rx requests it reopened. */
+export function approvedMembershipText(
+  clientName: string,
+  rxReopened: readonly string[],
+): string {
+  if (rxReopened.length === 0) return `${clientName} is now a member.`;
+  const requests = rxReopened.length === 1 ? "request is" : "requests are";
+  return `${clientName} is now a member. Its ${listed(rxReopened)} Rx ${requests} back under Rx requests.`;
+}
+
 /** How the most recent approval or request ended, such as "TX was revoked on Dec 3.", or null when none did. */
 function lastEnded(
   rx: RxStanding,
+  licenses: readonly StaffLicense[],
   today: string,
 ): { text: string; expired: boolean } | null {
   const closed = rx.closed[0];
@@ -251,11 +398,26 @@ function lastEnded(
     : -Infinity;
   if (closed && closed.at >= expiredAt) {
     const on = eventDay(closed.at, today);
+    if (closed.status === "revoked") {
+      return { text: `${closed.state} was revoked on ${on}.`, expired: false };
+    }
+    if (closed.cause === "membership") {
+      const review = licenses.find(
+        (license) => license.state === closed.state,
+      )?.review;
+      const revoked =
+        review &&
+        isMembershipClosure(review) &&
+        membershipClosureVerb(review.reason) === "revoked";
+      return {
+        text: revoked
+          ? `The ${closed.state} request closed when the membership was revoked on ${on}.`
+          : `The ${closed.state} request closed with the membership decline on ${on}.`,
+        expired: false,
+      };
+    }
     return {
-      text:
-        closed.status === "revoked"
-          ? `${closed.state} was revoked on ${on}.`
-          : `The ${closed.state} request was declined on ${on}.`,
+      text: `The ${closed.state} request was declined on ${on}.`,
       expired: false,
     };
   }
@@ -276,28 +438,63 @@ export function rxSentence(
   licenses: readonly StaffLicense[],
   nameOf: (by: string) => string,
   today: string,
+  membershipStatus: MembershipStatus,
 ): string {
-  const waiting =
-    rx.requested.length > 0
-      ? ` A request for ${listed(rx.requested)} waits on review.`
+  const waitingParts: string[] = [];
+  if (rx.requested.length > 0) {
+    waitingParts.push(`A request for ${listed(rx.requested)} waits on review.`);
+  }
+  if (rx.renewing.length > 0) {
+    waitingParts.push(`A renewal for ${listed(rx.renewing)} waits on review.`);
+  }
+  const waiting = waitingParts.length > 0 ? ` ${waitingParts.join(" ")}` : "";
+  const expiredTail =
+    rx.expired.length > 0
+      ? ` ${listed(rx.expired.map(({ state, expiresOn }) => `${state} expired ${calendarDay(expiresOn, today)}`))}.`
       : "";
-  if (rx.approved.length === 1) {
-    const { state, expiresOn } = rx.approved[0];
-    const review = licenses.find((license) => license.state === state)?.review;
-    const by =
-      review?.status === "verified"
-        ? `, verified by ${nameOf(review.by)} on ${eventDay(review.at, today)}`
-        : "";
-    return `Rx approved for ${state} until ${calendarDay(expiresOn, today)}${by}.${waiting}`;
+
+  if (rx.approved.length > 0) {
+    if (membershipStatus === "approved") {
+      if (rx.approved.length === 1) {
+        const { state, expiresOn } = rx.approved[0];
+        const review = licenses.find(
+          (license) => license.state === state,
+        )?.review;
+        const by =
+          review?.status === "verified"
+            ? `, verified by ${nameOf(review.by)} on ${eventDay(review.at, today)}`
+            : "";
+        return `Rx approved for ${state} until ${calendarDay(expiresOn, today)}${by}.${expiredTail}${waiting}`;
+      }
+      return `Rx approved for ${listed(rx.approved.map(({ state, expiresOn }) => `${state} until ${calendarDay(expiresOn, today)}`))}.${expiredTail}${waiting}`;
+    }
+
+    const tail =
+      membershipStatus === "pending"
+        ? "membership pending. Rx starts once you approve the membership."
+        : membershipStatus === "declined"
+          ? "membership declined. No Rx access while the membership is declined."
+          : "no membership. Rx requires an approved membership.";
+
+    if (rx.approved.length === 1) {
+      const { state, expiresOn } = rx.approved[0];
+      const review = licenses.find(
+        (license) => license.state === state,
+      )?.review;
+      const by =
+        review?.status === "verified"
+          ? ` by ${nameOf(review.by)} on ${eventDay(review.at, today)}`
+          : "";
+      return `${state} verified until ${calendarDay(expiresOn, today)}${by} · ${tail}${expiredTail}${waiting}`;
+    }
+    return `${listed(rx.approved.map(({ state, expiresOn }) => `${state} until ${calendarDay(expiresOn, today)}`))} verified · ${tail}${expiredTail}${waiting}`;
   }
-  if (rx.approved.length > 1) {
-    return `Rx approved for ${listed(rx.approved.map(({ state, expiresOn }) => `${state} until ${calendarDay(expiresOn, today)}`))}.${waiting}`;
-  }
+
   if (rx.todo === "add_license" && rx.history) {
     const { orderCount, lastOrderAt } = rx.history;
     return `Ordered Rx before: ${orderCount.toLocaleString()} ${orderCount === 1 ? "order" : "orders"}, last on ${eventDay(lastOrderAt, today)}. Add their license so they can keep ordering Rx.`;
   }
-  const ended = lastEnded(rx, today);
+  const ended = lastEnded(rx, licenses, today);
   if (rx.requested.length > 0) {
     const first = licenses.find(
       (license) => license.review.status === "requested",
