@@ -28,9 +28,9 @@ test("prescription access mail says what was asked, links every shopper to the s
     licenseState: "TX",
     city: "Austin",
     state: "TX",
-    rx: { practitioner: "Dr. Ada", document: true },
+    rx: { state: "OK", licenseNumber: "OK-77", practitioner: "Dr. Ada", document: true },
   });
-  expect(alert.text).toContain("Rx approval: requested for TX, practitioner Dr. Ada, license document attached");
+  expect(alert.text).toContain("Rx approval: requested for license OK-77 (OK), practitioner Dr. Ada, license document attached");
 
   const requested = buildMemberMail({
     kind: "rx_requested",

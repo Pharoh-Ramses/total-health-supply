@@ -13,6 +13,8 @@ import {
   isCurrent,
   licenseDocumentV,
   parseDocument,
+  parseNumber,
+  parseState,
   requestLicense,
   rxStanding,
   shopperLicense,
@@ -223,8 +225,15 @@ export const join = shopperMutation({
     salespersonId: v.optional(v.id("salespeople")),
     savedSkuIds: v.array(v.string()),
     resubmit: v.optional(v.boolean()),
-    /** Present when the practice asks for Rx approval with the license above. */
-    rx: v.optional(v.object({ practitioner: v.string(), document: v.optional(licenseDocumentV) })),
+    /** Present when the practice asks for Rx approval. The prescriber's license defaults to the practice license above. */
+    rx: v.optional(
+      v.object({
+        practitioner: v.string(),
+        document: v.optional(licenseDocumentV),
+        state: v.optional(v.string()),
+        licenseNumber: v.optional(v.string()),
+      }),
+    ),
   },
   returns: v.object({ clientId: v.id("clients"), saved: v.number() }),
   handler: async (ctx, args) => {
@@ -234,13 +243,22 @@ export const join = shopperMutation({
     if (!parsed.ok) throw new ConvexError({ code: "invalid_signup", field: parsed.field, message: parsed.message });
     const rxInput: RequestInput | null = args.rx
       ? {
-          state: parsed.signup.licenseState,
-          number: parsed.signup.licenseNumber,
+          state: parseState(args.rx.state ?? parsed.signup.licenseState),
+          number: parseNumber(args.rx.licenseNumber ?? parsed.signup.licenseNumber),
           practitioner: args.rx.practitioner,
           document: shopperDocument(ctx.shopper, args.rx.document),
         }
       : null;
-    const rxAlert = rxInput ? { rx: { practitioner: rxInput.practitioner.trim(), document: rxInput.document !== undefined } } : {};
+    const rxAlert = rxInput
+      ? {
+          rx: {
+            state: rxInput.state,
+            licenseNumber: rxInput.number,
+            practitioner: rxInput.practitioner.trim(),
+            document: rxInput.document !== undefined,
+          },
+        }
+      : {};
     if (args.salespersonId && !(await ctx.db.get(args.salespersonId))) refuse("not_found", "Salesperson not found.");
 
     const found = await thsAccount(ctx);
@@ -330,8 +348,8 @@ export const join = shopperMutation({
               clientName: name,
               applicantEmail: email,
               ...(contactName ? { contactName } : {}),
-              state: answers.licenseState,
-              licenseNumber: answers.licenseNumber,
+              state: rxInput.state,
+              licenseNumber: rxInput.number,
               practitioner: rxInput.practitioner.trim(),
               document: rxInput.document !== undefined,
             },
@@ -362,7 +380,7 @@ export const join = shopperMutation({
           to: email,
           clientName: name,
           ...(contactName ? { contactName } : {}),
-          ...(rxInput ? { rxState: answers.licenseState } : {}),
+          ...(rxInput ? { rxState: rxInput.state } : {}),
         },
       });
       await ctx.scheduler.runAfter(0, internal.memberMail.send, {

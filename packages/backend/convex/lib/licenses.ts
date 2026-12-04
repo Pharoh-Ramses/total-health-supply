@@ -194,13 +194,13 @@ function text(raw: string | undefined, max: number): string {
   return (raw ?? "").trim().replace(/\s+/g, " ").slice(0, max);
 }
 
-function parseState(raw: string): string {
+export function parseState(raw: string): string {
   const state = raw.trim().toUpperCase();
   if (!US_STATES.has(state)) refuse("invalid_state", "Choose the state that issued the license.");
   return state;
 }
 
-function parseNumber(raw: string): string {
+export function parseNumber(raw: string): string {
   const number = text(raw, NUMBER_MAX);
   if (number === "") refuse("invalid_number", "Enter the license number.");
   return number;

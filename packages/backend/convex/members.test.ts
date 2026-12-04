@@ -948,7 +948,7 @@ test("joining with Rx creates one requested license from the signup's license, j
   const mail = await mailOf(staff);
   expect(mail.find((event) => event.kind === "application_received" && event.to === "ada@bright.example")).toMatchObject({ rxState: "TX" });
   expect(mail.find((event) => event.kind === "application_staff_alert" && event.applicantEmail === "ada@bright.example")).toMatchObject({
-    rx: { practitioner: "Dr. Ada Lovelace", document: true },
+    rx: { state: "TX", licenseNumber: "D-12345", practitioner: "Dr. Ada Lovelace", document: true },
   });
   expect(mail.find((event) => event.kind === "application_staff_alert" && event.applicantEmail === "bob@north.example")).not.toHaveProperty("rx");
 
@@ -1178,4 +1178,40 @@ test("staff deciding on a request the shopper has since replaced are refused, an
   expect(await ada.query(api.members.status, {})).toMatchObject({
     rx: { licenses: [{ state: "TX", number: "D-99999", review: { status: "verified", expiresOn: "2030-06-30" } }] },
   });
+});
+
+test("an Rx request at signup can name a prescriber license other than the practice license, and is checked like a hub request", async () => {
+  const { base, staff, ada } = await setup();
+  const licensesOf = async (id: Id<"clients">) => await staff.run(async (ctx) => (await ctx.db.get(id))!.licenses ?? null);
+  const rx = { practitioner: "Dr. Ada Lovelace", state: "ok", licenseNumber: " OK-77 " };
+
+  expect((await refusal(() => ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx: { ...rx, state: "ZZ" } }))).code).toBe("invalid_state");
+  expect((await refusal(() => ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx: { ...rx, licenseNumber: "  " } }))).code).toBe(
+    "invalid_number",
+  );
+  expect((await refusal(() => ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx: { ...rx, practitioner: " " } }))).code).toBe(
+    "invalid_practitioner",
+  );
+  expect((await dump(staff)).clients.filter((client) => client.signup)).toEqual([]);
+
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx });
+  expect(await licensesOf(clientId)).toEqual([
+    { state: "OK", number: "OK-77", practitioner: "Dr. Ada Lovelace", review: { status: "requested", at: expect.any(Number), by: "ada@bright.example" } },
+  ]);
+  const mail = await mailOf(staff);
+  expect(mail.find((event) => event.kind === "application_received")).toMatchObject({ rxState: "OK" });
+  expect(mail.find((event) => event.kind === "application_staff_alert")).toMatchObject({
+    licenseNumber: FORM.licenseNumber,
+    licenseState: FORM.licenseState,
+    rx: { state: "OK", licenseNumber: "OK-77", practitioner: "Dr. Ada Lovelace", document: false },
+  });
+
+  // Leaving the prescriber license out uses the practice license.
+  const bob = base.withIdentity({ subject: "user_bob", email: "bob@north.example", emailVerified: true });
+  const { clientId: northId } = await bob.mutation(api.members.join, {
+    signup: { ...FORM, name: "North Clinic" },
+    savedSkuIds: [],
+    rx: { practitioner: "Dr. Bob" },
+  });
+  expect((await licensesOf(northId))?.map((license) => [license.state, license.number])).toEqual([["TX", "D-12345"]]);
 });
