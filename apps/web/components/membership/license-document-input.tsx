@@ -22,6 +22,17 @@ type Upload =
   | { kind: "failed"; file: File; message: string }
   | { kind: "unavailable" };
 
+/** Where the document stands, for the form that holds it. */
+export type UploadStatus = "none" | "uploading" | "uploaded" | "failed";
+
+const STATUS: Record<Upload["kind"], UploadStatus> = {
+  empty: "none",
+  uploading: "uploading",
+  uploaded: "uploaded",
+  failed: "failed",
+  unavailable: "none",
+};
+
 type LicenseDocumentInputProps = {
   id: string;
   /** Whether the bucket takes uploads. When it does not, the input says to email the license instead. */
@@ -31,7 +42,7 @@ type LicenseDocumentInputProps = {
   /** A refusal from the form's own submit. */
   error?: string;
   /** A state setter or other stable callback: a new identity ends the upload in flight. */
-  onUploadingChange?: (uploading: boolean) => void;
+  onStatusChange?: (status: UploadStatus) => void;
 };
 
 const FAILED = "The upload did not go through. Check your connection and try again.";
@@ -40,7 +51,7 @@ const FAILED = "The upload did not go through. Check your connection and try aga
  * Uploads a license photo or PDF as soon as it is picked, straight to the
  * private bucket, then writes its key into hidden inputs for the form.
  */
-export function LicenseDocumentInput({ id, available, emailWhen, error, onUploadingChange }: LicenseDocumentInputProps) {
+export function LicenseDocumentInput({ id, available, emailWhen, error, onStatusChange }: LicenseDocumentInputProps) {
   const [upload, setUpload] = useState<Upload>(available ? { kind: "empty", problem: null } : { kind: "unavailable" });
   const [dragging, setDragging] = useState(false);
   const run = useRef(0);
@@ -52,9 +63,9 @@ export function LicenseDocumentInput({ id, available, emailWhen, error, onUpload
     const pending = request;
     return () => {
       pending.current?.abort();
-      onUploadingChange?.(false);
+      onStatusChange?.("none");
     };
-  }, [onUploadingChange]);
+  }, [onStatusChange]);
   useEffect(() => {
     if (refocus.current && upload.kind === "empty") {
       refocus.current = false;
@@ -64,7 +75,7 @@ export function LicenseDocumentInput({ id, available, emailWhen, error, onUpload
 
   function show(next: Upload) {
     setUpload(next);
-    onUploadingChange?.(next.kind === "uploading");
+    onStatusChange?.(STATUS[next.kind]);
   }
 
   function stop() {
@@ -152,6 +163,9 @@ export function LicenseDocumentInput({ id, available, emailWhen, error, onUpload
   }
 
   const message = upload.kind === "empty" ? (upload.problem ?? error) : upload.kind === "failed" ? null : error;
+  /** Progress and completion, said once each. A failure is an alert of its own. */
+  const announcement =
+    upload.kind === "uploading" ? `Uploading ${upload.file.name}` : upload.kind === "uploaded" ? `${upload.file.name} uploaded.` : "";
 
   return (
     <div>
@@ -176,11 +190,12 @@ export function LicenseDocumentInput({ id, available, emailWhen, error, onUpload
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
             className={cn(
-              "flex min-h-16 cursor-pointer items-center gap-3 rounded-md border border-dashed border-border-input bg-bg px-4 py-3 font-display text-sm text-ink-secondary transition-colors",
-              "hover:border-primary hover:bg-primary-subtle/40",
-              "peer-focus-visible:border-primary peer-focus-visible:ring-2 peer-focus-visible:ring-primary/25",
+              "flex min-h-16 cursor-pointer items-center gap-3 rounded-md border border-dashed bg-bg px-4 py-3 font-display text-sm text-ink-secondary transition-colors",
+              "hover:bg-primary-subtle/40 peer-focus-visible:ring-2",
+              message
+                ? "border-danger peer-focus-visible:ring-danger/20"
+                : "border-border-input hover:border-primary peer-focus-visible:border-primary peer-focus-visible:ring-primary/25",
               dragging && "border-primary bg-primary-subtle/60",
-              message && "border-danger",
             )}
           >
             <AccountIcon name="upload" className="size-5 shrink-0 text-primary" />
@@ -191,7 +206,13 @@ export function LicenseDocumentInput({ id, available, emailWhen, error, onUpload
           </label>
         </>
       ) : (
-        <FileRow upload={upload} onRemove={remove} onRetry={() => upload.kind === "failed" && void send(upload.file)} />
+        <FileRow
+          id={id}
+          upload={upload}
+          error={error}
+          onRemove={remove}
+          onRetry={() => upload.kind === "failed" && void send(upload.file)}
+        />
       )}
 
       {upload.kind === "uploaded"
@@ -204,20 +225,28 @@ export function LicenseDocumentInput({ id, available, emailWhen, error, onUpload
         PDF, JPG, PNG, or WebP, up to 10 MB. Only our verification team sees this file.
       </p>
       {message ? (
-        <p id={errorId} className="mt-1 font-display text-xs text-danger">
+        <p id={errorId} role="alert" className="mt-1 font-display text-xs text-danger">
           {message}
         </p>
       ) : null}
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
     </div>
   );
 }
 
 function FileRow({
+  id,
   upload,
+  error,
   onRemove,
   onRetry,
 }: {
+  id: string;
   upload: Extract<Upload, { file: File }>;
+  /** A refusal from the form's own submit, which takes the place of the failure message. */
+  error?: string;
   onRemove: () => void;
   onRetry: () => void;
 }) {
@@ -244,7 +273,7 @@ function FileRow({
           <p className="truncate font-medium text-ink" title={file.name}>
             {file.name}
           </p>
-          <p className="mt-0.5 text-xs text-ink-secondary" aria-live="polite">
+          <p className="mt-0.5 text-xs text-ink-secondary">
             {fileSize(file.size)}
             {" · "}
             {upload.kind === "uploading"
@@ -254,7 +283,13 @@ function FileRow({
                 : "Upload failed"}
           </p>
         </div>
-        <Button type="button" variant="ghost" size="sm" onClick={onRemove} className="-my-1 -mr-2 shrink-0">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onRemove}
+          className="-my-1 -mr-2 min-h-11 shrink-0 sm:min-h-0"
+        >
           Remove<span className="sr-only"> {file.name}</span>
         </Button>
       </div>
@@ -276,10 +311,16 @@ function FileRow({
       {failed ? (
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 pl-8">
           <p role="alert" className="text-xs text-danger">
-            {upload.message}
+            {error ?? upload.message}
           </p>
-          <button type="button" onClick={onRetry} className="text-xs font-semibold text-primary hover:underline">
-            Try again
+          {/* Carries the field's id, so a refused submit focuses the way out. */}
+          <button
+            id={id}
+            type="button"
+            onClick={onRetry}
+            className="inline-flex min-h-11 items-center text-xs font-semibold text-primary hover:underline sm:min-h-0"
+          >
+            Try again<span className="sr-only"> uploading {file.name}</span>
           </button>
         </div>
       ) : null}

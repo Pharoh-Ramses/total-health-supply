@@ -6,7 +6,7 @@ import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { refresh } from "next/cache";
 
 import { asShopper, type MemberResult } from "@/lib/members/shopper";
-import { withRxField, type RxRequestInput, type SignupRx } from "@/lib/members/prescription";
+import { SIGNUP_RX_FIELDS, withRxField, type RxRequestInput, type SignupRx } from "@/lib/members/prescription";
 
 export type JoinInput = {
   signup: FunctionArgs<typeof api.members.join>["signup"];
@@ -27,7 +27,7 @@ export async function joinAction(input: JoinInput): Promise<MemberResult<{ saved
     });
     return { saved };
   });
-  return result.ok ? result : { ok: false, refusal: withRxField(result.refusal) };
+  return result.ok ? result : { ok: false, refusal: withRxField(result.refusal, SIGNUP_RX_FIELDS) };
 }
 
 export async function requestPricesAction(): Promise<MemberResult<{ skuCount: number }>> {

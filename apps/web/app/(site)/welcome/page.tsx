@@ -107,6 +107,7 @@ export default async function WelcomePracticePage({ searchParams }: PageProps) {
         declinedReason={declinedReason}
         resubmit={reapply}
         licenses={status.kind === "member" ? status.rx.licenses : []}
+        membership={status.kind === "member" ? status.client.membership : "pending"}
         today={businessToday()}
         uploadsAvailable={uploadsAvailable}
       />

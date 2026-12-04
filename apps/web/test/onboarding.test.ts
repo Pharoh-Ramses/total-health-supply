@@ -15,8 +15,11 @@ import {
   readRxRequest,
   readSignupRx,
   RX_FIELDS,
+  rxNotices,
+  rxRow,
   rxSummary,
   SIGNUP_RX_CHOICE,
+  SIGNUP_RX_FIELDS,
   signupRxPrompt,
   withRxField,
 } from "../lib/members/prescription";
@@ -158,23 +161,33 @@ function form(fields: Record<string, string>, document?: typeof DOCUMENT): FormD
   return data;
 }
 
+const SIGNUP_RX = {
+  [SIGNUP_RX_CHOICE]: "yes",
+  [SIGNUP_RX_FIELDS.practitioner]: "Dr. Morgan Patel",
+  [SIGNUP_RX_FIELDS.state]: "OK",
+  [SIGNUP_RX_FIELDS.number]: "OK-MD-77120",
+};
+
 test("the practice form asks for prescription access only when the applicant says yes", () => {
-  expect(readSignupRx(form({ [RX_FIELDS.practitioner]: "Dr. Morgan Patel" }))).toBeUndefined();
-  expect(
-    readSignupRx(form({ [SIGNUP_RX_CHOICE]: "no", [RX_FIELDS.practitioner]: "Dr. Morgan Patel" }, DOCUMENT)),
-  ).toBeUndefined();
-  expect(readSignupRx(form({ [SIGNUP_RX_CHOICE]: "yes", [RX_FIELDS.practitioner]: "Dr. Morgan Patel" }))).toEqual({
+  expect(readSignupRx(form({ ...SIGNUP_RX, [SIGNUP_RX_CHOICE]: "" }))).toBeUndefined();
+  expect(readSignupRx(form({ ...SIGNUP_RX, [SIGNUP_RX_CHOICE]: "no" }, DOCUMENT))).toBeUndefined();
+  expect(readSignupRx(form(SIGNUP_RX))).toEqual({
     practitioner: "Dr. Morgan Patel",
+    state: "OK",
+    licenseNumber: "OK-MD-77120",
   });
-  expect(
-    readSignupRx(form({ [SIGNUP_RX_CHOICE]: "yes", [RX_FIELDS.practitioner]: "Dr. Morgan Patel" }, DOCUMENT)),
-  ).toEqual({ practitioner: "Dr. Morgan Patel", document: DOCUMENT });
+  expect(readSignupRx(form(SIGNUP_RX, DOCUMENT))).toMatchObject({ document: DOCUMENT });
+});
+
+test("the practice form sends the prescriber license it shows, apart from the practice license", () => {
+  const data = form({ ...SIGNUP_RX, licenseState: "TX", licenseNumber: "TX-MD-448213" });
+  expect(readSignupRx(data)).toMatchObject({ state: "OK", licenseNumber: "OK-MD-77120" });
 });
 
 test("a document that never finished uploading is left out of the request", () => {
-  const data = form({ [SIGNUP_RX_CHOICE]: "yes", [RX_FIELDS.practitioner]: "Dr. Morgan Patel" }, DOCUMENT);
+  const data = form(SIGNUP_RX, DOCUMENT);
   data.set(`${RX_FIELDS.document}.key`, "");
-  expect(readSignupRx(data)).toEqual({ practitioner: "Dr. Morgan Patel" });
+  expect(readSignupRx(data)).not.toHaveProperty("document");
 });
 
 test("the membership page's request form reads the state, license, practitioner, and document", () => {
@@ -211,6 +224,15 @@ test("a license refusal lands on the field it is about", () => {
   expect(withRxField({ code: "already_approved", message: "Already approved." }).field).toBeUndefined();
 });
 
+test("a prescriber license refusal at signup lands on the prescriber fields, not the practice license", () => {
+  expect(withRxField({ code: "invalid_state", message: "Choose a state." }, SIGNUP_RX_FIELDS).field).toBe("rx.state");
+  expect(withRxField({ code: "invalid_number", message: "Enter it." }, SIGNUP_RX_FIELDS).field).toBe("rx.licenseNumber");
+  expect(
+    withRxField({ code: "invalid_signup", message: "Enter the license number.", field: "licenseNumber" }, SIGNUP_RX_FIELDS)
+      .field,
+  ).toBe("licenseNumber");
+});
+
 const TODAY = "2026-12-03";
 const AT = Date.UTC(2026, 11, 1, 18);
 
@@ -219,53 +241,114 @@ function license(state: string, review: ShopperLicense["review"]): ShopperLicens
 }
 
 test("editing the practice shows a request or approval on file instead of asking again", () => {
-  const requested = license("TX", { status: "requested", at: AT });
-  expect(signupRxPrompt([requested], "TX", TODAY)).toMatchObject({ kind: "on_file", review: { status: "requested" } });
+  const requested = license("OK", { status: "requested", at: AT });
+  expect(signupRxPrompt([requested], "pending", TODAY)).toMatchObject({
+    kind: "on_file",
+    rows: [{ status: "in_review" }],
+  });
 
   const current = license("TX", { status: "verified", at: AT, expiresOn: TODAY });
-  expect(signupRxPrompt([current], "TX", TODAY)).toMatchObject({ kind: "on_file", review: { status: "verified" } });
+  expect(signupRxPrompt([current], "approved", TODAY)).toMatchObject({ kind: "on_file", rows: [{ status: "approved" }] });
 });
 
-test("editing the practice asks again after a decline, a revocation, or an expiry, and shows why", () => {
+test("editing the practice asks again after a decline, a revocation, or an expiry, starting from the latest", () => {
   const declined = license("TX", { status: "declined", at: AT, reason: "License number not found." });
-  expect(signupRxPrompt([declined], "TX", TODAY)).toEqual({
+  const revoked = license("OK", { status: "revoked", at: AT + 1, reason: "Board suspended the license." });
+  expect(signupRxPrompt([declined, revoked], "approved", TODAY)).toMatchObject({
     kind: "ask",
-    state: "TX",
-    previous: { status: "declined", at: AT, reason: "License number not found." },
+    previous: { status: "revoked", reason: "Board suspended the license.", license: { state: "OK" } },
   });
-
-  const revoked = license("TX", { status: "revoked", at: AT, reason: "Board suspended the license." });
-  expect(signupRxPrompt([revoked], "TX", TODAY)).toMatchObject({ kind: "ask", previous: { status: "revoked" } });
 
   const lapsed = license("TX", { status: "verified", at: AT, expiresOn: "2026-12-02" });
-  expect(signupRxPrompt([lapsed], "TX", TODAY)).toMatchObject({
-    kind: "ask",
-    previous: { status: "expired", expiresOn: "2026-12-02" },
+  expect(signupRxPrompt([lapsed], "approved", TODAY)).toMatchObject({ kind: "ask", previous: { status: "expired" } });
+  expect(signupRxPrompt([], "pending", TODAY)).toEqual({ kind: "ask", previous: null });
+});
+
+test("reapplying after a declined membership shows the closed request as it stands, not on hold", () => {
+  const closed = license("TX", { status: "declined", at: AT, reason: "Your membership application was declined." });
+  expect(signupRxPrompt([closed], "declined", TODAY)).toMatchObject({ kind: "ask", previous: { status: "declined" } });
+});
+
+test("each state reads its own status, what it means, and what the shopper can do", () => {
+  const row = (review: ShopperLicense["review"], membership: "pending" | "approved" | "declined" = "approved") =>
+    rxRow(license("TX", review), membership, TODAY);
+
+  expect(row({ status: "requested", at: AT })).toMatchObject({
+    status: "in_review",
+    detail: "Requested on Dec 1, 2026. We're verifying it with the Texas board. This usually takes one business day.",
+    action: "update",
   });
+  expect(row({ status: "verified", at: AT, expiresOn: "2027-12-31" })).toMatchObject({
+    status: "approved",
+    detail: "Valid until Dec 31, 2027. You can order prescription products for delivery to Texas.",
+    action: null,
+  });
+  expect(row({ status: "verified", at: AT, expiresOn: "2026-12-20" })).toMatchObject({
+    status: "approved",
+    action: "renew_by_email",
+  });
+  expect(row({ status: "verified", at: AT, expiresOn: "2026-11-30" })).toMatchObject({
+    status: "expired",
+    detail: "Expired on Nov 30, 2026. Send your renewed license to order prescription products again.",
+    action: "renew",
+  });
+  expect(row({ status: "declined", at: AT, reason: "Not a prescriber license." })).toMatchObject({
+    status: "declined",
+    reason: "Not a prescriber license.",
+    action: "again",
+  });
+  expect(row({ status: "revoked", at: AT, reason: "Suspended." })).toMatchObject({ status: "revoked", action: "again" });
 });
 
-test("a license state with nothing on file asks fresh, even when another state has a request", () => {
-  const requested = license("TX", { status: "requested", at: AT });
-  expect(signupRxPrompt([requested], "CA", TODAY)).toEqual({ kind: "ask", state: "CA", previous: null });
-  expect(signupRxPrompt([], "", TODAY)).toEqual({ kind: "ask", state: "", previous: null });
+test("a license verified before the membership is approved grants nothing yet, and says so", () => {
+  const verified = rxRow(license("TX", { status: "verified", at: AT, expiresOn: "2027-12-31" }), "pending", TODAY);
+  expect(verified.status).toBe("verified");
+  expect(verified.detail).toContain(
+    "Texas license verified. You can order prescription products for delivery to Texas once your membership is approved.",
+  );
 });
 
-test("the prescription step leads with a current approval, then a request waiting on staff", () => {
-  const requested = license("CA", { status: "requested", at: AT });
-  const approved = license("TX", { status: "verified", at: AT, expiresOn: "2027-12-31" });
-  const declined = license("NV", { status: "declined", at: AT, reason: "Not a prescriber license." });
+test("a declined membership puts every state on hold until the practice reapplies", () => {
+  const requested = rxRow(license("TX", { status: "requested", at: AT }), "declined", TODAY);
+  expect(requested).toMatchObject({ status: "on_hold", detail: "On hold until you reapply.", action: null, reason: null });
+});
 
+test("the prescription step counts states and takes the tone of the one that most needs the shopper", () => {
+  const row = (state: string, review: ShopperLicense["review"]) => rxRow(license(state, review), "approved", TODAY);
+  const approved = row("TX", { status: "verified", at: AT, expiresOn: "2027-12-31" });
+  const inReview = row("OK", { status: "requested", at: AT });
+  const revoked = row("CO", { status: "revoked", at: AT, reason: "Suspended." });
+
+  expect(rxSummary([approved], null)).toEqual({ tone: "done", label: "Approved" });
+  expect(rxSummary([approved, inReview], "review_request")).toEqual({ tone: "current", label: "1 approved · 1 in review" });
+  expect(rxSummary([inReview, revoked], "review_request")).toEqual({ tone: "danger", label: "1 in review · 1 revoked" });
+  expect(rxSummary([], "add_license")).toEqual({ tone: "warning", label: "License needed" });
+  expect(rxSummary([], null)).toEqual({ tone: "idle", label: "Not requested" });
+
+  const held = [inReview, approved].map((r) => rxRow(r.license, "declined", TODAY));
+  expect(rxSummary(held, null)).toEqual({ tone: "idle", label: "On hold" });
+});
+
+test("approved members hear about Rx results outside the membership page, most urgent first", () => {
+  expect(rxNotices(NO_RX, TODAY)).toEqual([]);
   expect(
-    rxSummary([approved, requested], { ...NO_RX, approved: [{ state: "TX", expiresOn: "2027-12-31" }], requested: ["CA"] }, TODAY),
-  ).toEqual({ tone: "done", label: "Approved" });
-  expect(rxSummary([requested, declined], { ...NO_RX, requested: ["CA"], todo: "review_request" }, TODAY)).toEqual({
-    tone: "current",
-    label: "In review",
-  });
-  expect(rxSummary([declined], NO_RX, TODAY)).toEqual({ tone: "danger", label: "Declined" });
-  expect(rxSummary([], { ...NO_RX, todo: "add_license", history: { orderCount: 12, lastOrderAt: AT } }, TODAY)).toEqual({
-    tone: "warning",
-    label: "License needed",
-  });
-  expect(rxSummary([], NO_RX, TODAY)).toEqual({ tone: "idle", label: "Not requested" });
+    rxNotices(
+      {
+        ...NO_RX,
+        approved: [{ state: "TX", expiresOn: "2026-12-31" }],
+        requested: ["OK"],
+        closed: [{ state: "CO", status: "declined", at: AT }],
+        todo: "review_request",
+      },
+      TODAY,
+    ),
+  ).toEqual([
+    { tone: "warning", text: "Prescription access for Colorado was declined.", action: "See why and request again" },
+    { tone: "warning", text: "Your Texas approval expires Dec 31, 2026.", action: "Send your renewed license" },
+    { tone: "info", text: "We're verifying your Oklahoma license.", action: "Track it" },
+  ]);
+  expect(rxNotices({ ...NO_RX, expired: [{ state: "TX", expiresOn: "2026-11-30" }] }, TODAY)).toEqual([
+    { tone: "warning", text: "Your Texas approval expired Nov 30, 2026.", action: "Send your renewed license" },
+  ]);
+  expect(rxNotices({ ...NO_RX, approved: [{ state: "TX", expiresOn: "2027-12-31" }] }, TODAY)).toEqual([]);
 });

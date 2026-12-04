@@ -2,10 +2,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { AccountIcon } from "@/components/account/account-icon";
-import { PrescriptionAccess, type RxRequestDefaults } from "@/components/membership/prescription-access";
+import { PrescriptionAccess, ReasonNote, type RxRequestDefaults } from "@/components/membership/prescription-access";
 import { Badge } from "@/components/ui/badge";
 import type { Member } from "@/lib/members/onboarding";
-import { formatAt, rxSummary, type StepTone } from "@/lib/members/prescription";
+import { formatAt, rxRow, rxSummary, TONE_BADGE, type StepTone } from "@/lib/members/prescription";
 import { cn } from "@/lib/utils";
 
 type MembershipTrackerProps = {
@@ -24,14 +24,6 @@ const REVIEW: Record<Member["client"]["membership"], { tone: StepTone; label: st
   declined: { tone: "danger", label: "Declined" },
 };
 
-const BADGE: Record<StepTone, "success" | "default" | "warning" | "danger" | "neutral"> = {
-  done: "success",
-  current: "default",
-  warning: "warning",
-  danger: "danger",
-  idle: "neutral",
-};
-
 /** Where the application stands: received, membership review, then prescription access per state. */
 export function MembershipTracker({
   member,
@@ -43,7 +35,10 @@ export function MembershipTracker({
 }: MembershipTrackerProps) {
   const { client, rx } = member;
   const review = REVIEW[client.membership];
-  const prescription = rxSummary(rx.licenses, rx.standing, today);
+  const prescription = rxSummary(
+    rx.licenses.map((license) => rxRow(license, client.membership, today)),
+    rx.standing.todo,
+  );
 
   return (
     <section aria-labelledby="membership-status" className="rounded-xl border border-border bg-bg p-5 sm:p-6">
@@ -51,7 +46,7 @@ export function MembershipTracker({
         Membership status
       </h2>
       <p className="mt-1 font-display text-sm text-ink-secondary">
-        We email you at <span className="break-all font-medium text-ink">{email}</span> at each step.
+        We email you at <span className="font-medium text-ink [overflow-wrap:anywhere]">{email}</span> at each step.
       </p>
 
       <ol className="mt-6">
@@ -63,20 +58,27 @@ export function MembershipTracker({
 
         <Step tone={review.tone} title="Membership review" label={review.label}>
           {client.membership === "pending" ? (
-            <p>
-              In review since {formatAt(client.membershipAt)}. We typically review applications within one business
-              day.
-            </p>
+            <>
+              <p>
+                In review since {formatAt(client.membershipAt)}. We typically review applications within one business
+                day.
+              </p>
+              <p className="mt-2">
+                While you wait, you can save products and request pricing.{" "}
+                <Link
+                  href="/account/products"
+                  className="inline-flex min-h-11 items-center font-medium text-primary hover:underline sm:min-h-0"
+                >
+                  Save products
+                </Link>
+              </p>
+            </>
           ) : client.membership === "approved" ? (
             <p>Approved on {formatAt(client.membershipAt)}.</p>
           ) : (
             <>
               <p>Declined on {formatAt(client.membershipAt)}.</p>
-              {client.declineReason ? (
-                <p className="mt-2 rounded-md border border-danger/30 bg-danger-subtle px-3 py-2 text-ink">
-                  {client.declineReason}
-                </p>
-              ) : null}
+              {client.declineReason ? <ReasonNote reason={client.declineReason} /> : null}
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
                 {canEditPractice ? (
                   <Link
@@ -86,7 +88,10 @@ export function MembershipTracker({
                     Update details &amp; reapply
                   </Link>
                 ) : null}
-                <Link href="/contact" className="font-medium text-ink-secondary hover:text-ink hover:underline">
+                <Link
+                  href="/contact"
+                  className="inline-flex min-h-11 items-center font-medium text-ink-secondary hover:text-ink hover:underline"
+                >
                   Contact customer care
                 </Link>
               </div>
@@ -98,9 +103,10 @@ export function MembershipTracker({
           <PrescriptionAccess
             licenses={rx.licenses}
             todo={rx.standing.todo}
+            membership={client.membership}
+            practiceName={client.name}
             today={today}
             email={email}
-            canRequest={client.membership !== "declined"}
             canReapply={canEditPractice}
             uploadsAvailable={uploadsAvailable}
             defaults={requestDefaults}
@@ -130,7 +136,7 @@ function Step({
       <Marker tone={tone} />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h3 className="font-display text-base font-semibold text-ink">{title}</h3>
-        <Badge variant={BADGE[tone]}>{label}</Badge>
+        <Badge variant={TONE_BADGE[tone]}>{label}</Badge>
       </div>
       <div className="mt-1.5 font-display text-sm leading-relaxed text-ink-secondary">{children}</div>
     </li>

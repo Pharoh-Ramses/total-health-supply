@@ -5,114 +5,190 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 
 import { requestRxAction } from "@/app/actions/members";
 import { AccountIcon } from "@/components/account/account-icon";
-import { LicenseDocumentInput } from "@/components/membership/license-document-input";
+import { LicenseDocumentInput, type UploadStatus } from "@/components/membership/license-document-input";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { US_STATES } from "@/lib/checkout/address";
+import { CONTACT_EMAIL } from "@/lib/contact-config";
 import type { Refusal } from "@/lib/members/onboarding";
-import { readRxRequest, RX_FIELDS, rxHeadline, rxReview, stateName } from "@/lib/members/prescription";
+import {
+  readRxRequest,
+  RX_FIELDS,
+  RX_ROW_BADGE,
+  rxRow,
+  stateName,
+  TONE_BADGE,
+  UPLOAD_FAILED_REFUSAL,
+  type Membership,
+  type RxRow,
+  type RxRowAction,
+} from "@/lib/members/prescription";
 import { cn } from "@/lib/utils";
 
-/** What the request form starts with: the practice's own license and contact, or a closed license to ask again for. */
+/** What the request form starts with: the practice's own license and contact, or the state's license on file. */
 export type RxRequestDefaults = { state: string; number: string; practitioner: string };
+
+/** Why the form is open: a first request, a correction, a new try after a decline or revocation, or a renewal. */
+type FormMode = "new" | "update" | "again" | "renew";
+
+type OpenForm = {
+  mode: FormMode;
+  defaults: RxRequestDefaults;
+  /** The file on record for the state, which the backend keeps while the number is unchanged. */
+  documentOnFile: string | null;
+  /** The row the form opened under, or null for one below the rows. */
+  row: string | null;
+  /** The control that opened the form, which takes focus back on Cancel. */
+  opener: string;
+};
+
+const FORM_MODE: Record<Exclude<RxRowAction, "renew_by_email">, FormMode> = {
+  update: "update",
+  again: "again",
+  renew: "renew",
+};
+
+const ACTION_LABEL: Record<RxRowAction, string> = {
+  update: "Update request",
+  again: "Request again",
+  renew: "Send renewed license",
+  renew_by_email: "Email your renewed license",
+};
 
 type PrescriptionAccessProps = {
   licenses: ReadonlyArray<ShopperLicense>;
   todo: RxStanding["todo"];
+  membership: Membership;
+  practiceName: string;
   today: string;
   email: string;
-  /** False while the membership is declined: the backend takes no request until the practice reapplies. */
-  canRequest: boolean;
   canReapply: boolean;
   uploadsAvailable: boolean;
   defaults: RxRequestDefaults;
 };
 
-/** Prescription access per state, with an inline form to ask for it. */
+const openerId = (state: string | null) => (state ? `rx-action-${state}` : "rx-add");
+
+/** Prescription access per state, with inline forms to ask for it, correct it, or renew it. */
 export function PrescriptionAccess({
   licenses,
   todo,
+  membership,
+  practiceName,
   today,
   email,
-  canRequest,
   canReapply,
   uploadsAvailable,
   defaults,
 }: PrescriptionAccessProps) {
-  const [form, setForm] = useState<RxRequestDefaults | null>(null);
-  const [sent, setSent] = useState<string | null>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const [form, setForm] = useState<OpenForm | null>(null);
+  const [sent, setSent] = useState<{ state: string; mode: FormMode } | null>(null);
   const status = useRef<HTMLParagraphElement>(null);
 
-  const rows = licenses.map((license) => ({ license, review: rxReview(license, today) }));
-  const approved = new Set(rows.flatMap((row) => (row.review.status === "verified" ? [row.license.state] : [])));
+  const rows = licenses.map((license) => rxRow(license, membership, today));
+  /** States that take no new request: one is in review, or an approval is current. */
+  const taken = new Map<string, string>(
+    rows.flatMap((row): Array<[string, string]> =>
+      row.status === "in_review"
+        ? [[row.license.state, "in review"]]
+        : row.status === "approved" || row.status === "verified"
+          ? [[row.license.state, "approved"]]
+          : [],
+    ),
+  );
+  const canRequest = membership !== "declined";
 
-  function open(values: RxRequestDefaults) {
+  function open(next: OpenForm) {
     setSent(null);
-    setForm(values);
+    setForm(next);
   }
 
   function close() {
+    const opener = form?.opener;
     setForm(null);
-    requestAnimationFrame(() => trigger.current?.focus());
+    requestAnimationFrame(() => (opener ? document.getElementById(opener)?.focus() : undefined));
   }
 
-  function done(state: string) {
+  function done(state: string, mode: FormMode) {
     setForm(null);
-    setSent(state);
+    setSent({ state, mode });
     requestAnimationFrame(() => status.current?.focus());
   }
+
+  function openFor(row: RxRow, action: Exclude<RxRowAction, "renew_by_email">) {
+    const { license } = row;
+    open({
+      mode: FORM_MODE[action],
+      defaults: {
+        state: license.state,
+        number: license.number,
+        practitioner: license.practitioner ?? defaults.practitioner,
+      },
+      documentOnFile: license.document?.name ?? null,
+      row: license.state,
+      opener: openerId(license.state),
+    });
+  }
+
+  const requestForm = (place: string | null) =>
+    form && form.row === place ? (
+      <RxRequestForm
+        key={`${form.mode}-${form.row ?? "new"}`}
+        form={form}
+        taken={taken}
+        uploadsAvailable={uploadsAvailable}
+        onCancel={close}
+        onSent={done}
+      />
+    ) : null;
 
   return (
     <div>
       {rows.length > 0 ? (
-        <ul className="space-y-2">
-          {rows.map(({ license, review }) => {
-            const closed = review.status !== "requested" && review.status !== "verified";
-            return (
-              <li key={license.state} className="rounded-lg border border-border bg-bg px-4 py-3">
-                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-                  <div className="min-w-0">
-                    <p className="font-medium text-ink">{rxHeadline(license.state, review)}</p>
-                    <p className="mt-0.5 break-words text-xs text-muted">
-                      {[`License ${license.number}`, license.practitioner, license.document?.name]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                    {"reason" in review ? (
-                      <p className="mt-2 rounded-md bg-surface px-3 py-2 text-sm text-ink">{review.reason}</p>
-                    ) : null}
-                  </div>
-                  {closed && canRequest && !form ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() =>
-                        open({
-                          state: license.state,
-                          number: license.number,
-                          practitioner: license.practitioner ?? defaults.practitioner,
-                        })
-                      }
+        <ul className="-ml-11 space-y-2 sm:ml-0">
+          {rows.map((row) => (
+            <RxLicenseRow key={row.license.state} row={row}>
+              {row.action && canRequest && !form ? (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {row.action === "renew_by_email" ? (
+                    <a
+                      id={openerId(row.license.state)}
+                      href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
+                        `Renewed ${stateName(row.license.state)} license for ${practiceName}`,
+                      )}`}
+                      className="inline-flex h-9 min-h-11 items-center rounded-md border border-border bg-surface px-3.5 text-sm font-medium text-ink transition-colors hover:bg-surface-raised sm:min-h-0"
                     >
-                      Request again<span className="sr-only"> for {stateName(license.state)}</span>
+                      {ACTION_LABEL.renew_by_email}
+                      <span className="sr-only"> for {stateName(row.license.state)}</span>
+                    </a>
+                  ) : (
+                    <Button
+                      id={openerId(row.license.state)}
+                      type="button"
+                      variant={row.action === "update" ? "secondary" : "primary"}
+                      size="sm"
+                      className="min-h-11 sm:min-h-0"
+                      onClick={() => openFor(row, row.action as Exclude<RxRowAction, "renew_by_email">)}
+                    >
+                      {ACTION_LABEL[row.action]}
+                      <span className="sr-only"> for {stateName(row.license.state)}</span>
                     </Button>
-                  ) : null}
+                  )}
                 </div>
-              </li>
-            );
-          })}
+              ) : null}
+              {requestForm(row.license.state)}
+            </RxLicenseRow>
+          ))}
         </ul>
-      ) : todo === "add_license" ? (
+      ) : canRequest ? (
         <p>
-          Your practice has ordered prescription products before, but we have no license on file. Add it so we can
-          verify it with the state board.
+          {todo === "add_license"
+            ? "Your practice has ordered prescription products before, but we have no license on file. Add it so we can verify it with the state board."
+            : "Not requested. Ask for it if your practice orders prescription products."}
         </p>
-      ) : (
-        <p>Not requested. Ask for it if your practice orders prescription products.</p>
-      )}
+      ) : null}
 
       <p
         ref={status}
@@ -125,65 +201,133 @@ export function PrescriptionAccess({
           <>
             <AccountIcon name="check" className="mt-0.5 size-4 shrink-0" />
             <span>
-              {`Request sent for ${stateName(sent)}. We'll verify the license with the state board and email ${email} when it's done.`}
+              {sent.mode === "update"
+                ? `Request updated for ${stateName(sent.state)}. We'll email ${email} once we've verified it.`
+                : `Request sent for ${stateName(sent.state)}. We'll verify the license with the ${stateName(sent.state)} board and email ${email} when it's done. This usually takes one business day.`}
             </span>
           </>
         ) : null}
       </p>
 
       {!canRequest ? (
-        <p className="mt-3">
+        <p className={cn(rows.length > 0 && "mt-3")}>
           {canReapply
-            ? "To ask for prescription access, update your details and reapply. The form asks about it."
-            : "Prescription access opens again once the practice reapplies."}
+            ? "You can ask for prescription access when you reapply."
+            : "You can ask for prescription access once the practice reapplies."}
         </p>
-      ) : form ? (
-        <RxRequestForm
-          defaults={form}
-          approved={approved}
-          uploadsAvailable={uploadsAvailable}
-          onCancel={close}
-          onSent={done}
-        />
+      ) : form && form.row === null ? (
+        <div className="-ml-11 sm:ml-0">{requestForm(null)}</div>
+      ) : form ? null : rows.length > 0 ? (
+        taken.size < US_STATES.length ? (
+          <button
+            id={openerId(null)}
+            type="button"
+            className="mt-2 inline-flex min-h-11 items-center gap-1.5 font-medium text-primary hover:underline"
+            onClick={() =>
+              open({
+                mode: "new",
+                defaults: { ...defaults, state: "", number: "" },
+                documentOnFile: null,
+                row: null,
+                opener: openerId(null),
+              })
+            }
+          >
+            <span aria-hidden>+</span> Add another state
+          </button>
+        ) : null
       ) : (
         <Button
-          ref={trigger}
+          id={openerId(null)}
           type="button"
-          variant={rows.length > 0 ? "secondary" : "primary"}
           className="mt-3"
-          onClick={() => open(rows.length > 0 ? { ...defaults, state: "", number: "" } : defaults)}
+          onClick={() => open({ mode: "new", defaults, documentOnFile: null, row: null, opener: openerId(null) })}
         >
-          {rows.length > 0
-            ? "Request for another state"
-            : todo === "add_license"
-              ? "Add your license"
-              : "Request prescription access"}
+          {todo === "add_license" ? "Add your license" : "Request prescription access"}
         </Button>
       )}
     </div>
   );
 }
 
+/** One state's prescription access: its name and badge, what it means, and the license behind it. */
+export function RxLicenseRow({ row, children }: { row: RxRow; children?: ReactNode }) {
+  const { license } = row;
+  const badge = RX_ROW_BADGE[row.status];
+  return (
+    <li className="rounded-lg border border-border bg-bg px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <p className="font-display text-sm font-semibold text-ink">{stateName(license.state)}</p>
+        <Badge variant={TONE_BADGE[badge.tone]}>{badge.label}</Badge>
+      </div>
+      <p className="mt-1 text-sm leading-relaxed text-ink-secondary">{row.detail}</p>
+      <p className="mt-1 break-words text-xs text-muted">
+        {[`License ${license.number}`, license.practitioner, license.document?.name].filter(Boolean).join(" · ")}
+      </p>
+      {row.reason ? <ReasonNote reason={row.reason} /> : null}
+      {children}
+    </li>
+  );
+}
+
+/** Our team's words on a decline or revocation, styled the same everywhere the shopper reads one. */
+export function ReasonNote({ reason, className }: { reason: string; className?: string }) {
+  return (
+    <div className={cn("mt-2 rounded-md border border-danger/30 bg-danger-subtle px-3 py-2", className)}>
+      <p className="font-display text-xs font-semibold text-danger">Note from our team</p>
+      <p className="mt-0.5 text-sm text-ink">{reason}</p>
+    </div>
+  );
+}
+
 const fieldId = (field: string) => `rx-request-${field.replace(".", "-")}`;
 
+const FORM_COPY: Record<FormMode, { title: (state: string) => string; lead: (state: string) => string; submit: string }> = {
+  new: {
+    title: () => "Request prescription access",
+    lead: () =>
+      "State law requires us to verify a prescriber's license before we ship prescription products, and our team checks each one with the state board.",
+    submit: "Send request",
+  },
+  update: {
+    title: (state) => `Update your ${state} request`,
+    lead: () => "Correct the license details or add a copy of the license. We'll review the updated request.",
+    submit: "Update request",
+  },
+  again: {
+    title: (state) => `Request ${state} again`,
+    lead: (state) => `Send the corrected license and we'll check it with the ${state} board again.`,
+    submit: "Send request",
+  },
+  renew: {
+    title: (state) => `Send your renewed ${state} license`,
+    lead: (state) => `Send the renewed license and we'll verify it with the ${state} board.`,
+    submit: "Send renewed license",
+  },
+};
+
 function RxRequestForm({
-  defaults,
-  approved,
+  form,
+  taken,
   uploadsAvailable,
   onCancel,
   onSent,
 }: {
-  defaults: RxRequestDefaults;
-  /** States with a current approval, which take no new request. */
-  approved: ReadonlySet<string>;
+  form: OpenForm;
+  /** States that take no new request, and why. */
+  taken: ReadonlyMap<string, string>;
   uploadsAvailable: boolean;
   onCancel: () => void;
-  onSent: (state: string) => void;
+  onSent: (state: string, mode: FormMode) => void;
 }) {
+  const { mode, defaults, documentOnFile } = form;
   const [pending, startTransition] = useTransition();
   const [refusal, setRefusal] = useState<Refusal | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const [upload, setUpload] = useState<UploadStatus>("none");
   const heading = useRef<HTMLHeadingElement>(null);
+  const fixedState = mode === "new" ? null : defaults.state;
+  const copy = FORM_COPY[mode];
+  const name = stateName(defaults.state);
 
   useEffect(() => heading.current?.focus(), []);
   useEffect(() => {
@@ -194,47 +338,59 @@ function RxRequestForm({
 
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (upload === "failed") {
+      setRefusal({ code: "upload_failed", field: RX_FIELDS.document, message: UPLOAD_FAILED_REFUSAL });
+      return;
+    }
     const input = readRxRequest(new FormData(event.currentTarget));
     setRefusal(null);
     startTransition(async () => {
       const result = await requestRxAction(input);
-      if (result.ok) onSent(input.state);
+      if (result.ok) onSent(input.state, mode);
       else setRefusal(result.refusal);
     });
   }
 
   const formError = refusal && !refusal.field ? refusal.message : null;
+  const uploading = upload === "uploading";
 
   return (
     <form
       onSubmit={onSubmit}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !pending) onCancel();
+      }}
       aria-labelledby="rx-request-title"
       className="mt-4 rounded-lg border border-border bg-surface p-4 sm:p-5"
     >
       <h4 id="rx-request-title" ref={heading} tabIndex={-1} className="text-base font-semibold text-ink outline-none">
-        Request prescription access
+        {copy.title(name)}
       </h4>
-      <p className="mt-1 text-pretty text-sm leading-relaxed text-ink-secondary">
-        State law requires us to verify a prescriber&apos;s license before we ship prescription products, and our team
-        checks each one with the state board.
-      </p>
+      <p className="mt-1 text-pretty text-sm leading-relaxed text-ink-secondary">{copy.lead(name)}</p>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-6">
-        <Field field={RX_FIELDS.state} label="License state" error={errorFor(RX_FIELDS.state)} className="sm:col-span-3">
-          <Select {...inputProps(RX_FIELDS.state, errorFor(RX_FIELDS.state))} defaultValue={defaults.state} required>
-            <option value="">Select</option>
-            {US_STATES.map((state) => (
-              <option key={state.code} value={state.code} disabled={approved.has(state.code)}>
-                {approved.has(state.code) ? `${state.name} (approved)` : state.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {fixedState ? (
+          <input type="hidden" name={RX_FIELDS.state} value={fixedState} />
+        ) : (
+          <Field field={RX_FIELDS.state} label="License state" error={errorFor(RX_FIELDS.state)} className="sm:col-span-3">
+            <Select {...inputProps(RX_FIELDS.state, errorFor(RX_FIELDS.state))} defaultValue={defaults.state} required>
+              <option value="">Select</option>
+              {US_STATES.map((state) => {
+                const why = taken.get(state.code);
+                return (
+                  <option key={state.code} value={state.code} disabled={why !== undefined}>
+                    {why ? `${state.name} (${why})` : state.name}
+                  </option>
+                );
+              })}
+            </Select>
+          </Field>
+        )}
         <Field
           field={RX_FIELDS.number}
-          label="License number"
+          label={fixedState ? `${name} license number` : "License number"}
           error={errorFor(RX_FIELDS.number)}
-          className="sm:col-span-3"
+          className={fixedState ? "sm:col-span-6" : "sm:col-span-3"}
         >
           <Input
             {...inputProps(RX_FIELDS.number, errorFor(RX_FIELDS.number))}
@@ -258,13 +414,24 @@ function RxRequestForm({
             required
           />
         </Field>
-        <Field field={RX_FIELDS.document} label="Copy of the license" optional className="sm:col-span-6">
+        <Field
+          field={RX_FIELDS.document}
+          label={documentOnFile ? "New copy of the license" : "Copy of the license"}
+          optional
+          className="sm:col-span-6"
+        >
+          {documentOnFile ? (
+            <p className="mb-2 text-xs leading-relaxed text-ink-secondary">
+              On file: <span className="font-medium text-ink">{documentOnFile}</span>. We keep it unless you change the
+              license number or choose a new file.
+            </p>
+          ) : null}
           <LicenseDocumentInput
             id={fieldId(RX_FIELDS.document)}
             available={uploadsAvailable}
             emailWhen="after you send this request"
             error={errorFor(RX_FIELDS.document)}
-            onUploadingChange={setUploading}
+            onStatusChange={setUpload}
           />
         </Field>
       </div>
@@ -277,7 +444,7 @@ function RxRequestForm({
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={pending || uploading}>
-          {uploading ? "Finishing upload…" : pending ? "Sending…" : "Send request"}
+          {uploading ? "Finishing upload…" : pending ? "Sending…" : copy.submit}
         </Button>
         <Button type="button" variant="ghost" onClick={onCancel} disabled={pending}>
           Cancel
@@ -294,7 +461,6 @@ function inputProps(field: string, error?: string) {
     name: field,
     "aria-invalid": error ? true : undefined,
     "aria-describedby": error ? `${id}-error` : undefined,
-    className: cn(error && "border-danger focus:border-danger focus:ring-danger/20"),
   };
 }
 
