@@ -1142,7 +1142,10 @@ export const reviewQueue = staffQuery({
           salesperson: salesperson ? { _id: salesperson._id, name: salesperson.name } : null,
           savedCount: savedRows.length,
           hasOpenPriceRequest: openByClient.has(client._id),
-          rxRequests: rxRequestsOf(client),
+          // Typed by what the practice asked for, so deciding its license leaves it an Rx application.
+          applicationType: (client.licenses ?? []).length > 0 ? ("rx" as const) : ("general" as const),
+          /** Every license on the application, decided or not. */
+          licenses: (client.licenses ?? []).map(staffLicense),
           rxHistory: client.rxHistory ?? null,
         };
       }),

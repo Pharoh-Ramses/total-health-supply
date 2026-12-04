@@ -948,8 +948,10 @@ test("joining with Rx creates one requested license from the signup's license, j
   expect(mail.find((event) => event.kind === "application_staff_alert" && event.applicantEmail === "bob@north.example")).not.toHaveProperty("rx");
 
   const queue = await staff.query(api.clients.reviewQueue, {});
-  const cards = queue.flatMap((item) => (item.kind === "membership" ? [[item.clientName, item.rxRequests.map((row) => row.state)]] : []));
-  expect(cards).toEqual([[FORM.name, ["TX"]], ["North Clinic", []]]);
+  const cards = queue.flatMap((item) =>
+    item.kind === "membership" ? [[item.clientName, item.applicationType, item.licenses.map((row) => row.state)]] : [],
+  );
+  expect(cards).toEqual([[FORM.name, "rx", ["TX"]], ["North Clinic", "general", []]]);
   expect(JSON.stringify(queue)).not.toContain(DOCUMENT.key);
 
   const status = await ada.query(api.members.status, {});
@@ -962,6 +964,13 @@ test("joining with Rx creates one requested license from the signup's license, j
     },
   });
   expect(JSON.stringify(status)).not.toContain(DOCUMENT.key);
+
+  // Deciding the license while the membership waits leaves it an Rx application, with the decision on the card.
+  await staff.mutation(internal.clients.verifyLicense, { actor, clientId, state: "TX", number: "D-12345", expiresOn: "2030-06-30" });
+  expect((await staff.query(api.clients.reviewQueue, {})).find((item) => item.kind === "membership" && item.clientId === clientId)).toMatchObject({
+    applicationType: "rx",
+    licenses: [{ state: "TX", review: { status: "verified", expiresOn: "2030-06-30" }, history: [{ status: "requested" }] }],
+  });
 });
 
 test("requesting Rx approval needs a client user, refuses a state with a current verified license, and refuses a document outside the caller's prefix", async () => {

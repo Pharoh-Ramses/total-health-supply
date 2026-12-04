@@ -59,16 +59,19 @@ const SHOWS = {
 
 type Show = keyof typeof SHOWS;
 
+const isRequested = (license: MembershipItem["licenses"][number]) =>
+  license.review.status === "requested";
+
 /** Membership applications by type: an Rx application also asks for Rx approval. */
 const TYPES = {
   all: { label: "All", keep: () => true },
   general: {
     label: "General",
-    keep: (item: MembershipItem) => item.rxRequests.length === 0,
+    keep: (item: MembershipItem) => !item.licenses.some(isRequested),
   },
   rx: {
     label: "Rx",
-    keep: (item: MembershipItem) => item.rxRequests.length > 0,
+    keep: (item: MembershipItem) => item.licenses.some(isRequested),
   },
 } satisfies Record<
   string,
@@ -368,7 +371,7 @@ function MembershipCard({
   const declineDialog = useRef<HTMLDialogElement>(null);
   const mergeDialog = useRef<HTMLDialogElement>(null);
   const dup = item.possibleDuplicateOf;
-  const rx = item.rxRequests;
+  const rx = item.licenses.filter(isRequested);
   // An Rx request outlives the membership decision; say where it went.
   const rxLeft =
     rx.length > 0

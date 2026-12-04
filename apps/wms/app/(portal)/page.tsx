@@ -372,7 +372,9 @@ function requestSummary(item: ReviewItem): string {
     case "membership":
       return [
         item.place ?? "New practice application",
-        item.rxRequests.length > 0 ? "asks for Rx approval" : null,
+        item.licenses.some((license) => license.review.status === "requested")
+          ? "asks for Rx approval"
+          : null,
       ]
         .filter(Boolean)
         .join(" · ");
