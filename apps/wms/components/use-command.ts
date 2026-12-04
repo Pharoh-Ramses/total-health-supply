@@ -17,7 +17,7 @@ type Success<K extends WmsCommandName> = Extract<
 
 type SuccessDescription =
   | string
-  | { text: string; link?: { href: string; label: string } }
+  | { text: string; link?: NonNullable<Notice>["link"] }
   | null;
 
 export function useCommand() {

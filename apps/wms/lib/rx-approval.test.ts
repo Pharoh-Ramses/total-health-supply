@@ -13,14 +13,20 @@ import {
   approvedMembershipText,
   byState,
   decidedText,
+  declinedRenewalText,
   fileSize,
+  historyDiffersFromCurrent,
+  isRevokedReason,
   licensesToReview,
+  nextCardCandidates,
+  prepareHistoryRows,
   reviewText,
   revisionBy,
   revisionOf,
   rxBadges,
   rxFilterOf,
   rxOrders,
+  rxQueueCounts,
   rxRequestHref,
   rxSentence,
   shownLicense,
@@ -39,6 +45,7 @@ function standing(over: Partial<RxStanding>): RxStanding {
     approved: [],
     requested: [],
     renewing: [],
+    renewalDeclined: [],
     expired: [],
     closed: [],
     todo: null,
@@ -249,11 +256,15 @@ describe("rxBadges", () => {
         "approved",
       ),
     ).toEqual([
-      { label: "Rx TX, OK", tone: "positive" },
+      {
+        label: "Rx: TX, OK",
+        tone: "positive",
+        title: "Rx approved in Texas, Oklahoma",
+      },
       { label: "TX expires Jan 2, 2027", tone: "caution" },
     ]);
     expect(rxBadges(CLIENTS.expiresIn30.rx, TODAY, "approved")).toEqual([
-      { label: "Rx TX", tone: "positive" },
+      { label: "Rx: TX", tone: "positive", title: "Rx approved in Texas" },
       { label: "Expires Jan 2, 2027", tone: "caution" },
     ]);
   });
@@ -272,11 +283,11 @@ describe("rxBadges", () => {
 
   it("shows pending renewals and expired states alongside current states", () => {
     expect(rxBadges(CLIENTS.renewing.rx, TODAY, "approved")).toEqual([
-      { label: "Rx TX", tone: "positive" },
+      { label: "Rx: TX", tone: "positive", title: "Rx approved in Texas" },
       { label: "TX renewal", tone: "caution" },
     ]);
     expect(rxBadges(CLIENTS.approvedAndExpired.rx, TODAY, "approved")).toEqual([
-      { label: "Rx OK", tone: "positive" },
+      { label: "Rx: OK", tone: "positive", title: "Rx approved in Oklahoma" },
       { label: "TX expired Nov 15", tone: "caution" },
     ]);
   });
@@ -327,7 +338,7 @@ describe("rxBadges", () => {
         "approved",
       ),
     ).toEqual([
-      { label: "Rx OK", tone: "positive" },
+      { label: "Rx: OK", tone: "positive", title: "Rx approved in Oklahoma" },
       { label: "TX revoked", tone: "critical" },
     ]);
   });
@@ -667,7 +678,7 @@ describe("shownLicense", () => {
         },
       ],
     };
-    expect(shownLicense(live, { ...asked, history: [] }, "user_ana")).toEqual({
+    expect(shownLicense(live, { ...asked, history: [] }, null)).toEqual({
       license: live,
       changed: false,
     });
@@ -680,13 +691,13 @@ describe("shownLicense", () => {
       review: { ...asked.review, at: NOV_3 + 60_000 },
       revision: NOV_3 + 60_000,
     });
-    expect(shownLicense(updated, asked, "user_ana")).toEqual({
+    expect(shownLicense(updated, asked, null)).toEqual({
       license: asked,
       changed: true,
     });
   });
 
-  it("shows the viewer's own decision at once, and holds it for another staff member", () => {
+  it("shows this tab's own decision at once, and holds another tab's write even by the same staff user", () => {
     const verified = staffLicense({
       ...asked,
       review: {
@@ -697,11 +708,18 @@ describe("shownLicense", () => {
       },
       revision: NOV_3 + 60_000,
     });
-    expect(shownLicense(verified, asked, "user_ana")).toEqual({
+    // Same tab recorded the returned revision.
+    expect(shownLicense(verified, asked, NOV_3 + 60_000)).toEqual({
       license: verified,
       changed: false,
     });
-    expect(shownLicense(verified, asked, "user_bo")).toEqual({
+    // Another tab using the same staff account has no matching ownRevision.
+    expect(shownLicense(verified, asked, null)).toEqual({
+      license: asked,
+      changed: true,
+    });
+    // An older ownRevision does not suppress a newer write.
+    expect(shownLicense(verified, asked, NOV_3)).toEqual({
       license: asked,
       changed: true,
     });
@@ -732,7 +750,7 @@ describe("shownLicense", () => {
     // Even though Ana verified the underlying license, the renewal came from the shopper.
     expect(revisionOf(withRenewal)).toBe(DEC_4);
     expect(revisionBy(withRenewal)).toBe("a@clinic.test");
-    expect(shownLicense(withRenewal, verified, "user_ana")).toEqual({
+    expect(shownLicense(withRenewal, verified, NOV_3)).toEqual({
       license: verified,
       changed: true,
     });
@@ -750,11 +768,11 @@ describe("shownLicense", () => {
       revision: DEC_4 + 60_000,
     });
     expect(revisionBy(declinedRenewal)).toBe("user_ana");
-    expect(shownLicense(declinedRenewal, withRenewal, "user_ana")).toEqual({
+    expect(shownLicense(declinedRenewal, withRenewal, DEC_4 + 60_000)).toEqual({
       license: declinedRenewal,
       changed: false,
     });
-    expect(shownLicense(declinedRenewal, withRenewal, "user_bo")).toEqual({
+    expect(shownLicense(declinedRenewal, withRenewal, null)).toEqual({
       license: withRenewal,
       changed: true,
     });
@@ -777,7 +795,7 @@ describe("shownLicense", () => {
       review: { status: "requested", at: DEC_4, by: "shopper@clinic.test" },
       revision: DEC_4,
     });
-    expect(shownLicense(reopened, closed, "user_ana")).toEqual({
+    expect(shownLicense(reopened, closed, null)).toEqual({
       license: reopened,
       changed: false,
     });
@@ -825,6 +843,7 @@ describe("approvedMembershipText and rxRequestHref", () => {
       approved: [],
       requested: [],
       renewing: [],
+      renewalDeclined: [],
       expired: [],
       closed: [
         { state: "CO", status: "declined", at: DEC_4, cause: "membership" },
@@ -836,5 +855,199 @@ describe("approvedMembershipText and rxRequestHref", () => {
     expect(rxSentence(rx, [closedCo, closedTx], () => "Ana", TODAY, "declined")).toBe(
       "Not Rx approved. The CO and TX requests closed with the membership decline on Dec 4.",
     );
+  });
+});
+
+describe("declinedRenewalText and isRevokedReason", () => {
+  const names = (by: string) => (by === "user_admin" ? "Test Admin" : by);
+
+  it("renders membership-closed renewals neutrally instead of as declined renewals", () => {
+    expect(isRevokedReason(MEMBERSHIP_REVOKED_RX_REASON)).toBe(true);
+    expect(isRevokedReason(MEMBERSHIP_DECLINED_RX_REASON)).toBe(false);
+
+    expect(
+      declinedRenewalText(
+        {
+          at: DEC_4,
+          by: "user_admin",
+          reason: MEMBERSHIP_REVOKED_RX_REASON,
+          cause: "membership",
+        },
+        names,
+        TODAY,
+      ),
+    ).toBe("Renewal closed when membership was revoked · Dec 4 by Test Admin");
+
+    expect(
+      declinedRenewalText(
+        {
+          at: DEC_4,
+          by: "user_admin",
+          reason: MEMBERSHIP_DECLINED_RX_REASON,
+          cause: "membership",
+        },
+        names,
+        TODAY,
+      ),
+    ).toBe("Renewal closed when membership was declined · Dec 4 by Test Admin");
+
+    expect(
+      declinedRenewalText(
+        {
+          at: DEC_4,
+          by: "user_admin",
+          reason: "Expiry not posted on board.",
+        },
+        names,
+        TODAY,
+      ),
+    ).toBe("Renewal declined Dec 4 by Test Admin: Expiry not posted on board.");
+  });
+});
+
+describe("prepareHistoryRows and historyDiffersFromCurrent", () => {
+  const doc = (key: string) => ({
+    key,
+    name: `${key}.pdf`,
+    contentType: "application/pdf",
+    size: 1024,
+  });
+
+  it("deduplicates adjacent documents and repeated credentials matching the current license", () => {
+    const lic = staffLicense({
+      number: "TX-2",
+      practitioner: "Dr. Ana",
+      document: doc("k2"),
+      history: [
+        // Oldest: distinct credential and distinct doc -> show both
+        {
+          number: "TX-1",
+          practitioner: "Dr. Old",
+          document: doc("k1"),
+          review: { status: "requested", at: OCT_1, by: "a@clinic.test" },
+        },
+        // Middle: same doc as oldest, but newer (index 0) has k2 so middle shows k1?
+        // Wait: newest-first order is [record2(k2), record1(k1), record0(k1)].
+        {
+          number: "TX-2",
+          practitioner: "Dr. Ana",
+          document: doc("k1"),
+          review: {
+            status: "declined",
+            at: NOV_3,
+            by: "user_ana",
+            reason: "Blurry",
+          },
+        },
+        // Newest history: same doc as current license (k2) and same credential -> hide both
+        {
+          number: "TX-2",
+          practitioner: "Dr. Ana",
+          document: doc("k2"),
+          review: { status: "requested", at: DEC_4, by: "a@clinic.test" },
+        },
+      ],
+    });
+
+    const rows = prepareHistoryRows(lic);
+    expect(rows.map((row) => row.record.review.at)).toEqual([
+      DEC_4,
+      NOV_3,
+      OCT_1,
+    ]);
+    // Index 0 matches current license k2 + same credential -> both hidden.
+    expect(rows[0]).toMatchObject({
+      showCredential: false,
+      showDocument: false,
+    });
+    // Index 1 has k1 (differs from index 0's k2), same credential -> show doc, hide credential.
+    expect(rows[1]).toMatchObject({
+      showCredential: false,
+      showDocument: true,
+    });
+    // Index 2 has k1 (matches index 1's k1), different credential -> hide doc, show credential.
+    expect(rows[2]).toMatchObject({
+      showCredential: true,
+      showDocument: false,
+    });
+    expect(historyDiffersFromCurrent(lic)).toBe(true);
+  });
+
+  it("compares index 0 against the current renewal document and current license document", () => {
+    const lic = staffLicense({
+      number: "TX-1",
+      practitioner: "Dr. Ana",
+      document: doc("k1"),
+      review: {
+        status: "verified",
+        at: NOV_3,
+        by: "user_ana",
+        expiresOn: "2027-06-30",
+      },
+      renewal: {
+        number: "TX-2",
+        practitioner: "Dr. Ana",
+        document: doc("k2"),
+        at: DEC_4,
+        by: "a@clinic.test",
+        declined: null,
+      },
+      history: [
+        {
+          number: "TX-1",
+          practitioner: "Dr. Ana",
+          document: doc("k1"),
+          review: { status: "requested", at: OCT_1, by: "a@clinic.test" },
+        },
+      ],
+    });
+    const rows = prepareHistoryRows(lic);
+    expect(rows[0]).toMatchObject({
+      showCredential: false,
+      showDocument: false,
+    });
+    expect(historyDiffersFromCurrent(lic)).toBe(false);
+  });
+
+  it("treats legacy null-credential records as not differing from current", () => {
+    const lic = staffLicense({
+      number: "TX-1",
+      practitioner: "Dr. Ana",
+      history: [
+        {
+          number: null,
+          practitioner: null,
+          document: null,
+          review: { status: "requested", at: OCT_1, by: "a@clinic.test" },
+        },
+      ],
+    });
+    expect(historyDiffersFromCurrent(lic)).toBe(false);
+    expect(prepareHistoryRows(lic)[0]).toMatchObject({
+      showCredential: false,
+      showDocument: false,
+    });
+  });
+});
+
+describe("rxQueueCounts and nextCardCandidates", () => {
+  it("counts member Rx requests and pending Rx applications separately", () => {
+    expect(
+      rxQueueCounts([
+        { kind: "membership", applicationType: "rx" },
+        { kind: "membership", applicationType: "general" },
+        { kind: "membership", applicationType: "rx" },
+        { kind: "rx_request" },
+        { kind: "pricing" },
+        { kind: "join_request" },
+      ]),
+    ).toEqual({ rxRequests: 1, rxApplications: 2 });
+  });
+
+  it("orders surviving card candidates: following cards first, then preceding nearest-first", () => {
+    expect(nextCardCandidates(["a", "b", "c"], "a")).toEqual(["b", "c"]);
+    expect(nextCardCandidates(["a", "b", "c"], "b")).toEqual(["c", "a"]);
+    expect(nextCardCandidates(["a", "b", "c"], "c")).toEqual(["b", "a"]);
+    expect(nextCardCandidates(["a"], "a")).toEqual([]);
   });
 });

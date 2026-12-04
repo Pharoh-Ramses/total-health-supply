@@ -28,8 +28,7 @@ import { useCommand } from "@/components/use-command";
 import { clientsHref } from "@/lib/client-list";
 import {
   RX_FILTERS,
-  RX_WORKLIST_IDS,
-  licensesToReview,
+  rxQueueCounts,
   rxRequestHref,
 } from "@/lib/rx-approval";
 
@@ -367,9 +366,9 @@ function AttentionCard({
 }
 
 /**
- * The Rx worklists in one tile. Each count links to the clients list under
- * the same filter. Waiting requests count licenses, so the number reads apart
- * from the member Rx requests on the approvals tile; the rest count clients.
+ * The Rx worklists in one tile. Waiting member Rx requests and pending Rx
+ * applications link straight to their review queues; client follow-up lists
+ * link to the clients directory under the same filter.
  */
 function RxLicensesCard({
   counts,
@@ -378,12 +377,31 @@ function RxLicensesCard({
   counts: RxCounts | undefined;
   queue: ReviewItem[] | undefined;
 }) {
-  const active =
-    counts !== undefined && RX_WORKLIST_IDS.some((id) => counts[id] > 0);
+  const review = queue && rxQueueCounts(queue);
+  const items = [
+    {
+      key: "rx_requests",
+      label: "Rx requests",
+      href: "/requests?show=rx_request",
+      count: review?.rxRequests,
+    },
+    {
+      key: "rx_applications",
+      label: "Rx applications",
+      href: "/requests?show=membership&type=rx",
+      count: review?.rxApplications,
+    },
+    ...(["license_needed", "expiring", "expired"] as const).map((id) => ({
+      key: id,
+      label: RX_FILTERS[id].label,
+      href: clientsHref("all", id, ""),
+      count: counts?.[id],
+    })),
+  ];
+  const active = items.some((item) => (item.count ?? 0) > 0);
   const styles = active
     ? ACTIVE_CARD_STYLES.caution
     : { card: "border-border bg-bg", count: "text-muted" };
-  const review = queue && licensesToReview(queue);
   return (
     <section
       aria-labelledby="overview-rx-licenses"
@@ -396,41 +414,23 @@ function RxLicensesCard({
         Rx licenses
       </h3>
       <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
-        {RX_WORKLIST_IDS.map((id) => {
-          const count = id === "requested" ? review?.total : counts?.[id];
-          const label =
-            id === "requested"
-              ? count === 1
-                ? "License to review"
-                : "Licenses to review"
-              : RX_FILTERS[id].label;
-          return (
-            <li key={id}>
-              <Link
-                href={clientsHref("all", id, "")}
-                className="-mx-1 flex min-h-11 items-baseline gap-2 rounded-sm px-1 py-1 hover:bg-bg/60 sm:min-h-0"
+        {items.map((item) => (
+          <li key={item.key} className="min-w-0">
+            <Link
+              href={item.href}
+              className="-mx-1 flex min-h-11 items-baseline gap-2 rounded-sm px-1 py-1 hover:bg-bg/60 sm:min-h-0"
+            >
+              <span
+                className={`shrink-0 text-xl font-semibold tabular-nums ${item.count ? styles.count : "text-muted"}`}
               >
-                <span
-                  className={`text-xl font-semibold tabular-nums ${count ? styles.count : "text-muted"}`}
-                >
-                  {count === undefined ? "…" : count.toLocaleString()}
-                </span>
-                <span className="min-w-0">
-                  <span className="text-sm text-ink-secondary underline-offset-2 hover:underline">
-                    {label}
-                  </span>
-                  {id === "requested" && review && review.onApplication > 0 ? (
-                    <span className="block text-xs text-ink-secondary">
-                      {review.onApplication === 1
-                        ? "1 on a new application"
-                        : `${review.onApplication.toLocaleString()} on new applications`}
-                    </span>
-                  ) : null}
-                </span>
-              </Link>
-            </li>
-          );
-        })}
+                {item.count === undefined ? "…" : item.count.toLocaleString()}
+              </span>
+              <span className="min-w-0 text-sm leading-snug text-ink-secondary underline-offset-2 hover:underline">
+                {item.label}
+              </span>
+            </Link>
+          </li>
+        ))}
       </ul>
     </section>
   );

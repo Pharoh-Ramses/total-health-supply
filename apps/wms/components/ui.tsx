@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 export const inputClass =
   "h-11 w-full rounded-md border border-border-input bg-bg px-3 font-display text-sm sm:h-10";
@@ -60,7 +60,11 @@ export function Field({
 export type Notice = {
   tone: "ok" | "error";
   text: string;
-  link?: { href: string; label: string };
+  link?: {
+    href: string;
+    label: string;
+    onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
+  };
 } | null;
 
 export function NoticeLine({ notice }: { notice: Notice }) {
@@ -77,9 +81,23 @@ export function NoticeLine({ notice }: { notice: Notice }) {
       {notice.link ? (
         <>
           {" "}
-          <Link href={notice.link.href} className={linkClass}>
-            {notice.link.label}
-          </Link>
+          {notice.link.href.startsWith("#") ? (
+            <a
+              href={notice.link.href}
+              onClick={notice.link.onClick}
+              className={linkClass}
+            >
+              {notice.link.label}
+            </a>
+          ) : (
+            <Link
+              href={notice.link.href}
+              onClick={notice.link.onClick}
+              className={linkClass}
+            >
+              {notice.link.label}
+            </Link>
+          )}
         </>
       ) : null}
     </p>
@@ -194,13 +212,16 @@ const BADGE_TONE = {
 
 export function Badge({
   tone,
+  title,
   children,
 }: {
   tone: keyof typeof BADGE_TONE;
+  title?: string;
   children: ReactNode;
 }) {
   return (
     <span
+      title={title}
       className={`inline-flex items-center whitespace-nowrap rounded-sm px-2 py-0.5 font-display text-xs font-medium ${BADGE_TONE[tone]}`}
     >
       {children}

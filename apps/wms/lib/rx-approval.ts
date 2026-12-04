@@ -8,6 +8,8 @@ import {
   type StaffLicense,
 } from "@ths/backend/licenses";
 
+import { stateName } from "./us-states";
+
 export type MembershipStatus = "pending" | "approved" | "declined" | null;
 
 export type RxFilter =
@@ -143,10 +145,13 @@ export function isMembershipClosure(
   return review.status === "declined" && review.cause === "membership";
 }
 
+/** Whether a membership-closure reason describes a revocation rather than a decline. */
+export function isRevokedReason(reason: string): boolean {
+  return reason === MEMBERSHIP_REVOKED_RX_REASON || /\brevoked\b/i.test(reason);
+}
+
 function membershipClosureVerb(reason: string): "revoked" | "declined" {
-  return reason === MEMBERSHIP_REVOKED_RX_REASON || /\brevoked\b/i.test(reason)
-    ? "revoked"
-    : "declined";
+  return isRevokedReason(reason) ? "revoked" : "declined";
 }
 
 /** Whether the license has a renewal waiting on staff. */
@@ -159,6 +164,7 @@ export function hasPendingRenewal(
 export type RxBadge = {
   label: string;
   tone: "positive" | "caution" | "critical" | "neutral";
+  title?: string;
 };
 
 function membershipQualification(
@@ -184,7 +190,14 @@ export function rxBadges(
   if (rx.approved.length > 0) {
     const states = rx.approved.map((approval) => approval.state).join(", ");
     if (membershipStatus === "approved") {
-      badges.push({ label: `Rx ${states}`, tone: "positive" });
+      const fullNames = rx.approved
+        .map((approval) => stateName(approval.state))
+        .join(", ");
+      badges.push({
+        label: `Rx: ${states}`,
+        tone: "positive",
+        title: `Rx approved in ${fullNames}`,
+      });
     } else {
       badges.push({
         label: `${states} verified · ${membershipQualification(membershipStatus)}`,
@@ -267,6 +280,38 @@ export function licensesToReview(queue: ReadonlyArray<QueueEntry>): {
   return { total: onApplication + members, onApplication };
 }
 
+/** Exact card counts for the Overview Rx licenses tile's direct queue links. */
+export function rxQueueCounts(
+  queue: ReadonlyArray<
+    | { kind: "membership"; applicationType: "rx" | "general" }
+    | { kind: "rx_request" | "pricing" | "join_request" }
+  >,
+): { rxRequests: number; rxApplications: number } {
+  let rxRequests = 0;
+  let rxApplications = 0;
+  for (const item of queue) {
+    if (item.kind === "rx_request") {
+      rxRequests += 1;
+    } else if (item.kind === "membership" && item.applicationType === "rx") {
+      rxApplications += 1;
+    }
+  }
+  return { rxRequests, rxApplications };
+}
+
+/**
+ * Surviving queue card keys in focus preference order after `removedKey`
+ * leaves the visible list: following cards first, then preceding cards nearest-first.
+ */
+export function nextCardCandidates(
+  keys: readonly string[],
+  removedKey: string,
+): string[] {
+  const index = keys.indexOf(removedKey);
+  if (index === -1) return [...keys];
+  return [...keys.slice(index + 1), ...keys.slice(0, index).reverse()];
+}
+
 /** "TX", "TX and OK", "TX, OK, and CO". */
 export function listed(items: readonly string[]): string {
   return items.length < 3
@@ -297,24 +342,92 @@ export function revisionBy(
 
 /**
  * What a license card shows, given the license live now, the one staff last
- * saw, and the viewer's staff id. Someone else's change waits until staff ask
- * for it, so a decision never applies to a version they did not see. The
- * viewer's own change shows at once, as does an update to a closed/revoked row
- * that had no decision buttons open (such as approving a declined membership
- * reopening its held Rx requests).
+ * saw, and the revision last written by this card instance (if any). Changes
+ * from anyone else — including another tab signed into the same staff account
+ * — wait until staff ask for them, so a decision never applies to a version
+ * they did not see. A closed/revoked row that had no decision buttons open
+ * updates immediately (such as approving a declined membership reopening its
+ * held Rx requests).
  */
 export function shownLicense<T extends Revisioned>(
   live: T,
   seen: T,
-  you: string,
+  ownRevision: number | null = null,
 ): { license: T; changed: boolean } {
   const actionable =
     seen.review.status === "requested" || seen.review.status === "verified";
   const changed =
     actionable &&
     revisionOf(live) !== revisionOf(seen) &&
-    revisionBy(live) !== you;
+    revisionOf(live) !== ownRevision;
   return { license: changed ? seen : live, changed };
+}
+
+/** Whether any earlier history record carries a license number or practitioner differing from the current license. */
+export function historyDiffersFromCurrent(
+  license: Pick<StaffLicense, "number" | "practitioner" | "history">,
+): boolean {
+  return license.history.some(
+    (record) =>
+      (record.number !== null || record.practitioner !== null) &&
+      (record.number !== license.number ||
+        (record.practitioner ?? null) !== (license.practitioner ?? null)),
+  );
+}
+
+export type PreparedHistoryRow = {
+  record: StaffLicense["history"][number];
+  showCredential: boolean;
+  showDocument: boolean;
+};
+
+/**
+ * Earlier reviews ordered newest-first, hiding duplicate document actions when
+ * the key matches the next newer record (starting from the renewal if present,
+ * else the current license) and omitting repeated credential lines that match
+ * the current license.
+ */
+export function prepareHistoryRows(
+  license: Pick<
+    StaffLicense,
+    "number" | "practitioner" | "document" | "renewal" | "history"
+  >,
+): PreparedHistoryRow[] {
+  const earlier = [...license.history].reverse();
+  return earlier.map((record, index) => {
+    const newerDocKey =
+      index === 0
+        ? (license.renewal?.document?.key ?? license.document?.key ?? null)
+        : (earlier[index - 1].document?.key ?? null);
+    const sameDoc =
+      record.document !== null &&
+      (record.document.key === newerDocKey ||
+        (index === 0 && record.document.key === (license.document?.key ?? null)));
+    const sameCredential =
+      record.number === license.number &&
+      (record.practitioner ?? null) === (license.practitioner ?? null);
+    const hasCredential =
+      record.number !== null || record.practitioner !== null;
+    return {
+      record,
+      showCredential: hasCredential && !sameCredential,
+      showDocument: record.document !== null && !sameDoc,
+    };
+  });
+}
+
+/** Plain-language summary of a declined or membership-closed renewal. */
+export function declinedRenewalText(
+  declined: NonNullable<NonNullable<StaffLicense["renewal"]>["declined"]>,
+  nameOf: (by: string) => string,
+  today: string,
+): string {
+  const on = eventDay(declined.at, today);
+  if (declined.cause === "membership") {
+    const how = isRevokedReason(declined.reason) ? "revoked" : "declined";
+    return `Renewal closed when membership was ${how} · ${on} by ${nameOf(declined.by)}`;
+  }
+  return `Renewal declined ${on} by ${nameOf(declined.by)}: ${declined.reason}`;
 }
 
 /** "405 B", "2 KB", "1.4 MB", the same as the shop's document input. */

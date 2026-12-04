@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -49,6 +50,7 @@ import {
   hasPendingRenewal,
   isExpired,
   listed,
+  nextCardCandidates,
   rxOrders,
   rxRequestAnchor,
   rxRequestHref,
@@ -69,13 +71,22 @@ type PageNotice = {
 };
 
 /**
- * How a card reports a finished decision. `focus: false` means the card keeps
- * focus itself, because it stays on the page with its next action.
+ * How a card reports a finished decision. Passing `removedKey` moves keyboard
+ * focus to the next surviving card once the decided card leaves the active list,
+ * while the always-mounted status banner announces the result above.
  */
-type Announce = (notice: PageNotice, options?: { focus: boolean }) => void;
+type Announce = (
+  notice: PageNotice,
+  options?: { removedKey?: string },
+) => void;
 
 /** This page's own URL, so a client page can lead back to it. */
 const FromHere = createContext("/requests");
+
+/** Registers each queue card element by `itemKey` so focus can advance to the next surviving card. */
+const RegisterCard = createContext<
+  (key: string, node: HTMLElement | null) => void
+>(() => {});
 
 const SHOWS = {
   all: { label: "All", keep: () => true },
@@ -239,24 +250,69 @@ export default function RequestsPage() {
   );
   const here = params.toString() === "" ? "/requests" : `/requests?${params}`;
   const [pageNotice, setPageNotice] = useState<PageNotice | null>(null);
-  const banner = useRef<HTMLDivElement>(null);
-  const focusBanner = useRef(false);
-  // A decided card leaves the list, so focus goes to the banner that says what happened.
+  const cardRefs = useRef(new Map<string, HTMLElement>());
+  const emptyRef = useRef<HTMLDivElement>(null);
+  const currentKeysRef = useRef<string[]>([]);
+  const snapshotByKeyRef = useRef(new Map<string, string[]>());
+  const pendingFocusRef = useRef<{
+    removedKey: string;
+    candidates: string[];
+  } | null>(null);
+  const [focusTrigger, setFocusTrigger] = useState(0);
+
+  const registerCard = useCallback((key: string, node: HTMLElement | null) => {
+    if (node) cardRefs.current.set(key, node);
+    else cardRefs.current.delete(key);
+  }, []);
+
+  // Cancel any pending card-advance focus when staff switch tabs or filters.
   useEffect(() => {
-    if (pageNotice && focusBanner.current) {
-      focusBanner.current = false;
-      banner.current?.focus();
+    pendingFocusRef.current = null;
+  }, [show, type]);
+
+  // Snapshot rendered card order and move focus to the next surviving card once a decided card leaves.
+  useEffect(() => {
+    if (rows === undefined) return;
+    const keys = rows.map(itemKey);
+    currentKeysRef.current = keys;
+    for (const key of keys) {
+      snapshotByKeyRef.current.set(key, keys);
     }
-  }, [pageNotice]);
-  const announce: Announce = (notice, options = { focus: true }) => {
-    focusBanner.current = options.focus;
+    const pending = pendingFocusRef.current;
+    if (!pending || keys.includes(pending.removedKey)) return;
+    pendingFocusRef.current = null;
+    const targetKey =
+      pending.candidates.find((key) => keys.includes(key)) ?? keys[0] ?? null;
+    if (targetKey) {
+      cardRefs.current.get(targetKey)?.focus();
+    } else {
+      emptyRef.current?.focus();
+    }
+  }, [rows, focusTrigger]);
+
+  const announce: Announce = (notice, options) => {
+    if (options?.removedKey) {
+      const removedKey = options.removedKey;
+      const keys = currentKeysRef.current.includes(removedKey)
+        ? currentKeysRef.current
+        : (snapshotByKeyRef.current.get(removedKey) ?? currentKeysRef.current);
+      pendingFocusRef.current = {
+        removedKey,
+        candidates: nextCardCandidates(keys, removedKey),
+      };
+      setFocusTrigger((count) => count + 1);
+    }
     setPageNotice(notice);
   };
   // A link to one Rx request lands on its card once the queue renders it.
   const arrived = useRef<string | null>(null);
   useEffect(() => {
     const anchor = window.location.hash.slice(1);
-    if (anchor === "" || arrived.current === anchor) return;
+    if (anchor === "") {
+      arrived.current = null;
+      return;
+    }
+    if (arrived.current === anchor) return;
     const card = document.getElementById(anchor);
     if (!card) return;
     arrived.current = anchor;
@@ -266,46 +322,48 @@ export default function RequestsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Approvals & Pricing">
-        Practice memberships, negotiated price requests, team join requests,
-        and Rx requests waiting on staff, oldest first.
-      </PageHeader>
+      <div>
+        <PageHeader title="Approvals & Pricing">
+          Practice memberships, negotiated price requests, team join requests,
+          and Rx requests waiting on staff, oldest first.
+        </PageHeader>
 
-      {pageNotice ? (
-        <div
-          ref={banner}
-          tabIndex={-1}
-          role={pageNotice.tone === "error" ? "alert" : "status"}
-          className={[
-            "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border px-4 py-3 font-display text-sm",
-            pageNotice.tone === "error"
-              ? "border-danger/40 bg-danger-subtle text-danger"
-              : "border-accent/40 bg-accent-subtle text-success-ink",
-          ].join(" ")}
-        >
-          <p className="min-w-0 font-medium">
-            {pageNotice.text}
-            {pageNotice.link ? (
-              <>
-                {" "}
-                <Link
-                  href={pageNotice.link.href}
-                  className="underline underline-offset-2 hover:opacity-80"
-                >
-                  {pageNotice.link.label}
-                </Link>
-              </>
-            ) : null}
-          </p>
-          <button
-            type="button"
-            className="-mr-2 inline-flex h-11 shrink-0 items-center rounded-md px-2 text-xs font-medium underline underline-offset-2 hover:opacity-80 sm:h-8"
-            onClick={() => setPageNotice(null)}
-          >
-            Dismiss
-          </button>
+        <div role="status" aria-live="polite" aria-atomic="true">
+          {pageNotice ? (
+            <div
+              role={pageNotice.tone === "error" ? "alert" : undefined}
+              className={[
+                "mt-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border px-4 py-3 font-display text-sm",
+                pageNotice.tone === "error"
+                  ? "border-danger/40 bg-danger-subtle text-danger"
+                  : "border-accent/40 bg-accent-subtle text-success-ink",
+              ].join(" ")}
+            >
+              <p className="min-w-0 font-medium">
+                {pageNotice.text}
+                {pageNotice.link ? (
+                  <>
+                    {" "}
+                    <Link
+                      href={pageNotice.link.href}
+                      className="underline underline-offset-2 hover:opacity-80"
+                    >
+                      {pageNotice.link.label}
+                    </Link>
+                  </>
+                ) : null}
+              </p>
+              <button
+                type="button"
+                className="-mr-2 inline-flex h-11 shrink-0 items-center rounded-md px-2 text-xs font-medium underline underline-offset-2 hover:opacity-80 sm:h-8"
+                onClick={() => setPageNotice(null)}
+              >
+                Dismiss
+              </button>
+            </div>
+          ) : null}
         </div>
-      ) : null}
+      </div>
 
       <Tabs
         label="Request type"
@@ -348,7 +406,11 @@ export default function RequestsPage() {
       {rows === undefined ? (
         <Empty>Loading requests…</Empty>
       ) : rows.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border px-5 py-10 text-center">
+        <div
+          ref={emptyRef}
+          tabIndex={-1}
+          className="rounded-lg border border-dashed border-border px-5 py-10 text-center focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+        >
           <p className="font-display text-sm font-medium text-ink">
             {show === "membership" && type !== "all"
               ? `No ${TYPES[type].label} applications waiting.`
@@ -360,21 +422,23 @@ export default function RequestsPage() {
         </div>
       ) : (
         <FromHere.Provider value={here}>
-          <ul className="space-y-3">
-            {rows.map((item) => (
-              <li key={itemKey(item)}>
-                {item.kind === "membership" ? (
-                  <MembershipCard item={item} announce={announce} />
-                ) : item.kind === "pricing" ? (
-                  <PricingCard item={item} announce={announce} />
-                ) : item.kind === "rx_request" ? (
-                  <RxRequestCard item={item} announce={announce} />
-                ) : (
-                  <JoinRequestCard item={item} announce={announce} />
-                )}
-              </li>
-            ))}
-          </ul>
+          <RegisterCard.Provider value={registerCard}>
+            <ul className="space-y-3">
+              {rows.map((item) => (
+                <li key={itemKey(item)}>
+                  {item.kind === "membership" ? (
+                    <MembershipCard item={item} announce={announce} />
+                  ) : item.kind === "pricing" ? (
+                    <PricingCard item={item} announce={announce} />
+                  ) : item.kind === "rx_request" ? (
+                    <RxRequestCard item={item} announce={announce} />
+                  ) : (
+                    <JoinRequestCard item={item} announce={announce} />
+                  )}
+                </li>
+              ))}
+            </ul>
+          </RegisterCard.Provider>
         </FromHere.Provider>
       )}
     </div>
@@ -399,10 +463,15 @@ function Card({
   anchor?: string;
 }) {
   const from = useContext(FromHere);
+  const registerCard = useContext(RegisterCard);
+  const queueKey = itemKey(item);
   return (
     <article
+      ref={(node) => {
+        registerCard(queueKey, node);
+      }}
       id={anchor}
-      tabIndex={anchor ? -1 : undefined}
+      tabIndex={-1}
       className={`grid scroll-mt-20 gap-4 rounded-lg border border-border bg-bg p-4 font-display text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 sm:p-5 lg:scroll-mt-6 lg:items-start ${
         actions
           ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)_auto]"
@@ -547,13 +616,14 @@ function MembershipCard({
       requested.length > 0
         ? {
             tone: "ok",
-            text: `Approved ${item.clientName}.${access} Its Rx request for ${listed(requested.map((license) => license.state))} is now under Rx requests.`,
+            text: `Approved ${item.clientName}.${access} Its Rx ${requested.length === 1 ? "request" : "requests"} for ${listed(requested.map((license) => license.state))} ${requested.length === 1 ? "is" : "are"} now under Rx requests.`,
             link: {
               href: rxRequestHref(item.clientId, requested[0].state),
               label: `Review the ${requested[0].state} request`,
             },
           }
         : { tone: "ok", text: `Approved ${item.clientName}.${access}` },
+      { removedKey: itemKey(item) },
     );
   }
 
@@ -564,10 +634,13 @@ function MembershipCard({
       ...(reason ? { reason } : {}),
     });
     if (outcome.ok) {
-      announce({
-        tone: "ok",
-        text: declinedText(item.clientName, outcome.result.rxClosed),
-      });
+      announce(
+        {
+          tone: "ok",
+          text: declinedText(item.clientName, outcome.result.rxClosed),
+        },
+        { removedKey: itemKey(item) },
+      );
     }
     return outcome.ok;
   }
@@ -582,21 +655,24 @@ function MembershipCard({
       licenseChoices,
     });
     if (outcome.ok) {
-      announce({
-        tone: "ok",
-        text: `Linked ${item.clientName} to ${dup.name}.`,
-        link: {
-          href: `/clients/${dup._id}#rx-approval`,
-          label: `View ${dup.name}'s Rx approval`,
+      announce(
+        {
+          tone: "ok",
+          text: `Linked ${item.clientName} to ${dup.name}.`,
+          link: {
+            href: `/clients/${dup._id}#rx-approval`,
+            label: `View ${dup.name}'s Rx approval`,
+          },
         },
-      });
+        { removedKey: itemKey(item) },
+      );
     }
     return outcome.ok ? { ok: true } : { ok: false, code: outcome.code };
   }
 
   /** A license decision leaves the membership to decide, so focus goes to its approval. */
   function onLicense(text: string) {
-    announce({ tone: "ok", text }, { focus: false });
+    announce({ tone: "ok", text });
     approveButton.current?.focus();
   }
 
@@ -742,6 +818,7 @@ function MembershipCard({
                         clientName={item.clientName}
                         license={license}
                         membershipStatus="pending"
+                        collapseHistory
                         onResolved={onLicense}
                       />
                     </li>
@@ -846,7 +923,10 @@ function RxRequestCard({
           clientName={item.clientName}
           license={item.license}
           membershipStatus={item.membershipStatus}
-          onResolved={(text) => announce({ tone: "ok", text })}
+          collapseHistory
+          onResolved={(text) =>
+            announce({ tone: "ok", text }, { removedKey: itemKey(item) })
+          }
         />
       }
     />
@@ -869,10 +949,13 @@ function JoinRequestCard({
       email: item.email,
     });
     if (outcome.ok) {
-      announce({
-        tone: "ok",
-        text: `Approved ${person} to join ${item.clientName}.`,
-      });
+      announce(
+        {
+          tone: "ok",
+          text: `Approved ${person} to join ${item.clientName}.`,
+        },
+        { removedKey: itemKey(item) },
+      );
     }
   }
 
@@ -882,10 +965,13 @@ function JoinRequestCard({
       email: item.email,
     });
     if (outcome.ok) {
-      announce({
-        tone: "ok",
-        text: `Declined ${person} from ${item.clientName}.`,
-      });
+      announce(
+        {
+          tone: "ok",
+          text: `Declined ${person} from ${item.clientName}.`,
+        },
+        { removedKey: itemKey(item) },
+      );
     }
   }
 
@@ -955,10 +1041,13 @@ function PricingCard({
       requestId: item.requestId,
     });
     if (outcome.ok) {
-      announce({
-        tone: "ok",
-        text: `Marked ${item.clientName}'s price request priced.`,
-      });
+      announce(
+        {
+          tone: "ok",
+          text: `Marked ${item.clientName}'s price request priced.`,
+        },
+        { removedKey: itemKey(item) },
+      );
     }
   }
 

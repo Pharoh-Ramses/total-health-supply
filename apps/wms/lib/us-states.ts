@@ -61,3 +61,10 @@ export const US_STATES: ReadonlyArray<{ code: string; name: string }> = [
   { code: "PR", name: "Puerto Rico" },
   { code: "VI", name: "U.S. Virgin Islands" },
 ];
+
+const STATE_NAMES = new Map(US_STATES.map((state) => [state.code, state.name]));
+
+/** Full name for a two-letter state or territory code, falling back to the code itself. */
+export function stateName(code: string): string {
+  return STATE_NAMES.get(code) ?? code;
+}

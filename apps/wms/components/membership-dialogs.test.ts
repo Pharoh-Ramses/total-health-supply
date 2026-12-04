@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { StaffLicense } from "@ths/backend/licenses";
 
 import {
+  blockedConflictRenewal,
+  blockedConflictRenewals,
   buildLicenseChoices,
   declinedText,
   dispositionsChanged,
@@ -105,5 +107,145 @@ describe("buildLicenseChoices and dispositionsChanged", () => {
       ),
     ).toBe(true);
     expect(dispositionsChanged([dispositions[0]], dispositions)).toBe(true);
+  });
+});
+
+describe("blockedConflictRenewal and blockedConflictRenewals", () => {
+  const withPendingRenewal = (
+    state: string,
+    revision: number,
+  ): StaffLicense => ({
+    ...license(state, revision),
+    review: {
+      status: "verified",
+      at: revision - 10,
+      by: "user_ana",
+      expiresOn: "2027-06-30",
+    },
+    renewal: {
+      number: `${state}-NEW`,
+      practitioner: "Dr. Ana",
+      document: null,
+      at: revision,
+      by: "a@clinic.test",
+      declined: null,
+    },
+  });
+
+  const withDeclinedRenewal = (
+    state: string,
+    revision: number,
+  ): StaffLicense => ({
+    ...withPendingRenewal(state, revision),
+    renewal: {
+      number: `${state}-NEW`,
+      practitioner: "Dr. Ana",
+      document: null,
+      at: revision - 5,
+      by: "a@clinic.test",
+      declined: { at: revision, by: "user_ana", reason: "Not on board." },
+    },
+  });
+
+  it("blocks linking when the unselected pending side has an unanswered renewal and links to its review card", () => {
+    const conflict: Extract<StaffDisposition, { kind: "conflict" }> = {
+      state: "TX",
+      kind: "conflict",
+      pending: withPendingRenewal("TX", 200),
+      target: license("TX", 150),
+      suggested: "pending",
+    };
+
+    // Choosing target drops pending's waiting renewal -> blocked.
+    expect(
+      blockedConflictRenewal(conflict, "target", "client_pending", "client_target"),
+    ).toEqual({
+      state: "TX",
+      unselectedSide: "pending",
+      unselectedClientId: "client_pending",
+      href: "/requests?show=rx_request#rx-client_pending-TX",
+    });
+
+    // Choosing pending keeps the waiting renewal -> allowed.
+    expect(
+      blockedConflictRenewal(conflict, "pending", "client_pending", "client_target"),
+    ).toBeNull();
+  });
+
+  it("blocks linking when the unselected target side has an unanswered renewal", () => {
+    const conflict: Extract<StaffDisposition, { kind: "conflict" }> = {
+      state: "OK",
+      kind: "conflict",
+      pending: license("OK", 200),
+      target: withPendingRenewal("OK", 150),
+      suggested: "target",
+    };
+
+    expect(
+      blockedConflictRenewals(
+        [conflict],
+        { OK: "pending" },
+        "client_pending",
+        "client_target",
+      ),
+    ).toEqual([
+      {
+        state: "OK",
+        unselectedSide: "target",
+        unselectedClientId: "client_target",
+        href: "/requests?show=rx_request#rx-client_target-OK",
+      },
+    ]);
+
+    expect(
+      blockedConflictRenewals(
+        [conflict],
+        {},
+        "client_pending",
+        "client_target",
+      ),
+    ).toEqual([]);
+  });
+
+  it("does not block when the unselected side's renewal was already declined, and blocks both ways when both sides wait", () => {
+    const declinedOnly: Extract<StaffDisposition, { kind: "conflict" }> = {
+      state: "CO",
+      kind: "conflict",
+      pending: withDeclinedRenewal("CO", 200),
+      target: license("CO", 150),
+      suggested: "target",
+    };
+    expect(
+      blockedConflictRenewal(
+        declinedOnly,
+        "target",
+        "client_pending",
+        "client_target",
+      ),
+    ).toBeNull();
+
+    const bothWaiting: Extract<StaffDisposition, { kind: "conflict" }> = {
+      state: "AZ",
+      kind: "conflict",
+      pending: withPendingRenewal("AZ", 200),
+      target: withPendingRenewal("AZ", 150),
+      suggested: "target",
+    };
+    expect(
+      blockedConflictRenewal(
+        bothWaiting,
+        "target",
+        "client_pending",
+        "client_target",
+      )?.unselectedClientId,
+    ).toBe("client_pending");
+    expect(
+      blockedConflictRenewal(
+        bothWaiting,
+        "pending",
+        "client_pending",
+        "client_target",
+      )?.unselectedClientId,
+    ).toBe("client_target");
   });
 });

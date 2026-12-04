@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "convex/react";
+import Link from "next/link";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 
 import { api } from "@ths/backend/api";
@@ -33,6 +34,7 @@ import {
   isExpired,
   listed,
   reviewText,
+  rxRequestHref,
 } from "@/lib/rx-approval";
 
 export const REFERRAL_LABELS = {
@@ -126,6 +128,57 @@ export function buildLicenseChoices(
         ]
       : [],
   );
+}
+
+export type BlockedConflictRenewal = {
+  state: string;
+  unselectedSide: "pending" | "target";
+  unselectedClientId: string;
+  href: string;
+};
+
+/**
+ * Returns blocking details when the unselected side of a same-state conflict
+ * holds an unanswered pending renewal, or null when linking is allowed.
+ */
+export function blockedConflictRenewal(
+  conflict: Extract<StaffDisposition, { kind: "conflict" }>,
+  choice: "pending" | "target",
+  pendingClientId: string,
+  targetClientId: string,
+): BlockedConflictRenewal | null {
+  const unselectedSide = choice === "target" ? "pending" : "target";
+  const unselected =
+    unselectedSide === "pending" ? conflict.pending : conflict.target;
+  if (!hasPendingRenewal(unselected)) return null;
+  const unselectedClientId =
+    unselectedSide === "pending" ? pendingClientId : targetClientId;
+  return {
+    state: conflict.state,
+    unselectedSide,
+    unselectedClientId,
+    href: rxRequestHref(unselectedClientId, conflict.state),
+  };
+}
+
+/** Every conflict whose current choice would drop an unanswered pending renewal. */
+export function blockedConflictRenewals(
+  dispositions: readonly StaffDisposition[],
+  choices: Readonly<Record<string, "pending" | "target">>,
+  pendingClientId: string,
+  targetClientId: string,
+): BlockedConflictRenewal[] {
+  return dispositions.flatMap((disposition) => {
+    if (disposition.kind !== "conflict") return [];
+    const choice = choices[disposition.state] ?? disposition.suggested;
+    const blocked = blockedConflictRenewal(
+      disposition,
+      choice,
+      pendingClientId,
+      targetClientId,
+    );
+    return blocked ? [blocked] : [];
+  });
 }
 
 /** `closes` names the states whose open Rx requests the decline closes. */
@@ -336,7 +389,9 @@ function ConflictOption({
             clientId={clientId}
             state={license.state}
             document={license.document}
+            context={`for ${side === "pending" ? "application" : "existing"} ${license.state} license ${license.number}`}
             compact
+            align="start"
           />
         ) : (
           <p className="text-xs text-muted">No document</p>
@@ -349,7 +404,9 @@ function ConflictOption({
               clientId={clientId}
               state={license.state}
               document={renewal.document}
+              context={`for ${side === "pending" ? "application" : "existing"} ${license.state} renewal ${renewal.number}`}
               compact
+              align="start"
             />
           </div>
         ) : null}
@@ -420,6 +477,10 @@ export function MergeDuplicateDialog({
   );
   const moving = shown?.filter((item) => item.kind === "moves") ?? [];
   const conflicts = shown?.filter((item) => item.kind === "conflict") ?? [];
+  const hasBlockedRenewal =
+    shown !== undefined &&
+    blockedConflictRenewals(shown, choices, pendingClientId, targetClientId)
+      .length > 0;
 
   function showUpdate() {
     if (!dispositions) return;
@@ -479,12 +540,13 @@ export function MergeDuplicateDialog({
       <form
         onSubmit={async (event) => {
           event.preventDefault();
-          if (!shown || stale || busy) return;
+          if (!shown || stale || busy || hasBlockedRenewal) return;
           const result = await onConfirm(buildLicenseChoices(shown, choices));
           if (result.ok) {
             onClose();
           } else if (
-            result.code === "license_changed" &&
+            (result.code === "license_changed" ||
+              result.code === "renewal_waiting") &&
             dispositions &&
             seen &&
             dispositionsChanged(dispositions, seen)
@@ -536,6 +598,15 @@ export function MergeDuplicateDialog({
             {conflicts.map((conflict) => {
               const selected = choices[conflict.state] ?? conflict.suggested;
               const groupName = `merge-license-${conflict.state}`;
+              const blocked = blockedConflictRenewal(
+                conflict,
+                selected,
+                pendingClientId,
+                targetClientId,
+              );
+              const bothPendingRenewal =
+                hasPendingRenewal(conflict.pending) &&
+                hasPendingRenewal(conflict.target);
               return (
                 <fieldset
                   key={conflict.state}
@@ -545,9 +616,30 @@ export function MergeDuplicateDialog({
                     {conflict.state} license — choose which stays active
                   </legend>
                   <p className="text-xs text-ink-secondary">
-                    Both practices hold a {conflict.state} license. The one you
-                    choose stays active; the other moves to its history.
+                    {bothPendingRenewal
+                      ? `Both practices hold a ${conflict.state} license with a renewal waiting. Review at least one renewal before linking.`
+                      : blocked
+                        ? `Both practices hold a ${conflict.state} license. An unanswered renewal cannot move into history — keep the side with the waiting renewal or review it first.`
+                        : `Both practices hold a ${conflict.state} license. The one you choose stays active; the other moves to its history.`}
                   </p>
+                  {blocked ? (
+                    <div
+                      role="note"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-warning-bg px-3 py-2 text-xs text-warning-ink"
+                    >
+                      <p className="min-w-0 font-medium">
+                        {conflict.state} has a renewal waiting. Review it before
+                        linking.
+                      </p>
+                      <Link
+                        href={blocked.href}
+                        onClick={close}
+                        className="shrink-0 font-medium underline underline-offset-2 hover:opacity-80"
+                      >
+                        Review {conflict.state} renewal
+                      </Link>
+                    </div>
+                  ) : null}
                   <div className="grid gap-3 sm:grid-cols-2">
                     <ConflictOption
                       name={groupName}
@@ -560,12 +652,13 @@ export function MergeDuplicateDialog({
                       license={conflict.pending}
                       today={today}
                       nameOf={nameOf}
-                      onSelect={() =>
+                      onSelect={() => {
+                        onClearNotice();
                         setChoices((prev) => ({
                           ...prev,
                           [conflict.state]: "pending",
-                        }))
-                      }
+                        }));
+                      }}
                     />
                     <ConflictOption
                       name={groupName}
@@ -578,12 +671,13 @@ export function MergeDuplicateDialog({
                       license={conflict.target}
                       today={today}
                       nameOf={nameOf}
-                      onSelect={() =>
+                      onSelect={() => {
+                        onClearNotice();
                         setChoices((prev) => ({
                           ...prev,
                           [conflict.state]: "target",
-                        }))
-                      }
+                        }));
+                      }}
                     />
                   </div>
                 </fieldset>
@@ -599,7 +693,7 @@ export function MergeDuplicateDialog({
           <button
             type="submit"
             className={primaryButton}
-            disabled={busy || shown === undefined || stale}
+            disabled={busy || shown === undefined || stale || hasBlockedRenewal}
           >
             {busy ? "Linking…" : "Link to existing"}
           </button>

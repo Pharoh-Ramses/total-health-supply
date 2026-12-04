@@ -42,7 +42,6 @@ import {
   byState,
   isMembershipClosure,
   listed,
-  rxRequestHref,
   rxSentence,
 } from "@/lib/rx-approval";
 import {
@@ -270,8 +269,28 @@ function MembershipBar({ data }: { data: Detail }) {
                       ? {
                           text: approvedMembershipText(data.name, rxReopened),
                           link: {
-                            href: rxRequestHref(clientId, rxReopened[0]),
-                            label: `Review the ${rxReopened[0]} request`,
+                            href: `#rx-${rxReopened[0]}`,
+                            label:
+                              rxReopened.length === 1
+                                ? "Review it below"
+                                : "Review them below",
+                            onClick: (event) => {
+                              const row = document.getElementById(
+                                `rx-${rxReopened[0]}`,
+                              );
+                              if (!row) return;
+                              event.preventDefault();
+                              row.scrollIntoView({
+                                behavior: "smooth",
+                                block: "start",
+                              });
+                              row.focus({ preventScroll: true });
+                              window.history.replaceState(
+                                null,
+                                "",
+                                `#rx-${rxReopened[0]}`,
+                              );
+                            },
                           },
                         }
                       : approvedMembershipText(data.name, rxReopened),
@@ -350,14 +369,17 @@ function MembershipBar({ data }: { data: Detail }) {
  */
 function useArrival(target: RefObject<HTMLElement | null>) {
   useEffect(() => {
-    if (
-      window.location.hash !== "#rx-approval" &&
-      window.location.hash !== "#rx"
-    ) {
+    const hash = window.location.hash;
+    if (hash === "#rx-approval" || hash === "#rx") {
+      target.current?.scrollIntoView({ block: "start" });
+      target.current?.focus({ preventScroll: true });
       return;
     }
-    target.current?.scrollIntoView({ block: "start" });
-    target.current?.focus({ preventScroll: true });
+    if (hash.startsWith("#rx-")) {
+      const row = document.getElementById(hash.slice(1));
+      row?.scrollIntoView({ block: "start" });
+      row?.focus({ preventScroll: true });
+    }
   }, [target]);
 }
 
@@ -370,6 +392,7 @@ export function RxPanel({ data }: { data: Detail }) {
   const nameOf = useStaffName();
   // The latest finished action, so an older one never sits beside a changed license.
   const [notice, setNotice] = useState<Notice>(null);
+  const [ownRevisions, setOwnRevisions] = useState<Record<string, number>>({});
   const noticeRef = useRef<HTMLParagraphElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useArrival(heading);
@@ -377,7 +400,16 @@ export function RxPanel({ data }: { data: Detail }) {
   useEffect(() => {
     if (notice) noticeRef.current?.focus();
   }, [notice]);
-  const onResolved = (text: string) => setNotice({ tone: "ok", text });
+  const onResolved = (
+    text: string,
+    saved?: { state: string; revision: number | null },
+  ) => {
+    if (saved?.revision != null) {
+      const { state, revision } = saved;
+      setOwnRevisions((prev) => ({ ...prev, [state]: revision }));
+    }
+    setNotice({ tone: "ok", text });
+  };
   const rx = data.rx.standing;
   const licenses = byState(data.rx.licenses);
   const membershipStatus = data.membership?.status ?? null;
@@ -418,12 +450,18 @@ export function RxPanel({ data }: { data: Detail }) {
       {licenses.length > 0 ? (
         <ul className="divide-y divide-border border-t border-border">
           {licenses.map((license) => (
-            <li key={license.state} className="px-5 py-4">
+            <li
+              key={license.state}
+              id={`rx-${license.state}`}
+              tabIndex={-1}
+              className="scroll-mt-20 px-5 py-4 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary/50 lg:scroll-mt-6"
+            >
               <RxReview
                 clientId={data._id}
                 clientName={data.name}
                 license={license}
                 membershipStatus={membershipStatus}
+                ownRevision={ownRevisions[license.state] ?? null}
                 onResolved={onResolved}
               />
             </li>
