@@ -126,10 +126,11 @@ test("the license commands refuse a shopper's secret, and record the route's act
     ctx.db.insert("clients", { slug: "acme", name: "Acme", status: "active", listsOtc: true, listsProviderOnly: false, hideSupplierIdentity: false }),
   );
   const forged = { userId: "forged", orgId: "x" };
+  const stamp = async () => (await t.run(async (ctx) => (await ctx.db.get(clientId))!.licenses?.[0]?.review.at)) ?? 0;
   const commands = [
-    { command: "client.license.verify", args: { clientId, state: "TX", number: "D-1", expiresOn: "2099-01-01", actor: forged } },
-    { command: "client.license.revoke", args: { clientId, state: "TX", reason: "Suspended", actor: forged } },
-    { command: "client.license.decline", args: { clientId, state: "TX", reason: "No", actor: forged } },
+    { command: "client.license.verify", args: { clientId, state: "TX", number: "D-1", expiresOn: "2099-01-01", reviewedAt: null, actor: forged } },
+    { command: "client.license.revoke", args: { clientId, state: "TX", reason: "Suspended", reviewedAt: 0, actor: forged } },
+    { command: "client.license.decline", args: { clientId, state: "TX", reason: "No", reviewedAt: 0, actor: forged } },
   ];
   for (const body of commands) {
     expect((await command(t, "/wms/command", { ...body, actor }, "storefront-secret-value")).status, body.command).toBe(401);
@@ -139,9 +140,11 @@ test("the license commands refuse a shopper's secret, and record the route's act
 
   expect((await command(t, "/wms/command", { ...commands[0], actor }, "wms-secret-value")).status).toBe(200);
   expect(await t.run(async (ctx) => (await ctx.db.get(clientId))!.licenses![0].review.by)).toBe("user_staff");
-  expect((await command(t, "/wms/command", { ...commands[1], actor }, "wms-secret-value")).status).toBe(200);
+  const revoke = { ...commands[1], args: { ...commands[1].args, reviewedAt: await stamp() } };
+  expect((await command(t, "/wms/command", { ...revoke, actor }, "wms-secret-value")).status).toBe(200);
   expect(await t.run(async (ctx) => (await ctx.db.get(clientId))!.licenses![0].review)).toMatchObject({ status: "revoked", by: "user_staff" });
-  const declined = await command(t, "/wms/command", { ...commands[2], actor }, "wms-secret-value");
+  const decline = { ...commands[2], args: { ...commands[2].args, reviewedAt: await stamp() } };
+  const declined = await command(t, "/wms/command", { ...decline, actor }, "wms-secret-value");
   expect(declined.status).toBe(422);
   expect(await declined.json()).toMatchObject({ ok: false, error: { code: "not_requested" } });
 });

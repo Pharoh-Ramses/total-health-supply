@@ -93,21 +93,41 @@ describe("license transitions", () => {
   test("verifying keeps the applicant's document and practitioner, records the request in history, and refuses a past expiry", () => {
     const document = { key: "license-documents/user_ada/0f8fad5b-d9cb-469f-a165-70867728950e", name: "tx.pdf", contentType: "application/pdf", size: 1000 };
     const asked = { ...requested(), document };
-    const done = verifyLicense([asked], { state: "TX", number: "D-1", expiresOn: "2027-06-30" }, staff, TODAY)!;
+    const done = verifyLicense([asked], { state: "TX", number: "D-1", expiresOn: "2027-06-30", reviewedAt: 1 }, staff, TODAY)!;
     expect(done.license).toMatchObject({ practitioner: "Dr. Ada", document, review: { status: "verified", expiresOn: "2027-06-30" } });
     expect(done.license.history?.map((row) => row.status)).toEqual(["requested"]);
-    expect(verifyLicense(done.licenses, { state: "TX", number: "D-1", expiresOn: "2027-06-30" }, staff, TODAY)).toBeNull();
-    expect(refusal(() => verifyLicense([], { state: "TX", number: "D-1", expiresOn: YESTERDAY }, staff, TODAY))).toBe("expired");
-    expect(refusal(() => verifyLicense([], { state: "TX", number: "D-1", expiresOn: "2027-02-30" }, staff, TODAY))).toBe("invalid_expiry");
+    // A retry with the stamp of the request it already answered converges.
+    expect(verifyLicense(done.licenses, { state: "TX", number: "D-1", expiresOn: "2027-06-30", reviewedAt: 1 }, staff, TODAY)).toBeNull();
+    expect(refusal(() => verifyLicense([], { state: "TX", number: "D-1", expiresOn: YESTERDAY, reviewedAt: null }, staff, TODAY))).toBe("expired");
+    expect(refusal(() => verifyLicense([], { state: "TX", number: "D-1", expiresOn: "2027-02-30", reviewedAt: null }, staff, TODAY))).toBe(
+      "invalid_expiry",
+    );
   });
 
   test("decline answers only a request, revoke ends only a verified license, and a repeat changes nothing", () => {
-    expect(refusal(() => closeLicense([verified()], { status: "declined", state: "TX", reason: "No" }, staff))).toBe("not_requested");
-    expect(refusal(() => closeLicense([requested()], { status: "revoked", state: "TX", reason: "No" }, staff))).toBe("not_verified");
-    expect(refusal(() => closeLicense([requested()], { status: "declined", state: "TX", reason: "  " }, staff))).toBe("reason_required");
-    const gone = closeLicense([verified()], { status: "revoked", state: "TX", reason: "Suspended" }, staff)!;
+    expect(refusal(() => closeLicense([verified()], { status: "declined", state: "TX", reason: "No", reviewedAt: 2 }, staff))).toBe("not_requested");
+    expect(refusal(() => closeLicense([requested()], { status: "revoked", state: "TX", reason: "No", reviewedAt: 1 }, staff))).toBe("not_verified");
+    expect(refusal(() => closeLicense([requested()], { status: "declined", state: "TX", reason: "  ", reviewedAt: 1 }, staff))).toBe(
+      "reason_required",
+    );
+    const gone = closeLicense([verified()], { status: "revoked", state: "TX", reason: "Suspended", reviewedAt: 2 }, staff)!;
     expect(rxAccess(gone.licenses, "TX", TODAY)).toEqual({ kind: "denied", reason: "not_approved" });
-    expect(closeLicense(gone.licenses, { status: "revoked", state: "TX", reason: "Suspended" }, staff)).toBeNull();
+    expect(closeLicense(gone.licenses, { status: "revoked", state: "TX", reason: "Suspended", reviewedAt: 2 }, staff)).toBeNull();
+  });
+
+  test("a staff decision applies only to the revision staff reviewed", () => {
+    const replaced: License = { ...requested(), number: "D-2", review: { status: "requested", at: 7, by: "ada@bright.example" } };
+    const verify = { state: "TX", number: "D-2", expiresOn: "2027-06-30" };
+    expect(refusal(() => verifyLicense([replaced], { ...verify, reviewedAt: 1 }, staff, TODAY))).toBe("license_changed");
+    expect(refusal(() => verifyLicense([replaced], { ...verify, reviewedAt: null }, staff, TODAY))).toBe("license_changed");
+    expect(refusal(() => verifyLicense([], { ...verify, reviewedAt: 7 }, staff, TODAY))).toBe("license_changed");
+    expect(verifyLicense([replaced], { ...verify, reviewedAt: 7 }, staff, TODAY)?.license.review.status).toBe("verified");
+    expect(refusal(() => closeLicense([replaced], { status: "declined", state: "TX", reason: "No", reviewedAt: 1 }, staff))).toBe(
+      "license_changed",
+    );
+    expect(refusal(() => closeLicense([verified()], { status: "revoked", state: "TX", reason: "No", reviewedAt: 1 }, staff))).toBe(
+      "license_changed",
+    );
   });
 
   test("a recorded document must sit under the caller's own prefix", () => {

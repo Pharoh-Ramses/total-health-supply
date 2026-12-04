@@ -274,6 +274,20 @@ export function requestLicense(
   return { licenses: written, license: find(written, state)! };
 }
 
+/**
+ * Which revision of a state's license staff decided on: the `review.at` the
+ * WMS showed, or null when it showed no license for the state. A staff
+ * decision applies only to that revision.
+ */
+export type ReviewedAt = number | null;
+
+/** Refuses when the state's license is no longer the revision staff reviewed. */
+function requireReviewed(previous: License | undefined, reviewedAt: ReviewedAt): void {
+  if ((previous?.review.at ?? null) !== reviewedAt) {
+    refuse("license_changed", "This license changed while you were reviewing it. Open the latest details before deciding.");
+  }
+}
+
 export type VerifyInput = {
   state: string;
   number: string;
@@ -281,12 +295,14 @@ export type VerifyInput = {
   expiresOn: string;
   note?: string;
   document?: LicenseDocument;
+  reviewedAt: ReviewedAt;
 };
 
 /**
  * Staff verify a requested license, or enter one they collected by phone or
  * email. Verifying a state that already has a license replaces it. Null means
- * the same verification is already recorded.
+ * the same verification is already recorded, so a retry converges. Refuses
+ * when the state's license changed since staff reviewed it.
  */
 export function verifyLicense(
   licenses: ReadonlyArray<License>,
@@ -317,23 +333,26 @@ export function verifyLicense(
   ) {
     return null;
   }
+  requireReviewed(previous, input.reviewedAt);
   const written = put(licenses, next);
   return { licenses: written, license: find(written, state) as VerifiedLicense };
 }
 
 /**
  * Staff close a license with a reason: decline answers a request, revoke ends
- * a verified license. Repeating the same answer changes nothing.
+ * a verified license. Repeating the same answer changes nothing. Refuses when
+ * the state's license changed since staff reviewed it.
  */
 export function closeLicense(
   licenses: ReadonlyArray<License>,
-  close: { status: "declined" | "revoked"; state: string; reason: string },
+  close: { status: "declined" | "revoked"; state: string; reason: string; reviewedAt: ReviewedAt },
   review: { at: number; by: string },
 ): { licenses: License[]; license: License } | null {
   const state = parseState(close.state);
   const reason = requireReason(close.reason);
   const previous = find(licenses, state);
   if (previous?.review.status === close.status && previous.review.reason === reason) return null;
+  requireReviewed(previous, close.reviewedAt);
   const from = close.status === "declined" ? "requested" : "verified";
   if (previous?.review.status !== from) {
     refuse(
@@ -424,13 +443,14 @@ export function closeRequests(
   licenses: ReadonlyArray<License>,
   review: { at: number; by: string },
 ): { licenses: License[]; states: string[] } | null {
-  const states = licenses.filter((license) => license.review.status === "requested").map((license) => license.state);
-  if (states.length === 0) return null;
-  const closed = states.reduce<License[]>(
-    (rows, state) => closeLicense(rows, { status: "declined", state, reason: MEMBERSHIP_DECLINED_RX_REASON }, review)!.licenses,
+  const open = licenses.filter((license) => license.review.status === "requested");
+  if (open.length === 0) return null;
+  const closed = open.reduce<License[]>(
+    (rows, { state, review: { at } }) =>
+      closeLicense(rows, { status: "declined", state, reason: MEMBERSHIP_DECLINED_RX_REASON, reviewedAt: at }, review)!.licenses,
     [...licenses],
   );
-  return { licenses: closed, states };
+  return { licenses: closed, states: open.map((license) => license.state) };
 }
 
 /** What a shopper sees of a license: no keys, staff ids, or staff notes. */

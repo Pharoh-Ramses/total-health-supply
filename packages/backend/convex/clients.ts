@@ -682,6 +682,8 @@ export const verifyLicense = internalMutation({
     expiresOn: v.string(),
     note: v.optional(v.string()),
     document: v.optional(licenseDocumentV),
+    /** The state's license `review.at` that staff reviewed, or null when it had none. */
+    reviewedAt: v.union(v.number(), v.null()),
   },
   handler: async (ctx, { actor, clientId, document, ...input }) => {
     const client = await requireClient(ctx, clientId);
@@ -710,11 +712,11 @@ export const verifyLicense = internalMutation({
 
 async function closeRx(
   ctx: MutationCtx,
-  { actor, clientId, state, reason }: { actor: Actor; clientId: Id<"clients">; state: string; reason: string },
+  { actor, clientId, ...close }: { actor: Actor; clientId: Id<"clients">; state: string; reason: string; reviewedAt: number },
   status: "declined" | "revoked",
 ) {
   const client = await requireClient(ctx, clientId);
-  const changed = closeLicense(client.licenses ?? [], { status, state, reason }, { at: Date.now(), by: actor.userId });
+  const changed = closeLicense(client.licenses ?? [], { status, ...close }, { at: Date.now(), by: actor.userId });
   if (!changed) return null;
   await saveLicenses(ctx, clientId, changed.licenses);
   const closed = changed.license.review as { reason: string };
@@ -729,7 +731,14 @@ async function closeRx(
   return null;
 }
 
-const closeArgs = { actor: actorV, clientId: v.id("clients"), state: v.string(), reason: v.string() };
+const closeArgs = {
+  actor: actorV,
+  clientId: v.id("clients"),
+  state: v.string(),
+  reason: v.string(),
+  /** The state's license `review.at` that staff reviewed. */
+  reviewedAt: v.number(),
+};
 
 /** Staff decline an open Rx request with a reason the client reads. */
 export const declineLicense = internalMutation({

@@ -218,13 +218,14 @@ export function RxReview({
               number: license.number,
               expiresOn: text("expiresOn"),
               ...(text("note") ? { note: text("note") } : {}),
+              reviewedAt: review.at,
             },
           )
         : await command.run(
             open === "decline"
               ? "client.license.decline"
               : "client.license.revoke",
-            { clientId, state, reason: text("reason") },
+            { clientId, state, reason: text("reason"), reviewedAt: review.at },
           );
     if (!outcome.ok) return;
     setOpen(null);
@@ -577,6 +578,7 @@ export function AddLicense({
         expiresOn,
         ...(text("note") ? { note: text("note") } : {}),
         ...(document ? { document } : {}),
+        reviewedAt: replacing?.review.at ?? null,
       },
     );
     if (!outcome.ok) return;

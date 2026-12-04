@@ -909,6 +909,11 @@ const DOCUMENT = {
   size: 120_000,
 };
 
+/** The stamp of the state's license as staff would see it, or null when it has none. */
+async function stampOf(t: Tester, clientId: Id<"clients">, state: string) {
+  return await t.run(async (ctx) => (await ctx.db.get(clientId))!.licenses?.find((license) => license.state === state)?.review.at ?? null);
+}
+
 async function mailOf(t: Tester) {
   return await t.run(async (ctx) =>
     (await ctx.db.system.query("_scheduled_functions").collect()).map(
@@ -966,7 +971,14 @@ test("joining with Rx creates one requested license from the signup's license, j
   expect(JSON.stringify(status)).not.toContain(DOCUMENT.key);
 
   // Deciding the license while the membership waits leaves it an Rx application, with the decision on the card.
-  await staff.mutation(internal.clients.verifyLicense, { actor, clientId, state: "TX", number: "D-12345", expiresOn: "2030-06-30" });
+  await staff.mutation(internal.clients.verifyLicense, {
+    actor,
+    clientId,
+    state: "TX",
+    number: "D-12345",
+    expiresOn: "2030-06-30",
+    reviewedAt: await stampOf(staff, clientId, "TX"),
+  });
   expect((await staff.query(api.clients.reviewQueue, {})).find((item) => item.kind === "membership" && item.clientId === clientId)).toMatchObject({
     applicationType: "rx",
     licenses: [{ state: "TX", review: { status: "verified", expiresOn: "2030-06-30" }, history: [{ status: "requested" }] }],
@@ -980,7 +992,14 @@ test("requesting Rx approval needs a client user, refuses a state with a current
   expect((await refusal(() => eve.mutation(api.members.requestRxApproval, request))).code).toBe("no_client");
 
   const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [] });
-  await staff.mutation(internal.clients.verifyLicense, { actor, clientId, state: "TX", number: "D-12345", expiresOn: "2030-06-30" });
+  await staff.mutation(internal.clients.verifyLicense, {
+    actor,
+    clientId,
+    state: "TX",
+    number: "D-12345",
+    expiresOn: "2030-06-30",
+    reviewedAt: await stampOf(staff, clientId, "TX"),
+  });
   expect((await refusal(() => ada.mutation(api.members.requestRxApproval, { ...request, state: "TX" }))).code).toBe("already_approved");
   const foreign = { ...DOCUMENT, key: "license-documents/user_eve/0f8fad5b-d9cb-469f-a165-70867728950e" };
   expect((await refusal(() => ada.mutation(api.members.requestRxApproval, { ...request, document: foreign }))).code).toBe("invalid_document");
@@ -1019,7 +1038,13 @@ test("an approved member's Rx request leaves the membership queue for its own it
   expect((await staff.query(api.overview.totals, {})).requests).toMatchObject({ rxRequest: 1, total: 1 });
   expect((await staff.query(api.clients.directory, {})).find((row) => row._id === clientId)?.rx.todo).toBe("review_request");
 
-  await staff.mutation(internal.clients.declineLicense, { actor, clientId, state: "OK", reason: "License number not found on the OK board" });
+  await staff.mutation(internal.clients.declineLicense, {
+    actor,
+    clientId,
+    state: "OK",
+    reason: "License number not found on the OK board",
+    reviewedAt: (await stampOf(staff, clientId, "OK"))!,
+  });
   expect(await staff.query(api.clients.reviewQueue, {})).toEqual([]);
   expect((await staff.query(api.overview.totals, {})).requests).toMatchObject({ rxRequest: 0, total: 0 });
   expect(await ada.query(api.members.status, {})).toMatchObject({
@@ -1033,7 +1058,14 @@ test("an approved member's Rx request leaves the membership queue for its own it
 test("a license verified while the membership waits says it waits, and the approval email names the Rx approval", async () => {
   const { staff, ada } = await setup();
   const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx: { practitioner: "Dr. Ada Lovelace" } });
-  await staff.mutation(internal.clients.verifyLicense, { actor, clientId, state: "TX", number: "D-12345", expiresOn: "2030-06-30" });
+  await staff.mutation(internal.clients.verifyLicense, {
+    actor,
+    clientId,
+    state: "TX",
+    number: "D-12345",
+    expiresOn: "2030-06-30",
+    reviewedAt: await stampOf(staff, clientId, "TX"),
+  });
   await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "approve" });
 
   const mail = await mailOf(staff);
@@ -1094,13 +1126,20 @@ test("approving a membership leaves its Rx request open for staff to decide", as
 test("linking a duplicate moves every license, including one staff already verified, and staff read each license's fate first", async () => {
   const { staff, ada } = await setup();
   const acme = await existingClient(staff, "Acme Clinic", "acmeclinic");
-  await staff.mutation(internal.clients.verifyLicense, { actor, clientId: acme, state: "OK", number: "O-1", expiresOn: "2030-01-31" });
+  await staff.mutation(internal.clients.verifyLicense, { actor, clientId: acme, state: "OK", number: "O-1", expiresOn: "2030-01-31", reviewedAt: null });
   const { clientId: pendingId } = await ada.mutation(api.members.join, {
     signup: { ...FORM, name: "ACME Clinic, LLC" },
     savedSkuIds: [],
     rx: { practitioner: "Dr. Ada Lovelace" },
   });
-  await staff.mutation(internal.clients.verifyLicense, { actor, clientId: pendingId, state: "TX", number: "D-12345", expiresOn: "2030-06-30" });
+  await staff.mutation(internal.clients.verifyLicense, {
+    actor,
+    clientId: pendingId,
+    state: "TX",
+    number: "D-12345",
+    expiresOn: "2030-06-30",
+    reviewedAt: await stampOf(staff, pendingId, "TX"),
+  });
   await ada.mutation(api.members.requestRxApproval, { state: "OK", number: "O-77", practitioner: "Dr. Ada Lovelace" });
 
   expect(await staff.query(api.clients.licenseDispositions, { pendingClientId: pendingId, targetClientId: acme })).toEqual([
@@ -1117,4 +1156,26 @@ test("linking a duplicate moves every license, including one staff already verif
     ["OK", "O-1", "verified", ["requested"]],
     ["TX", "D-12345", "verified", ["requested"]],
   ]);
+});
+
+test("staff deciding on a request the shopper has since replaced are refused, and deciding on the latest one works", async () => {
+  const { staff, ada } = await setup();
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx: { practitioner: "Dr. Ada Lovelace" } });
+  const reviewed = (await stampOf(staff, clientId, "TX"))!;
+  await ada.mutation(api.members.requestRxApproval, { state: "TX", number: "D-99999", practitioner: "Dr. Ada Lovelace" });
+
+  const verify = { actor, clientId, state: "TX", number: "D-99999", expiresOn: "2030-06-30" };
+  expect(await refusal(() => staff.mutation(internal.clients.verifyLicense, { ...verify, reviewedAt: reviewed }))).toMatchObject({
+    code: "license_changed",
+    message: "This license changed while you were reviewing it. Open the latest details before deciding.",
+  });
+  expect((await refusal(() => staff.mutation(internal.clients.declineLicense, { actor, clientId, state: "TX", reason: "No", reviewedAt: reviewed }))).code).toBe(
+    "license_changed",
+  );
+  expect(await stampOf(staff, clientId, "TX")).not.toBe(reviewed);
+
+  await staff.mutation(internal.clients.verifyLicense, { ...verify, reviewedAt: await stampOf(staff, clientId, "TX") });
+  expect(await ada.query(api.members.status, {})).toMatchObject({
+    rx: { licenses: [{ state: "TX", number: "D-99999", review: { status: "verified", expiresOn: "2030-06-30" } }] },
+  });
 });
