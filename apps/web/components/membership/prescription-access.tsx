@@ -144,12 +144,13 @@ export function PrescriptionAccess({
       />
     ) : null;
 
+  // On phones the rows take the step's full width, and so does everything that lines up with them.
   return (
-    <div>
+    <div className={cn(rows.length > 0 && "-ml-11 sm:ml-0")}>
       {rows.length > 0 ? (
-        <ul className="-ml-11 space-y-2 sm:ml-0">
+        <ul className="space-y-2">
           {rows.map((row) => (
-            <RxLicenseRow key={row.license.state} row={row}>
+            <RxLicenseRow key={row.license.state} row={row} badge={rows.length > 1}>
               {row.action && canRequest && !form ? (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   {row.action === "renew_by_email" ? (
@@ -186,7 +187,7 @@ export function PrescriptionAccess({
         <p>
           {todo === "add_license"
             ? "Your practice has ordered prescription products before, but we have no license on file. Add it so we can verify it with the state board."
-            : "Not requested. Ask for it if your practice orders prescription products."}
+            : "Ask for it if your practice orders prescription products."}
         </p>
       ) : null}
 
@@ -210,19 +211,21 @@ export function PrescriptionAccess({
       </p>
 
       {!canRequest ? (
-        <p className={cn(rows.length > 0 && "mt-3")}>
-          {canReapply
-            ? "You can ask for prescription access when you reapply."
-            : "You can ask for prescription access once the practice reapplies."}
-        </p>
+        rows.length > 0 ? null : (
+          <p>
+            {canReapply
+              ? "You can ask for prescription access when you reapply."
+              : "You can ask for prescription access once the practice reapplies."}
+          </p>
+        )
       ) : form && form.row === null ? (
-        <div className="-ml-11 sm:ml-0">{requestForm(null)}</div>
+        <div className={cn(rows.length === 0 && "-ml-11 sm:ml-0")}>{requestForm(null)}</div>
       ) : form ? null : rows.length > 0 ? (
         taken.size < US_STATES.length ? (
           <button
             id={openerId(null)}
             type="button"
-            className="-ml-11 mt-2 inline-flex min-h-11 items-center gap-1.5 px-4 font-medium text-primary hover:underline sm:ml-0 sm:px-0"
+            className="mt-2 inline-flex min-h-11 items-center gap-1.5 px-4 font-medium text-primary hover:underline sm:px-0"
             onClick={() =>
               open({
                 mode: "new",
@@ -250,15 +253,18 @@ export function PrescriptionAccess({
   );
 }
 
-/** One state's prescription access: its name and badge, what it means, and the license behind it. */
-export function RxLicenseRow({ row, children }: { row: RxRow; children?: ReactNode }) {
+/**
+ * One state's prescription access: its name and badge, what it means, and the
+ * license behind it. The badge is left out where a badge above already says it.
+ */
+export function RxLicenseRow({ row, badge = true, children }: { row: RxRow; badge?: boolean; children?: ReactNode }) {
   const { license } = row;
-  const badge = RX_ROW_BADGE[row.status];
+  const { tone, label } = RX_ROW_BADGE[row.status];
   return (
     <li className="rounded-lg border border-border bg-bg px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="font-display text-sm font-semibold text-ink">{stateName(license.state)}</p>
-        <Badge variant={TONE_BADGE[badge.tone]}>{badge.label}</Badge>
+        {badge ? <Badge variant={TONE_BADGE[tone]}>{label}</Badge> : null}
       </div>
       <p className="mt-1 text-sm leading-relaxed text-ink-secondary">{row.detail}</p>
       <p className="mt-1 break-words text-xs text-muted">
