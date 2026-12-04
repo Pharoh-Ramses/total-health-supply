@@ -205,6 +205,11 @@ function showOf(raw: string | null): Show {
     : "all";
 }
 
+/** The id of a member's Rx request card, so a link can land on it. */
+function rxRequestAnchor(clientId: string, state: string): string {
+  return `rx-${clientId}-${state}`;
+}
+
 function itemKey(item: Item): string {
   switch (item.kind) {
     case "membership":
@@ -248,6 +253,17 @@ export default function RequestsPage() {
     focusBanner.current = options.focus;
     setPageNotice(notice);
   };
+  // A link to one Rx request lands on its card once the queue renders it.
+  const arrived = useRef<string | null>(null);
+  useEffect(() => {
+    const anchor = window.location.hash.slice(1);
+    if (anchor === "" || arrived.current === anchor) return;
+    const card = document.getElementById(anchor);
+    if (!card) return;
+    arrived.current = anchor;
+    card.scrollIntoView({ block: "start" });
+    card.focus({ preventScroll: true });
+  }, [rows, params]);
 
   return (
     <div className="space-y-6">
@@ -372,6 +388,7 @@ function Card({
   details,
   actions,
   extra,
+  anchor,
 }: {
   item: Item;
   badges: ReactNode;
@@ -379,11 +396,15 @@ function Card({
   actions: ReactNode;
   /** A full-width section under the card, for the Rx license review. */
   extra?: ReactNode;
+  /** An id that links land on. The card then takes focus on arrival. */
+  anchor?: string;
 }) {
   const from = useContext(FromHere);
   return (
     <article
-      className={`grid gap-4 rounded-lg border border-border bg-bg p-4 font-display text-sm sm:p-5 lg:items-start ${
+      id={anchor}
+      tabIndex={anchor ? -1 : undefined}
+      className={`grid scroll-mt-20 gap-4 rounded-lg border border-border bg-bg p-4 font-display text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 sm:p-5 lg:scroll-mt-6 lg:items-start ${
         actions
           ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)_auto]"
           : "lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]"
@@ -525,7 +546,10 @@ function MembershipCard({
         ? {
             tone: "ok",
             text: `Approved ${item.clientName}.${access} Its Rx request for ${listed(requested.map((license) => license.state))} is now under Rx requests.`,
-            link: { href: "/requests?show=rx_request", label: "Open Rx requests" },
+            link: {
+              href: `/requests?show=rx_request#${rxRequestAnchor(item.clientId, requested[0].state)}`,
+              label: `Review the ${requested[0].state} request`,
+            },
           }
         : { tone: "ok", text: `Approved ${item.clientName}.${access}` },
     );
@@ -799,6 +823,7 @@ function RxRequestCard({
         ) : null
       }
       actions={null}
+      anchor={rxRequestAnchor(item.clientId, item.license.state)}
       extra={
         <RxReview
           clientId={item.clientId}
