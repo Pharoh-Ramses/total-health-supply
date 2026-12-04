@@ -21,10 +21,12 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         ref={ref}
         className={cn(
           !hasWidthOverride && "w-full",
-          "rounded-md border border-border bg-bg font-display text-ink",
+          "rounded-md border border-border-input bg-bg font-display text-ink",
           "transition-[border-color,box-shadow] duration-[var(--duration-fast)]",
-          "hover:border-border-strong",
+          "hover:border-ink-secondary",
           "focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20",
+          // An invalid field stays red while focused. The attribute selector outranks the focus color above.
+          "aria-[invalid=true]:border-danger aria-[invalid=true]:focus:border-danger aria-[invalid=true]:focus:ring-danger/20",
           sizeClasses[inputSize],
           className,
         )}
