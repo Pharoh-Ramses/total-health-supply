@@ -61,7 +61,7 @@ export function RxBadges({ rx, today }: { rx: RxStanding; today: string }) {
 }
 
 const quietDanger =
-  "inline-flex h-10 items-center rounded-md border border-border bg-bg px-4 font-display text-sm font-medium text-ink-secondary hover:bg-surface-raised hover:text-danger disabled:opacity-60";
+  "inline-flex h-11 items-center rounded-md border border-border bg-bg px-4 font-display text-sm font-medium text-ink-secondary hover:bg-surface-raised hover:text-danger disabled:opacity-60 sm:h-10";
 
 const REASON_MAX = 500;
 
@@ -673,7 +673,7 @@ function DocumentPicker({
               ? "border-primary bg-primary-subtle/60"
               : problem
                 ? "border-danger"
-                : "border-border-strong",
+                : "border-border-input",
           ].join(" ")}
         >
           <FileIcon name="upload" />

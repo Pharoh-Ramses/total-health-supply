@@ -119,7 +119,7 @@ export function JoinedPanel({
             {canLink ? (
               <button
                 type="button"
-                className="inline-flex h-8 shrink-0 items-center rounded-md border border-warning-ink/30 bg-bg px-3 font-display text-xs font-medium text-ink hover:bg-surface disabled:opacity-60"
+                className="inline-flex h-11 shrink-0 items-center rounded-md border border-warning-ink/30 bg-bg px-3 font-display text-xs font-medium text-ink hover:bg-surface disabled:opacity-60 sm:h-8"
                 disabled={mergeCommand.busy}
                 onClick={() => {
                   mergeCommand.setNotice(null);
@@ -258,7 +258,7 @@ function MembershipBar({ data }: { data: Detail }) {
         ) : approved ? (
           <button
             type="button"
-            className="inline-flex h-9 items-center rounded-md border border-border bg-bg px-3 font-display text-xs font-medium text-ink-secondary hover:bg-surface-raised hover:text-danger disabled:opacity-60"
+            className="inline-flex h-11 items-center rounded-md border border-border bg-bg px-3 font-display text-xs font-medium text-ink-secondary hover:bg-surface-raised hover:text-danger disabled:opacity-60 sm:h-9"
             disabled={command.busy}
             onClick={() => {
               command.setNotice(null);

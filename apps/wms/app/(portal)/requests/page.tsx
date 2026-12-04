@@ -643,7 +643,7 @@ function MembershipCard({
                 {dup.canMerge ? (
                   <button
                     type="button"
-                    className="inline-flex h-9 shrink-0 items-center rounded-md border border-warning-ink/30 bg-bg px-3 font-display text-xs font-medium text-ink hover:bg-surface disabled:opacity-60"
+                    className="inline-flex h-11 shrink-0 items-center rounded-md border border-warning-ink/30 bg-bg px-3 font-display text-xs font-medium text-ink hover:bg-surface disabled:opacity-60 sm:h-9"
                     disabled={command.busy}
                     onClick={() => {
                       command.setNotice(null);
