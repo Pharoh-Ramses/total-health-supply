@@ -1090,3 +1090,31 @@ test("approving a membership leaves its Rx request open for staff to decide", as
     expect.objectContaining({ kind: "rx_request", clientId, membershipStatus: "approved", license: expect.objectContaining({ state: "TX" }) }),
   ]);
 });
+
+test("linking a duplicate moves every license, including one staff already verified, and staff read each license's fate first", async () => {
+  const { staff, ada } = await setup();
+  const acme = await existingClient(staff, "Acme Clinic", "acmeclinic");
+  await staff.mutation(internal.clients.verifyLicense, { actor, clientId: acme, state: "OK", number: "O-1", expiresOn: "2030-01-31" });
+  const { clientId: pendingId } = await ada.mutation(api.members.join, {
+    signup: { ...FORM, name: "ACME Clinic, LLC" },
+    savedSkuIds: [],
+    rx: { practitioner: "Dr. Ada Lovelace" },
+  });
+  await staff.mutation(internal.clients.verifyLicense, { actor, clientId: pendingId, state: "TX", number: "D-12345", expiresOn: "2030-06-30" });
+  await ada.mutation(api.members.requestRxApproval, { state: "OK", number: "O-77", practitioner: "Dr. Ada Lovelace" });
+
+  expect(await staff.query(api.clients.licenseDispositions, { pendingClientId: pendingId, targetClientId: acme })).toEqual([
+    { state: "OK", outcome: "kept", moving: "requested", text: "OK: Acme Clinic already has a current OK approval; this request is kept in its history" },
+    { state: "TX", outcome: "moves", moving: "verified", replaces: null, text: "TX: verified license moves to Acme Clinic" },
+  ]);
+
+  expect(await staff.mutation(internal.clients.mergeIntoExisting, { actor, pendingClientId: pendingId, targetClientId: acme })).toEqual({
+    mergedInto: acme,
+    deletedPending: true,
+  });
+  const licenses = await staff.run(async (ctx) => (await ctx.db.get(acme))!.licenses!);
+  expect(licenses.map((license) => [license.state, license.number, license.review.status, (license.history ?? []).map((review) => review.status)])).toEqual([
+    ["OK", "O-1", "verified", ["requested"]],
+    ["TX", "D-12345", "verified", ["requested"]],
+  ]);
+});

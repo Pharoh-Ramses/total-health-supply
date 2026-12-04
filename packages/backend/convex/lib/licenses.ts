@@ -345,6 +345,73 @@ export function closeLicense(
   return { licenses: written, license: find(written, state)! };
 }
 
+/** What a license is on `today`: its review, with a verified license past its expiry counted as expired. */
+export type LicenseStatus = LicenseReview["status"] | "expired";
+
+export function licenseStatus(license: License, today: string): LicenseStatus {
+  return license.review.status === "verified" && license.review.expiresOn < today ? "expired" : license.review.status;
+}
+
+/** What linking a duplicate does with one state's license from the pending client. */
+export type LicenseDisposition =
+  /** It becomes the target's license for the state. The target's old record, if any, goes into its history. */
+  | { state: string; outcome: "moves"; moving: LicenseStatus; replaces: LicenseStatus | null }
+  /** The target's current approval stays, and the moving record goes into that license's history. */
+  | { state: string; outcome: "kept"; moving: LicenseStatus };
+
+/** `license` with `reviews` added to its history, oldest first. */
+function withHistory(license: License, reviews: ReadonlyArray<LicenseReview>): License {
+  const history = [...(license.history ?? []), ...reviews].sort((a, b) => a.at - b.at).slice(-HISTORY_MAX);
+  return { ...license, ...(history.length > 0 ? { history } : {}) };
+}
+
+const reviewsOf = (license: License): LicenseReview[] => [...(license.history ?? []), license.review];
+
+/**
+ * Linking a pending duplicate moves every one of its licenses to the target.
+ * Per state, a current verified license on the target wins and the moving
+ * record goes into its history. Otherwise the moving record wins and the
+ * target's old record goes into history. No review is dropped.
+ */
+export function mergeLicenses(
+  source: ReadonlyArray<License>,
+  target: ReadonlyArray<License>,
+  today: string,
+): { licenses: License[]; dispositions: LicenseDisposition[] } {
+  const merged = new Map(target.map((license) => [license.state, license]));
+  const dispositions: LicenseDisposition[] = [];
+  for (const moving of [...source].sort((a, b) => a.state.localeCompare(b.state))) {
+    const { state } = moving;
+    const held = merged.get(state);
+    if (held && isCurrent(held, today)) {
+      merged.set(state, withHistory(held, reviewsOf(moving)));
+      dispositions.push({ state, outcome: "kept", moving: licenseStatus(moving, today) });
+    } else {
+      merged.set(state, held ? withHistory(moving, reviewsOf(held)) : moving);
+      dispositions.push({ state, outcome: "moves", moving: licenseStatus(moving, today), replaces: held ? licenseStatus(held, today) : null });
+    }
+  }
+  return { licenses: [...merged.values()].sort((a, b) => a.state.localeCompare(b.state)), dispositions };
+}
+
+const RECORD: Record<LicenseStatus, string> = {
+  requested: "request",
+  verified: "verified license",
+  expired: "expired license",
+  declined: "declined request",
+  revoked: "revoked license",
+};
+
+/** A disposition in the words staff read before linking, such as "TX: verified license moves to Acme Clinic". */
+export function dispositionText(disposition: LicenseDisposition, targetName: string): string {
+  const { state } = disposition;
+  if (disposition.outcome === "kept") {
+    return `${state}: ${targetName} already has a current ${state} approval; this ${RECORD[disposition.moving]} is kept in its history`;
+  }
+  const moves = `${state}: ${RECORD[disposition.moving]} moves to ${targetName}`;
+  return disposition.replaces ? `${moves}; its ${RECORD[disposition.replaces]} is kept in its history` : moves;
+}
+
 /** The reason a shopper reads on an Rx request that closed with their membership application. */
 export const MEMBERSHIP_DECLINED_RX_REASON =
   "Your membership application was declined. You can ask for prescription access again when you reapply.";

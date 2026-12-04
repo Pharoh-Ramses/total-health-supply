@@ -27,8 +27,9 @@ import {
   businessDay,
   closeLicense,
   closeRequests,
-  isCurrent,
+  dispositionText,
   licenseDocumentV,
+  mergeLicenses,
   oldestRequest,
   parseDocument,
   rxHistoryOf,
@@ -879,20 +880,10 @@ export const mergeIntoExisting = internalMutation({
     ]);
 
     const now = Date.now();
-    const moving = (pending.licenses ?? []).filter((license) => license.review.status === "requested");
+    // Every license moves, decided or not, so linking never drops staff's Rx work.
+    const moving = pending.licenses ?? [];
     if (moving.length > 0) {
-      const today = businessDay(now);
-      const covered = (state: string) =>
-        (target.licenses ?? []).some((license) => license.state === state && isCurrent(license, today));
-      const adopted = moving.filter((license) => !covered(license.state));
-      const states = new Set(adopted.map((license) => license.state));
-      await saveLicenses(
-        ctx,
-        targetClientId,
-        [...(target.licenses ?? []).filter((license) => !states.has(license.state)), ...adopted].sort((a, b) =>
-          a.state.localeCompare(b.state),
-        ),
-      );
+      await saveLicenses(ctx, targetClientId, mergeLicenses(moving, target.licenses ?? [], businessDay(now)).licenses);
     }
 
     let deletedPending: boolean;
@@ -923,9 +914,7 @@ export const mergeIntoExisting = internalMutation({
           await ctx.db.patch(link._id, { status: { kind: "removed", at: now, by: actor.userId } });
         }
       }
-      if (moving.length > 0) {
-        await saveLicenses(ctx, pendingClientId, (pending.licenses ?? []).filter((license) => license.review.status !== "requested"));
-      }
+      if (moving.length > 0) await saveLicenses(ctx, pendingClientId, []);
       const mergedReason = `Merged into ${target.name}`;
       if (pending.membership?.status !== "declined" || pending.membership.reason !== mergedReason) {
         await ctx.db.patch(pendingClientId, {
@@ -951,6 +940,17 @@ export const mergeIntoExisting = internalMutation({
     }
 
     return { mergedInto: targetClientId, deletedPending };
+  },
+});
+
+/** What linking a pending client to `targetClientId` would do with each of its licenses, for staff to read before they link. */
+export const licenseDispositions = staffQuery({
+  args: { pendingClientId: v.id("clients"), targetClientId: v.id("clients") },
+  handler: async (ctx, { pendingClientId, targetClientId }) => {
+    const [pending, target] = await Promise.all([ctx.db.get(pendingClientId), ctx.db.get(targetClientId)]);
+    if (!pending || !target) return [];
+    const { dispositions } = mergeLicenses(pending.licenses ?? [], target.licenses ?? [], businessDay(Date.now()));
+    return dispositions.map((disposition) => ({ ...disposition, text: dispositionText(disposition, target.name) }));
   },
 });
 

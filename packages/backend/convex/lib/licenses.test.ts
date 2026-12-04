@@ -5,6 +5,8 @@ import {
   addDays,
   businessDay,
   closeLicense,
+  dispositionText,
+  mergeLicenses,
   parseDocument,
   requestLicense,
   rxAccess,
@@ -133,4 +135,69 @@ test("the business day follows Pacific time, and days add across month ends", ()
   expect(businessDay(Date.UTC(2026, 11, 3, 7, 59))).toBe("2026-12-02");
   expect(businessDay(Date.UTC(2026, 11, 3, 8, 0))).toBe("2026-12-03");
   expect(addDays("2026-12-20", 30)).toBe("2027-01-19");
+});
+
+describe("mergeLicenses", () => {
+  const at = (license: License, time: number): License => ({ ...license, review: { ...license.review, at: time } });
+  const reviews = (licenses: ReadonlyArray<License>) => licenses.flatMap((license) => [...(license.history ?? []), license.review]).length;
+
+  test.each([
+    [
+      "a state only the pending client has moves as it is",
+      [verified("TX")],
+      [],
+      { outcome: "moves", moving: "verified", replaces: null },
+      { status: "verified", history: [] },
+      "TX: verified license moves to Acme Clinic",
+    ],
+    [
+      "the target's current approval wins, and the request is kept in its history",
+      [at(requested("TX"), 9)],
+      [verified("TX")],
+      { outcome: "kept", moving: "requested" },
+      { status: "verified", history: ["requested"] },
+      "TX: Acme Clinic already has a current TX approval; this request is kept in its history",
+    ],
+    [
+      "a request replaces the target's expired license, which is kept in its history",
+      [at(requested("TX"), 9)],
+      [verified("TX", YESTERDAY)],
+      { outcome: "moves", moving: "requested", replaces: "expired" },
+      { status: "requested", history: ["verified"] },
+      "TX: request moves to Acme Clinic; its expired license is kept in its history",
+    ],
+    [
+      "a verified license replaces the target's revoked one",
+      [at(verified("TX"), 9)],
+      [revoked("TX")],
+      { outcome: "moves", moving: "verified", replaces: "revoked" },
+      { status: "verified", history: ["revoked"] },
+      "TX: verified license moves to Acme Clinic; its revoked license is kept in its history",
+    ],
+    [
+      "a declined request still moves, so its reason is not lost",
+      [at(declined("TX"), 9)],
+      [],
+      { outcome: "moves", moving: "declined", replaces: null },
+      { status: "declined", history: [] },
+      "TX: declined request moves to Acme Clinic",
+    ],
+  ] as const)("%s", (_name, source, target, disposition, record, text) => {
+    const merged = mergeLicenses(source, target, TODAY);
+    expect(merged.dispositions).toEqual([{ state: "TX", ...disposition }]);
+    expect(dispositionText(merged.dispositions[0], "Acme Clinic")).toBe(text);
+    const [license] = merged.licenses;
+    expect({ status: license.review.status, history: (license.history ?? []).map((review) => review.status) }).toEqual(record);
+    expect(reviews(merged.licenses)).toBe(reviews(source) + reviews(target));
+  });
+
+  test("states only the target holds stay, and the result keeps one license per state sorted by state", () => {
+    const merged = mergeLicenses([requested("TX"), verified("CA")], [verified("OK"), at(requested("TX"), 0)], TODAY);
+    expect(merged.licenses.map((license) => [license.state, license.review.status])).toEqual([
+      ["CA", "verified"],
+      ["OK", "verified"],
+      ["TX", "requested"],
+    ]);
+    expect(merged.dispositions.map((row) => row.state)).toEqual(["CA", "TX"]);
+  });
 });

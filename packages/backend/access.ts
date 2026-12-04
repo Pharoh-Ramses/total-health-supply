@@ -53,6 +53,7 @@ export const ACCESS = {
   "clientApi:connectionInfo": "staff",
   "clients:detail": "staff",
   "clients:directory": "staff",
+  "clients:licenseDispositions": "staff",
   "clients:pricesForClient": "staff",
   "clients:reviewQueue": "staff",
   "formSubmissions:counts": "staff",
