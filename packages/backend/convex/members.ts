@@ -12,6 +12,7 @@ import {
   businessDay,
   isCurrent,
   licenseDocumentV,
+  licensesOf,
   parseDocument,
   parseNumber,
   parseState,
@@ -184,7 +185,7 @@ export const status = shopperQuery({
     ]);
     const latest =
       requests.find((row) => row.status.kind === "open") ?? requests.sort((a, b) => b.requestedAt - a.requestedAt)[0];
-    const licenses = client.licenses ?? [];
+    const licenses = licensesOf(client);
     return {
       kind: "member" as const,
       via: member.via,
@@ -318,7 +319,7 @@ export const join = shopperMutation({
       const fields = { name, signup: signup(client.signup?.at ?? now) };
       const changed = !sameValue({ name: client.name, signup: client.signup }, fields);
       const reapply = client.membership?.status === "declined" && (args.resubmit === true || changed);
-      const licenses = signupRequest(client.licenses ?? [], rxInput, now, email);
+      const licenses = signupRequest(licensesOf(client), rxInput, now, email);
       if (licenses) await saveLicenses(ctx, clientId, licenses);
       if (reapply) {
         await ctx.db.patch(clientId, {
@@ -436,7 +437,7 @@ export const requestRxApproval = shopperMutation({
     if (!client) refuse("not_found", "Client not found.");
     const at = Date.now();
     const changed = requestLicense(
-      client.licenses ?? [],
+      licensesOf(client),
       { ...args, document: shopperDocument(ctx.shopper, args.document) },
       { at, by: email },
       businessDay(at),

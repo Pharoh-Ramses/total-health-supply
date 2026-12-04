@@ -6,6 +6,7 @@ import {
   businessDay,
   closeLicense,
   dispositionText,
+  licensesOf,
   mergeLicenses,
   parseDocument,
   requestLicense,
@@ -129,7 +130,7 @@ describe("license transitions", () => {
   test("a request replaces a declined entry, keeps one entry per state, and repeating it changes nothing", () => {
     const first = requestLicense([declined(), verified("OK")], input, { at: 5, by: "ada@bright.example" }, TODAY)!;
     expect(first.licenses.map((row) => [row.state, row.review.status])).toEqual([["OK", "verified"], ["TX", "requested"]]);
-    expect(first.license.history?.map((row) => row.status)).toEqual(["declined"]);
+    expect(first.license.history?.map((row) => row.review.status)).toEqual(["declined"]);
     expect(requestLicense(first.licenses, input, { at: 6, by: "ada@bright.example" }, TODAY)).toBeNull();
     expect(refusal(() => requestLicense([verified("TX")], input, { at: 6, by: "ada@bright.example" }, TODAY))).toBe("already_approved");
     expect(requestLicense([verified("TX", YESTERDAY)], input, { at: 6, by: "ada@bright.example" }, TODAY)?.license.review.status).toBe("requested");
@@ -140,7 +141,7 @@ describe("license transitions", () => {
     const asked = { ...requested(), document };
     const done = verifyLicense([asked], { state: "TX", number: "D-1", expiresOn: "2027-06-30", reviewedAt: 1 }, staff, TODAY)!;
     expect(done.license).toMatchObject({ practitioner: "Dr. Ada", document, review: { status: "verified", expiresOn: "2027-06-30" } });
-    expect(done.license.history?.map((row) => row.status)).toEqual(["requested"]);
+    expect(done.license.history?.map((row) => row.review.status)).toEqual(["requested"]);
     // A retry with the stamp of the request it already answered converges.
     expect(verifyLicense(done.licenses, { state: "TX", number: "D-1", expiresOn: "2027-06-30", reviewedAt: 1 }, staff, TODAY)).toBeNull();
     expect(refusal(() => verifyLicense([], { state: "TX", number: "D-1", expiresOn: YESTERDAY, reviewedAt: null }, staff, TODAY))).toBe("expired");
@@ -173,6 +174,21 @@ describe("license transitions", () => {
     expect(refusal(() => closeLicense([verified()], { status: "revoked", state: "TX", reason: "No", reviewedAt: 1 }, staff))).toBe(
       "license_changed",
     );
+  });
+
+  test("history keeps the whole superseded record: number, practitioner, document, and review", () => {
+    const document = { key: "license-documents/user_ada/0f8fad5b-d9cb-469f-a165-70867728950e", name: "tx.pdf", contentType: "application/pdf", size: 1000 };
+    const held: License = { state: "TX", number: "D-1", practitioner: "Dr. Ada", document, review: verified().review };
+    const next = requestLicense([{ ...held, review: { ...held.review, expiresOn: YESTERDAY } }], { state: "TX", number: "D-2", practitioner: "Dr. Bea" }, { at: 9, by: "ada@bright.example" }, TODAY)!;
+    expect(next.license).toMatchObject({ number: "D-2", practitioner: "Dr. Bea" });
+    expect(next.license.document).toBeUndefined();
+    expect(next.license.history).toEqual([{ number: "D-1", practitioner: "Dr. Ada", document, review: { ...held.review, expiresOn: YESTERDAY } }]);
+  });
+
+  test("history entries stored before records read as records with only their review", () => {
+    const old = { state: "TX", number: "D-2", review: verified().review, history: [declined().review, { number: "D-1", review: requested().review }] };
+    expect(licensesOf({ licenses: [old] })).toEqual([{ ...old, history: [{ review: declined().review }, { number: "D-1", review: requested().review }] }]);
+    expect(licensesOf({})).toEqual([]);
   });
 
   test("a recorded document must sit under the caller's own prefix", () => {
@@ -252,7 +268,7 @@ describe("mergeLicenses", () => {
     expect(merged.dispositions).toEqual([{ state: "TX", ...disposition }]);
     expect(dispositionText(merged.dispositions[0], "Acme Clinic")).toBe(text);
     const [license] = merged.licenses;
-    expect({ status: license.review.status, history: (license.history ?? []).map((review) => review.status) }).toEqual(record);
+    expect({ status: license.review.status, history: (license.history ?? []).map((row) => row.review.status) }).toEqual(record);
     expect(reviews(merged.licenses)).toBe(reviews(source) + reviews(target));
   });
 

@@ -957,7 +957,7 @@ test("joining with Rx creates one requested license from the signup's license, j
     item.kind === "membership" ? [[item.clientName, item.applicationType, item.licenses.map((row) => row.state)]] : [],
   );
   expect(cards).toEqual([[FORM.name, "rx", ["TX"]], ["North Clinic", "general", []]]);
-  expect(JSON.stringify(queue)).not.toContain(DOCUMENT.key);
+  expect(queue.find((item) => item.kind === "membership" && item.clientId === clientId)).toMatchObject({ licenses: [{ document: DOCUMENT }] });
 
   const status = await ada.query(api.members.status, {});
   expect(status).toMatchObject({
@@ -981,7 +981,7 @@ test("joining with Rx creates one requested license from the signup's license, j
   });
   expect((await staff.query(api.clients.reviewQueue, {})).find((item) => item.kind === "membership" && item.clientId === clientId)).toMatchObject({
     applicationType: "rx",
-    licenses: [{ state: "TX", review: { status: "verified", expiresOn: "2030-06-30" }, history: [{ status: "requested" }] }],
+    licenses: [{ state: "TX", review: { status: "verified", expiresOn: "2030-06-30" }, history: [{ number: "D-12345", practitioner: "Dr. Ada Lovelace", document: DOCUMENT, review: { status: "requested" } }] }],
   });
 });
 
@@ -1152,7 +1152,7 @@ test("linking a duplicate moves every license, including one staff already verif
     deletedPending: true,
   });
   const licenses = await staff.run(async (ctx) => (await ctx.db.get(acme))!.licenses!);
-  expect(licenses.map((license) => [license.state, license.number, license.review.status, (license.history ?? []).map((review) => review.status)])).toEqual([
+  expect(licenses.map((license) => [license.state, license.number, license.review.status, (license.history ?? []).map((row) => row.review.status)])).toEqual([
     ["OK", "O-1", "verified", ["requested"]],
     ["TX", "D-12345", "verified", ["requested"]],
   ]);

@@ -5,6 +5,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { assignOrderClient, clientRxHistory, refreshClient } from "./clients";
 import { INTAKE_KINDS, intakeContact, parseIntake, type IntakeKind } from "./intakePayload";
+import { licensesOf } from "./lib/licenses";
 import { syncListingsForSku } from "./lib/listings";
 import { linesFromItems, writeOrderLines } from "./lib/orderLines";
 import { loadOrderFacts } from "./lib/orderFlow";
@@ -243,6 +244,33 @@ export const backfillRxHistory = internalMutation({
       if (sameValue(client.rxHistory, rxHistory)) continue;
       tally.changed += 1;
       if (!dryRun) await ctx.db.patch(client._id, { rxHistory });
+    }
+    return { dryRun, tally, continueCursor: page.continueCursor, isDone: page.isDone };
+  },
+});
+
+/**
+ * Rewrites licenses stored before history kept whole records: each history
+ * entry that holds a review alone becomes `{ review }`. Writes only `licenses`
+ * and deletes nothing. Dry run by default. Follow `continueCursor` until
+ * `isDone`. A repeat writes nothing.
+ */
+export const upgradeLicenses = internalMutation({
+  args: {
+    dryRun: v.optional(v.boolean()),
+    cursor: v.optional(v.union(v.string(), v.null())),
+  },
+  handler: async (ctx, args) => {
+    const dryRun = args.dryRun ?? true;
+    const page = await ctx.db.query("clients").paginate({ numItems: CLIENT_PAGE, cursor: args.cursor ?? null });
+    const tally = { clients: 0, changed: 0 };
+    for (const client of page.page) {
+      tally.clients += 1;
+      if (!client.licenses) continue;
+      const licenses = licensesOf(client);
+      if (sameValue(client.licenses, licenses)) continue;
+      tally.changed += 1;
+      if (!dryRun) await ctx.db.patch(client._id, { licenses });
     }
     return { dryRun, tally, continueCursor: page.continueCursor, isDone: page.isDone };
   },

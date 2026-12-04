@@ -1,6 +1,6 @@
 import { internal } from "./_generated/api";
 import { staffQuery } from "./lib/access";
-import { businessDay, RX_WORKLISTS, rxStanding, type RxWorklist } from "./lib/licenses";
+import { businessDay, licensesOf, RX_WORKLISTS, rxStanding, type RxWorklist } from "./lib/licenses";
 import { postingPolicy } from "./lib/qboJobs";
 import { readIntakeNewCounts, readTotals } from "./lib/queues";
 
@@ -50,7 +50,7 @@ export const totals = staffQuery({
     // A pending client's Rx request is answered on its membership card, so only the others count here.
     const rxRequest = rxClients
       .filter((client) => client.membership?.status !== "pending")
-      .reduce((sum, client) => sum + (client.licenses ?? []).filter((license) => license.review.status === "requested").length, 0);
+      .reduce((sum, client) => sum + licensesOf(client).filter((license) => license.review.status === "requested").length, 0);
     return {
       totals,
       requests: {
@@ -84,7 +84,7 @@ export const rxCounts = staffQuery({
     const lists = Object.keys(RX_WORKLISTS) as RxWorklist[];
     const counts = { requested: 0, license_needed: 0, expiring: 0, expired: 0 };
     for await (const client of ctx.db.query("clients")) {
-      const rx = rxStanding(client.licenses ?? [], client.rxHistory, today);
+      const rx = rxStanding(licensesOf(client), client.rxHistory, today);
       for (const list of lists) if (RX_WORKLISTS[list](rx, today)) counts[list] += 1;
     }
     return counts;

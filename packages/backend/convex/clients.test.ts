@@ -854,7 +854,10 @@ test("verifying a state twice keeps one license with the second values, mails ea
   const { rxAccess, businessDay } = await import("./lib/licenses");
   const licenses = await t.run(async (ctx) => (await ctx.db.get(clientId))!.licenses!);
   expect(rxAccess(licenses, "TX", businessDay(Date.now()))).toEqual({ kind: "denied", reason: "not_approved" });
-  expect(after.rx.licenses[0].history.map((review) => review.status)).toEqual(["verified", "verified"]);
+  expect(after.rx.licenses[0].history.map((row) => [row.number, row.review.status])).toEqual([
+    ["D-1", "verified"],
+    ["D-2", "verified"],
+  ]);
 });
 
 test("decline refuses a verified license, and verify refuses an expiry in the past", async () => {
@@ -904,4 +907,30 @@ test("Rx history appears after a refresh with a provider-only sale line, stays a
 
   const dry = await t.mutation(internal.migrations.backfillRxHistory, { dryRun: false });
   expect(dry.tally).toMatchObject({ withRx: 1, changed: 0 });
+});
+
+test("upgrading licenses wraps history entries stored before records, writes nothing on a dry run, and nothing on a rerun", async () => {
+  const t = await seeded();
+  const review = { status: "declined" as const, at: 1, by: "user_staff", reason: "Not on the board" };
+  const clientId = await t.run((ctx) =>
+    ctx.db.insert("clients", {
+      slug: "old-shape",
+      name: "Old Shape",
+      status: "active",
+      listsOtc: true,
+      listsProviderOnly: false,
+      hideSupplierIdentity: false,
+      licenses: [{ state: "TX", number: "D-2", review: { status: "requested", at: 2, by: "a@x.example" }, history: [review] }],
+    }),
+  );
+  const stored = async () => (await t.run(async (ctx) => (await ctx.db.get(clientId))!.licenses))![0].history;
+
+  expect((await t.query(api.clients.detail, { clientId }))!.rx.licenses[0].history).toEqual([
+    { number: null, practitioner: null, document: null, review },
+  ]);
+  expect((await t.mutation(internal.migrations.upgradeLicenses, {})).tally).toMatchObject({ changed: 1 });
+  expect(await stored()).toEqual([review]);
+  await t.mutation(internal.migrations.upgradeLicenses, { dryRun: false });
+  expect(await stored()).toEqual([{ review }]);
+  expect((await t.mutation(internal.migrations.upgradeLicenses, { dryRun: false })).tally).toMatchObject({ changed: 0 });
 });

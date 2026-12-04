@@ -43,6 +43,15 @@ export const licenseReviewV = v.union(
 );
 export type LicenseReview = Infer<typeof licenseReviewV>;
 
+/** A license as it stood when it was superseded. Records written before this shape have no number. */
+export const licenseRecordV = v.object({
+  number: v.optional(v.string()),
+  practitioner: v.optional(v.string()),
+  document: v.optional(licenseDocumentV),
+  review: licenseReviewV,
+});
+export type LicenseRecord = Infer<typeof licenseRecordV>;
+
 /** A client holds at most one license per issuing state. Rx approval is derived from it, never stored. */
 export const licenseV = v.object({
   /** Two-letter code of the issuing state. */
@@ -52,10 +61,27 @@ export const licenseV = v.object({
   practitioner: v.optional(v.string()),
   document: v.optional(licenseDocumentV),
   review: licenseReviewV,
-  /** Earlier decided reviews of this state's license, oldest first. */
-  history: v.optional(v.array(licenseReviewV)),
+  /** Earlier records of this state's license, oldest first. */
+  history: v.optional(v.array(licenseRecordV)),
 });
 export type License = Infer<typeof licenseV>;
+
+/**
+ * The stored shape until `migrations.upgradeLicenses` has run: history
+ * entries written before records hold the review alone. Narrow the schema to
+ * `licenseV` once none is left.
+ */
+export const storedLicenseV = v.object({ ...licenseV.fields, history: v.optional(v.array(v.union(licenseRecordV, licenseReviewV))) });
+type StoredLicense = Infer<typeof storedLicenseV>;
+
+export function asRecord(entry: LicenseRecord | LicenseReview): LicenseRecord {
+  return "review" in entry ? entry : { review: entry };
+}
+
+/** A client's licenses, read through the one boundary that upgrades history entries stored before records. */
+export function licensesOf(client: { licenses?: ReadonlyArray<StoredLicense> }): License[] {
+  return (client.licenses ?? []).map(({ history, ...license }) => (history ? { ...license, history: history.map(asRecord) } : license));
+}
 export type VerifiedLicense = License & { review: Extract<LicenseReview, { status: "verified" }> };
 
 /** Sale orders holding at least one provider-only line. Absent when there are none. */
@@ -248,12 +274,17 @@ function find(licenses: ReadonlyArray<License>, state: string): License | undefi
   return licenses.find((license) => license.state === state);
 }
 
+/** The license as it stands, as a history record. */
+function recordOf({ number, practitioner, document, review }: License): LicenseRecord {
+  return { number, ...(practitioner ? { practitioner } : {}), ...(document ? { document } : {}), review };
+}
+
 /** `licenses` with `next` in its state's place, sorted by state. A superseded request leaves no history entry. */
 function put(licenses: ReadonlyArray<License>, next: License): License[] {
   const previous = find(licenses, next.state);
   const kept = previous?.history ?? [];
   const decided = previous && !(previous.review.status === "requested" && next.review.status === "requested");
-  const history = (decided ? [...kept, previous.review] : kept).slice(-HISTORY_MAX);
+  const history = (decided ? [...kept, recordOf(previous)] : kept).slice(-HISTORY_MAX);
   const { history: _replaced, ...fields } = next;
   const license: License = { ...fields, ...(history.length > 0 ? { history } : {}) };
   return [...licenses.filter((row) => row.state !== next.state), license].sort((a, b) => a.state.localeCompare(b.state));
@@ -410,13 +441,13 @@ export type LicenseDisposition =
   /** The target's current approval stays, and the moving record goes into that license's history. */
   | { state: string; outcome: "kept"; moving: LicenseStatus };
 
-/** `license` with `reviews` added to its history, oldest first. */
-function withHistory(license: License, reviews: ReadonlyArray<LicenseReview>): License {
-  const history = [...(license.history ?? []), ...reviews].sort((a, b) => a.at - b.at).slice(-HISTORY_MAX);
+/** `license` with `records` added to its history, oldest first. */
+function withHistory(license: License, records: ReadonlyArray<LicenseRecord>): License {
+  const history = [...(license.history ?? []), ...records].sort((a, b) => a.review.at - b.review.at).slice(-HISTORY_MAX);
   return { ...license, ...(history.length > 0 ? { history } : {}) };
 }
 
-const reviewsOf = (license: License): LicenseReview[] => [...(license.history ?? []), license.review];
+const recordsOf = (license: License): LicenseRecord[] => [...(license.history ?? []), recordOf(license)];
 
 /**
  * Linking a pending duplicate moves every one of its licenses to the target.
@@ -436,10 +467,10 @@ export function mergeLicenses(
     const { state } = moving;
     const held = merged.get(state);
     if (held && isCurrent(held, today)) {
-      merged.set(state, withHistory(held, reviewsOf(moving)));
+      merged.set(state, withHistory(held, recordsOf(moving)));
       dispositions.push({ state, outcome: "kept", moving: licenseStatus(moving, today) });
     } else {
-      merged.set(state, held ? withHistory(moving, reviewsOf(held)) : moving);
+      merged.set(state, held ? withHistory(moving, recordsOf(held)) : moving);
       dispositions.push({ state, outcome: "moves", moving: licenseStatus(moving, today), replaces: held ? licenseStatus(held, today) : null });
     }
   }
@@ -517,16 +548,20 @@ export function shopperLicense(license: License): ShopperLicense {
   };
 }
 
-/** What staff see of a license: everything except the document key, which only `viewUrl` reads. */
+/** What staff see of a license, past records included. A document's key opens it through `licenseDocuments.viewUrl`. */
 export function staffLicense(license: License) {
-  const { document } = license;
   return {
     state: license.state,
     number: license.number,
     practitioner: license.practitioner ?? null,
-    document: document ? { name: document.name, contentType: document.contentType, size: document.size } : null,
+    document: license.document ?? null,
     review: license.review,
-    history: license.history ?? [],
+    history: (license.history ?? []).map((record) => ({
+      number: record.number ?? null,
+      practitioner: record.practitioner ?? null,
+      document: record.document ?? null,
+      review: record.review,
+    })),
   };
 }
 export type StaffLicense = ReturnType<typeof staffLicense>;

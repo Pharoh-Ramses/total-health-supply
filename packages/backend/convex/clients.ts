@@ -29,6 +29,7 @@ import {
   closeRequests,
   dispositionText,
   licenseDocumentV,
+  licensesOf,
   mergeLicenses,
   oldestRequest,
   parseDocument,
@@ -559,7 +560,7 @@ export const decideMembership = internalMutation({
     if (!client.membership) refuse("no_membership", `${client.name} has no membership.`);
 
     const at = Date.now();
-    const closed = decision === "decline" ? closeRequests(client.licenses ?? [], { at, by: actor.userId }) : null;
+    const closed = decision === "decline" ? closeRequests(licensesOf(client), { at, by: actor.userId }) : null;
     if (closed) await saveLicenses(ctx, clientId, closed.licenses);
     const result = { rxClosed: closed?.states ?? [] };
 
@@ -592,7 +593,7 @@ export const decideMembership = internalMutation({
       }
     }
 
-    const rxApproved = rxStanding(client.licenses ?? [], undefined, businessDay(at)).approved;
+    const rxApproved = rxStanding(licensesOf(client), undefined, businessDay(at)).approved;
     await ctx.db.patch(clientId, {
       membership:
         decision === "approve"
@@ -689,7 +690,7 @@ export const verifyLicense = internalMutation({
     const client = await requireClient(ctx, clientId);
     const at = Date.now();
     const changed = verifiedLicenses(
-      client.licenses ?? [],
+      licensesOf(client),
       { ...input, ...(document ? { document: parseDocument(document, { kind: "staff" }) } : {}) },
       { at, by: actor.userId },
       businessDay(at),
@@ -716,7 +717,7 @@ async function closeRx(
   status: "declined" | "revoked",
 ) {
   const client = await requireClient(ctx, clientId);
-  const changed = closeLicense(client.licenses ?? [], { status, ...close }, { at: Date.now(), by: actor.userId });
+  const changed = closeLicense(licensesOf(client), { status, ...close }, { at: Date.now(), by: actor.userId });
   if (!changed) return null;
   await saveLicenses(ctx, clientId, changed.licenses);
   const closed = changed.license.review as { reason: string };
@@ -890,9 +891,9 @@ export const mergeIntoExisting = internalMutation({
 
     const now = Date.now();
     // Every license moves, decided or not, so linking never drops staff's Rx work.
-    const moving = pending.licenses ?? [];
+    const moving = licensesOf(pending);
     if (moving.length > 0) {
-      await saveLicenses(ctx, targetClientId, mergeLicenses(moving, target.licenses ?? [], businessDay(now)).licenses);
+      await saveLicenses(ctx, targetClientId, mergeLicenses(moving, licensesOf(target), businessDay(now)).licenses);
     }
 
     let deletedPending: boolean;
@@ -958,7 +959,7 @@ export const licenseDispositions = staffQuery({
   handler: async (ctx, { pendingClientId, targetClientId }) => {
     const [pending, target] = await Promise.all([ctx.db.get(pendingClientId), ctx.db.get(targetClientId)]);
     if (!pending || !target) return [];
-    const { dispositions } = mergeLicenses(pending.licenses ?? [], target.licenses ?? [], businessDay(Date.now()));
+    const { dispositions } = mergeLicenses(licensesOf(pending), licensesOf(target), businessDay(Date.now()));
     return dispositions.map((disposition) => ({ ...disposition, text: dispositionText(disposition, target.name) }));
   },
 });
@@ -1105,7 +1106,7 @@ async function contactFor(
 
 /** An open Rx request as staff review it. The document key stays behind `licenseDocuments.viewUrl`. */
 function rxRequestsOf(client: Doc<"clients">) {
-  return (client.licenses ?? []).flatMap((license) =>
+  return licensesOf(client).flatMap((license) =>
     license.review.status === "requested"
       ? [{ ...staffLicense(license), requestedAt: license.review.at, requestedBy: license.review.by }]
       : [],
@@ -1165,9 +1166,9 @@ export const reviewQueue = staffQuery({
           savedCount: savedRows.length,
           hasOpenPriceRequest: openByClient.has(client._id),
           // Typed by what the practice asked for, so deciding its license leaves it an Rx application.
-          applicationType: (client.licenses ?? []).length > 0 ? ("rx" as const) : ("general" as const),
+          applicationType: licensesOf(client).length > 0 ? ("rx" as const) : ("general" as const),
           /** Every license on the application, decided or not. */
-          licenses: (client.licenses ?? []).map(staffLicense),
+          licenses: licensesOf(client).map(staffLicense),
           rxHistory: client.rxHistory ?? null,
         };
       }),
@@ -1185,7 +1186,7 @@ export const reviewQueue = staffQuery({
             membershipStatus: client.membership?.status ?? null,
             license,
             /** The practice's decided licenses in other states, so staff see a revocation next to the new request. */
-            otherLicenses: (client.licenses ?? [])
+            otherLicenses: licensesOf(client)
               .filter((other) => other.state !== license.state && other.review.status !== "requested")
               .map(staffLicense),
             rxHistory: client.rxHistory ?? null,
@@ -1271,7 +1272,7 @@ export const directory = staffQuery({
             .collect(),
           openPriceRequest(ctx, client._id),
         ]);
-        const rx = rxStanding(client.licenses ?? [], client.rxHistory, today);
+        const rx = rxStanding(licensesOf(client), client.rxHistory, today);
         return {
           _id: client._id,
           name: client.name,
@@ -1460,8 +1461,8 @@ export const detail = staffQuery({
       signup: client.signup ? { ...client.signup, salesperson: salesperson ? { _id: salesperson._id, name: salesperson.name } : null } : null,
       possibleDuplicateOf: duplicate,
       rx: {
-        standing: rxStanding(client.licenses ?? [], client.rxHistory, businessDay(Date.now())),
-        licenses: (client.licenses ?? []).map(staffLicense),
+        standing: rxStanding(licensesOf(client), client.rxHistory, businessDay(Date.now())),
+        licenses: licensesOf(client).map(staffLicense),
       },
       company: client.company ?? null,
       orderStats: client.orderStats ?? null,
