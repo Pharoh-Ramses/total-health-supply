@@ -603,9 +603,10 @@ function MembershipCard({
               </address>
             ) : null}
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-secondary">
-              {item.license && !claimOnFile ? (
+              {item.license ? (
                 <span className="tabular-nums">
                   License {item.license.number} · {item.license.state}
+                  {claimOnFile ? " · also the prescriber license" : null}
                 </span>
               ) : null}
               {item.salesperson ? (
