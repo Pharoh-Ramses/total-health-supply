@@ -64,7 +64,7 @@ export function NoticeLine({ notice }: { notice: Notice }) {
   return (
     <p
       role={notice.tone === "error" ? "alert" : "status"}
-      className={`font-display text-sm ${notice.tone === "error" ? "font-medium text-ink" : "text-ink-secondary"}`}
+      className={`font-display text-sm ${notice.tone === "error" ? "font-medium text-danger" : "text-ink-secondary"}`}
     >
       {notice.tone === "error" ? "Not done: " : ""}
       {notice.text}

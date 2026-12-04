@@ -37,7 +37,7 @@ export function Segmented<T extends string>({
           className={[
             "shrink-0 whitespace-nowrap rounded-sm px-3 py-1.5 font-display text-sm font-medium",
             value === entry.id
-              ? "bg-bg text-ink shadow-[0_1px_2px_oklch(0.22_0.025_230/0.08)]"
+              ? "wms-segment-on text-ink"
               : "text-ink-secondary hover:text-ink",
           ].join(" ")}
         >
