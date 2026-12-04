@@ -115,6 +115,14 @@ export function approvedText({
     : `${clientName} is Rx approved for ${state} until ${until}. They were emailed.`;
 }
 
+/** What verifying does, said under the form. `state` is empty until staff pick one. */
+function verifyEffect(state: string, membershipPending: boolean): string {
+  if (membershipPending) {
+    return `Verifies ${state === "" ? "the license" : `the ${state} license`} and emails the practice. Rx starts once you approve the membership.`;
+  }
+  return `Approves Rx for ${state === "" ? "the state you choose" : state} and emails the practice.`;
+}
+
 const ACTIONS: Record<
   Action,
   {
@@ -122,7 +130,7 @@ const ACTIONS: Record<
     openClass: (expired: boolean) => string;
     form: "expiry" | "reason";
     submit: (state: string, expired: boolean) => string;
-    effect: (state: string) => string;
+    effect: (state: string, membershipPending: boolean) => string;
     done: (outcome: Outcome) => string;
   }
 > = {
@@ -131,7 +139,7 @@ const ACTIONS: Record<
     openClass: () => primaryButton,
     form: "expiry",
     submit: (state) => `Verify ${state} license`,
-    effect: (state) => `Approves Rx for ${state} and emails the practice.`,
+    effect: verifyEffect,
     done: approvedText,
   },
   renew: {
@@ -422,7 +430,9 @@ export function RxReview({
               />
             </Field>
           )}
-          <p className="text-xs text-muted">{action.effect(state)}</p>
+          <p className="text-xs text-muted">
+            {action.effect(state, membershipPending)}
+          </p>
           <div className="flex flex-wrap gap-2">
             <button
               type="submit"
@@ -918,9 +928,7 @@ export function AddLicense({
             </p>
           ) : null}
           <p className="text-xs text-muted">
-            {code === ""
-              ? "Approves Rx for the state you choose and emails the practice."
-              : `Approves Rx for ${code} and emails the practice.`}
+            {verifyEffect(code, membershipPending)}
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryButton} disabled={busy}>
