@@ -524,11 +524,13 @@ function MembershipCard({
       ? [`${license.state} until ${calendarDay(license.review.expiresOn, today)}`]
       : [],
   );
-  const claimOnFile = item.licenses.some(
-    (license) =>
-      license.state === item.license?.state &&
-      license.number === item.license.number,
-  );
+  const claimOnFile =
+    rx &&
+    item.licenses.some(
+      (license) =>
+        license.state === item.license?.state &&
+        license.number === item.license.number,
+    );
 
   async function onApprove() {
     const outcome = await command.run("client.decideMembership", {

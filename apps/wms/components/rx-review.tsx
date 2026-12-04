@@ -606,9 +606,9 @@ export function RxReview({
               return (
                 <li
                   key={`${record.review.status}:${record.review.at}:${index}`}
-                  className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5 py-1.5 first:pt-0.5"
+                  className="flex items-start justify-between gap-3 py-1.5 first:pt-0.5"
                 >
-                  <div className="min-w-0 space-y-0.5">
+                  <div className="min-w-0 flex-1 space-y-0.5">
                     <p className="[overflow-wrap:anywhere]">
                       {reviewText(record.review, nameOf, today)}
                     </p>
@@ -619,13 +619,15 @@ export function RxReview({
                     ) : null}
                   </div>
                   {record.document ? (
-                    <ViewDocument
-                      key={record.document.key}
-                      clientId={clientId}
-                      state={state}
-                      document={record.document}
-                      compact
-                    />
+                    <div className="shrink-0">
+                      <ViewDocument
+                        key={record.document.key}
+                        clientId={clientId}
+                        state={state}
+                        document={record.document}
+                        compact
+                      />
+                    </div>
                   ) : null}
                 </li>
               );

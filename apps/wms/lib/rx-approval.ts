@@ -299,15 +299,21 @@ export function revisionBy(
  * What a license card shows, given the license live now, the one staff last
  * saw, and the viewer's staff id. Someone else's change waits until staff ask
  * for it, so a decision never applies to a version they did not see. The
- * viewer's own change shows at once.
+ * viewer's own change shows at once, as does an update to a closed/revoked row
+ * that had no decision buttons open (such as approving a declined membership
+ * reopening its held Rx requests).
  */
 export function shownLicense<T extends Revisioned>(
   live: T,
   seen: T,
   you: string,
 ): { license: T; changed: boolean } {
+  const actionable =
+    seen.review.status === "requested" || seen.review.status === "verified";
   const changed =
-    revisionOf(live) !== revisionOf(seen) && revisionBy(live) !== you;
+    actionable &&
+    revisionOf(live) !== revisionOf(seen) &&
+    revisionBy(live) !== you;
   return { license: changed ? seen : live, changed };
 }
 
@@ -402,6 +408,11 @@ function lastEnded(
       return { text: `${closed.state} was revoked on ${on}.`, expired: false };
     }
     if (closed.cause === "membership") {
+      const states = rx.closed
+        .filter((row) => row.cause === "membership" && row.at === closed.at)
+        .map((row) => row.state)
+        .sort();
+      const target = states.length > 0 ? states : [closed.state];
       const review = licenses.find(
         (license) => license.state === closed.state,
       )?.review;
@@ -409,10 +420,11 @@ function lastEnded(
         review &&
         isMembershipClosure(review) &&
         membershipClosureVerb(review.reason) === "revoked";
+      const noun = target.length === 1 ? "request" : "requests";
       return {
         text: revoked
-          ? `The ${closed.state} request closed when the membership was revoked on ${on}.`
-          : `The ${closed.state} request closed with the membership decline on ${on}.`,
+          ? `The ${listed(target)} ${noun} closed when the membership was revoked on ${on}.`
+          : `The ${listed(target)} ${noun} closed with the membership decline on ${on}.`,
         expired: false,
       };
     }

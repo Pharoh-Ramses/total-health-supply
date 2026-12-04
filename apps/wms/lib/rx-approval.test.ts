@@ -759,6 +759,29 @@ describe("shownLicense", () => {
       changed: true,
     });
   });
+
+  it("updates immediately when a closed/non-actionable license reopens", () => {
+    const closed = staffLicense({
+      state: "AZ",
+      review: {
+        status: "declined",
+        at: NOV_3,
+        by: "user_ana",
+        reason: MEMBERSHIP_DECLINED_RX_REASON,
+        cause: "membership",
+      },
+      revision: NOV_3,
+    });
+    const reopened = staffLicense({
+      state: "AZ",
+      review: { status: "requested", at: DEC_4, by: "shopper@clinic.test" },
+      revision: DEC_4,
+    });
+    expect(shownLicense(reopened, closed, "user_ana")).toEqual({
+      license: reopened,
+      changed: false,
+    });
+  });
 });
 
 describe("approvedMembershipText and rxRequestHref", () => {
@@ -773,5 +796,45 @@ describe("approvedMembershipText and rxRequestHref", () => {
       "Acme Clinic is now a member. Its CO and TX Rx requests are back under Rx requests.",
     );
     expect(rxRequestHref("c1", "CO")).toBe("/requests?show=rx_request#rx-c1-CO");
+  });
+
+  it("names all states closed together by a membership decline in rxSentence", () => {
+    const closedTx = staffLicense({
+      state: "TX",
+      review: {
+        status: "declined",
+        at: DEC_4,
+        by: "user_ana",
+        reason: MEMBERSHIP_DECLINED_RX_REASON,
+        cause: "membership",
+      },
+      revision: DEC_4,
+    });
+    const closedCo = staffLicense({
+      state: "CO",
+      review: {
+        status: "declined",
+        at: DEC_4,
+        by: "user_ana",
+        reason: MEMBERSHIP_DECLINED_RX_REASON,
+        cause: "membership",
+      },
+      revision: DEC_4,
+    });
+    const rx: RxStanding = {
+      approved: [],
+      requested: [],
+      renewing: [],
+      expired: [],
+      closed: [
+        { state: "CO", status: "declined", at: DEC_4, cause: "membership" },
+        { state: "TX", status: "declined", at: DEC_4, cause: "membership" },
+      ],
+      todo: null,
+      history: null,
+    };
+    expect(rxSentence(rx, [closedCo, closedTx], () => "Ana", TODAY, "declined")).toBe(
+      "Not Rx approved. The CO and TX requests closed with the membership decline on Dec 4.",
+    );
   });
 });

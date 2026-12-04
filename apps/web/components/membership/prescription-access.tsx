@@ -220,13 +220,15 @@ export function PrescriptionAccess({
                 <>
                   Renewed license sent for {stateName(sent.state)}. Your current approval continues while we verify it
                   with the {stateName(sent.state)} board, {TURNAROUND}, and email{" "}
-                  <span className="[overflow-wrap:anywhere]">{email}</span> when it&apos;s done.
+                  <span className="[overflow-wrap:anywhere]">{email}</span>
+                  {" when it's done."}
                 </>
               ) : (
                 <>
                   Request {sent.mode === "update" ? "updated" : "sent"} for {stateName(sent.state)}. We&apos;ll verify
                   the license with the {stateName(sent.state)} board, {TURNAROUND}, and email{" "}
-                  <span className="[overflow-wrap:anywhere]">{email}</span> when it&apos;s done.
+                  <span className="[overflow-wrap:anywhere]">{email}</span>
+                  {" when it's done."}
                 </>
               )}
             </span>
