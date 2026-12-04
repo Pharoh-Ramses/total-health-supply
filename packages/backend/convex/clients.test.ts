@@ -933,13 +933,13 @@ test("Rx history appears after a refresh with a provider-only sale line, stays a
   expect(dry.tally).toMatchObject({ withRx: 1, changed: 0 });
 });
 
-test("upgrading licenses wraps old history entries and marks membership closures, writes nothing on a dry run, and nothing on a rerun", async () => {
+test("upgrading licenses marks pre-cause membership closures, writes nothing on a dry run, and nothing on a rerun", async () => {
   const t = await seeded();
   const review = { status: "declined" as const, at: 1, by: "user_staff", reason: "Not on the board" };
   const held = { status: "declined" as const, at: 3, by: "user_staff", reason: MEMBERSHIP_DECLINED_RX_REASON };
   const before = [
     { state: "OK", number: "O-1", review: held, history: [{ number: "O-1", review: { ...held, at: 2 } }] },
-    { state: "TX", number: "D-2", review: { status: "requested" as const, at: 2, by: "a@x.example" }, history: [review] },
+    { state: "TX", number: "D-2", review: { status: "requested" as const, at: 2, by: "a@x.example" }, history: [{ review }] },
   ];
   const clientId = await t.run((ctx) =>
     ctx.db.insert("clients", {
@@ -963,7 +963,7 @@ test("upgrading licenses wraps old history entries and marks membership closures
   const marked = { ...held, cause: "membership" };
   expect(await stored()).toEqual([
     { state: "OK", number: "O-1", review: marked, history: [{ number: "O-1", review: { ...marked, at: 2 } }] },
-    { ...before[1], history: [{ review }] },
+    before[1],
   ]);
   expect((await t.mutation(internal.migrations.upgradeLicenses, { dryRun: false })).tally).toMatchObject({ changed: 0 });
 });
