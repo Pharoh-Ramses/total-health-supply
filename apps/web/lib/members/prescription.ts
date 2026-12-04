@@ -85,6 +85,7 @@ export function readLicenseDocument(data: FormData): LicenseDocument | undefined
 }
 
 export const SIGNUP_RX_CHOICE = "rx";
+export const SIGNUP_RX_RESUME = "rx.resume";
 
 /** The signup form's prescription answer. Undefined when the practice did not ask, so an edit leaves licenses alone. */
 export function readSignupRx(data: FormData): SignupRx | undefined {
@@ -97,6 +98,15 @@ export function readSignupRx(data: FormData): SignupRx | undefined {
     licenseNumber: text(SIGNUP_RX_FIELDS.number),
     ...(document ? { document } : {}),
   };
+}
+
+/** Held states the applicant checked to resume on reapply. Empty when General supplies only is chosen. */
+export function readSignupResume(data: FormData): string[] {
+  if (data.get(SIGNUP_RX_CHOICE) !== "yes") return [];
+  return data
+    .getAll(SIGNUP_RX_RESUME)
+    .map((value) => String(value).trim())
+    .filter((value) => value !== "");
 }
 
 /** The hub's request form. The backend checks every field. */
@@ -145,15 +155,22 @@ export function stateName(code: string): string {
 
 export type Membership = Member["client"]["membership"];
 
+/** Whether a declined license was closed by a membership decision rather than a staff review of the license. */
+export function isMembershipClosure(review: ShopperLicense["review"]): boolean {
+  return review.status === "declined" && (review.cause === "membership" || review.reason === MEMBERSHIP_DECLINED_RX_REASON);
+}
+
 /** One state's prescription access as the shopper reads it. */
 export type RxRowStatus =
   | "approved"
+  | "renewing"
   | "expiring"
   | "verified"
   | "in_review"
   | "expired"
   | "declined"
   | "revoked"
+  | "closed"
   | "on_hold";
 
 export type StepTone = "done" | "current" | "warning" | "danger" | "idle";
@@ -169,29 +186,31 @@ export const TONE_BADGE: Record<StepTone, "success" | "default" | "warning" | "d
 /** Each status's badge, in the order the step's counts list them. */
 export const RX_ROW_BADGE: Record<RxRowStatus, { label: string; tone: StepTone }> = {
   approved: { label: "Approved", tone: "done" },
+  renewing: { label: "Renewal in review", tone: "current" },
   expiring: { label: "Expires soon", tone: "warning" },
   verified: { label: "Verified", tone: "done" },
   in_review: { label: "In review", tone: "current" },
   expired: { label: "Expired", tone: "warning" },
   declined: { label: "Declined", tone: "danger" },
   revoked: { label: "Revoked", tone: "danger" },
+  closed: { label: "Closed", tone: "idle" },
   on_hold: { label: "On hold", tone: "idle" },
 };
 
 /**
  * What the shopper can do about one state: correct a request in review, ask
  * again after a decline or revocation, send a renewed license once the
- * approval lapsed, or email one while the approval still runs (the backend
- * takes no request for a state with a current approval).
+ * approval lapsed (`renew`), send a renewed license while a current approval
+ * still runs (`renew_current`), or resend after a declined renewal (`renew_again`).
  */
-export type RxRowAction = "update" | "again" | "renew" | "renew_by_email";
+export type RxRowAction = "update" | "again" | "renew" | "renew_current" | "renew_again";
 
 export type RxRow = {
   license: ShopperLicense;
   status: RxRowStatus;
   /** The sentence under the state name. */
   detail: string;
-  /** Our team's note on a decline or revocation. */
+  /** Our team's note on a decline, revocation, or declined renewal. */
   reason: string | null;
   action: RxRowAction | null;
 };
@@ -199,7 +218,8 @@ export type RxRow = {
 /**
  * One state's row on the membership page. A declined membership puts every
  * state on hold, and a license verified before the membership is approved
- * reads as verified, not approved, because it grants nothing yet.
+ * reads as verified, not approved, because it grants nothing yet. A closure
+ * caused by a membership decision never shows as a red Declined.
  */
 export function rxRow(license: ShopperLicense, membership: Membership, today: string): RxRow {
   const name = stateName(license.state);
@@ -210,8 +230,8 @@ export function rxRow(license: ShopperLicense, membership: Membership, today: st
     reason: null,
     action,
   });
-  if (membership === "declined") return row("on_hold", "On hold until you reapply.");
-  const { review } = license;
+  if (membership === "declined") return row("on_hold", "On hold while your membership is declined.");
+  const { review, renewal } = license;
   switch (review.status) {
     case "requested":
       return row(
@@ -220,9 +240,20 @@ export function rxRow(license: ShopperLicense, membership: Membership, today: st
         "update",
       );
     case "declined":
+      if (isMembershipClosure(review)) {
+        return row(
+          "closed",
+          `Closed on ${formatAt(review.at)} when your earlier membership was declined. You can ask for prescription access again anytime.`,
+          "again",
+        );
+      }
+      return {
+        ...row("declined", `Declined on ${formatAt(review.at)}.`, "again"),
+        reason: review.reason,
+      };
     case "revoked":
       return {
-        ...row(review.status, `${review.status === "declined" ? "Declined" : "Revoked"} on ${formatAt(review.at)}.`, "again"),
+        ...row("revoked", `Revoked on ${formatAt(review.at)}.`, "again"),
         reason: review.reason,
       };
     case "verified": {
@@ -236,14 +267,34 @@ export function rxRow(license: ShopperLicense, membership: Membership, today: st
           `${name} license verified. You can order prescription products for delivery to ${name} once your membership is approved. Valid until ${until}.`,
         );
       }
-      if (review.expiresOn <= addDays(today, EXPIRING_DAYS)) {
+      if (renewal && !renewal.declined) {
         return row(
-          "expiring",
-          `Valid until ${until}. Email us your renewed license before then to keep ordering prescription products.`,
-          "renew_by_email",
+          "renewing",
+          `Renewal in review, sent ${formatAt(renewal.at)}. Your approval continues until ${until}.`,
+          "renew_current",
         );
       }
-      return row("approved", `Valid until ${until}. You can order prescription products for delivery to ${name}.`);
+      const expiringSoon = review.expiresOn <= addDays(today, EXPIRING_DAYS);
+      if (renewal?.declined) {
+        return {
+          ...row(
+            expiringSoon ? "expiring" : "approved",
+            expiringSoon
+              ? `Valid until ${until}. We could not verify your renewed license — send it again before then to keep ordering prescription products.`
+              : `Valid until ${until}. You can order prescription products for delivery to ${name}.`,
+            "renew_again",
+          ),
+          reason: renewal.declined.reason,
+        };
+      }
+      if (expiringSoon) {
+        return row(
+          "expiring",
+          `Valid until ${until}. Send your renewed license before then to keep ordering prescription products.`,
+          "renew_current",
+        );
+      }
+      return row("approved", `Valid until ${until}. You can order prescription products for delivery to ${name}.`, "renew_current");
     }
   }
 }
@@ -285,14 +336,16 @@ export function rxSummary(rows: ReadonlyArray<RxRow>, todo: RxStanding["todo"]):
 /**
  * What the practice form shows for prescription access. A request or approval
  * on file shows read-only, with the membership page to manage it. Otherwise
- * the form asks, starting from the most recently closed license when there is one.
- * `resume` is true when that request closed only because the membership was
- * declined, so reapplying asks for it again unless the applicant says no.
+ * the form asks. On reapply with held requests (closed by membership decline),
+ * `held` lists them newest first without showing a red Declined card, and
+ * `resume` starts "Yes" selected.
  */
-export type SignupRxPrompt = { kind: "on_file"; rows: RxRow[] } | { kind: "ask"; previous: RxRow | null; resume: boolean };
+export type SignupRxPrompt =
+  | { kind: "on_file"; rows: RxRow[] }
+  | { kind: "ask"; previous: RxRow | null; held: ShopperLicense[]; resume: boolean };
 
 /** A request in review or an approval that still runs. Neither takes a new request. */
-const OPEN_STATUSES: ReadonlySet<RxRowStatus> = new Set(["in_review", "verified", "approved", "expiring"]);
+const OPEN_STATUSES: ReadonlySet<RxRowStatus> = new Set(["in_review", "verified", "approved", "renewing", "expiring"]);
 
 export function signupRxPrompt(
   licenses: ReadonlyArray<ShopperLicense>,
@@ -303,9 +356,15 @@ export function signupRxPrompt(
   const rows = rxRows(licenses, membership === "declined" ? "pending" : membership, today);
   const open = rows.filter((row) => OPEN_STATUSES.has(row.status));
   if (open.length > 0) return { kind: "on_file", rows: open };
-  const [previous] = [...rows].sort((a, b) => b.license.review.at - a.license.review.at);
-  const resume = membership === "declined" && previous?.reason === MEMBERSHIP_DECLINED_RX_REASON;
-  return { kind: "ask", previous: previous ?? null, resume };
+  if (membership === "declined") {
+    const held = [...licenses]
+      .filter((license) => isMembershipClosure(license.review))
+      .sort((a, b) => b.review.at - a.review.at || a.state.localeCompare(b.state));
+    if (held.length > 0) return { kind: "ask", previous: null, held, resume: true };
+  }
+  const nonSystem = rows.filter((row) => row.status !== "closed");
+  const [previous] = [...nonSystem].sort((a, b) => b.license.review.at - a.license.review.at);
+  return { kind: "ask", previous: previous ?? null, held: [], resume: false };
 }
 
 /** Where a notice about prescription access lands on the membership page: the whole step, or one state's row. */
@@ -320,7 +379,7 @@ function rxLink(states: ReadonlyArray<string>): string {
 /** A prompt about prescription access on account pages other than the membership page. */
 export type RxNotice = { tone: "info" | "warning"; text: string; action: string; href: string };
 
-function listStates(states: ReadonlyArray<string>): string {
+export function listStates(states: ReadonlyArray<string>): string {
   const names = states.map(stateName);
   return names.length <= 2 ? names.join(" and ") : `${names.slice(0, -1).join(", ")}, and ${names.at(-1)}`;
 }
@@ -331,7 +390,9 @@ function listStates(states: ReadonlyArray<string>): string {
  */
 export function rxNotices(standing: RxStanding, today: string): RxNotice[] {
   const closed = (status: "declined" | "revoked"): RxNotice[] => {
-    const states = standing.closed.filter((row) => row.status === status).map((row) => row.state);
+    const states = standing.closed
+      .filter((row) => row.status === status && row.cause !== "membership")
+      .map((row) => row.state);
     return states.length > 0
       ? [
           {
@@ -345,6 +406,8 @@ export function rxNotices(standing: RxStanding, today: string): RxNotice[] {
   };
   const renew = "Send your renewed license";
   const soon = addDays(today, EXPIRING_DAYS);
+  const renewing = new Set(standing.renewing);
+  const expiryByState = new Map(standing.approved.map((row) => [row.state, row.expiresOn]));
   return [
     ...closed("revoked"),
     ...closed("declined"),
@@ -357,16 +420,25 @@ export function rxNotices(standing: RxStanding, today: string): RxNotice[] {
       }),
     ),
     ...standing.approved
-      .filter(({ expiresOn }) => expiresOn <= soon)
+      .filter(({ state, expiresOn }) => expiresOn <= soon && !renewing.has(state))
       .map(
         ({ state, expiresOn }): RxNotice => ({
           tone: "warning",
           text: `Your ${stateName(state)} approval expires ${formatDay(expiresOn)}.`,
-          // A current approval renews by email; the membership page row says the same.
-          action: "Email your renewed license",
+          action: renew,
           href: rxLink([state]),
         }),
       ),
+    ...standing.renewing.map((state): RxNotice => {
+      const expiresOn = expiryByState.get(state);
+      const continues = expiresOn ? ` Your approval continues until ${formatDay(expiresOn)}.` : "";
+      return {
+        tone: "info",
+        text: `We're checking your renewed ${stateName(state)} license.${continues}`,
+        action: "Track it",
+        href: rxLink([state]),
+      };
+    }),
     ...(standing.requested.length > 0
       ? [
           {

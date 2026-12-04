@@ -106,7 +106,6 @@ export function MembershipTracker({
             licenses={rx.licenses}
             todo={rx.standing.todo}
             membership={client.membership}
-            practiceName={client.name}
             today={today}
             email={email}
             canReapply={canEditPractice}

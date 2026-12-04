@@ -21,6 +21,11 @@ export async function getSalespeople() {
   return (await requireShopperClient()).query(api.members.salespeople, {});
 }
 
+/** Approved practices sharing the shopper's verified email domain, so the shopper can choose one to ask to join. */
+export async function getDomainMatches() {
+  return (await requireShopperClient()).query(api.members.domainMatches, {});
+}
+
 /** Whether license documents can be uploaded, so a form says so before anyone picks a file. */
 export async function getLicenseUploadsAvailable(): Promise<boolean> {
   return (await requireShopperClient()).query(api.licenseDocuments.available, {});

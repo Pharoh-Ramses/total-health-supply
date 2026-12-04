@@ -18,6 +18,7 @@ import {
   documentInputs,
   licenseFileProblem,
   readRxRequest,
+  readSignupResume,
   readSignupRx,
   RX_FIELDS,
   rxNotices,
@@ -26,6 +27,7 @@ import {
   rxSummary,
   SIGNUP_RX_CHOICE,
   SIGNUP_RX_FIELDS,
+  SIGNUP_RX_RESUME,
   signupRxPrompt,
   withRxField,
 } from "../lib/members/prescription";
@@ -53,7 +55,7 @@ const ANSWERS = {
   referral: { source: "colleague" as const },
 };
 
-const NO_RX: RxStanding = { approved: [], requested: [], expired: [], closed: [], todo: null, history: null };
+const NO_RX: RxStanding = { approved: [], requested: [], renewing: [], expired: [], closed: [], todo: null, history: null };
 
 function member({
   via = "signup",
@@ -242,8 +244,12 @@ test("a prescriber license refusal at signup lands on the prescriber fields, not
 const TODAY = "2026-12-03";
 const AT = Date.UTC(2026, 11, 1, 18);
 
-function license(state: string, review: ShopperLicense["review"]): ShopperLicense {
-  return { state, number: "MD-48213", practitioner: "Dr. Morgan Patel", document: null, review };
+function license(
+  state: string,
+  review: ShopperLicense["review"],
+  renewal: ShopperLicense["renewal"] = null,
+): ShopperLicense {
+  return { state, number: "MD-48213", practitioner: "Dr. Morgan Patel", document: null, review, renewal };
 }
 
 test("editing the practice shows a request or approval on file instead of asking again", () => {
@@ -270,27 +276,40 @@ test("editing the practice asks again after a decline, a revocation, or an expir
   });
 
   const lapsed = license("TX", { status: "verified", at: AT, expiresOn: "2026-12-02" });
-  expect(signupRxPrompt([lapsed], "approved", TODAY)).toMatchObject({ kind: "ask", previous: { status: "expired" } });
-  expect(signupRxPrompt([], "pending", TODAY)).toEqual({ kind: "ask", previous: null, resume: false });
+  expect(signupRxPrompt([lapsed], "approved", TODAY)).toMatchObject({ kind: "ask", previous: { status: "expired" }, held: [], resume: false });
+  expect(signupRxPrompt([], "pending", TODAY)).toEqual({ kind: "ask", previous: null, held: [], resume: false });
 });
 
-test("reapplying after a declined membership starts from the request that closed with it", () => {
-  const closed = license("TX", { status: "declined", at: AT, reason: MEMBERSHIP_DECLINED_RX_REASON });
-  expect(signupRxPrompt([closed], "declined", TODAY)).toMatchObject({
+test("reapplying after a declined membership resumes every held request without showing a red Declined card", () => {
+  const closedTx = license("TX", { status: "declined", at: AT + 10, reason: MEMBERSHIP_DECLINED_RX_REASON, cause: "membership" });
+  const closedCo = license("CO", { status: "declined", at: AT, reason: MEMBERSHIP_DECLINED_RX_REASON, cause: "membership" });
+  expect(signupRxPrompt([closedCo, closedTx], "declined", TODAY)).toEqual({
     kind: "ask",
-    previous: { status: "declined", license: { state: "TX" } },
+    previous: null,
+    held: [closedTx, closedCo],
     resume: true,
   });
-  // Once the practice has reapplied without it, editing does not ask for it again.
-  expect(signupRxPrompt([closed], "pending", TODAY)).toMatchObject({ kind: "ask", resume: false });
+  // Once the practice has reapplied without them, editing never shows a membership closure as a red Declined card.
+  expect(signupRxPrompt([closedTx], "pending", TODAY)).toEqual({ kind: "ask", previous: null, held: [], resume: false });
 
   const refused = license("TX", { status: "declined", at: AT, reason: "License number not found." });
-  expect(signupRxPrompt([refused], "declined", TODAY)).toMatchObject({ kind: "ask", resume: false });
+  expect(signupRxPrompt([refused], "declined", TODAY)).toMatchObject({ kind: "ask", previous: { status: "declined" }, held: [], resume: false });
+
+  const resumeData = new FormData();
+  resumeData.set(SIGNUP_RX_CHOICE, "yes");
+  resumeData.append(SIGNUP_RX_RESUME, "CO");
+  resumeData.append(SIGNUP_RX_RESUME, "OK");
+  expect(readSignupResume(resumeData)).toEqual(["CO", "OK"]);
+  resumeData.set(SIGNUP_RX_CHOICE, "no");
+  expect(readSignupResume(resumeData)).toEqual([]);
 });
 
 test("each state reads its own status, what it means, and what the shopper can do", () => {
-  const row = (review: ShopperLicense["review"], membership: "pending" | "approved" | "declined" = "approved") =>
-    rxRow(license("TX", review), membership, TODAY);
+  const row = (
+    review: ShopperLicense["review"],
+    membership: "pending" | "approved" | "declined" = "approved",
+    renewal: ShopperLicense["renewal"] = null,
+  ) => rxRow(license("TX", review, renewal), membership, TODAY);
 
   expect(row({ status: "requested", at: AT })).toMatchObject({
     status: "in_review",
@@ -300,12 +319,39 @@ test("each state reads its own status, what it means, and what the shopper can d
   expect(row({ status: "verified", at: AT, expiresOn: "2027-12-31" })).toMatchObject({
     status: "approved",
     detail: "Valid until Dec 31, 2027. You can order prescription products for delivery to Texas.",
-    action: null,
+    action: "renew_current",
   });
   expect(row({ status: "verified", at: AT, expiresOn: "2026-12-20" })).toMatchObject({
     status: "expiring",
-    detail: "Valid until Dec 20, 2026. Email us your renewed license before then to keep ordering prescription products.",
-    action: "renew_by_email",
+    detail: "Valid until Dec 20, 2026. Send your renewed license before then to keep ordering prescription products.",
+    action: "renew_current",
+  });
+  expect(
+    row({ status: "verified", at: AT, expiresOn: "2026-12-20" }, "approved", {
+      number: "MD-48213",
+      practitioner: "Dr. Morgan Patel",
+      document: { name: "renewed.pdf" },
+      at: Date.UTC(2026, 11, 4, 18),
+      declined: null,
+    }),
+  ).toMatchObject({
+    status: "renewing",
+    detail: "Renewal in review, sent Dec 4, 2026. Your approval continues until Dec 20, 2026.",
+    action: "renew_current",
+    reason: null,
+  });
+  expect(
+    row({ status: "verified", at: AT, expiresOn: "2026-12-20" }, "approved", {
+      number: "MD-48213",
+      practitioner: "Dr. Morgan Patel",
+      document: null,
+      at: Date.UTC(2026, 11, 4, 18),
+      declined: { at: Date.UTC(2026, 11, 5, 18), reason: "Scan is cropped." },
+    }),
+  ).toMatchObject({
+    status: "expiring",
+    reason: "Scan is cropped.",
+    action: "renew_again",
   });
   expect(row({ status: "verified", at: AT, expiresOn: "2026-11-30" })).toMatchObject({
     status: "expired",
@@ -315,6 +361,11 @@ test("each state reads its own status, what it means, and what the shopper can d
   expect(row({ status: "declined", at: AT, reason: "Not a prescriber license." })).toMatchObject({
     status: "declined",
     reason: "Not a prescriber license.",
+    action: "again",
+  });
+  expect(row({ status: "declined", at: AT, reason: MEMBERSHIP_DECLINED_RX_REASON, cause: "membership" }, "pending")).toMatchObject({
+    status: "closed",
+    reason: null,
     action: "again",
   });
   expect(row({ status: "revoked", at: AT, reason: "Suspended." })).toMatchObject({ status: "revoked", action: "again" });
@@ -328,9 +379,9 @@ test("a license verified before the membership is approved grants nothing yet, a
   );
 });
 
-test("a declined membership puts every state on hold until the practice reapplies", () => {
+test("a declined membership puts every state on hold while membership is declined", () => {
   const requested = rxRow(license("TX", { status: "requested", at: AT }), "declined", TODAY);
-  expect(requested).toMatchObject({ status: "on_hold", detail: "On hold until you reapply.", action: null, reason: null });
+  expect(requested).toMatchObject({ status: "on_hold", detail: "On hold while your membership is declined.", action: null, reason: null });
 });
 
 test("the prescription step counts states and takes the tone of the one that most needs the shopper", () => {
@@ -380,10 +431,29 @@ test("approved members hear about Rx results outside the membership page, most u
     {
       tone: "warning",
       text: "Your Texas approval expires Dec 31, 2026.",
-      action: "Email your renewed license",
+      action: "Send your renewed license",
       href: "/account/practice#rx-TX",
     },
     { tone: "info", text: "We're verifying your Oklahoma license.", action: "Track it", href: "/account/practice#rx-OK" },
+  ]);
+  // A pending renewal replaces the expiring warning with a calm info notice, and membership closures never warn.
+  expect(
+    rxNotices(
+      {
+        ...NO_RX,
+        approved: [{ state: "TX", expiresOn: "2026-12-31" }],
+        renewing: ["TX"],
+        closed: [{ state: "CO", status: "declined", at: AT, cause: "membership" }],
+      },
+      TODAY,
+    ),
+  ).toEqual([
+    {
+      tone: "info",
+      text: "We're checking your renewed Texas license. Your approval continues until Dec 31, 2026.",
+      action: "Track it",
+      href: "/account/practice#rx-TX",
+    },
   ]);
   expect(rxNotices({ ...NO_RX, expired: [{ state: "TX", expiresOn: "2026-11-30" }] }, TODAY)).toEqual([
     {

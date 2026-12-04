@@ -14,20 +14,32 @@ export type JoinInput = {
   savedSkuIds: string[];
   resubmit?: boolean;
   rx?: SignupRx;
+  resume?: string[];
 };
 
-export async function joinAction(input: JoinInput): Promise<MemberResult<{ saved: number }>> {
+export async function joinAction(input: JoinInput): Promise<MemberResult<{ saved: number; rxStates: string[] }>> {
   const result = await asShopper(async (client) => {
-    const { saved } = await client.mutation(api.members.join, {
+    const { saved, rxStates } = await client.mutation(api.members.join, {
       signup: input.signup,
       ...(input.salespersonId ? { salespersonId: input.salespersonId as Id<"salespeople"> } : {}),
       savedSkuIds: input.savedSkuIds,
       ...(input.resubmit !== undefined ? { resubmit: input.resubmit } : {}),
       ...(input.rx ? { rx: input.rx } : {}),
+      ...(input.resume && input.resume.length > 0 ? { resume: input.resume } : {}),
     });
-    return { saved };
+    return { saved, rxStates };
   });
   return result.ok ? result : { ok: false, refusal: withRxField(result.refusal, SIGNUP_RX_FIELDS) };
+}
+
+export async function requestToJoinAction(
+  clientId: string,
+): Promise<MemberResult<{ clientId: string; name: string }>> {
+  const result = await asShopper((client) =>
+    client.mutation(api.members.requestToJoin, { clientId: clientId as Id<"clients"> }),
+  );
+  if (result.ok) refresh();
+  return result;
 }
 
 export async function requestPricesAction(): Promise<MemberResult<{ skuCount: number }>> {
@@ -36,6 +48,13 @@ export async function requestPricesAction(): Promise<MemberResult<{ skuCount: nu
 
 export async function requestRxAction(input: RxRequestInput): Promise<MemberResult<null>> {
   const result = await asShopper((client) => client.mutation(api.members.requestRxApproval, input));
+  if (!result.ok) return { ok: false, refusal: withRxField(result.refusal) };
+  refresh();
+  return result;
+}
+
+export async function renewLicenseAction(input: RxRequestInput): Promise<MemberResult<null>> {
+  const result = await asShopper((client) => client.mutation(api.members.renewLicense, input));
   if (!result.ok) return { ok: false, refusal: withRxField(result.refusal) };
   refresh();
   return result;

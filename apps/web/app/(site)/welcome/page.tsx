@@ -2,13 +2,19 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { WhatHappensNext } from "@/components/membership/what-happens-next";
+import { DomainMatchChoice } from "@/components/welcome/domain-match-choice";
 import { PracticeForm } from "@/components/welcome/practice-form";
 import { WelcomeShell } from "@/components/welcome/welcome-shell";
 import { getAuthUser } from "@/lib/auth";
 import { getCustomerSession } from "@/lib/commerce/customer-session";
-import { welcomeRedirect } from "@/lib/members/onboarding";
+import { TURNAROUND, welcomeRedirect } from "@/lib/members/onboarding";
 import { businessToday } from "@/lib/members/prescription";
-import { getLicenseUploadsAvailable, getMemberStatus, getSalespeople } from "@/lib/members/queries";
+import {
+  getDomainMatches,
+  getLicenseUploadsAvailable,
+  getMemberStatus,
+  getSalespeople,
+} from "@/lib/members/queries";
 
 type PageProps = { searchParams: Promise<{ edit?: string; new?: string }> };
 
@@ -30,7 +36,7 @@ export default async function WelcomePracticePage({ searchParams }: PageProps) {
       <WelcomeShell
         step="practice"
         title="Access request sent"
-        description="Your email matches an existing practice on Total Health Supply."
+        description="We sent your request to join an existing practice on Total Health Supply."
       >
         <div className="rounded-xl border border-border bg-surface p-6">
           <p className="font-display text-sm font-medium text-ink">
@@ -47,7 +53,7 @@ export default async function WelcomePracticePage({ searchParams }: PageProps) {
             ))}
           </ul>
           <p className="mt-4 text-sm leading-relaxed text-ink-secondary">
-            Our team will confirm your email and link you to your practice. We will email you once
+            Our team will confirm your email and link you to your practice, {TURNAROUND}. We&apos;ll email you once
             your access is ready.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -67,6 +73,21 @@ export default async function WelcomePracticePage({ searchParams }: PageProps) {
         </div>
       </WelcomeShell>
     );
+  }
+
+  if (status.kind === "none" && startNew !== "1") {
+    const matches = await getDomainMatches();
+    if (matches.length > 0) {
+      return (
+        <WelcomeShell
+          step="practice"
+          title="Your email matches a practice we work with"
+          description="Choose a practice to ask to join, or apply for a new practice. Nothing is sent until you choose."
+        >
+          <DomainMatchChoice matches={matches} email={user?.primaryEmailAddress?.emailAddress ?? null} />
+        </WelcomeShell>
+      );
+    }
   }
 
   const [salespeople, uploadsAvailable] = await Promise.all([getSalespeople(), getLicenseUploadsAvailable()]);

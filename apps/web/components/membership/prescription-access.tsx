@@ -3,7 +3,7 @@
 import type { RxStanding, ShopperLicense } from "@ths/backend/licenses";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 
-import { requestRxAction } from "@/app/actions/members";
+import { renewLicenseAction, requestRxAction } from "@/app/actions/members";
 import { AccountIcon } from "@/components/account/account-icon";
 import { LicenseDocumentInput, type UploadStatus } from "@/components/membership/license-document-input";
 import { Badge } from "@/components/ui/badge";
@@ -11,9 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { US_STATES } from "@/lib/checkout/address";
-import { CONTACT_EMAIL } from "@/lib/contact-config";
 import { TURNAROUND, type Refusal } from "@/lib/members/onboarding";
 import {
+  isMembershipClosure,
+  listStates,
   readRxRequest,
   RX_FIELDS,
   RX_ROW_BADGE,
@@ -34,9 +35,10 @@ export type RxRequestDefaults = { state: string; number: string; practitioner: s
 /**
  * Why the form is open: a first request, which starts from the practice
  * license, another state beside the rows, a correction, a new try after a
- * decline or revocation, or a renewal.
+ * decline or revocation, an expired renewal, or a renewal beside a current
+ * approval.
  */
-type FormMode = "new" | "add" | "update" | "again" | "renew";
+type FormMode = "new" | "add" | "update" | "again" | "renew" | "renew_current" | "renew_again";
 
 type OpenForm = {
   mode: FormMode;
@@ -49,24 +51,39 @@ type OpenForm = {
   opener: string;
 };
 
-const FORM_MODE: Record<Exclude<RxRowAction, "renew_by_email">, FormMode> = {
+const FORM_MODE: Record<RxRowAction, FormMode> = {
   update: "update",
   again: "again",
   renew: "renew",
+  renew_current: "renew_current",
+  renew_again: "renew_again",
 };
 
-const ACTION_LABEL: Record<RxRowAction, string> = {
-  update: "Update request",
-  again: "Request again",
-  renew: "Send renewed license",
-  renew_by_email: "Email your renewed license",
-};
+function actionLabel(row: RxRow, action: RxRowAction): string {
+  switch (action) {
+    case "update":
+      return "Update request";
+    case "again":
+      return "Request again";
+    case "renew":
+      return "Send renewed license";
+    case "renew_current":
+      return row.status === "renewing" ? "Update renewal" : "Send renewed license";
+    case "renew_again":
+      return "Send again";
+  }
+}
+
+function actionVariant(row: RxRow, action: RxRowAction): "primary" | "secondary" {
+  if (action === "update") return "secondary";
+  if (action === "renew_current" && row.status !== "expiring") return "secondary";
+  return "primary";
+}
 
 type PrescriptionAccessProps = {
   licenses: ReadonlyArray<ShopperLicense>;
   todo: RxStanding["todo"];
   membership: Membership;
-  practiceName: string;
   today: string;
   email: string;
   canReapply: boolean;
@@ -81,7 +98,6 @@ export function PrescriptionAccess({
   licenses,
   todo,
   membership,
-  practiceName,
   today,
   email,
   canReapply,
@@ -94,12 +110,15 @@ export function PrescriptionAccess({
   useArrival();
 
   const rows = rxRows(licenses, membership, today);
+  const heldStates = rows
+    .filter((row) => isMembershipClosure(row.license.review))
+    .map((row) => row.license.state);
   /** States that take no new request: one is in review, or an approval is current. */
   const taken = new Map<string, string>(
     rows.flatMap((row): Array<[string, string]> =>
       row.status === "in_review"
         ? [[row.license.state, "in review"]]
-        : row.status === "approved" || row.status === "expiring" || row.status === "verified"
+        : row.status === "approved" || row.status === "renewing" || row.status === "expiring" || row.status === "verified"
           ? [[row.license.state, "approved"]]
           : [],
     ),
@@ -123,16 +142,18 @@ export function PrescriptionAccess({
     requestAnimationFrame(() => status.current?.focus());
   }
 
-  function openFor(row: RxRow, action: Exclude<RxRowAction, "renew_by_email">) {
+  function openFor(row: RxRow, action: RxRowAction) {
     const { license } = row;
+    const isCurrentRenewal = action === "renew_current" || action === "renew_again";
+    const source = isCurrentRenewal && license.renewal ? license.renewal : license;
     open({
       mode: FORM_MODE[action],
       defaults: {
         state: license.state,
-        number: license.number,
-        practitioner: license.practitioner ?? defaults.practitioner,
+        number: source.number,
+        practitioner: source.practitioner ?? defaults.practitioner,
       },
-      documentOnFile: license.document?.name ?? null,
+      documentOnFile: isCurrentRenewal ? null : (license.document?.name ?? null),
       row: license.state,
       opener: openerId(license.state),
     });
@@ -159,30 +180,17 @@ export function PrescriptionAccess({
             <RxLicenseRow key={row.license.state} row={row} badge={rows.length > 1}>
               {row.action && canRequest && !form ? (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  {row.action === "renew_by_email" ? (
-                    <a
-                      id={openerId(row.license.state)}
-                      href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
-                        `Renewed ${stateName(row.license.state)} license for ${practiceName}`,
-                      )}`}
-                      className="inline-flex h-9 min-h-11 items-center rounded-md border border-border bg-surface px-3.5 text-sm font-medium text-ink transition-colors hover:bg-surface-raised sm:min-h-0"
-                    >
-                      {ACTION_LABEL.renew_by_email}
-                      <span className="sr-only"> for {stateName(row.license.state)}</span>
-                    </a>
-                  ) : (
-                    <Button
-                      id={openerId(row.license.state)}
-                      type="button"
-                      variant={row.action === "update" ? "secondary" : "primary"}
-                      size="sm"
-                      className="min-h-11 sm:min-h-0"
-                      onClick={() => openFor(row, row.action as Exclude<RxRowAction, "renew_by_email">)}
-                    >
-                      {ACTION_LABEL[row.action]}
-                      <span className="sr-only"> for {stateName(row.license.state)}</span>
-                    </Button>
-                  )}
+                  <Button
+                    id={openerId(row.license.state)}
+                    type="button"
+                    variant={actionVariant(row, row.action)}
+                    size="sm"
+                    className="min-h-11 sm:min-h-0"
+                    onClick={() => openFor(row, row.action!)}
+                  >
+                    {actionLabel(row, row.action)}
+                    <span className="sr-only"> for {stateName(row.license.state)}</span>
+                  </Button>
                 </div>
               ) : null}
               {requestForm(row.license.state)}
@@ -208,17 +216,34 @@ export function PrescriptionAccess({
           <>
             <AccountIcon name="check" className="mt-0.5 size-4 shrink-0" />
             <span>
-              Request {sent.mode === "update" ? "updated" : "sent"} for {stateName(sent.state)}. We&apos;ll verify the
-              license with the {stateName(sent.state)} board, {TURNAROUND}, and email{" "}
-              <span className="[overflow-wrap:anywhere]">{email}</span>{" "}
-              when it&apos;s done.
+              {sent.mode === "renew_current" || sent.mode === "renew_again" ? (
+                <>
+                  Renewed license sent for {stateName(sent.state)}. Your current approval continues while we verify it
+                  with the {stateName(sent.state)} board, {TURNAROUND}, and email{" "}
+                  <span className="[overflow-wrap:anywhere]">{email}</span> when it&apos;s done.
+                </>
+              ) : (
+                <>
+                  Request {sent.mode === "update" ? "updated" : "sent"} for {stateName(sent.state)}. We&apos;ll verify
+                  the license with the {stateName(sent.state)} board, {TURNAROUND}, and email{" "}
+                  <span className="[overflow-wrap:anywhere]">{email}</span> when it&apos;s done.
+                </>
+              )}
             </span>
           </>
         ) : null}
       </p>
 
       {!canRequest ? (
-        rows.length > 0 ? null : (
+        rows.length > 0 ? (
+          heldStates.length > 0 ? (
+            <p className="mt-2.5 text-sm text-ink-secondary">
+              {canReapply
+                ? `Reapplying picks your ${listStates(heldStates)} ${heldStates.length === 1 ? "request" : "requests"} back up.`
+                : `Your ${listStates(heldStates)} ${heldStates.length === 1 ? "request resumes" : "requests resume"} once the practice reapplies.`}
+            </p>
+          ) : null
+        ) : (
           <p>
             {canReapply
               ? "You can ask for prescription access when you reapply."
@@ -297,6 +322,18 @@ export function RxLicenseRow({ row, badge = true, children }: { row: RxRow; badg
       <p className="mt-1 break-words text-xs text-muted">
         {[`License ${license.number}`, license.practitioner, license.document?.name].filter(Boolean).join(" · ")}
       </p>
+      {row.status === "renewing" && license.renewal ? (
+        <p className="mt-1 break-words text-xs text-ink-secondary">
+          Renewed license:{" "}
+          {[
+            `License ${license.renewal.number}`,
+            license.renewal.practitioner,
+            license.renewal.document?.name,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      ) : null}
       {row.reason ? <ReasonNote reason={row.reason} /> : null}
       {children}
     </li>
@@ -349,6 +386,18 @@ const FORM_COPY: Record<
     lead: (state) => `Send the renewed license and we'll verify it with the ${state} board.`,
     submit: "Send renewed license",
   },
+  renew_current: {
+    title: (state) => `Send your renewed ${state} license`,
+    lead: (state) =>
+      `Your current ${state} approval continues while we verify the renewed license with the ${state} board.`,
+    submit: "Send renewed license",
+  },
+  renew_again: {
+    title: (state) => `Send your renewed ${state} license again`,
+    lead: (state) =>
+      `Send the corrected renewal and we'll verify it with the ${state} board. Your current approval continues meanwhile.`,
+    submit: "Send renewed license",
+  },
 };
 
 function RxRequestForm({
@@ -395,7 +444,8 @@ function RxRequestForm({
     const input = readRxRequest(new FormData(event.currentTarget));
     setRefusal(null);
     startTransition(async () => {
-      const result = await requestRxAction(input);
+      const isRenewal = mode === "renew_current" || mode === "renew_again";
+      const result = isRenewal ? await renewLicenseAction(input) : await requestRxAction(input);
       if (result.ok) onSent(input.state, mode);
       else setRefusal(result.refusal);
     });
@@ -473,7 +523,13 @@ function RxRequestForm({
         </Field>
         <Field
           field={RX_FIELDS.document}
-          label={documentOnFile ? "New copy of the license" : "Copy of the license"}
+          label={
+            mode === "renew_current" || mode === "renew_again"
+              ? "Copy of the renewed license"
+              : documentOnFile
+                ? "New copy of the license"
+                : "Copy of the license"
+          }
           optional
           className="sm:col-span-6"
         >

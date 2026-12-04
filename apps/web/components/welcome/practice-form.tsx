@@ -21,10 +21,13 @@ import {
   type ReferralSource,
 } from "@/lib/members/onboarding";
 import {
+  readSignupResume,
   readSignupRx,
   SIGNUP_RX_CHOICE,
   SIGNUP_RX_FIELDS,
+  SIGNUP_RX_RESUME,
   signupRxPrompt,
+  stateName,
   UPLOAD_FAILED_REFUSAL,
   type Membership,
   type SignupRxPrompt,
@@ -121,6 +124,7 @@ export function PracticeForm({
     const detail = text("referral.detail");
     const savedSkuIds = browserSaved.map((item) => item.skuId);
     const rx = readSignupRx(data);
+    const resume = readSignupResume(data);
 
     setRefusal(null);
     startTransition(async () => {
@@ -147,6 +151,7 @@ export function PracticeForm({
         savedSkuIds,
         ...(resubmit ? { resubmit: true } : {}),
         ...(rx ? { rx } : {}),
+        ...(resume.length > 0 ? { resume } : {}),
       });
 
       if (result.ok) {
@@ -435,11 +440,12 @@ function PrescriptionAccess({
   errorFor: (field: string) => string | undefined;
   onUploadChange: (status: UploadStatus) => void;
 }) {
-  const previous = prompt.kind === "ask" ? prompt.previous?.license : undefined;
+  const initial = prompt.kind === "ask" ? (prompt.held[0] ?? prompt.previous?.license) : undefined;
+  const otherHeld = prompt.kind === "ask" ? prompt.held.slice(1) : [];
   /** Each null follows the practice field until the applicant types something else. */
-  const [practitioner, setPractitioner] = useState<string | null>(previous?.practitioner ?? null);
-  const [state, setState] = useState<string | null>(previous?.state ?? null);
-  const [number, setNumber] = useState<string | null>(previous?.number ?? null);
+  const [practitioner, setPractitioner] = useState<string | null>(initial?.practitioner ?? null);
+  const [state, setState] = useState<string | null>(initial?.state ?? null);
+  const [number, setNumber] = useState<string | null>(initial?.number ?? null);
 
   if (prompt.kind === "on_file") {
     return (
@@ -472,14 +478,18 @@ function PrescriptionAccess({
         State law requires us to verify a prescriber&apos;s license before we ship prescription products, and our
         team checks each one with the state board.
       </p>
-      {prompt.previous ? (
+      {prompt.held.length > 0 ? (
+        <p className="mt-3 rounded-lg border border-border bg-surface px-4 py-3 font-display text-sm leading-relaxed text-ink-secondary">
+          {prompt.held.length === 1
+            ? `Your ${stateName(prompt.held[0].state)} prescription access request was put on hold when your membership was declined. It resumes when you reapply.`
+            : "Your prescription access requests were put on hold when your membership was declined. They resume when you reapply."}
+        </p>
+      ) : prompt.previous ? (
         <div className="mt-4 font-display">
           <ul>
             <RxLicenseRow row={prompt.previous} />
           </ul>
-          <p className="mt-2 text-sm text-ink-secondary">
-            {prompt.resume ? "Your earlier request is filled in below." : "You can ask again below."}
-          </p>
+          <p className="mt-2 text-sm text-ink-secondary">You can ask again below.</p>
         </div>
       ) : null}
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -549,13 +559,13 @@ function PrescriptionAccess({
           </Field>
           <Field
             field={SIGNUP_RX_FIELDS.document}
-            label={previous?.document ? "New copy of the license" : "Copy of the license"}
+            label={initial?.document ? "New copy of the license" : "Copy of the license"}
             optional
             className="sm:col-span-6"
           >
-            {previous?.document ? (
+            {initial?.document ? (
               <p className="mb-2 font-display text-xs leading-relaxed text-ink-secondary">
-                On file: <span className="font-medium text-ink">{previous.document.name}</span>. We keep it unless you
+                On file: <span className="font-medium text-ink">{initial.document.name}</span>. We keep it unless you
                 change the license or choose a new file.
               </p>
             ) : null}
@@ -568,6 +578,52 @@ function PrescriptionAccess({
             />
           </Field>
         </div>
+        {otherHeld.length > 0 ? (
+          <div className="mt-5 border-t border-border pt-4">
+            <p className="font-display text-sm font-semibold text-ink">Also resume</p>
+            <p className="mt-1 font-display text-xs leading-relaxed text-ink-secondary">
+              Keep each state checked to put it back in review with the same license details.
+            </p>
+            <ul className="mt-3 space-y-2">
+              {otherHeld.map((license) => {
+                const sameAsEditable = (state ?? practice.licenseState) === license.state;
+                return (
+                  <li key={license.state}>
+                    <label
+                      className={cn(
+                        "flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border bg-bg px-3.5 py-2.5 font-display",
+                        sameAsEditable && "opacity-60",
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        name={SIGNUP_RX_RESUME}
+                        value={license.state}
+                        defaultChecked
+                        disabled={choice !== "yes" || sameAsEditable}
+                        className="mt-0.5 size-4 shrink-0 accent-primary"
+                      />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium text-ink">
+                          Also resume {stateName(license.state)}
+                        </span>
+                        <span className="mt-0.5 block break-words text-xs text-muted">
+                          {[
+                            `License ${license.number}`,
+                            license.practitioner,
+                            license.document?.name,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
       </div>
     </fieldset>
   );
