@@ -2,7 +2,7 @@ import type { RxStanding } from "@ths/backend/licenses";
 import Link from "next/link";
 import { AccountShell } from "./account-shell";
 import { getAccountPortal, type AccountPortal } from "@/lib/commerce/account";
-import { businessToday, RX_STEP_ID, rxNotices, stateName } from "@/lib/members/prescription";
+import { businessToday, listStates, RX_STEP_ID, rxNotices } from "@/lib/members/prescription";
 import { TURNAROUND } from "@/lib/members/onboarding";
 import { getMemberStatus } from "@/lib/members/queries";
 
@@ -163,7 +163,7 @@ function MembershipNotice({
   client: Extract<AccountPortal, { kind: "client" }>["client"];
   rx: RxStanding | null;
 }) {
-  const requested = (rx?.requested ?? []).map(stateName);
+  const requested = rx?.requested ?? [];
   if (client.membership === "pending")
     return (
       <div
@@ -175,7 +175,7 @@ function MembershipNotice({
           Our team reviews each application, {TURNAROUND}, and emails you the
           decision.{" "}
           {requested.length > 0
-            ? `We're also verifying your ${requested.join(" and ")} ${requested.length === 1 ? "license" : "licenses"} for prescription access. `
+            ? `We're also verifying your ${listStates(requested)} ${requested.length === 1 ? "license" : "licenses"} for prescription access. `
             : null}
           You can save products and request pricing while you wait; negotiated
           prices and team invitations apply once approved.

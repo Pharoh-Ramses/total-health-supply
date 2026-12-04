@@ -21,6 +21,7 @@ import {
   type ReferralSource,
 } from "@/lib/members/onboarding";
 import {
+  listStates,
   readSignupResume,
   readSignupRx,
   SIGNUP_RX_CHOICE,
@@ -440,8 +441,8 @@ function PrescriptionAccess({
   errorFor: (field: string) => string | undefined;
   onUploadChange: (status: UploadStatus) => void;
 }) {
-  const initial = prompt.kind === "ask" ? (prompt.held[0] ?? prompt.previous?.license) : undefined;
-  const otherHeld = prompt.kind === "ask" ? prompt.held.slice(1) : [];
+  const firstHeld = prompt.kind === "ask" ? prompt.held[0] : undefined;
+  const initial = prompt.kind === "ask" ? (firstHeld ?? prompt.previous?.license) : undefined;
   /** Each null follows the practice field until the applicant types something else. */
   const [practitioner, setPractitioner] = useState<string | null>(initial?.practitioner ?? null);
   const [state, setState] = useState<string | null>(initial?.state ?? null);
@@ -458,6 +459,43 @@ function PrescriptionAccess({
             <RxLicenseRow key={row.license.state} row={row} />
           ))}
         </ul>
+        {prompt.held.length > 0 ? (
+          <div className="mt-4 rounded-lg border border-border bg-surface p-4 sm:p-5">
+            <p className="font-display text-sm font-semibold text-ink">Held prescription requests</p>
+            <p className="mt-1 font-display text-xs leading-relaxed text-ink-secondary">
+              Select the requests you want to reopen when you reapply.
+            </p>
+            <ul className="mt-3 space-y-2">
+              {prompt.held.map((license) => (
+                <li key={license.state}>
+                  <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border bg-bg px-3.5 py-2.5 font-display">
+                    <input
+                      type="checkbox"
+                      name={SIGNUP_RX_RESUME}
+                      value={license.state}
+                      defaultChecked
+                      className="mt-0.5 size-4 shrink-0 accent-primary"
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-ink">
+                        Reopen {stateName(license.state)}
+                      </span>
+                      <span className="mt-0.5 block break-words text-xs text-muted">
+                        {[
+                          `License ${license.number}`,
+                          license.practitioner,
+                          license.document?.name,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         <p className="mt-3 font-display text-sm text-ink-secondary">
           Track it anytime on your{" "}
           <Link href="/account/practice" className="font-medium text-primary hover:underline">
@@ -468,6 +506,10 @@ function PrescriptionAccess({
       </section>
     );
   }
+
+  const currentState = state ?? practice.licenseState;
+  const heldStates = prompt.held.map((license) => license.state);
+  const resumableHeld = prompt.held.filter((license, idx) => idx > 0 || currentState !== license.state);
 
   return (
     <fieldset>
@@ -480,9 +522,9 @@ function PrescriptionAccess({
       </p>
       {prompt.held.length > 0 ? (
         <p className="mt-3 rounded-lg border border-border bg-surface px-4 py-3 font-display text-sm leading-relaxed text-ink-secondary">
-          {prompt.held.length === 1
-            ? `Your ${stateName(prompt.held[0].state)} prescription access request was put on hold when your membership was declined. It resumes when you reapply.`
-            : "Your prescription access requests were put on hold when your membership was declined. They resume when you reapply."}
+          {choice === "yes"
+            ? `${listStates(heldStates)} ${heldStates.length === 1 ? "goes" : "go"} back into review when you reapply.`
+            : `Choosing General supplies only closes your ${listStates(heldStates)} ${heldStates.length === 1 ? "request" : "requests"}. You can ask again anytime from your Membership page.`}
         </p>
       ) : prompt.previous ? (
         <div className="mt-4 font-display">
@@ -511,7 +553,11 @@ function PrescriptionAccess({
       <div hidden={choice !== "yes"} className="mt-4 rounded-lg border border-border bg-surface p-4 sm:p-5">
         <p className="font-display text-sm font-semibold text-ink">The license we verify</p>
         <p className="mt-1 max-w-2xl text-pretty font-display text-sm leading-relaxed text-ink-secondary">
-          It starts as your practice license. Change it if the prescriber&apos;s license is different.
+          {firstHeld
+            ? `This is your held ${stateName(firstHeld.state)} request. Change it if the prescriber's license has changed.`
+            : prompt.previous
+              ? "Your earlier request is filled in below. Update it if anything changed."
+              : "It starts as your practice license. Change it if the prescriber's license is different."}
         </p>
         <div className="mt-4 grid gap-4 sm:grid-cols-6">
           <Field
@@ -578,15 +624,15 @@ function PrescriptionAccess({
             />
           </Field>
         </div>
-        {otherHeld.length > 0 ? (
+        {resumableHeld.length > 0 ? (
           <div className="mt-5 border-t border-border pt-4">
             <p className="font-display text-sm font-semibold text-ink">Also resume</p>
             <p className="mt-1 font-display text-xs leading-relaxed text-ink-secondary">
-              Keep each state checked to put it back in review with the same license details.
+              Select the requests you want to reopen when you reapply.
             </p>
             <ul className="mt-3 space-y-2">
-              {otherHeld.map((license) => {
-                const sameAsEditable = (state ?? practice.licenseState) === license.state;
+              {resumableHeld.map((license) => {
+                const sameAsEditable = currentState === license.state;
                 return (
                   <li key={license.state}>
                     <label

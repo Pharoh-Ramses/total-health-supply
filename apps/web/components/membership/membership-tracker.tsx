@@ -142,7 +142,7 @@ function Step({
         <h3
           id={headingId}
           data-arrival={headingId !== undefined || undefined}
-          className="scroll-mt-24 font-display text-base font-semibold text-ink outline-none"
+          className="scroll-mt-24 rounded-sm font-display text-base font-semibold text-ink outline-none focus:ring-2 focus:ring-primary/60 focus:ring-offset-2 focus:ring-offset-bg"
         >
           {title}
         </h3>

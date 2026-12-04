@@ -55,22 +55,32 @@ export function DomainMatchChoice({
         aria-labelledby="domain-matches-heading"
         className="rounded-xl border border-border bg-surface p-5 sm:p-6"
       >
-        <h2 id="domain-matches-heading" className="text-base font-semibold text-ink">
-          Join an existing practice
-        </h2>
-        <p className="mt-1 text-sm leading-relaxed text-ink-secondary">
-          {email ? (
-            <>
-              We found {matches.length === 1 ? "a practice" : "practices"} on Total Health Supply using{" "}
-              <span className="font-medium text-ink [overflow-wrap:anywhere]">{email.split("@")[1]}</span>. Our team
-              will confirm your request before linking your account.
-            </>
-          ) : (
-            "Choose your practice to send an access request. Our team will confirm it before linking your account."
-          )}
-        </p>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <h2 id="domain-matches-heading" className="text-base font-semibold text-ink">
+              Join an existing practice
+            </h2>
+            <p className="mt-1 text-sm leading-relaxed text-ink-secondary">
+              {email ? (
+                <>
+                  We found {matches.length === 1 ? "a practice" : "practices"} on Total Health Supply using{" "}
+                  <span className="font-medium text-ink [overflow-wrap:anywhere]">{email.split("@")[1]}</span>. Our
+                  team will confirm your request before linking your account.
+                </>
+              ) : (
+                "Choose your practice to send an access request. Our team will confirm it before linking your account."
+              )}
+            </p>
+          </div>
+          <Link
+            href="/welcome?new=1"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md border border-border-strong bg-bg px-4 text-sm font-medium text-ink transition-colors hover:bg-surface-raised"
+          >
+            Apply for a new practice
+          </Link>
+        </div>
 
-        <ul className="mt-4 space-y-3">
+        <ul className="mt-5 space-y-3">
           {matches.map((practice) => {
             const location = [practice.city, practice.state].filter(Boolean).join(", ");
             const busy = pending && joiningId === practice.clientId;
@@ -102,27 +112,6 @@ export function DomainMatchChoice({
             {error}
           </p>
         ) : null}
-      </section>
-
-      <section
-        aria-labelledby="new-practice-heading"
-        className="flex flex-col gap-4 rounded-xl border border-border bg-bg p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
-      >
-        <div className="min-w-0">
-          <h2 id="new-practice-heading" className="text-base font-semibold text-ink">
-            Apply for a new practice
-          </h2>
-          <p className="mt-1 text-sm leading-relaxed text-ink-secondary">
-            Not part of {matches.length === 1 ? matches[0].name : "these practices"}? Set up a separate practice
-            membership.
-          </p>
-        </div>
-        <Link
-          href="/welcome?new=1"
-          className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md border border-border-strong bg-surface px-5 text-sm font-medium text-ink transition-colors hover:bg-surface-raised"
-        >
-          Apply for a new practice
-        </Link>
       </section>
     </div>
   );

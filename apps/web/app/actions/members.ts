@@ -6,7 +6,13 @@ import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { refresh } from "next/cache";
 
 import { asShopper, type MemberResult } from "@/lib/members/shopper";
-import { SIGNUP_RX_FIELDS, withRxField, type RxRequestInput, type SignupRx } from "@/lib/members/prescription";
+import {
+  SIGNUP_RX_FIELDS,
+  withRxField,
+  type RxRenewInput,
+  type RxRequestInput,
+  type SignupRx,
+} from "@/lib/members/prescription";
 
 export type JoinInput = {
   signup: FunctionArgs<typeof api.members.join>["signup"];
@@ -53,7 +59,7 @@ export async function requestRxAction(input: RxRequestInput): Promise<MemberResu
   return result;
 }
 
-export async function renewLicenseAction(input: RxRequestInput): Promise<MemberResult<null>> {
+export async function renewLicenseAction(input: RxRenewInput): Promise<MemberResult<null>> {
   const result = await asShopper((client) => client.mutation(api.members.renewLicense, input));
   if (!result.ok) return { ok: false, refusal: withRxField(result.refusal) };
   refresh();

@@ -50,11 +50,11 @@ export function ApplicationReceipt({ practiceName, email, rxRequests, trackLink 
               <p>
                 We&apos;ll also verify the {stateName(rxRequests[0].state)} license
                 {rxRequests[0].practitioner ? ` for ${rxRequests[0].practitioner}` : ""} with the{" "}
-                {stateName(rxRequests[0].state)} board, {TURNAROUND}.
+                {stateName(rxRequests[0].state)} board.
               </p>
             ) : rxRequests.length > 1 ? (
               <div>
-                <p>We&apos;ll also verify these licenses with their state boards, {TURNAROUND}:</p>
+                <p>We&apos;ll also verify these licenses with their state boards:</p>
                 <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-ink">
                   {rxRequests.map(({ state, practitioner }) => (
                     <li key={state}>
