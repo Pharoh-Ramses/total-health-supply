@@ -136,9 +136,48 @@ export function asRecord(entry: LicenseRecord | LicenseReview): LicenseRecord {
   return "review" in entry ? entry : { review: entry };
 }
 
-/** A client's licenses, read through the one boundary that upgrades history entries stored before records. */
+const LEGACY_MEMBERSHIP_REVOKED_RX_REASON =
+  "Your membership was revoked. Contact customer care to ask for prescription access again.";
+
+function isMembershipClosureReason(reason: string): boolean {
+  return (
+    reason === MEMBERSHIP_DECLINED_RX_REASON ||
+    reason === MEMBERSHIP_REVOKED_RX_REASON ||
+    reason === LEGACY_MEMBERSHIP_REVOKED_RX_REASON
+  );
+}
+
+function normalizeReview(review: LicenseReview): LicenseReview {
+  return review.status === "declined" && !review.cause && isMembershipClosureReason(review.reason)
+    ? { ...review, cause: "membership" }
+    : review;
+}
+
+function normalizeRenewal(renewal: LicenseRenewal | undefined): LicenseRenewal | undefined {
+  if (!renewal?.declined || renewal.declined.cause || !isMembershipClosureReason(renewal.declined.reason)) {
+    return renewal;
+  }
+  return { ...renewal, declined: { ...renewal.declined, cause: "membership" } };
+}
+
+/** A client's licenses, read through the one boundary that upgrades legacy history entries and membership closures. */
 export function licensesOf(client: { licenses?: ReadonlyArray<StoredLicense> }): License[] {
-  return (client.licenses ?? []).map(({ history, ...license }) => (history ? { ...license, history: history.map(asRecord) } : license));
+  return (client.licenses ?? []).map(({ history, review, renewal, ...license }) => {
+    const normalizedRenewal = normalizeRenewal(renewal);
+    return {
+      ...license,
+      review: normalizeReview(review),
+      ...(normalizedRenewal ? { renewal: normalizedRenewal } : {}),
+      ...(history
+        ? {
+            history: history.map((entry) => {
+              const record = asRecord(entry);
+              return { ...record, review: normalizeReview(record.review) };
+            }),
+          }
+        : {}),
+    };
+  });
 }
 export type VerifiedLicense = License & { review: Extract<LicenseReview, { status: "verified" }> };
 
@@ -232,7 +271,7 @@ export function rxStanding(licenses: ReadonlyArray<License>, history: RxHistory 
       (license) =>
         isCurrent(license, today) &&
         license.renewal?.declined !== undefined &&
-        license.renewal.declined.cause !== "membership",
+        !isHeldRenewal(license),
     )
     .map((license) => license.state);
   const expired = licenses
@@ -571,7 +610,11 @@ export function closeLicense(
       close.status === "declined" ? `No open request for ${state}.` : `No verified license for ${state}.`,
     );
   }
-  const written = put(licenses, { ...previous, review: { status: close.status, ...review, reason } });
+  const waiting = close.status === "revoked" ? pendingRenewal(previous) : null;
+  const source = waiting
+    ? swap(licenses, { ...previous, renewal: { ...waiting, declined: { ...review, reason } } })
+    : licenses;
+  const written = put(source, { ...previous, review: { status: close.status, ...review, reason } });
   return { licenses: written, license: find(written, state)! };
 }
 
@@ -751,12 +794,18 @@ export const MEMBERSHIP_REVOKED_RX_REASON =
 
 /** Whether the state's request waits on the membership: a membership decision closed it, and nothing has replaced it since. */
 export function isHeld(license: License): boolean {
-  return license.review.status === "declined" && license.review.cause === "membership";
+  return (
+    license.review.status === "declined" &&
+    (license.review.cause === "membership" || isMembershipClosureReason(license.review.reason))
+  );
 }
 
 /** Whether the state holds a pending renewal closed by a membership decision. */
 export function isHeldRenewal(license: License): boolean {
-  return license.renewal?.declined?.cause === "membership";
+  return (
+    license.renewal?.declined !== undefined &&
+    (license.renewal.declined.cause === "membership" || isMembershipClosureReason(license.renewal.declined.reason))
+  );
 }
 
 /** Archives any membership-closed renewals into history so a re-approved practice does not carry a stale closure note. */

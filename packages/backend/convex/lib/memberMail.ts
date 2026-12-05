@@ -82,6 +82,8 @@ export const memberMailEventV = v.union(
     expiresOn: v.string(),
     /** False when the prior approval already expired while the renewal is in review. */
     stillCurrent: v.optional(v.boolean()),
+    /** False while membership is still pending, so purchasing does not run yet. */
+    membershipApproved: v.optional(v.boolean()),
   }),
   v.object({
     kind: v.literal("rx_renewal_verified"),
@@ -104,6 +106,8 @@ export const memberMailEventV = v.union(
     expiresOn: v.string(),
     /** False when the prior approval had already expired. */
     stillCurrent: v.optional(v.boolean()),
+    /** False while membership is still pending, so purchasing does not run yet. */
+    membershipApproved: v.optional(v.boolean()),
   }),
   v.object({
     kind: v.literal("rx_approved"),
@@ -323,7 +327,7 @@ export function buildMemberMail(
           : `Rx approval requested: ${event.clientName} (${event.state})`,
         text: lines([
           event.renewal
-            ? "A client sent a renewed license. Their current approval stays in force while you check it."
+            ? "A client sent a renewed license for review."
             : "A client asked for Rx approval.",
           "",
           `Practice: ${event.clientName}`,
@@ -341,6 +345,14 @@ export function buildMemberMail(
 
     case "rx_renewal_received": {
       const state = stateName(event.state);
+      const statusLine =
+        event.stillCurrent === false
+          ? event.membershipApproved === false
+            ? `Your earlier ${state} license expired on ${longDay(event.expiresOn)}. Prescription access starts once your membership is approved and we verify this renewal.`
+            : `Your earlier ${state} approval expired on ${longDay(event.expiresOn)}. Prescription access will resume once we verify this renewal.`
+          : event.membershipApproved === false
+            ? `Your ${state} license stays verified until ${longDay(event.expiresOn)}. Prescription access starts once your membership is approved.`
+            : `Your prescription access for ${state} continues until ${longDay(event.expiresOn)} while we check it.`;
       return {
         to: event.to,
         subject: `We received your renewed ${state} license`,
@@ -348,9 +360,7 @@ export function buildMemberMail(
           greeting(event.contactName),
           "",
           `We received the renewed ${state} license for ${event.clientName}. We'll check it with the ${state} board, ${REVIEW_TURNAROUND}.`,
-          event.stillCurrent === false
-            ? `Your earlier ${state} approval expired on ${longDay(event.expiresOn)}. Prescription access will resume once we verify this renewal.`
-            : `Your prescription access for ${state} continues until ${longDay(event.expiresOn)} while we check it.`,
+          statusLine,
           "",
           `Your membership status: ${statusUrl}#rx-${event.state}`,
           "",
@@ -382,6 +392,14 @@ export function buildMemberMail(
 
     case "rx_renewal_declined": {
       const state = stateName(event.state);
+      const followUp =
+        event.stillCurrent === false
+          ? event.membershipApproved === false
+            ? `Your earlier ${state} license expired on ${longDay(event.expiresOn)}. Send a new license from your membership page — prescription access starts once your membership is approved and we verify it: ${statusUrl}#rx-${event.state}`
+            : `Your ${state} approval expired on ${longDay(event.expiresOn)}. Send a new license from your membership page to restore prescription access: ${statusUrl}#rx-${event.state}`
+          : event.membershipApproved === false
+            ? `Your verified ${state} license still runs until ${longDay(event.expiresOn)}, and prescription access starts once your membership is approved. Send the renewed license again from your membership page: ${statusUrl}#rx-${event.state}`
+            : `Your current approval continues until ${longDay(event.expiresOn)}. Send the renewed license again from your membership page: ${statusUrl}#rx-${event.state}`;
       return {
         to: event.to,
         subject: `Update on your renewed ${state} license`,
@@ -391,9 +409,7 @@ export function buildMemberMail(
           `We could not verify the renewed ${state} license you sent for ${event.clientName}.`,
           `Reason: ${event.reason}`,
           "",
-          event.stillCurrent === false
-            ? `Your ${state} approval expired on ${longDay(event.expiresOn)}. Send a new license from your membership page to restore prescription access: ${statusUrl}#rx-${event.state}`
-            : `Your current approval continues until ${longDay(event.expiresOn)}. Send the renewed license again from your membership page: ${statusUrl}#rx-${event.state}`,
+          followUp,
           `Questions? Reply to this email or contact ${staffEmail}.`,
           "",
           "Total Health Supply",

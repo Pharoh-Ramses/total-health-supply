@@ -325,4 +325,29 @@ test("renewal emails reflect expired prior approval when stillCurrent is false",
   });
   expect(declined.text).toContain("expired on December 1, 2026");
   expect(declined.text).not.toContain("continues until");
+
+  const pendingReceived = buildMemberMail({
+    kind: "rx_renewal_received",
+    to: "ada@bright.example",
+    clientName: "Bright Smiles Dental",
+    state: "TX",
+    expiresOn: "2027-12-31",
+    stillCurrent: true,
+    membershipApproved: false,
+  });
+  expect(pendingReceived.text).toContain("once your membership is approved");
+  expect(pendingReceived.text).not.toContain("continues until");
+
+  const pendingDeclined = buildMemberMail({
+    kind: "rx_renewal_declined",
+    to: "ada@bright.example",
+    clientName: "Bright Smiles Dental",
+    state: "TX",
+    reason: "Could not match license number",
+    expiresOn: "2027-12-31",
+    stillCurrent: true,
+    membershipApproved: false,
+  });
+  expect(pendingDeclined.text).toContain("once your membership is approved");
+  expect(pendingDeclined.text).not.toContain("current approval continues");
 });

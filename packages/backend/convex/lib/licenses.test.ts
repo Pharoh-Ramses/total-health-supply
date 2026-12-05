@@ -373,11 +373,45 @@ describe("renewal", () => {
     );
   });
 
-  test("a new review of the state replaces a pending renewal", () => {
-    const { licenses } = renew([approval]);
+  test("revoking a verified license archives a waiting renewal and its document into history", () => {
+    const { licenses } = renew([approval], "D-99");
     const gone = closeLicense(licenses, { status: "revoked", state: "TX", reason: "Board suspended it", reviewedAt: 20 }, staff)!;
     expect(gone.license.renewal).toBeUndefined();
     expect(rxStanding(gone.licenses, undefined, TODAY).renewing).toEqual([]);
+    expect(gone.license.history).toContainEqual({
+      number: "D-99",
+      practitioner: "Dr. Ada",
+      document,
+      review: { status: "declined", at: 30, by: "user_staff", reason: "Board suspended it" },
+    });
+  });
+
+  test("licensesOf normalizes legacy membership-closed renewals written without cause", () => {
+    const legacy = licensesOf({
+      licenses: [
+        {
+          ...approval,
+          renewal: {
+            number: "D-2",
+            practitioner: "Dr. Ada",
+            document,
+            at: 20,
+            by: sent.by,
+            declined: {
+              at: 30,
+              by: "user_staff",
+              reason: "Your membership was revoked. Contact customer care to ask for prescription access again.",
+            },
+          },
+        },
+      ],
+    });
+    expect(legacy[0].renewal?.declined?.cause).toBe("membership");
+    expect(isHeldRenewal(legacy[0])).toBe(true);
+    expect(rxStanding(legacy, undefined, TODAY).renewalDeclined).toEqual([]);
+    const reopened = reopenHeld(legacy, ["TX"], 40, () => sent.by)!;
+    expect(reopened.licenses[0].renewal?.declined).toBeUndefined();
+    expect(reopened.licenses[0].renewal?.document).toEqual(document);
   });
 });
 

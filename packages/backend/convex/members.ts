@@ -632,6 +632,7 @@ export const renewLicense = shopperMutation({
       state,
       expiresOn: review.expiresOn,
       stillCurrent: review.expiresOn >= today,
+      membershipApproved: client.membership?.status === "approved",
     }));
     return null;
   },

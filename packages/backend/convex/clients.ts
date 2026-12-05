@@ -858,6 +858,7 @@ export const declineRenewal = internalMutation({
       reason: renewal!.declined!.reason,
       expiresOn: review.expiresOn,
       stillCurrent: review.expiresOn >= businessDay(at),
+      membershipApproved: client.membership?.status === "approved",
     }));
     return { revision: revisionOf(changed.license) };
   },
