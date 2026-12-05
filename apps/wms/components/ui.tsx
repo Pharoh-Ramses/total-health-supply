@@ -224,10 +224,16 @@ export function Badge({
   return (
     <span
       title={title}
-      aria-label={ariaLabel}
       className={`inline-flex items-center whitespace-nowrap rounded-sm px-2 py-0.5 font-display text-xs font-medium ${BADGE_TONE[tone]}`}
     >
-      {children}
+      {ariaLabel ? (
+        <>
+          <span aria-hidden="true">{children}</span>
+          <span className="sr-only">{ariaLabel}</span>
+        </>
+      ) : (
+        children
+      )}
     </span>
   );
 }

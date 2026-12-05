@@ -635,7 +635,25 @@ export function MergeDuplicateDialog({
                         </p>
                         <Link
                           href={blocked.href}
-                          onClick={close}
+                          onClick={(event) => {
+                            const [path, hash] = blocked.href.split("#");
+                            if (
+                              hash &&
+                              typeof window !== "undefined" &&
+                              window.location.pathname === path
+                            ) {
+                              event.preventDefault();
+                              close();
+                              window.history.replaceState(null, "", `#${hash}`);
+                              requestAnimationFrame(() => {
+                                const row = document.getElementById(hash);
+                                row?.scrollIntoView({ block: "start" });
+                                row?.focus({ preventScroll: true });
+                              });
+                              return;
+                            }
+                            close();
+                          }}
                           className="shrink-0 font-medium underline underline-offset-2 hover:opacity-80"
                         >
                           Review {conflict.state} renewal

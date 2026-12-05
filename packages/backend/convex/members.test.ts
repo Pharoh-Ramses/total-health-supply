@@ -1496,3 +1496,62 @@ test("reapplying resumes every held Rx request the applicant keeps, preserving c
     rx: { standing: { requested: [] } },
   });
 });
+
+test("reapplying with an ordinary rx payload for a state with a held renewal on an expired approval never overwrites the held renewal", async () => {
+  const { staff, ada } = await setup();
+  const { clientId } = await ada.mutation(api.members.join, {
+    signup: FORM,
+    savedSkuIds: [],
+    rx: { state: "TX", licenseNumber: "TX-1", practitioner: "Dr. Ada", document: DOCUMENT },
+  });
+  await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "approve" });
+  await staff.mutation(internal.clients.verifyLicense, {
+    actor,
+    clientId,
+    state: "TX",
+    number: "TX-1",
+    expiresOn: "2030-06-30",
+    reviewedAt: await stampOf(staff, clientId, "TX"),
+  });
+  await ada.mutation(api.members.renewLicense, {
+    state: "TX",
+    number: "TX-REN-2",
+    practitioner: "Dr. Ada, MD",
+    document: DOCUMENT,
+  });
+  // Expire the prior TX approval, add an ordinary CO request, and decline membership so both are held.
+  await ada.mutation(api.members.requestRxApproval, {
+    state: "CO",
+    number: "CO-99",
+    practitioner: "Dr. Ben",
+  });
+  await staff.run(async (ctx) => {
+    const doc = (await ctx.db.get(clientId))!;
+    await ctx.db.patch(clientId, {
+      licenses: doc.licenses!.map((license) =>
+        license.state === "TX" && license.review.status === "verified"
+          ? { ...license, review: { ...license.review, expiresOn: "2020-01-01" } }
+          : license,
+      ),
+    });
+  });
+  await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "decline", reason: "Check docs" });
+
+  // Even if an ordinary rx input names TX alongside resume:["TX"], join must reopen the held TX renewal instead of replacing it.
+  await ada.mutation(api.members.join, {
+    signup: FORM,
+    savedSkuIds: [],
+    resubmit: true,
+    rx: { state: "TX", licenseNumber: "TX-1", practitioner: "Dr. Ada" },
+    resume: ["TX"],
+  });
+  const after = await staff.run(async (ctx) => (await ctx.db.get(clientId))!.licenses!);
+  const tx = after.find((license) => license.state === "TX");
+  expect(tx).toMatchObject({
+    state: "TX",
+    number: "TX-1",
+    review: { status: "verified", expiresOn: "2020-01-01" },
+    renewal: { number: "TX-REN-2", practitioner: "Dr. Ada, MD", document: DOCUMENT },
+  });
+  expect(tx?.renewal?.declined).toBeUndefined();
+});

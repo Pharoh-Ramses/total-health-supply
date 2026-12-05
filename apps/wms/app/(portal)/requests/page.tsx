@@ -254,6 +254,7 @@ export default function RequestsPage() {
   );
   const here = params.toString() === "" ? "/requests" : `/requests?${params}`;
   const [pageNotice, setPageNotice] = useState<PageNotice | null>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef(new Map<string, HTMLElement>());
   const emptyRef = useRef<HTMLDivElement>(null);
   const currentKeysRef = useRef<string[]>([]);
@@ -275,6 +276,35 @@ export default function RequestsPage() {
     pendingFocusRef.current = null;
   }, [show, type]);
 
+  const topClearance = useCallback(() => {
+    const mobileHeader = document.querySelector("header");
+    const headerRect = mobileHeader?.getBoundingClientRect();
+    const headerBottom =
+      headerRect && headerRect.height > 0 && headerRect.top <= 1
+        ? headerRect.bottom
+        : 0;
+    const noticeRect = noticeRef.current?.getBoundingClientRect();
+    const stickyTop = window.innerWidth >= 1024 ? 12 : 80;
+    const pinnedNoticeBottom =
+      noticeRect && noticeRect.height > 0 ? stickyTop + noticeRect.height : 0;
+    return Math.max(headerBottom, pinnedNoticeBottom) + 12;
+  }, []);
+
+  const revealCard = useCallback(
+    (card: HTMLElement, alwaysAlign: boolean) => {
+      const clearance = topClearance();
+      const rect = card.getBoundingClientRect();
+      if (alwaysAlign || rect.top < clearance || rect.bottom > window.innerHeight) {
+        window.scrollTo({
+          top: Math.max(0, window.scrollY + rect.top - clearance),
+          behavior: "auto",
+        });
+      }
+      card.focus({ preventScroll: true });
+    },
+    [topClearance],
+  );
+
   // Snapshot rendered card order and move focus to the next surviving card once a decided card leaves.
   useEffect(() => {
     if (rows === undefined) return;
@@ -290,12 +320,15 @@ export default function RequestsPage() {
       pending.candidates.find((key) => keys.includes(key)) ?? keys[0] ?? null;
     if (targetKey) {
       setFocusedKey(targetKey);
-      cardRefs.current.get(targetKey)?.focus();
+      const node = cardRefs.current.get(targetKey);
+      if (node) {
+        requestAnimationFrame(() => revealCard(node, false));
+      }
     } else {
       setFocusedKey(null);
       emptyRef.current?.focus();
     }
-  }, [rows, focusTrigger]);
+  }, [rows, focusTrigger, revealCard]);
 
   const announce: Announce = (notice, options) => {
     if (options?.removedKey) {
@@ -323,9 +356,16 @@ export default function RequestsPage() {
     const card = document.getElementById(anchor);
     if (!card) return;
     arrived.current = anchor;
-    card.scrollIntoView({ block: "start" });
-    card.focus({ preventScroll: true });
-  }, [rows, params]);
+    const matched = rows?.find(
+      (item) =>
+        item.kind === "rx_request" &&
+        rxRequestAnchor(item.clientId, item.license.state) === anchor,
+    );
+    requestAnimationFrame(() => {
+      if (matched) setFocusedKey(itemKey(matched));
+      revealCard(card, true);
+    });
+  }, [rows, params, revealCard]);
 
   return (
     <div className="space-y-6">
@@ -335,6 +375,7 @@ export default function RequestsPage() {
       </PageHeader>
 
       <div
+        ref={noticeRef}
         role="status"
         aria-live="polite"
         aria-atomic="true"
@@ -366,7 +407,7 @@ export default function RequestsPage() {
             </p>
             <button
               type="button"
-              className="-mr-2 inline-flex h-11 shrink-0 items-center rounded-md px-2 text-xs font-medium underline underline-offset-2 hover:opacity-80 sm:h-8"
+              className="-mx-2 inline-flex h-11 shrink-0 items-center rounded-md px-2 text-xs font-medium underline underline-offset-2 hover:opacity-80 sm:ml-0 sm:h-8"
               onClick={() => setPageNotice(null)}
             >
               Dismiss

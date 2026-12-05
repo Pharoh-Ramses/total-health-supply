@@ -331,7 +331,7 @@ export function rxRow(license: ShopperLicense, membership: Membership, today: st
           return row(
             "renewing",
             membership === "pending"
-              ? `Your earlier ${name} license expired ${until}. We're reviewing the renewal you sent ${formatAt(renewal.at)}; prescription access starts once your membership is approved.`
+              ? `Your earlier ${name} license expired ${until}. We're reviewing the renewal you sent ${formatAt(renewal.at)}. Prescription access starts once your membership is approved and we verify this renewal.`
               : `Your ${name} approval expired ${until}. We're still reviewing the renewal you sent ${formatAt(renewal.at)}.`,
             "update_renewal",
           );
@@ -355,7 +355,7 @@ export function rxRow(license: ShopperLicense, membership: Membership, today: st
             ...row(
               "expired",
               membership === "pending"
-                ? `Expired on ${until}. We could not verify the renewed license you sent ${formatAt(renewal.at)}. Send a new license so we can verify it alongside your membership.`
+                ? `Expired on ${until}. We could not verify the renewed license you sent ${formatAt(renewal.at)}. Send a new license — prescription access starts once your membership is approved and we verify it.`
                 : `Expired on ${until}. We could not verify the renewed license you sent ${formatAt(renewal.at)}. Send a new license to order prescription products again.`,
               "renew",
             ),
@@ -365,7 +365,7 @@ export function rxRow(license: ShopperLicense, membership: Membership, today: st
         return row(
           "expired",
           membership === "pending"
-            ? `Expired on ${until}. Send your renewed license so we can verify it alongside your membership.`
+            ? `Expired on ${until}. Send your renewed license — prescription access starts once your membership is approved and we verify it.`
             : `Expired on ${until}. Send your renewed license to order prescription products again.`,
           "renew",
         );

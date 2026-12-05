@@ -442,15 +442,65 @@ function PrescriptionAccess({
   errorFor: (field: string) => string | undefined;
   onUploadChange: (status: UploadStatus) => void;
 }) {
+  const heldByState = new Map(
+    prompt.held.filter((license) => !isHeldRenewal(license)).map((license) => [license.state, license]),
+  );
+  const heldRenewals = new Map(
+    prompt.held
+      .filter(isHeldRenewal)
+      .map((license) => [license.state, `${stateName(license.state)} (held renewal — reopen below)`]),
+  );
   const firstHeld = prompt.kind === "ask" ? prompt.held.find((license) => !isHeldRenewal(license)) : undefined;
   const initial = prompt.kind === "ask" ? (firstHeld ?? prompt.previous?.license) : undefined;
   /** Each null follows the practice field until the applicant types something else. */
   const [practitioner, setPractitioner] = useState<string | null>(initial?.practitioner ?? null);
   const [state, setState] = useState<string | null>(initial?.state ?? null);
   const [number, setNumber] = useState<string | null>(initial?.number ?? null);
+  const [drafts, setDrafts] = useState<Record<string, { number: string; practitioner?: string }>>(() => {
+    const seed: Record<string, { number: string; practitioner?: string }> = {};
+    for (const license of prompt.held) {
+      if (!isHeldRenewal(license)) {
+        seed[license.state] = { number: license.number, practitioner: license.practitioner ?? undefined };
+      }
+    }
+    if (prompt.kind === "ask" && prompt.previous?.license && !(prompt.previous.license.state in seed)) {
+      seed[prompt.previous.license.state] = {
+        number: prompt.previous.license.number,
+        practitioner: prompt.previous.license.practitioner ?? undefined,
+      };
+    }
+    return seed;
+  });
+  const [uploadKey, setUploadKey] = useState(0);
   const [checkedResume, setCheckedResume] = useState<ReadonlySet<string>>(
     () => new Set(prompt.held.map((license) => license.state)),
   );
+
+  function handleStateChange(nextState: string) {
+    const prevState = state ?? practice.licenseState;
+    const prevNumber = number ?? practice.licenseNumber;
+    const prevPractitioner = practitioner ?? practice.contactName;
+    if (prevState !== "" && prevState !== nextState) {
+      const updatedDrafts = {
+        ...drafts,
+        [prevState]: { number: prevNumber, practitioner: prevPractitioner },
+      };
+      setDrafts(updatedDrafts);
+      if (nextState in updatedDrafts) {
+        setNumber(updatedDrafts[nextState].number);
+        if (updatedDrafts[nextState].practitioner !== undefined) {
+          setPractitioner(updatedDrafts[nextState].practitioner);
+        }
+      } else if (prompt.held.length === 0 && prompt.kind === "ask" && !prompt.previous && nextState === practice.licenseState) {
+        setNumber(null);
+      } else {
+        // Switching to a different issuing state starts with a fresh number and clears any prior-state upload.
+        setNumber("");
+      }
+      setUploadKey((k) => k + 1);
+    }
+    setState(nextState);
+  }
 
   function toggleResume(code: string, checked: boolean) {
     setCheckedResume((current) => {
@@ -499,7 +549,9 @@ function PrescriptionAccess({
           <div className="mt-4 rounded-lg border border-border bg-surface p-4 sm:p-5">
             <p className="font-display text-sm font-semibold text-ink">Held prescription requests</p>
             <p className="mt-1 font-display text-xs leading-relaxed text-ink-secondary">
-              Select the requests you want to reopen when you reapply.
+              {prompt.rows.length === 0
+                ? `Your earlier ${listStates(prompt.held.map((license) => license.state))} ${prompt.held.length === 1 ? "approval has" : "approvals have"} expired. Leave ${prompt.held.length === 1 ? "this box" : "these boxes"} checked to reopen your ${prompt.held.length === 1 ? "renewal" : "renewals"} when you reapply, or uncheck to leave ${prompt.held.length === 1 ? "it" : "them"} closed.`
+                : "Select the requests you want to reopen when you reapply."}
             </p>
             <ul className="mt-3 space-y-2">
               {prompt.held.map((license) => {
@@ -542,6 +594,10 @@ function PrescriptionAccess({
 
   const currentState = state ?? practice.licenseState;
   const currentNumber = number ?? practice.licenseNumber;
+  const activeHeld = heldByState.get(currentState);
+  const fileRecord =
+    activeHeld ??
+    (prompt.previous?.license.state === currentState ? prompt.previous.license : undefined);
   const heldStates = prompt.held.map((license) => license.state);
   const resumableHeld = prompt.held.filter(
     (license) => license !== firstHeld || currentState !== license.state,
@@ -549,15 +605,15 @@ function PrescriptionAccess({
   const resumingHeld = prompt.held
     .filter(
       (license) =>
-        (license === firstHeld && currentState === license.state) ||
-        (checkedResume.has(license.state) && currentState !== license.state),
+        (!isHeldRenewal(license) && currentState === license.state) ||
+        (checkedResume.has(license.state) && (isHeldRenewal(license) || currentState !== license.state)),
     )
     .map((license) => license.state);
   const uncheckedHeld = heldStates.filter((code) => !resumingHeld.includes(code));
   const showFileOnRecord =
-    Boolean(initial?.document) &&
-    currentState === initial?.state &&
-    currentNumber.trim() === initial?.number;
+    Boolean(fileRecord?.document) &&
+    currentState === fileRecord?.state &&
+    currentNumber.trim() === fileRecord?.number;
 
   return (
     <fieldset>
@@ -605,10 +661,10 @@ function PrescriptionAccess({
       <div hidden={choice !== "yes"} className="mt-4 rounded-lg border border-border bg-surface p-4 sm:p-5">
         <p className="font-display text-sm font-semibold text-ink">The license we verify</p>
         <p className="mt-1 max-w-2xl text-pretty font-display text-sm leading-relaxed text-ink-secondary">
-          {firstHeld && currentState === firstHeld.state
-            ? `This is your held ${stateName(firstHeld.state)} request. Change it if the prescriber's license has changed.`
+          {activeHeld
+            ? `This is your held ${stateName(activeHeld.state)} request. Change it if the prescriber's license has changed.`
             : firstHeld
-              ? `Enter the prescriber's license for ${stateName(currentState)}. Your held ${stateName(firstHeld.state)} request is listed under Also resume below.`
+              ? `Enter the prescriber's license for ${stateName(currentState)}. Your held ${listStates(heldStates)} ${heldStates.length === 1 ? "request is" : "requests are"} listed under Also resume below.`
               : prompt.previous
                 ? "Your earlier request is filled in below. Update it if anything changed."
                 : "It starts as your practice license. Change it if the prescriber's license is different."}
@@ -638,7 +694,8 @@ function PrescriptionAccess({
             <StateSelect
               {...inputProps(SIGNUP_RX_FIELDS.state, errorFor(SIGNUP_RX_FIELDS.state))}
               value={state ?? practice.licenseState}
-              onChange={(event) => setState(event.target.value)}
+              onChange={(event) => handleStateChange(event.target.value)}
+              disabledOptions={heldRenewals}
               required={choice === "yes"}
             />
           </Field>
@@ -663,13 +720,14 @@ function PrescriptionAccess({
             optional
             className="sm:col-span-6"
           >
-            {showFileOnRecord && initial?.document ? (
+            {showFileOnRecord && fileRecord?.document ? (
               <p className="mb-2 font-display text-xs leading-relaxed text-ink-secondary">
-                On file: <span className="font-medium text-ink">{initial.document.name}</span>. We keep it unless you
+                On file: <span className="font-medium text-ink">{fileRecord.document.name}</span>. We keep it unless you
                 change the license or choose a new file.
               </p>
             ) : null}
             <LicenseDocumentInput
+              key={uploadKey}
               id={fieldId(SIGNUP_RX_FIELDS.document)}
               available={uploadsAvailable}
               emailWhen="after you apply"
@@ -775,7 +833,13 @@ function inputProps(field: string, error?: string, hint?: string) {
 }
 
 /** A US state picker. Uncontrolled unless given a `value`. */
-function StateSelect({ defaultValue, value, required = true, ...props }: React.ComponentProps<typeof Select>) {
+function StateSelect({
+  defaultValue,
+  value,
+  required = true,
+  disabledOptions,
+  ...props
+}: React.ComponentProps<typeof Select> & { disabledOptions?: ReadonlyMap<string, string> }) {
   return (
     <Select
       {...props}
@@ -783,11 +847,14 @@ function StateSelect({ defaultValue, value, required = true, ...props }: React.C
       required={required}
     >
       <option value="">Select</option>
-      {US_STATES.map((state) => (
-        <option key={state.code} value={state.code}>
-          {state.name}
-        </option>
-      ))}
+      {US_STATES.map((state) => {
+        const disabledLabel = disabledOptions?.get(state.code);
+        return (
+          <option key={state.code} value={state.code} disabled={Boolean(disabledLabel)}>
+            {disabledLabel ?? state.name}
+          </option>
+        );
+      })}
     </Select>
   );
 }

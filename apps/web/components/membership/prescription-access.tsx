@@ -130,12 +130,11 @@ export function PrescriptionAccess({
         ? [[row.license.state, "in review"]]
         : row.status === "renewing"
           ? [[row.license.state, "renewal in review"]]
-          : row.status === "approved" ||
-              row.status === "renewal_declined" ||
-              row.status === "expiring" ||
-              row.status === "verified"
-            ? [[row.license.state, "approved"]]
-            : [],
+          : row.status === "verified" || (row.status === "renewal_declined" && membership === "pending")
+            ? [[row.license.state, "verified — membership pending"]]
+            : row.status === "approved" || row.status === "renewal_declined" || row.status === "expiring"
+              ? [[row.license.state, "approved"]]
+              : [],
     ),
   );
   const canRequest = membership !== "declined";

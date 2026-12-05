@@ -11,6 +11,7 @@ import { refuse } from "./lib/command";
 import {
   businessDay,
   isCurrent,
+  isHeldRenewal,
   licenseDocumentV,
   licensesOf,
   parseDocument,
@@ -67,7 +68,9 @@ function shopperDocument(shopper: Shopper, document: LicenseDocument | undefined
 function signupRequest(licenses: License[], input: RequestInput | null, at: number, email: string): License[] | null {
   if (!input) return null;
   const today = businessDay(at);
-  if (licenses.some((license) => license.state === input.state && isCurrent(license, today))) return null;
+  if (licenses.some((license) => license.state === input.state && (isCurrent(license, today) || isHeldRenewal(license)))) {
+    return null;
+  }
   return requestLicense(licenses, input, { at, by: email }, today)?.licenses ?? null;
 }
 
@@ -417,7 +420,11 @@ export const join = shopperMutation({
       let licensesChanged = false;
       let resumed: string[] = [];
       if (reapply) {
-        const otherResume = resumeStates.filter((state) => state !== rxInput?.state);
+        const otherResume = resumeStates.filter(
+          (state) =>
+            state !== rxInput?.state ||
+            nextLicenses.some((license) => license.state === state && isHeldRenewal(license)),
+        );
         if (otherResume.length > 0) {
           const reopened = reopenHeld(nextLicenses, otherResume, now, () => email);
           if (reopened) {

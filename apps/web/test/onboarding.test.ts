@@ -434,6 +434,36 @@ test("each state reads its own status, what it means, and what the shopper can d
     reason: "Scan is cropped.",
     action: "renew_again",
   });
+  // Expired prior license with a pending renewal while membership is pending requires BOTH membership approval and renewal verification.
+  expect(
+    row({ status: "verified", at: AT, expiresOn: "2026-11-30" }, "pending", {
+      number: "MD-48213-R3",
+      practitioner: "Dr. Morgan Patel",
+      document: null,
+      at: Date.UTC(2026, 11, 4, 18),
+      declined: null,
+    }),
+  ).toMatchObject({
+    status: "renewing",
+    detail:
+      "Your earlier Texas license expired Nov 30, 2026. We're reviewing the renewal you sent Dec 4, 2026. Prescription access starts once your membership is approved and we verify this renewal.",
+    action: "update_renewal",
+  });
+  expect(
+    row({ status: "verified", at: AT, expiresOn: "2026-11-30" }, "pending", {
+      number: "MD-48213-R3",
+      practitioner: "Dr. Morgan Patel",
+      document: null,
+      at: Date.UTC(2026, 11, 4, 18),
+      declined: { at: Date.UTC(2026, 11, 5, 18), reason: "Scan is cropped." },
+    }),
+  ).toMatchObject({
+    status: "expired",
+    detail:
+      "Expired on Nov 30, 2026. We could not verify the renewed license you sent Dec 4, 2026. Send a new license — prescription access starts once your membership is approved and we verify it.",
+    reason: "Scan is cropped.",
+    action: "renew",
+  });
   const renewForm = new FormData();
   renewForm.set(RX_FIELDS.state, "TX");
   renewForm.set(RX_FIELDS.number, "MD-48213");
