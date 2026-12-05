@@ -50,6 +50,8 @@ type OpenForm = {
   documentOnFile: string | null;
   /** True when updating a renewal after the prior approval already passed its expiry date. */
   priorExpired?: boolean;
+  /** False while membership is still pending, so renewal copy does not claim active purchasing access. */
+  membershipApproved?: boolean;
   /** The row the form opened under, or null for one below the rows. */
   row: string | null;
   /** The control that opened the form, which takes focus back on Cancel. */
@@ -126,13 +128,14 @@ export function PrescriptionAccess({
     rows.flatMap((row): Array<[string, string]> =>
       row.status === "in_review"
         ? [[row.license.state, "in review"]]
-        : row.status === "approved" ||
-            row.status === "renewing" ||
-            row.status === "renewal_declined" ||
-            row.status === "expiring" ||
-            row.status === "verified"
-          ? [[row.license.state, "approved"]]
-          : [],
+        : row.status === "renewing"
+          ? [[row.license.state, "renewal in review"]]
+          : row.status === "approved" ||
+              row.status === "renewal_declined" ||
+              row.status === "expiring" ||
+              row.status === "verified"
+            ? [[row.license.state, "approved"]]
+            : [],
     ),
   );
   const canRequest = membership !== "declined";
@@ -173,6 +176,7 @@ export function PrescriptionAccess({
             ? null
             : (license.document?.name ?? null),
       priorExpired,
+      membershipApproved: membership === "approved",
       row: license.state,
       opener: openerId(license.state),
     });
@@ -204,7 +208,7 @@ export function PrescriptionAccess({
                       id={openerId(row.license.state)}
                       type="button"
                       onClick={() => openFor(row, row.action!)}
-                      className="inline-flex min-h-11 items-center text-sm font-medium text-ink-secondary hover:text-primary hover:underline sm:min-h-0"
+                      className="inline-flex min-h-11 items-center text-sm font-medium text-ink-secondary underline decoration-border-strong underline-offset-4 hover:text-primary hover:decoration-primary sm:min-h-0"
                     >
                       Have a renewed license? Send it
                       <span className="sr-only"> for {stateName(row.license.state)}</span>
@@ -250,7 +254,7 @@ export function PrescriptionAccess({
               {sent.mode === "renew_current" || sent.mode === "update_renewal" || sent.mode === "renew_again" ? (
                 <>
                   Renewed license {sent.mode === "update_renewal" ? "updated" : "sent"} for {stateName(sent.state)}.{" "}
-                  {sent.priorExpired
+                  {sent.priorExpired || membership !== "approved"
                     ? `We'll verify it with the ${stateName(sent.state)} board, ${TURNAROUND}, and email `
                     : `Your current approval continues while we verify it with the ${stateName(sent.state)} board, ${TURNAROUND}, and email `}
                   <span className="[overflow-wrap:anywhere]">{email}</span>
@@ -387,7 +391,11 @@ const VERIFY_LEAD = "We verify the prescriber's license with the state board bef
 
 const FORM_COPY: Record<
   FormMode,
-  { title: (state: string) => string; lead: (state: string, prefilled: boolean) => string; submit: string }
+  {
+    title: (state: string) => string;
+    lead: (state: string, prefilled: boolean, membershipApproved?: boolean) => string;
+    submit: string;
+  }
 > = {
   new: {
     title: () => "Request prescription access",
@@ -430,8 +438,10 @@ const FORM_COPY: Record<
   },
   renew_again: {
     title: (state) => `Send your renewed ${state} license again`,
-    lead: (state) =>
-      `Send the corrected renewal and we'll verify it with the ${state} board. Your current approval continues meanwhile.`,
+    lead: (state, _, membershipApproved = true) =>
+      membershipApproved
+        ? `Send the corrected renewal and we'll verify it with the ${state} board. Your current approval continues meanwhile.`
+        : `Send the corrected renewal and we'll verify it with the ${state} board. Prescription access starts once your membership is approved.`,
     submit: "Send renewed license",
   },
 };
@@ -506,7 +516,7 @@ function RxRequestForm({
         {copy.title(name)}
       </h4>
       <p className="mt-1 text-pretty text-sm leading-relaxed text-ink-secondary">
-        {copy.lead(name, defaults.number !== "")}
+        {copy.lead(name, defaults.number !== "", form.membershipApproved)}
       </p>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-6">
@@ -586,7 +596,7 @@ function RxRequestForm({
                 <button
                   type="button"
                   onClick={() => setRemoveOnFile(false)}
-                  className="font-medium text-primary hover:underline"
+                  className="inline-flex min-h-11 items-center font-medium text-primary hover:underline sm:min-h-0"
                 >
                   Keep file
                 </button>
@@ -601,7 +611,7 @@ function RxRequestForm({
                   <button
                     type="button"
                     onClick={() => setRemoveOnFile(true)}
-                    className="font-medium text-primary hover:underline"
+                    className="inline-flex min-h-11 items-center font-medium text-primary hover:underline sm:min-h-0"
                   >
                     Remove file
                   </button>

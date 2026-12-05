@@ -7,6 +7,7 @@ import {
   LICENSE_DOCUMENT_TYPES,
   type LicenseDocument,
   MEMBERSHIP_DECLINED_RX_REASON,
+  MEMBERSHIP_REVOKED_RX_REASON,
   type RxStanding,
   type ShopperLicense,
 } from "@ths/backend/licenses";
@@ -165,14 +166,29 @@ export function stateName(code: string): string {
 
 export type Membership = Member["client"]["membership"];
 
+const LEGACY_MEMBERSHIP_REVOKED_RX_REASON =
+  "Your membership was revoked. Contact customer care to ask for prescription access again.";
+
+function isMembershipReason(reason: string): boolean {
+  return (
+    reason === MEMBERSHIP_DECLINED_RX_REASON ||
+    reason === MEMBERSHIP_REVOKED_RX_REASON ||
+    reason === LEGACY_MEMBERSHIP_REVOKED_RX_REASON
+  );
+}
+
 /** Whether a declined license was closed by a membership decision rather than a staff review of the license. */
 export function isMembershipClosure(review: ShopperLicense["review"]): boolean {
-  return review.status === "declined" && (review.cause === "membership" || review.reason === MEMBERSHIP_DECLINED_RX_REASON);
+  return review.status === "declined" && (review.cause === "membership" || isMembershipReason(review.reason));
 }
 
 /** Whether a pending renewal was closed by a membership decision rather than a staff review. */
 export function isHeldRenewal(license: ShopperLicense): boolean {
-  return license.renewal?.declined?.cause === "membership";
+  return (
+    license.renewal?.declined !== undefined &&
+    license.renewal.declined !== null &&
+    (license.renewal.declined.cause === "membership" || isMembershipReason(license.renewal.declined.reason))
+  );
 }
 
 /** One state's prescription access as the shopper reads it. */
@@ -257,6 +273,12 @@ export function rxRow(license: ShopperLicense, membership: Membership, today: st
     if (review.status === "verified") {
       const until = formatDay(review.expiresOn);
       if (review.expiresOn < today) {
+        if (isHeldRenewal(license)) {
+          return row(
+            "on_hold",
+            `Your ${name} license expired ${until}. Your renewal request is on hold while your membership is declined.`,
+          );
+        }
         return row("expired", `Expired on ${until}. Reapply for membership to send a renewed license.`);
       }
       if (isHeldRenewal(license)) {
@@ -308,7 +330,9 @@ export function rxRow(license: ShopperLicense, membership: Membership, today: st
         if (review.expiresOn < today) {
           return row(
             "renewing",
-            `Your ${name} approval expired ${until}. We're still reviewing the renewal you sent ${formatAt(renewal.at)}.`,
+            membership === "pending"
+              ? `Your earlier ${name} license expired ${until}. We're reviewing the renewal you sent ${formatAt(renewal.at)}; prescription access starts once your membership is approved.`
+              : `Your ${name} approval expired ${until}. We're still reviewing the renewal you sent ${formatAt(renewal.at)}.`,
             "update_renewal",
           );
         }
@@ -326,37 +350,47 @@ export function rxRow(license: ShopperLicense, membership: Membership, today: st
         );
       }
       if (review.expiresOn < today) {
-        if (renewal?.declined && renewal.declined.cause !== "membership") {
+        if (renewal?.declined && !isHeldRenewal(license)) {
           return {
             ...row(
               "expired",
-              `Expired on ${until}. We could not verify the renewed license you sent ${formatAt(renewal.at)}. Send a new license to order prescription products again.`,
+              membership === "pending"
+                ? `Expired on ${until}. We could not verify the renewed license you sent ${formatAt(renewal.at)}. Send a new license so we can verify it alongside your membership.`
+                : `Expired on ${until}. We could not verify the renewed license you sent ${formatAt(renewal.at)}. Send a new license to order prescription products again.`,
               "renew",
             ),
             reason: renewal.declined.reason,
           };
         }
-        return row("expired", `Expired on ${until}. Send your renewed license to order prescription products again.`, "renew");
+        return row(
+          "expired",
+          membership === "pending"
+            ? `Expired on ${until}. Send your renewed license so we can verify it alongside your membership.`
+            : `Expired on ${until}. Send your renewed license to order prescription products again.`,
+          "renew",
+        );
+      }
+      const expiringSoon = review.expiresOn <= addDays(today, EXPIRING_DAYS);
+      if (renewal?.declined && !isHeldRenewal(license)) {
+        const sentOn = formatAt(renewal.at);
+        return {
+          ...row(
+            "renewal_declined",
+            membership === "pending"
+              ? `Valid until ${until}. We could not verify the renewed license you sent ${sentOn}. Your ${name} license stays verified, and prescription access starts once your membership is approved.`
+              : expiringSoon
+                ? `Valid until ${until}. We could not verify the renewed license you sent ${sentOn} — send it again before then to keep ordering prescription products.`
+                : `Valid until ${until}. We could not verify the renewed license you sent ${sentOn}. Your current approval is unaffected.`,
+            "renew_again",
+          ),
+          reason: renewal.declined.reason,
+        };
       }
       if (membership === "pending") {
         return row(
           "verified",
           `${name} license verified. You can order prescription products for delivery to ${name} once your membership is approved. Valid until ${until}.`,
         );
-      }
-      const expiringSoon = review.expiresOn <= addDays(today, EXPIRING_DAYS);
-      if (renewal?.declined && renewal.declined.cause !== "membership") {
-        const sentOn = formatAt(renewal.at);
-        return {
-          ...row(
-            "renewal_declined",
-            expiringSoon
-              ? `Valid until ${until}. We could not verify the renewed license you sent ${sentOn} — send it again before then to keep ordering prescription products.`
-              : `Valid until ${until}. We could not verify the renewed license you sent ${sentOn}. Your current approval is unaffected.`,
-            "renew_again",
-          ),
-          reason: renewal.declined.reason,
-        };
       }
       if (expiringSoon) {
         return row(
@@ -436,10 +470,18 @@ export function signupRxPrompt(
     membership === "declined"
       ? [...licenses]
           .filter((license) => isMembershipClosure(license.review) || isHeldRenewal(license))
-          .sort((a, b) => b.review.at - a.review.at || a.state.localeCompare(b.state))
+          .sort(
+            (a, b) =>
+              Number(isHeldRenewal(a)) - Number(isHeldRenewal(b)) ||
+              b.review.at - a.review.at ||
+              a.state.localeCompare(b.state),
+          )
       : [];
   const open = rows.filter((row) => OPEN_STATUSES.has(row.status));
-  if (open.length > 0) return { kind: "on_file", rows: open, held };
+  const hasOrdinaryHeld = held.some((license) => !isHeldRenewal(license));
+  if (open.length > 0 || (held.length > 0 && !hasOrdinaryHeld)) {
+    return { kind: "on_file", rows: open, held };
+  }
   if (held.length > 0) return { kind: "ask", previous: null, held, resume: true };
   const nonSystem = rows.filter((row) => row.status !== "closed");
   const [previous] = [...nonSystem].sort((a, b) => b.license.review.at - a.license.review.at);

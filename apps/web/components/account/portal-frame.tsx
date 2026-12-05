@@ -163,7 +163,7 @@ function MembershipNotice({
   client: Extract<AccountPortal, { kind: "client" }>["client"];
   rx: RxStanding | null;
 }) {
-  const requested = rx?.requested ?? [];
+  const requested = [...new Set([...(rx?.requested ?? []), ...(rx?.renewing ?? [])])];
   if (client.membership === "pending")
     return (
       <div

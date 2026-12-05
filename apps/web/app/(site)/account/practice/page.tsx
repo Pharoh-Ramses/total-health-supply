@@ -38,7 +38,11 @@ export default async function MembershipPage({ searchParams }: PageProps) {
             practiceName={status.client.name}
             email={me.email}
             rxRequests={status.rx.licenses.flatMap((license) =>
-              license.review.status === "requested" ? [{ state: license.state, practitioner: license.practitioner }] : [],
+              license.review.status === "requested"
+                ? [{ state: license.state, practitioner: license.practitioner }]
+                : license.renewal && !license.renewal.declined
+                  ? [{ state: license.state, practitioner: license.renewal.practitioner }]
+                  : [],
             )}
             trackLink={false}
           />

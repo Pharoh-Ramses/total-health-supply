@@ -315,6 +315,28 @@ test("reapplying after a declined membership resumes every held request without 
   const mixedResumeData = new FormData();
   mixedResumeData.append(SIGNUP_RX_RESUME, "CO");
   expect(readSignupResume(mixedResumeData)).toEqual(["CO"]);
+
+  // Expired prior license with a held renewal stays an explicit reopen checkbox (never seeds the expired credential into ask).
+  const expiredHeldRenewal = license(
+    "TX",
+    { status: "verified", at: AT, expiresOn: "2026-11-30" },
+    {
+      number: "MD-48213-R2",
+      practitioner: "Dr. Morgan Patel",
+      document: { name: "renewed.pdf" },
+      at: AT + 10,
+      declined: { at: AT + 20, reason: "Your membership was revoked. Contact customer care to ask for prescription access again." },
+    },
+  );
+  expect(signupRxPrompt([expiredHeldRenewal], "declined", TODAY)).toEqual({
+    kind: "on_file",
+    rows: [],
+    held: [expiredHeldRenewal],
+  });
+  expect(rxRow(expiredHeldRenewal, "declined", TODAY)).toMatchObject({
+    status: "on_hold",
+    detail: "Your Texas license expired Nov 30, 2026. Your renewal request is on hold while your membership is declined.",
+  });
 });
 
 test("each state reads its own status, what it means, and what the shopper can do", () => {
@@ -393,6 +415,22 @@ test("each state reads its own status, what it means, and what the shopper can d
   ).toMatchObject({
     status: "renewal_declined",
     detail: "Valid until Dec 31, 2027. We could not verify the renewed license you sent Dec 4, 2026. Your current approval is unaffected.",
+    reason: "Scan is cropped.",
+    action: "renew_again",
+  });
+  // Declined renewal while membership is pending still surfaces the decline reason and Send again without claiming active access.
+  expect(
+    row({ status: "verified", at: AT, expiresOn: "2027-12-31" }, "pending", {
+      number: "MD-48213-R2",
+      practitioner: "Dr. Morgan Patel",
+      document: null,
+      at: Date.UTC(2026, 11, 4, 18),
+      declined: { at: Date.UTC(2026, 11, 5, 18), reason: "Scan is cropped." },
+    }),
+  ).toMatchObject({
+    status: "renewal_declined",
+    detail:
+      "Valid until Dec 31, 2027. We could not verify the renewed license you sent Dec 4, 2026. Your Texas license stays verified, and prescription access starts once your membership is approved.",
     reason: "Scan is cropped.",
     action: "renew_again",
   });
