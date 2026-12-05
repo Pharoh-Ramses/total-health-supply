@@ -71,7 +71,12 @@ export function RxBadges({
   membershipStatus: MembershipStatus;
 }) {
   return rxBadges(rx, today, membershipStatus).map((badge) => (
-    <Badge key={badge.label} tone={badge.tone} title={badge.title}>
+    <Badge
+      key={badge.label}
+      tone={badge.tone}
+      title={badge.title}
+      ariaLabel={badge.ariaLabel}
+    >
       {badge.label}
     </Badge>
   ));
@@ -144,38 +149,51 @@ export function actionsFor(license: StaffLicense): Action[] {
   }
 }
 
-/** Helper text under the decline-renewal form, branching when the prior approval already expired. */
+/** Helper text under the decline-renewal form, branching when the prior approval already expired or membership is pending. */
 export function declineRenewalEffect(
   state: string,
   currentExpiresOn: string | undefined,
   today: string | undefined,
+  membershipStatus: MembershipStatus = "approved",
 ): string {
   if (currentExpiresOn && today) {
     const formatted = calendarDay(currentExpiresOn, today);
     if (currentExpiresOn < today) {
-      return `Their ${state} approval expired ${formatted}. Declining emails the practice so they can send a new license.`;
+      return membershipStatus === "pending"
+        ? `Their earlier ${state} license expired ${formatted}. Declining emails the practice so they can send a new license.`
+        : `Their ${state} approval expired ${formatted}. Declining emails the practice so they can send a new license.`;
+    }
+    if (membershipStatus === "pending") {
+      return `Emails the practice the reason. Their ${state} license stays verified until ${formatted}; Rx starts once you approve the membership.`;
     }
     return `Emails the practice the reason. Their current ${state} approval continues until ${formatted}.`;
   }
   return "Emails the practice the reason. Their current approval continues until it expires.";
 }
 
-/** Result banner after declining a renewal, branching when the prior approval already expired. */
+/** Result banner after declining a renewal, branching when the prior approval already expired or membership is pending. */
 export function declineRenewalDone({
   clientName,
   state,
   currentExpiresOn,
+  membershipStatus = "approved",
   today = businessDay(Date.now()),
 }: {
   clientName: string;
   state: string;
   currentExpiresOn?: string;
+  membershipStatus?: MembershipStatus;
   today?: string;
 }): string {
   if (currentExpiresOn) {
     const formatted = calendarDay(currentExpiresOn, today);
     if (currentExpiresOn < today) {
-      return `Declined the ${state} renewal. Their prior approval expired ${formatted}.`;
+      return membershipStatus === "pending"
+        ? `Declined ${clientName}'s ${state} renewal. Their earlier ${state} license expired ${formatted}. They were emailed the reason.`
+        : `Declined ${clientName}'s ${state} renewal. Their prior approval expired ${formatted}. They were emailed the reason.`;
+    }
+    if (membershipStatus === "pending") {
+      return `Declined ${clientName}'s ${state} renewal. Their ${state} license stays verified until ${formatted} while membership is pending. They were emailed the reason.`;
     }
     return `Declined ${clientName}'s ${state} renewal. Their current approval continues until ${formatted}. They were emailed the reason.`;
   }
@@ -223,6 +241,7 @@ const ACTIONS: Record<
       membershipStatus: MembershipStatus,
       currentExpiresOn?: string,
       today?: string,
+      pendingRenewalNumber?: string,
     ) => string;
     done: (outcome: Outcome) => string;
   }
@@ -260,8 +279,10 @@ const ACTIONS: Record<
     openClass: () => quietDanger,
     form: "reason",
     submit: (state) => `Revoke ${state} Rx approval`,
-    effect: (state) =>
-      `Ends Rx approval for ${state} at once and emails the practice the reason.`,
+    effect: (state, _membershipStatus, _currentExpiresOn, _today, pendingRenewalNumber) =>
+      pendingRenewalNumber
+        ? `Ends Rx approval for ${state} at once, closes the waiting renewal (${pendingRenewalNumber}) in history, and emails the practice the reason.`
+        : `Ends Rx approval for ${state} at once and emails the practice the reason.`,
     done: ({ clientName, state }) =>
       `Revoked ${clientName}'s Rx approval for ${state}. They were emailed the reason.`,
   },
@@ -292,10 +313,15 @@ const ACTIONS: Record<
     openClass: () => secondaryButton,
     form: "reason",
     submit: () => "Decline renewal",
-    effect: (state, _membershipStatus, currentExpiresOn, today) =>
-      declineRenewalEffect(state, currentExpiresOn, today),
-    done: ({ clientName, state, currentExpiresOn }) =>
-      declineRenewalDone({ clientName, state, currentExpiresOn }),
+    effect: (state, membershipStatus, currentExpiresOn, today) =>
+      declineRenewalEffect(state, currentExpiresOn, today, membershipStatus),
+    done: ({ clientName, state, currentExpiresOn, membershipStatus }) =>
+      declineRenewalDone({
+        clientName,
+        state,
+        currentExpiresOn,
+        membershipStatus,
+      }),
   },
 };
 
@@ -560,10 +586,13 @@ export function RxReview({
                 { clientId, state, reason: reason.trim(), reviewedAt },
               );
     if (!outcome.ok) {
-      if (outcome.code === "license_changed") {
-        opener.returnTo(action);
-        setOpen(null);
-        if (license.revision !== seen.revision) setSeen(license);
+      if (outcome.code === "license_changed" && license.revision !== seen.revision) {
+        // Keep the staff draft open and let Show the update rebind reviewedAt cleanly (or close if action no longer applies).
+        if (!actionsFor(license).includes(action)) {
+          opener.returnTo(action);
+          setOpen(null);
+          setSeen(license);
+        }
       }
       return;
     }
@@ -606,7 +635,7 @@ export function RxReview({
                   clientId={clientId}
                   state={state}
                   document={record.document}
-                  context={`for earlier ${state} review (${record.number ?? state}, ${eventDay(record.review.at, today)})`}
+                  context={`for earlier ${state} review #${index + 1} (${record.number ?? state}, ${eventDay(record.review.at, today)}, ${record.document.name})`}
                   compact
                 />
               </div>
@@ -795,7 +824,13 @@ export function RxReview({
               </Field>
             )}
             <p className="text-xs text-muted">
-              {action.effect(state, membershipStatus, currentExpiresOn, today)}
+              {action.effect(
+                state,
+                membershipStatus,
+                currentExpiresOn,
+                today,
+                pendingRenewal?.number,
+              )}
             </p>
             <div className="flex flex-wrap gap-2">
               <button

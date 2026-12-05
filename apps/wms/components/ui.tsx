@@ -6,7 +6,7 @@ export const inputClass =
 export const textareaClass =
   "min-h-28 w-full rounded-md border border-border-input bg-bg px-3 py-2 text-sm";
 export const primaryButton =
-  "inline-flex h-11 items-center rounded-md bg-primary px-4 font-display text-sm font-medium text-bg hover:bg-primary-hover disabled:opacity-60 sm:h-10";
+  "inline-flex h-11 items-center rounded-md bg-primary px-4 font-display text-sm font-medium text-bg hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40 sm:h-10";
 export const secondaryButton =
   "inline-flex h-11 items-center rounded-md border border-border bg-bg px-4 font-display text-sm font-medium hover:bg-surface disabled:opacity-60 sm:h-10";
 export const dangerButton =
@@ -213,15 +213,18 @@ const BADGE_TONE = {
 export function Badge({
   tone,
   title,
+  ariaLabel,
   children,
 }: {
   tone: keyof typeof BADGE_TONE;
   title?: string;
+  ariaLabel?: string;
   children: ReactNode;
 }) {
   return (
     <span
       title={title}
+      aria-label={ariaLabel}
       className={`inline-flex items-center whitespace-nowrap rounded-sm px-2 py-0.5 font-display text-xs font-medium ${BADGE_TONE[tone]}`}
     >
       {children}

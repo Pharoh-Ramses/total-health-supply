@@ -260,11 +260,17 @@ describe("rxBadges", () => {
         label: "Rx: TX, OK",
         tone: "positive",
         title: "Rx approved in Texas, Oklahoma",
+        ariaLabel: "Rx approved in Texas, Oklahoma",
       },
       { label: "TX expires Jan 2, 2027", tone: "caution" },
     ]);
     expect(rxBadges(CLIENTS.expiresIn30.rx, TODAY, "approved")).toEqual([
-      { label: "Rx: TX", tone: "positive", title: "Rx approved in Texas" },
+      {
+        label: "Rx: Texas",
+        tone: "positive",
+        title: "Rx approved in Texas",
+        ariaLabel: "Rx approved in Texas",
+      },
       { label: "Expires Jan 2, 2027", tone: "caution" },
     ]);
   });
@@ -283,11 +289,21 @@ describe("rxBadges", () => {
 
   it("shows pending renewals and expired states alongside current states", () => {
     expect(rxBadges(CLIENTS.renewing.rx, TODAY, "approved")).toEqual([
-      { label: "Rx: TX", tone: "positive", title: "Rx approved in Texas" },
+      {
+        label: "Rx: Texas",
+        tone: "positive",
+        title: "Rx approved in Texas",
+        ariaLabel: "Rx approved in Texas",
+      },
       { label: "TX renewal", tone: "caution" },
     ]);
     expect(rxBadges(CLIENTS.approvedAndExpired.rx, TODAY, "approved")).toEqual([
-      { label: "Rx: OK", tone: "positive", title: "Rx approved in Oklahoma" },
+      {
+        label: "Rx: Oklahoma",
+        tone: "positive",
+        title: "Rx approved in Oklahoma",
+        ariaLabel: "Rx approved in Oklahoma",
+      },
       { label: "TX expired Nov 15", tone: "caution" },
     ]);
   });
@@ -338,7 +354,12 @@ describe("rxBadges", () => {
         "approved",
       ),
     ).toEqual([
-      { label: "Rx: OK", tone: "positive", title: "Rx approved in Oklahoma" },
+      {
+        label: "Rx: Oklahoma",
+        tone: "positive",
+        title: "Rx approved in Oklahoma",
+        ariaLabel: "Rx approved in Oklahoma",
+      },
       { label: "TX revoked", tone: "critical" },
     ]);
   });
@@ -808,10 +829,10 @@ describe("approvedMembershipText and rxRequestHref", () => {
       "Acme Clinic is now a member.",
     );
     expect(approvedMembershipText("Acme Clinic", ["CO"])).toBe(
-      "Acme Clinic is now a member. Its CO Rx request is back under Rx requests.",
+      "Acme Clinic is now a member. Its CO Rx request is back in review.",
     );
     expect(approvedMembershipText("Acme Clinic", ["CO", "TX"])).toBe(
-      "Acme Clinic is now a member. Its CO and TX Rx requests are back under Rx requests.",
+      "Acme Clinic is now a member. Its CO and TX Rx requests are back in review.",
     );
     expect(rxRequestHref("c1", "CO")).toBe("/requests?show=rx_request#rx-c1-CO");
   });

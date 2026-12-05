@@ -156,14 +156,14 @@ describe("blockedConflictRenewal and blockedConflictRenewals", () => {
       suggested: "pending",
     };
 
-    // Choosing target drops pending's waiting renewal -> blocked.
+    // Choosing target drops pending's waiting renewal -> blocked, linking to pending client's Rx row (not show=rx_request, which excludes pending apps).
     expect(
       blockedConflictRenewal(conflict, "target", "client_pending", "client_target"),
     ).toEqual({
       state: "TX",
       unselectedSide: "pending",
       unselectedClientId: "client_pending",
-      href: "/requests?show=rx_request#rx-client_pending-TX",
+      href: "/clients/client_pending#rx-TX",
     });
 
     // Choosing pending keeps the waiting renewal -> allowed.

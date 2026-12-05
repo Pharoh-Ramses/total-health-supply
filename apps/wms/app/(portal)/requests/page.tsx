@@ -87,6 +87,10 @@ const FromHere = createContext("/requests");
 const RegisterCard = createContext<
   (key: string, node: HTMLElement | null) => void
 >(() => {});
+const FocusedCard = createContext<{
+  key: string | null;
+  clear: () => void;
+}>({ key: null, clear: () => {} });
 
 const SHOWS = {
   all: { label: "All", keep: () => true },
@@ -259,6 +263,7 @@ export default function RequestsPage() {
     candidates: string[];
   } | null>(null);
   const [focusTrigger, setFocusTrigger] = useState(0);
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
 
   const registerCard = useCallback((key: string, node: HTMLElement | null) => {
     if (node) cardRefs.current.set(key, node);
@@ -284,8 +289,10 @@ export default function RequestsPage() {
     const targetKey =
       pending.candidates.find((key) => keys.includes(key)) ?? keys[0] ?? null;
     if (targetKey) {
+      setFocusedKey(targetKey);
       cardRefs.current.get(targetKey)?.focus();
     } else {
+      setFocusedKey(null);
       emptyRef.current?.focus();
     }
   }, [rows, focusTrigger]);
@@ -322,47 +329,50 @@ export default function RequestsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <PageHeader title="Approvals & Pricing">
-          Practice memberships, negotiated price requests, team join requests,
-          and Rx requests waiting on staff, oldest first.
-        </PageHeader>
+      <PageHeader title="Approvals & Pricing">
+        Practice memberships, negotiated price requests, team join requests, and
+        Rx requests waiting on staff, oldest first.
+      </PageHeader>
 
-        <div role="status" aria-live="polite" aria-atomic="true">
-          {pageNotice ? (
-            <div
-              role={pageNotice.tone === "error" ? "alert" : undefined}
-              className={[
-                "mt-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border px-4 py-3 font-display text-sm",
-                pageNotice.tone === "error"
-                  ? "border-danger/40 bg-danger-subtle text-danger"
-                  : "border-accent/40 bg-accent-subtle text-success-ink",
-              ].join(" ")}
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className={pageNotice ? "sticky top-20 z-20 lg:top-3" : "!mt-0"}
+      >
+        {pageNotice ? (
+          <div
+            role={pageNotice.tone === "error" ? "alert" : undefined}
+            className={[
+              "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border px-4 py-3 font-display text-sm shadow-sm",
+              pageNotice.tone === "error"
+                ? "border-danger/40 bg-danger-subtle text-danger"
+                : "border-accent/40 bg-accent-subtle text-success-ink",
+            ].join(" ")}
+          >
+            <p className="min-w-0 font-medium">
+              {pageNotice.text}
+              {pageNotice.link ? (
+                <>
+                  {" "}
+                  <Link
+                    href={pageNotice.link.href}
+                    className="underline underline-offset-2 hover:opacity-80"
+                  >
+                    {pageNotice.link.label}
+                  </Link>
+                </>
+              ) : null}
+            </p>
+            <button
+              type="button"
+              className="-mr-2 inline-flex h-11 shrink-0 items-center rounded-md px-2 text-xs font-medium underline underline-offset-2 hover:opacity-80 sm:h-8"
+              onClick={() => setPageNotice(null)}
             >
-              <p className="min-w-0 font-medium">
-                {pageNotice.text}
-                {pageNotice.link ? (
-                  <>
-                    {" "}
-                    <Link
-                      href={pageNotice.link.href}
-                      className="underline underline-offset-2 hover:opacity-80"
-                    >
-                      {pageNotice.link.label}
-                    </Link>
-                  </>
-                ) : null}
-              </p>
-              <button
-                type="button"
-                className="-mr-2 inline-flex h-11 shrink-0 items-center rounded-md px-2 text-xs font-medium underline underline-offset-2 hover:opacity-80 sm:h-8"
-                onClick={() => setPageNotice(null)}
-              >
-                Dismiss
-              </button>
-            </div>
-          ) : null}
-        </div>
+              Dismiss
+            </button>
+          </div>
+        ) : null}
       </div>
 
       <Tabs
@@ -423,21 +433,25 @@ export default function RequestsPage() {
       ) : (
         <FromHere.Provider value={here}>
           <RegisterCard.Provider value={registerCard}>
-            <ul className="space-y-3">
-              {rows.map((item) => (
-                <li key={itemKey(item)}>
-                  {item.kind === "membership" ? (
-                    <MembershipCard item={item} announce={announce} />
-                  ) : item.kind === "pricing" ? (
-                    <PricingCard item={item} announce={announce} />
-                  ) : item.kind === "rx_request" ? (
-                    <RxRequestCard item={item} announce={announce} />
-                  ) : (
-                    <JoinRequestCard item={item} announce={announce} />
-                  )}
-                </li>
-              ))}
-            </ul>
+            <FocusedCard.Provider
+              value={{ key: focusedKey, clear: () => setFocusedKey(null) }}
+            >
+              <ul className="space-y-3">
+                {rows.map((item) => (
+                  <li key={itemKey(item)}>
+                    {item.kind === "membership" ? (
+                      <MembershipCard item={item} announce={announce} />
+                    ) : item.kind === "pricing" ? (
+                      <PricingCard item={item} announce={announce} />
+                    ) : item.kind === "rx_request" ? (
+                      <RxRequestCard item={item} announce={announce} />
+                    ) : (
+                      <JoinRequestCard item={item} announce={announce} />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </FocusedCard.Provider>
           </RegisterCard.Provider>
         </FromHere.Provider>
       )}
@@ -464,7 +478,9 @@ function Card({
 }) {
   const from = useContext(FromHere);
   const registerCard = useContext(RegisterCard);
+  const focused = useContext(FocusedCard);
   const queueKey = itemKey(item);
+  const isProgrammaticallyFocused = focused.key === queueKey;
   return (
     <article
       ref={(node) => {
@@ -472,7 +488,19 @@ function Card({
       }}
       id={anchor}
       tabIndex={-1}
-      className={`grid scroll-mt-20 gap-4 rounded-lg border border-border bg-bg p-4 font-display text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 sm:p-5 lg:scroll-mt-6 lg:items-start ${
+      onBlur={(event) => {
+        if (isProgrammaticallyFocused && event.target === event.currentTarget) {
+          focused.clear();
+        }
+      }}
+      onPointerDown={() => {
+        if (isProgrammaticallyFocused) focused.clear();
+      }}
+      className={`grid scroll-mt-24 gap-4 rounded-lg border bg-bg p-4 font-display text-sm focus:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30 sm:p-5 lg:items-start ${
+        isProgrammaticallyFocused
+          ? "border-primary ring-2 ring-primary/30"
+          : "border-border"
+      } ${
         actions
           ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)_auto]"
           : "lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]"

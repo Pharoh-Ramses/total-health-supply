@@ -38,7 +38,26 @@ describe("declineRenewalEffect and declineRenewalDone", () => {
         currentExpiresOn: "2026-11-20",
         today: TODAY,
       }),
-    ).toBe("Declined the TX renewal. Their prior approval expired Nov 20.");
+    ).toBe(
+      "Declined Acme Clinic's TX renewal. Their prior approval expired Nov 20. They were emailed the reason.",
+    );
+  });
+
+  it("branches copy truthfully when membership is pending", () => {
+    expect(declineRenewalEffect("TX", "2027-06-30", TODAY, "pending")).toBe(
+      "Emails the practice the reason. Their TX license stays verified until Jun 30, 2027; Rx starts once you approve the membership.",
+    );
+    expect(
+      declineRenewalDone({
+        clientName: "Acme Clinic",
+        state: "TX",
+        currentExpiresOn: "2027-06-30",
+        membershipStatus: "pending",
+        today: TODAY,
+      }),
+    ).toBe(
+      "Declined Acme Clinic's TX renewal. Their TX license stays verified until Jun 30, 2027 while membership is pending. They were emailed the reason.",
+    );
   });
 
   it("keeps current-approval continuity copy while the prior approval is still current", () => {

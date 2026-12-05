@@ -153,11 +153,16 @@ export function blockedConflictRenewal(
   if (!hasPendingRenewal(unselected)) return null;
   const unselectedClientId =
     unselectedSide === "pending" ? pendingClientId : targetClientId;
+  // Pending applications live on their client page / membership queue, not under show=rx_request (approved members only).
+  const href =
+    unselectedSide === "pending"
+      ? `/clients/${pendingClientId}#rx-${conflict.state}`
+      : rxRequestHref(targetClientId, conflict.state);
   return {
     state: conflict.state,
     unselectedSide,
     unselectedClientId,
-    href: rxRequestHref(unselectedClientId, conflict.state),
+    href,
   };
 }
 
@@ -518,24 +523,23 @@ export function MergeDuplicateDialog({
         and open price requests over, and removes the duplicate application.
       </p>
 
-      {stale ? (
-        <div
-          role="status"
-          className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-warning-bg px-3 py-2 font-display text-sm text-warning-ink"
-        >
-          <p className="min-w-0">
-            These licenses changed while you were reviewing them. Review the
-            update before linking.
-          </p>
-          <button
-            type="button"
-            className="inline-flex h-11 shrink-0 items-center rounded-md border border-warning-ink/30 bg-bg px-3 font-display text-xs font-medium text-ink hover:bg-surface sm:h-9"
-            onClick={showUpdate}
-          >
-            Show the update
-          </button>
-        </div>
-      ) : null}
+      <div role="status" aria-live="polite">
+        {stale ? (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-warning-bg px-3 py-2 font-display text-sm text-warning-ink">
+            <p className="min-w-0">
+              These licenses changed while you were reviewing them. Review the
+              update before linking.
+            </p>
+            <button
+              type="button"
+              className="inline-flex h-11 shrink-0 items-center rounded-md border border-warning-ink/30 bg-bg px-3 font-display text-xs font-medium text-ink hover:bg-surface sm:h-9"
+              onClick={showUpdate}
+            >
+              Show the update
+            </button>
+          </div>
+        ) : null}
+      </div>
 
       <form
         onSubmit={async (event) => {
@@ -622,24 +626,23 @@ export function MergeDuplicateDialog({
                         ? `Both practices hold a ${conflict.state} license. An unanswered renewal cannot move into history — keep the side with the waiting renewal or review it first.`
                         : `Both practices hold a ${conflict.state} license. The one you choose stays active; the other moves to its history.`}
                   </p>
-                  {blocked ? (
-                    <div
-                      role="note"
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-warning-bg px-3 py-2 text-xs text-warning-ink"
-                    >
-                      <p className="min-w-0 font-medium">
-                        {conflict.state} has a renewal waiting. Review it before
-                        linking.
-                      </p>
-                      <Link
-                        href={blocked.href}
-                        onClick={close}
-                        className="shrink-0 font-medium underline underline-offset-2 hover:opacity-80"
-                      >
-                        Review {conflict.state} renewal
-                      </Link>
-                    </div>
-                  ) : null}
+                  <div role="status" aria-live="polite">
+                    {blocked ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-warning-bg px-3 py-2 text-xs text-warning-ink">
+                        <p className="min-w-0 font-medium">
+                          {conflict.state} has a renewal waiting. Review it
+                          before linking.
+                        </p>
+                        <Link
+                          href={blocked.href}
+                          onClick={close}
+                          className="shrink-0 font-medium underline underline-offset-2 hover:opacity-80"
+                        >
+                          Review {conflict.state} renewal
+                        </Link>
+                      </div>
+                    ) : null}
+                  </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <ConflictOption
                       name={groupName}

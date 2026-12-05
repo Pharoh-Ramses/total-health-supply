@@ -165,6 +165,7 @@ export type RxBadge = {
   label: string;
   tone: "positive" | "caution" | "critical" | "neutral";
   title?: string;
+  ariaLabel?: string;
 };
 
 function membershipQualification(
@@ -193,10 +194,15 @@ export function rxBadges(
       const fullNames = rx.approved
         .map((approval) => stateName(approval.state))
         .join(", ");
+      const label =
+        rx.approved.length === 1
+          ? `Rx: ${stateName(rx.approved[0].state)}`
+          : `Rx: ${states}`;
       badges.push({
-        label: `Rx: ${states}`,
+        label,
         tone: "positive",
         title: `Rx approved in ${fullNames}`,
+        ariaLabel: `Rx approved in ${fullNames}`,
       });
     } else {
       badges.push({
@@ -500,7 +506,7 @@ export function approvedMembershipText(
 ): string {
   if (rxReopened.length === 0) return `${clientName} is now a member.`;
   const requests = rxReopened.length === 1 ? "request is" : "requests are";
-  return `${clientName} is now a member. Its ${listed(rxReopened)} Rx ${requests} back under Rx requests.`;
+  return `${clientName} is now a member. Its ${listed(rxReopened)} Rx ${requests} back in review.`;
 }
 
 /** How the most recent approval or request ended, such as "TX was revoked on Dec 3.", or null when none did. */
