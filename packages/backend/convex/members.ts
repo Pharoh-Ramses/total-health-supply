@@ -17,6 +17,7 @@ import {
   parseDocument,
   parseNumber,
   parseState,
+  pendingRenewal,
   renewLicense as renewedLicenses,
   reopenHeld,
   requestLicense,
@@ -68,7 +69,13 @@ function shopperDocument(shopper: Shopper, document: LicenseDocument | undefined
 function signupRequest(licenses: License[], input: RequestInput | null, at: number, email: string): License[] | null {
   if (!input) return null;
   const today = businessDay(at);
-  if (licenses.some((license) => license.state === input.state && (isCurrent(license, today) || isHeldRenewal(license)))) {
+  if (
+    licenses.some(
+      (license) =>
+        license.state === input.state &&
+        (isCurrent(license, today) || isHeldRenewal(license) || pendingRenewal(license) !== null),
+    )
+  ) {
     return null;
   }
   return requestLicense(licenses, input, { at, by: email }, today)?.licenses ?? null;
@@ -457,7 +464,7 @@ export const join = shopperMutation({
             city: answers.address.city,
             state: answers.address.state,
             resubmitted: true,
-            ...rxAlert,
+            ...(afterRx ? rxAlert : {}),
             ...(resumed.length > 0 ? { rxResumed: resumed } : {}),
           },
         });

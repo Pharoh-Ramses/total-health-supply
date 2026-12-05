@@ -448,7 +448,7 @@ function PrescriptionAccess({
   const heldRenewals = new Map(
     prompt.held
       .filter(isHeldRenewal)
-      .map((license) => [license.state, `${stateName(license.state)} (held renewal — reopen below)`]),
+      .map((license) => [license.state, `${stateName(license.state)} (held renewal — resume below)`]),
   );
   const firstHeld = prompt.kind === "ask" ? prompt.held.find((license) => !isHeldRenewal(license)) : undefined;
   const initial = prompt.kind === "ask" ? (firstHeld ?? prompt.previous?.license) : undefined;
@@ -480,12 +480,12 @@ function PrescriptionAccess({
     const prevState = state ?? practice.licenseState;
     const prevNumber = number ?? practice.licenseNumber;
     const prevPractitioner = practitioner ?? practice.contactName;
-    if (prevState !== "" && prevState !== nextState) {
-      const updatedDrafts = {
-        ...drafts,
-        [prevState]: { number: prevNumber, practitioner: prevPractitioner },
-      };
-      setDrafts(updatedDrafts);
+    if (prevState !== nextState) {
+      const updatedDrafts =
+        prevState !== ""
+          ? { ...drafts, [prevState]: { number: prevNumber, practitioner: prevPractitioner } }
+          : drafts;
+      if (prevState !== "") setDrafts(updatedDrafts);
       if (nextState in updatedDrafts) {
         setNumber(updatedDrafts[nextState].number);
         if (updatedDrafts[nextState].practitioner !== undefined) {
@@ -493,11 +493,11 @@ function PrescriptionAccess({
         }
       } else if (prompt.held.length === 0 && prompt.kind === "ask" && !prompt.previous && nextState === practice.licenseState) {
         setNumber(null);
-      } else {
+      } else if (prevState !== "" || nextState !== "") {
         // Switching to a different issuing state starts with a fresh number and clears any prior-state upload.
         setNumber("");
       }
-      setUploadKey((k) => k + 1);
+      if (prevState !== "") setUploadKey((k) => k + 1);
     }
     setState(nextState);
   }
@@ -599,9 +599,7 @@ function PrescriptionAccess({
     activeHeld ??
     (prompt.previous?.license.state === currentState ? prompt.previous.license : undefined);
   const heldStates = prompt.held.map((license) => license.state);
-  const resumableHeld = prompt.held.filter(
-    (license) => license !== firstHeld || currentState !== license.state,
-  );
+  const resumableHeld = prompt.held.filter((license) => license !== activeHeld);
   const resumingHeld = prompt.held
     .filter(
       (license) =>
@@ -664,10 +662,14 @@ function PrescriptionAccess({
           {activeHeld
             ? `This is your held ${stateName(activeHeld.state)} request. Change it if the prescriber's license has changed.`
             : firstHeld
-              ? `Enter the prescriber's license for ${stateName(currentState)}. Your held ${listStates(heldStates)} ${heldStates.length === 1 ? "request is" : "requests are"} listed under Also resume below.`
-              : prompt.previous
+              ? currentState
+                ? `Enter the prescriber's license for ${stateName(currentState)}. Your held ${listStates(heldStates)} ${heldStates.length === 1 ? "request is" : "requests are"} listed under Also resume below.`
+                : `Choose a state and enter the prescriber's license. Your held ${listStates(heldStates)} ${heldStates.length === 1 ? "request is" : "requests are"} listed under Also resume below.`
+              : prompt.previous && currentState === prompt.previous.license.state
                 ? "Your earlier request is filled in below. Update it if anything changed."
-                : "It starts as your practice license. Change it if the prescriber's license is different."}
+                : prompt.previous
+                  ? "Enter the prescriber's license below."
+                  : "It starts as your practice license. Change it if the prescriber's license is different."}
         </p>
         <div className="mt-4 grid gap-4 sm:grid-cols-6">
           <Field

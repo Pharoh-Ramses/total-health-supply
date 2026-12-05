@@ -1530,7 +1530,7 @@ test("reapplying with an ordinary rx payload for a state with a held renewal on 
     await ctx.db.patch(clientId, {
       licenses: doc.licenses!.map((license) =>
         license.state === "TX" && license.review.status === "verified"
-          ? { ...license, review: { ...license.review, expiresOn: "2020-01-01" } }
+          ? { ...license, review: { ...license.review, expiresOn: "1969-06-30" } }
           : license,
       ),
     });
@@ -1550,7 +1550,7 @@ test("reapplying with an ordinary rx payload for a state with a held renewal on 
   expect(tx).toMatchObject({
     state: "TX",
     number: "TX-1",
-    review: { status: "verified", expiresOn: "2020-01-01" },
+    review: { status: "verified", expiresOn: "1969-06-30" },
     renewal: { number: "TX-REN-2", practitioner: "Dr. Ada, MD", document: DOCUMENT },
   });
   expect(tx?.renewal?.declined).toBeUndefined();

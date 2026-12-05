@@ -66,6 +66,7 @@ export function LicenseDocumentInput({ id, available, emailWhen, error, onStatus
   useEffect(() => {
     const pending = request;
     return () => {
+      run.current += 1;
       pending.current?.abort();
       statusChange.current?.("none");
     };
