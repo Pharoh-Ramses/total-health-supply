@@ -282,6 +282,7 @@ function DetailsForm({
         if (
           distributionClass !== "otc" &&
           distributionClass !== "provider_only" &&
+          distributionClass !== "restricted" &&
           distributionClass !== "unclassified"
         )
           return;
@@ -345,6 +346,9 @@ function DetailsForm({
               <option value="unclassified">Unclassified</option>
               <option value="otc">OTC</option>
               <option value="provider_only">Provider only</option>
+              <option value="restricted">
+                Restricted: controlled, compounded, or peptide
+              </option>
             </select>
           </Field>
         </div>

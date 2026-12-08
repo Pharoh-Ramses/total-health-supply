@@ -34,6 +34,7 @@ export const FACETS = {
     options: [
       { id: "otc", label: "OTC" },
       { id: "provider_only", label: "Provider only" },
+      { id: "restricted", label: "Restricted" },
       { id: "unclassified", label: "Unclassified" },
     ],
   },

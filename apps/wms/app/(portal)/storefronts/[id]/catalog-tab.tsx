@@ -43,7 +43,11 @@ type VariantRow = FunctionReturnType<
   typeof api.storefronts.productVariantsForSelection
 >[number];
 type OfferFilter = "all" | "offered" | "not_offered" | "overridden";
-type DistributionFilter = "otc" | "provider_only" | "unclassified";
+type DistributionFilter =
+  | "otc"
+  | "provider_only"
+  | "restricted"
+  | "unclassified";
 
 const CATALOG_RULE_MODES: ReadonlyArray<{
   kind: CatalogRule["kind"];
@@ -84,6 +88,7 @@ const DISTRIBUTION_OPTIONS: ReadonlyArray<{
 }> = [
   { id: "otc", label: "OTC" },
   { id: "provider_only", label: "Provider only" },
+  { id: "restricted", label: "Restricted" },
   { id: "unclassified", label: "Unclassified" },
 ];
 
@@ -422,9 +427,7 @@ function parseOfferFilter(raw: string | null): OfferFilter {
 }
 
 function parseDistribution(raw: string | null): DistributionFilter | null {
-  return raw === "otc" || raw === "provider_only" || raw === "unclassified"
-    ? raw
-    : null;
+  return DISTRIBUTION_OPTIONS.find((option) => option.id === raw)?.id ?? null;
 }
 
 function CatalogSelectionPanel({ data }: { data: StorefrontWorkspaceData }) {
