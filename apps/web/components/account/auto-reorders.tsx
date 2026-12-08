@@ -37,6 +37,7 @@ const attentionMessages: Record<string, string> = {
   product: "A scheduled product is unavailable or cannot currently be shipped.",
   stock: "There is not enough available stock for this order. You have not been charged for a new order.",
   insufficient_stock: "There is not enough available stock for this order. You have not been charged for a new order.",
+  rx_requires_invoice: "This schedule includes a prescription product. Prescription products are paid by invoice, so they cannot reorder automatically. Cancel this schedule, set up a new one without it, and order the prescription product from your cart.",
 };
 
 const occurrenceLabels: Record<string, string> = {
