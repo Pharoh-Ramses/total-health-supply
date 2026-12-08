@@ -1,0 +1,222 @@
+# Commit: 60f743f310428b080f8903d21f4fe9299009d6e5
+# Command: bun run --cwd apps/wms vitest run --reporter=verbose
+# Date (UTC): 2026-12-08T05:54:27Z
+
+
+ RUN  v3.2.7 /home/ramses/Code/total-health-supply/apps/wms
+
+ ✓ lib/chart-scale.test.ts > niceTicks > covers the maximum with round steps from zero 1ms
+ ✓ lib/chart-scale.test.ts > niceTicks > keeps whole-unit steps for tiny maxima and a visible scale for zero 0ms
+ ✓ lib/chart-scale.test.ts > axisNumber > writes numbers in full under 10,000 and compact above 9ms
+ ✓ lib/chart-scale.test.ts > stockSteps > orders the levels oldest first and starts before the oldest movement 0ms
+ ✓ lib/chart-scale.test.ts > stockSteps > finds the level in force at a moment 0ms
+ ✓ lib/chart-scale.test.ts > stockSteps > has no start when there are no movements 0ms
+ ✓ lib/chart-scale.test.ts > monthTicks > thins month starts to the room available 1ms
+ ✓ lib/inventory-report.test.ts > the groups count every row once per group, and a flagged match still needs attention 3ms
+ ✓ lib/inventory-report.test.ts > search matches WMS SKU and title and QuickBooks name, SKU, and ID, ignoring case 1ms
+ ✓ lib/inventory-report.test.ts > cells keep missing measurements and exact quantities visible 1ms
+ ✓ lib/inventory-report.test.ts > the CSV neutralizes spreadsheet formulas in text and keeps signed numbers numeric 1ms
+ ✓ lib/inventory-report.test.ts > every stopped read says that no rows are shown 1ms
+ ✓ lib/inventory-report.test.ts > a refused save says the previous saved read is unchanged, and a saved report says QuickBooks was not contacted 16ms
+ ✓ lib/inventory-report.test.ts > a QuickBooks-location placeholder is never shown as warehouse stock, and the item type is the one QuickBooks sent 1ms
+ ✓ lib/inventory-report.test.ts > unmatched QuickBooks items keep their SKU visible in the table 0ms
+ ✓ lib/storefront-format.test.ts > suggestStorefrontSlug > normalizes names into lowercase hyphenated slugs 7ms
+ ✓ lib/storefront-format.test.ts > suggestStorefrontSlug > caps suggested slugs at 64 characters without a trailing hyphen 0ms
+ ✓ lib/storefront-format.test.ts > suggestStorefrontSlug > validates slugs against the backend slug rule 0ms
+ ✓ lib/storefront-format.test.ts > formatCatalogRuleSummary > formats all, curated, and filtered catalog rules 0ms
+ ✓ lib/storefront-format.test.ts > formatPricingRuleSummary & modifiers > formats each pricing rule summary cleanly 0ms
+ ✓ lib/storefront-format.test.ts > formatPricingRuleSummary & modifiers > formats rounding and minimum margin modifiers 2ms
+ ✓ lib/storefront-format.test.ts > previewPricingRule > handles manual and match THS retail modes against default sample 2ms
+ ✓ lib/storefront-format.test.ts > previewPricingRule > computes cost markup with rounding and minimum margin floor 0ms
+ ✓ lib/storefront-format.test.ts > previewPricingRule > computes retail discount with margin floor and cents rounding 1ms
+ ✓ lib/storefront-format.test.ts > previewPricingRule > reports invalid pricing parameters without throwing 0ms
+ ✓ lib/storefront-format.test.ts > offer & price display helpers > classifies blocked offer reasons and formats labels 0ms
+ ✓ lib/storefront-format.test.ts > offer & price display helpers > formats price ranges and parses numeric inputs 12ms
+ ✓ lib/form-submissions.test.ts > parseFormTab > accepts every known intake kind 1ms
+ ✓ lib/form-submissions.test.ts > parseFormTab > falls back to all for missing, blank, or unknown tab parameters 0ms
+ ✓ lib/form-submissions.test.ts > parseFormView > accepts every view and orders New, Mine, Open, Closed, All 1ms
+ ✓ lib/form-submissions.test.ts > parseFormView > defaults to new for missing, blank, or unknown view parameters 0ms
+ ✓ lib/form-submissions.test.ts > intakeHref and formTabHref > omits default form and view parameters and keeps non-default combinations 0ms
+ ✓ lib/form-submissions.test.ts > buildFormTabs > builds tabs in registry order with null counts before data loads 1ms
+ ✓ lib/form-submissions.test.ts > buildFormTabs > populates counts, marks active tab, and preserves non-default view without cursor params 0ms
+ ✓ lib/form-submissions.test.ts > parseDollarsToCents > converts whole dollars, commas, currency symbols, and exact cents to integer cents 1ms
+ ✓ lib/form-submissions.test.ts > parseDollarsToCents > rejects empty, zero, negative, fractional cents, malformed, and over-limit amounts 3ms
+ ✓ lib/form-submissions.test.ts > buildCloseOutcome > converts every simple outcome kind for its allowed forms 0ms
+ ✓ lib/form-submissions.test.ts > buildCloseOutcome > rejects outcomes disallowed for the form kind 0ms
+ ✓ lib/form-submissions.test.ts > buildCloseOutcome > builds lost outcomes and requires a known lost reason 0ms
+ ✓ lib/form-submissions.test.ts > buildCloseOutcome > builds approved credit outcomes with cents and fixed net_30 terms 0ms
+ ✓ lib/form-submissions.test.ts > buildCloseOutcome > builds declined credit outcomes with trimmed non-empty bounded reason 0ms
+ ✓ lib/form-submissions.test.ts > buildCloseOutcome > builds duplicate outcomes only from available earlier submissions 0ms
+ ✓ lib/form-submissions.test.ts > describeConfirmationState > maps every ConfirmationState to sent, skipped, failed, or pending 0ms
+ ✓ lib/form-submissions.test.ts > describeTimelineEntry > describes taken, takeover, note, closed outcomes, and reopened entries in plain words 0ms
+ ✓ lib/form-submissions.test.ts > recipient list editing rules > trims and lowercases new recipients, rejects invalid addresses and duplicates, and enforces max count 0ms
+ ✓ lib/form-submissions.test.ts > recipient list editing rules > removes recipients case-insensitively and validates save constraints 0ms
+ ✓ lib/form-submissions.test.ts > recipient list editing rules > detects unsaved form settings changes 0ms
+ ✓ lib/form-submissions.test.ts > badge metadata > maps every intake kind, stage, outcome, and notice state 0ms
+ ✓ lib/form-submissions.test.ts > formatIntakeAddress > formats street with suite and city/state/postal line 0ms
+ ✓ lib/form-submissions.test.ts > formatIntakeAddress > omits empty or missing suite cleanly 0ms
+ ✓ lib/form-submissions.test.ts > submissionSourcePath > returns the trimmed explicit sourcePath when non-empty 0ms
+ ✓ lib/form-submissions.test.ts > submissionSourcePath > falls back to the canonical dedicated route when sourcePath is missing or blank 0ms
+ ✓ lib/form-submissions.test.ts > isEmbeddedSourcePath > returns false for missing, blank, or dedicated routes 0ms
+ ✓ lib/form-submissions.test.ts > isEmbeddedSourcePath > returns true when sourcePath differs from the dedicated route 0ms
+ ✓ app/api/quickbooks/routes.test.ts > routes without a session do not call the bridge 5ms
+ ✓ app/api/quickbooks/routes.test.ts > the wrong organization redirects to access and does not call the bridge 0ms
+ ✓ app/api/quickbooks/routes.test.ts > a cross-origin connect or check is forbidden 2ms
+ ✓ app/api/quickbooks/routes.test.ts > a signed-in connect calls the bridge only after the gate 15ms
+ ✓ app/api/quickbooks/routes.test.ts > readQuickbooksConfig selects sandbox by default and reads only the dev key names 2ms
+ ✓ app/api/quickbooks/routes.test.ts > readQuickbooksConfig selects production only on the exact switch and needs its https callback 0ms
+ ✓ app/api/quickbooks/routes.test.ts > a production connect from another origin than the registered callback does not start 0ms
+ ✓ lib/rx-approval.test.ts > RX_FILTERS > lists the filters in the order staff see them 1ms
+ ✓ lib/rx-approval.test.ts > RX_FILTERS > keeps every client under Any 0ms
+ ✓ lib/rx-approval.test.ts > RX_FILTERS > requires an approved membership for Rx approved and excludes pending or declined members 0ms
+ ✓ lib/rx-approval.test.ts > RX_FILTERS > keeps requests and renewals under Rx requests 0ms
+ ✓ lib/rx-approval.test.ts > RX_FILTERS > sorts License needed by last Rx order, newest first 0ms
+ ✓ lib/rx-approval.test.ts > RX_FILTERS > counts an expiry 30 days out only for approved members 0ms
+ ✓ lib/rx-approval.test.ts > RX_FILTERS > lists any lapsed state under Expired even when another state is current, most recently expired first 1ms
+ ✓ lib/rx-approval.test.ts > RX_FILTERS > reads the URL value, and falls back to Any 0ms
+ ✓ lib/rx-approval.test.ts > rxBadges > names approved states and flags a near expiry for approved members 1ms
+ ✓ lib/rx-approval.test.ts > rxBadges > qualifies verified licenses when membership is not approved 0ms
+ ✓ lib/rx-approval.test.ts > rxBadges > shows pending renewals and expired states alongside current states 0ms
+ ✓ lib/rx-approval.test.ts > rxBadges > shows the to-dos and nothing for a client without Rx 0ms
+ ✓ lib/rx-approval.test.ts > rxBadges > renders membership-closed requests as neutral closed badges 0ms
+ ✓ lib/rx-approval.test.ts > rxBadges > never leaves a closed Rx state blank 0ms
+ ✓ lib/rx-approval.test.ts > byState > keeps rows in state order whatever order they were saved in 0ms
+ ✓ lib/rx-approval.test.ts > fileSize > writes sizes the way the shop does 0ms
+ ✓ lib/rx-approval.test.ts > reviewText and decidedText > says what staff decided in one line 0ms
+ ✓ lib/rx-approval.test.ts > reviewText and decidedText > describes membership-driven closures as closed rather than declined 0ms
+ ✓ lib/rx-approval.test.ts > rxOrders > counts Rx orders and the last one 2ms
+ ✓ lib/rx-approval.test.ts > rxSentence > names the state, expiry, and who verified it for an approved member 0ms
+ ✓ lib/rx-approval.test.ts > rxSentence > qualifies verified licenses when membership is pending or declined 0ms
+ ✓ lib/rx-approval.test.ts > rxSentence > mentions pending renewals and expired states alongside active approvals 0ms
+ ✓ lib/rx-approval.test.ts > rxSentence > leads a License needed client with its Rx orders 1ms
+ ✓ lib/rx-approval.test.ts > rxSentence > says how the last license ended, including membership closures 0ms
+ ✓ lib/rx-approval.test.ts > rxSentence > drops "yet" when a waiting request follows a closed state 1ms
+ ✓ lib/rx-approval.test.ts > licensesToReview > counts each waiting license and renewal, and the ones on a new application 0ms
+ ✓ lib/rx-approval.test.ts > licensesToReview > counts nothing for an empty queue 0ms
+ ✓ lib/rx-approval.test.ts > shownLicense > shows the live license while its revision is the one staff saw 0ms
+ ✓ lib/rx-approval.test.ts > shownLicense > keeps what staff saw when someone else changed the license 0ms
+ ✓ lib/rx-approval.test.ts > shownLicense > shows this tab's own decision at once, and holds another tab's write even by the same staff user 0ms
+ ✓ lib/rx-approval.test.ts > shownLicense > tracks renewals and renewal declines through revision and revisionBy 0ms
+ ✓ lib/rx-approval.test.ts > shownLicense > updates immediately when a closed/non-actionable license reopens 0ms
+ ✓ lib/rx-approval.test.ts > approvedMembershipText and rxRequestHref > names reopened Rx requests when approving a declined client 0ms
+ ✓ lib/rx-approval.test.ts > approvedMembershipText and rxRequestHref > names all states closed together by a membership decline in rxSentence 0ms
+ ✓ lib/rx-approval.test.ts > declinedRenewalText and isRevokedReason > renders membership-closed renewals neutrally instead of as declined renewals 0ms
+ ✓ lib/rx-approval.test.ts > prepareHistoryRows and historyDiffersFromCurrent > deduplicates adjacent documents and repeated credentials matching the current license 1ms
+ ✓ lib/rx-approval.test.ts > prepareHistoryRows and historyDiffersFromCurrent > compares index 0 against the current renewal document and current license document 0ms
+ ✓ lib/rx-approval.test.ts > prepareHistoryRows and historyDiffersFromCurrent > treats legacy null-credential records as not differing from current 0ms
+ ✓ lib/rx-approval.test.ts > rxQueueCounts and nextCardCandidates > counts member Rx requests and pending Rx applications separately 0ms
+ ✓ lib/rx-approval.test.ts > rxQueueCounts and nextCardCandidates > orders surviving card candidates: following cards first, then preceding nearest-first 0ms
+stdout | app/api/quickbooks/inventory/route.test.ts > the largest page the bridge can send crosses the route with its exact byte length, far under Vercel's limit
+[route] worst-case page body bytes { skus: 904221, qbo: 1002651 }
+
+ ✓ app/api/quickbooks/inventory/route.test.ts > the inventory route checks the session and the admin org before any bridge call 4ms
+ ✓ app/api/quickbooks/inventory/route.test.ts > a cross-origin, non-JSON, oversized, or malformed request reaches no bridge 3ms
+ ✓ app/api/quickbooks/inventory/route.test.ts > a production start signs one request with the production pair and returns the start as sent 10ms
+ ✓ app/api/quickbooks/inventory/route.test.ts > the largest page the bridge can send crosses the route with its exact byte length, far under Vercel's limit 65ms
+ ✓ app/api/quickbooks/inventory/route.test.ts > bridge refusals and unreadable replies become named problems, never a page 5ms
+ ✓ app/api/quickbooks/inventory/route.test.ts > the browser reader drives the route to a complete report and shows nothing before every page arrives 3ms
+ ✓ app/api/quickbooks/inventory/route.test.ts > the browser reader reports a stopped page, a lost session, or an abort, and never a partial report 2ms
+ ✓ app/api/quickbooks/inventory/route.test.ts > a saved visit asks the bridge only for the saved read and reports where the QuickBooks data came from 3ms
+ ✓ lib/user-delete.test.ts > a person with orders is refused by Convex and their sign-in is never deleted 2ms
+ ✓ lib/user-delete.test.ts > a member of the WMS admin organization is refused before anything is deleted 2ms
+ ✓ lib/user-delete.test.ts > a failed staff check deletes nothing 0ms
+ ✓ lib/user-delete.test.ts > a person who never signed in is deleted without touching Clerk 1ms
+ ✓ lib/user-delete.test.ts > a signed-in person is deleted, then their sign-in 0ms
+ ✓ lib/user-delete.test.ts > a sign-in Clerk no longer has counts as removed 0ms
+ ✓ lib/user-delete.test.ts > a Clerk failure after the delete reports the person deleted and the sign-in kept 0ms
+ ✓ lib/client-invite.test.ts > the shop origin must be an http or https URL, and loses any trailing slash or path 2ms
+ ✓ lib/client-invite.test.ts > an unconfigured shop refuses before linking anyone 4ms
+ ✓ lib/client-invite.test.ts > a refused link is passed back and never reaches Clerk 1ms
+ ✓ lib/client-invite.test.ts > a person with a Clerk account is linked without an email 2ms
+ ✓ lib/client-invite.test.ts > a new person is invited to sign up on the shop 1ms
+ ✓ lib/client-invite.test.ts > an invitation already pending counts as sent 0ms
+ ✓ lib/client-invite.test.ts > any other Clerk failure says the link is saved and asks for a retry 1ms
+ ✓ lib/wms-command.test.ts > a staff command refuses to run without the bearer and makes no request 3ms
+ ✓ lib/wms-command.test.ts > a staff command sends the bearer and actor, and passes refusals back as data 6ms
+ ✓ lib/wms-nav.test.ts > WMS_NAV_GROUPS > organizes Overview and the four operational groups in order 3ms
+ ✓ lib/wms-nav.test.ts > isNavItemActive > matches every portal route to exactly one navigation item 1ms
+ ✓ lib/wms-nav.test.ts > isNavItemActive > does not match partial path prefixes without a slash boundary 0ms
+ ✓ lib/wms-nav.test.ts > navBadgesFromTotals > returns zeros while overview totals are loading or missing 2ms
+ ✓ lib/wms-nav.test.ts > navBadgesFromTotals > derives each sidebar badge count from counted totals, requests, and intake 0ms
+ ✓ lib/wms-nav.test.ts > navBadgesFromTotals > keeps live requestsTotal and intakeNew when transactional totals are uninitialized 0ms
+ ✓ app/(portal)/receiving/delivery-draft.test.ts > review > turns valid lines into the receive payload with totals 2ms
+ ✓ app/(portal)/receiving/delivery-draft.test.ts > review > keeps a zero unit cost as a known free unit 0ms
+ ✓ app/(portal)/receiving/delivery-draft.test.ts > review > blocks an unknown SKU and says which 0ms
+ ✓ app/(portal)/receiving/delivery-draft.test.ts > review > waits while a SKU is still being looked up 0ms
+ ✓ app/(portal)/receiving/delivery-draft.test.ts > review > rejects quantity 0 0ms
+ ✓ app/(portal)/receiving/delivery-draft.test.ts > review > rejects quantity -2 0ms
+ ✓ app/(portal)/receiving/delivery-draft.test.ts > review > rejects quantity 1.5 0ms
+ ✓ app/(portal)/receiving/delivery-draft.test.ts > review > rejects quantity ten 0ms
+ ✓ app/(portal)/receiving/delivery-draft.test.ts > review > asks for a missing quantity without calling it an error 0ms
+ ✓ app/(portal)/receiving/delivery-draft.test.ts > review > rejects a negative unit cost 0ms
+ ✓ app/(portal)/receiving/delivery-draft.test.ts > review > flags a repeated SKU against its first line 0ms
+ ✓ app/(portal)/receiving/delivery-draft.test.ts > review > refuses more lines than one delivery can hold 1ms
+ ✓ app/(portal)/receiving/delivery-draft.test.ts > review > is not ready with no lines 0ms
+ ✓ app/(portal)/receiving/delivery-draft.test.ts > readPaste > reads comma and tab separated rows and skips a header 0ms
+ ✓ app/(portal)/receiving/delivery-draft.test.ts > readPaste > adds nothing when a row has too many fields 0ms
+ ✓ app/(portal)/receiving/delivery-draft.test.ts > readPaste > asks for at least one line 1ms
+ ✓ lib/price-grid.test.ts > parseAmount > reads typed money and rounds to cents 5ms
+ ✓ lib/price-grid.test.ts > parseAmount > reads blank as no amount 1ms
+ ✓ lib/price-grid.test.ts > parseAmount > refuses text that is not an amount of zero or more 2ms
+ ✓ lib/price-grid.test.ts > price grid > shows the server value until a cell is edited 0ms
+ ✓ lib/price-grid.test.ts > price grid > saves valid text, rounded to cents 0ms
+ ✓ lib/price-grid.test.ts > price grid > keeps invalid text in the cell with the reason 1ms
+ ✓ lib/price-grid.test.ts > price grid > reverts to the server value on Escape 0ms
+ ✓ lib/price-grid.test.ts > price grid > sends nothing when the text matches what the server holds 0ms
+ ✓ lib/price-grid.test.ts > price grid > settles an inferred price retyped as is, since only a staff price counts as saved 0ms
+ ✓ lib/price-grid.test.ts > price grid > clears a cost but refuses to blank a staff price 0ms
+ ✓ lib/price-grid.test.ts > price grid > shows a refused save as an error and keeps the text 0ms
+ ✓ lib/price-grid.test.ts > price grid > ignores a second commit while saving 0ms
+ ✓ lib/price-grid.test.ts > price grid > marks a cell saved once the server holds the sent value 1ms
+ ✓ lib/price-grid.test.ts > price grid > focuses the row of a picked SKU that already has a price 0ms
+ ✓ lib/price-grid.test.ts > price grid > adds a draft row for a new SKU, once 0ms
+ ✓ lib/price-grid.test.ts > price grid > drops a draft left empty or escaped 1ms
+ ✓ lib/price-grid.test.ts > price grid > replaces a draft with the server row once its price is saved 0ms
+ ✓ lib/page-number.test.ts > page number > starts on page 1 with no Previous 1ms
+ ✓ lib/page-number.test.ts > page number > walks to the last page, which has no Next 0ms
+ ✓ lib/page-number.test.ts > page number > clamps a page past the end to the last page 0ms
+ ✓ lib/page-number.test.ts > page number > reads a missing, non-numeric, or zero page as page 1 0ms
+ ✓ lib/page-number.test.ts > page number > is one empty page when there are no rows 0ms
+ ✓ lib/page-number.test.ts > page number > ends exactly on a full page 0ms
+ ✓ lib/page-number.test.ts > page number > keeps every other parameter when it turns 0ms
+ ✓ lib/page-number.test.ts > page number > turns only its own key 0ms
+ ✓ lib/page-number.test.ts > page number > keeps the asked page and offers no Next before rows arrive 0ms
+ ✓ lib/order-totals.test.ts > totalsRows > adds up to the stored total without empty rows 2ms
+ ✓ lib/order-totals.test.ts > totalsRows > shows a discount as a note, since line totals already include it 0ms
+ ✓ lib/order-totals.test.ts > totalsRows > names any gap to the total as other charges 0ms
+ ✓ lib/order-totals.test.ts > totalsRows > subtracts refunds after the total 1ms
+ ✓ lib/staff-names.test.ts > buildStaffDirectory > indexes active members by userId and skips invitations and blank names 2ms
+ ✓ lib/staff-names.test.ts > resolveStaffName > returns the member's name for known staff 1ms
+ ✓ lib/staff-names.test.ts > resolveStaffName > uses selfLabel for the current viewer when requested 0ms
+ ✓ lib/staff-names.test.ts > resolveStaffName > falls back to You for the viewer when absent from names 0ms
+ ✓ lib/staff-names.test.ts > resolveStaffName > renders Former staff for unknown, blank, or prototype-key ids 0ms
+ ✓ lib/client-list.test.ts > clientHref > carries the list it came from, and opens the Rx panel under an Rx filter 1ms
+ ✓ lib/client-list.test.ts > backTo > returns to the worklist by name 1ms
+ ✓ lib/client-list.test.ts > backTo > never leaves the WMS lists 0ms
+ ✓ app/(portal)/products/catalog-filter.test.ts > parseCatalogFilter > maps legacy website=published bookmarks to listed 1ms
+ ✓ app/(portal)/products/catalog-filter.test.ts > parseCatalogFilter > handles array website params, current values, and unknown values 0ms
+ ✓ app/(portal)/products/catalog-filter.test.ts > parseCatalogFilter > defaults to grouped products mode and persists mode=skus in the URL 0ms
+ ✓ lib/page-trail.test.ts > page trail > is the first page when the URL has no cursor 1ms
+ ✓ lib/page-trail.test.ts > page trail > ignores empty cursors from a hand-edited link 0ms
+ ✓ lib/page-trail.test.ts > page trail > walks Next, Next, Previous and back to the first page 1ms
+ ✓ lib/page-trail.test.ts > page trail > keeps a second list's position when the first one turns 0ms
+ ✓ lib/page-trail.test.ts > page trail > round-trips cursors that need escaping 0ms
+ ✓ lib/page-trail.test.ts > page trail > drops the whole query when the last parameter goes 0ms
+ ✓ components/rx-review.test.ts > approvedText > uses clear pending-membership copy when verifying a license on a pending application 1ms
+ ✓ components/rx-review.test.ts > declineRenewalEffect and declineRenewalDone > branches copy truthfully when the prior approval has already expired 0ms
+ ✓ components/rx-review.test.ts > declineRenewalEffect and declineRenewalDone > branches copy truthfully when membership is pending 0ms
+ ✓ components/rx-review.test.ts > declineRenewalEffect and declineRenewalDone > keeps current-approval continuity copy while the prior approval is still current 0ms
+ ✓ components/rx-review.test.ts > actionsFor > keeps open-form validation aligned with the updated license status 0ms
+ ✓ components/membership-dialogs.test.ts > waitingAge > counts calendar days on the viewer's clock 1ms
+ ✓ components/membership-dialogs.test.ts > declinedText > says which Rx requests closed with the membership 0ms
+ ✓ components/membership-dialogs.test.ts > buildLicenseChoices and dispositionsChanged > defaults each conflict to suggested and applies staff overrides 0ms
+ ✓ components/membership-dialogs.test.ts > buildLicenseChoices and dispositionsChanged > detects revision or shape changes in live dispositions 0ms
+ ✓ components/membership-dialogs.test.ts > blockedConflictRenewal and blockedConflictRenewals > blocks linking when the unselected pending side has an unanswered renewal and links to its review card 0ms
+ ✓ components/membership-dialogs.test.ts > blockedConflictRenewal and blockedConflictRenewals > blocks linking when the unselected target side has an unanswered renewal 0ms
+ ✓ components/membership-dialogs.test.ts > blockedConflictRenewal and blockedConflictRenewals > does not block when the unselected side's renewal was already declined, and blocks both ways when both sides wait 0ms
+
+ Test Files  21 passed (21)
+      Tests  206 passed (206)
+   Start at  23:54:27
+   Duration  1.01s (transform 823ms, setup 0ms, collect 1.95s, tests 300ms, environment 2ms, prepare 1.11s)
+

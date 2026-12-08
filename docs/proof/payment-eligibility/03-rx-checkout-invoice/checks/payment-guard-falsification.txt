@@ -1,0 +1,239 @@
+# Commit: 60f743f310428b080f8903d21f4fe9299009d6e5
+# Date (UTC): 2026-12-08T05:55:34Z
+# Isolated detached worktree falsification: break each server-boundary guard, confirm test FAILS, restore exact bytes, confirm PASS.
+
+========================================================================
+## Mutant 1: METHOD_BY_CLASS maps provider_only to card instead of invoice
+Target file: packages/backend/convex/lib/payment.ts
+Command: bun run --cwd packages/backend vitest run --environment edge-runtime convex/lib/payment.test.ts
+Mutated exit code: 1 (expected non-zero)
+RUN  v3.2.7 /tmp/ths-falsify-pr03/packages/backend
+
+ ❯ convex/lib/payment.test.ts (8 tests | 2 failed) 11ms
+   ✓ a general-only cart pays by card 2ms
+   × general plus Rx with approval for the ship-to state pays by invoice 6ms
+     → expected { kind: 'pay', method: 'card', …(1) } to deeply equal { Object (kind, method, ...) }
+   × Rx only with approval pays by invoice 1ms
+     → expected { kind: 'pay', method: 'card', …(1) } to deeply equal { Object (kind, method, ...) }
+   ✓ an unclassified line is never sold 0ms
+   ✓ an Rx line without approval leaves the general lines on card 0ms
+   ✓ a TX approval does not cover a ship-to of OK 0ms
+   ✓ an Rx-only cart without approval has nothing to pay 0ms
+   ✓ a verified license counts only while the membership is approved 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  convex/lib/payment.test.ts > general plus Rx with approval for the ship-to state pays by invoice
+ FAIL  convex/lib/payment.test.ts > Rx only with approval pays by invoice
+AssertionError: expected { kind: 'pay', method: 'card', …(1) } to deeply equal { Object (kind, method, ...) }
+
+- Expected
++ Received
+
+  {
+    "kind": "pay",
+-   "method": "invoice",
++   "method": "card",
+    "removed": [],
+  }
+
+ ❯ convex/lib/payment.test.ts:40:34
+     38|   ["an Rx-only cart without approval has nothing to pay", [tirzepatide…
+     39| ] as const)("%s", (_, lines, rx, plan) => {
+     40|   expect(paymentPlan(lines, rx)).toEqual(plan);
+       |                                  ^
+     41| });
+     42| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 6 passed (8)
+   Start at  23:55:34
+   Duration  399ms (transform 91ms, setup 0ms, collect 114ms, tests 11ms, environment 26ms, prepare 64ms)
+
+error: "vitest" exited with code 1
+
+Restored exit code: 0 (expected 0)
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  23:55:35
+   Duration  312ms (transform 74ms, setup 0ms, collect 91ms, tests 3ms, environment 24ms, prepare 57ms)
+
+
+========================================================================
+## Mutant 2: Square payment route bypasses view.method !== card guard
+Target file: apps/web/app/api/checkout/square/payment/route.ts
+Command: bun run --cwd apps/web vitest run test/payment-route.test.ts
+Mutated exit code: 1 (expected non-zero)
+RUN  v3.2.7 /tmp/ths-falsify-pr03/apps/web
+
+stderr | test/payment-route.test.ts > a pending payment never appears as a completed order
+[checkout] payment confirmation pending { paymentId: 'payment-1', attemptId: 'attempt-1' }
+
+ ❯ test/payment-route.test.ts (25 tests | 2 failed) 34ms
+   ✓ a captured payment remains identifiable when recording the order fails 16ms
+   ✓ checkout associates a practice only with a verified Clerk email 1ms
+   ✓ checkout associates a practice only with a unverified Clerk email 1ms
+   ✓ a lost processor response never tells the shopper it is safe to pay again 1ms
+   ✓ missing cart prices prevent the charge on the server 1ms
+   ✓ cart cleanup failure still returns the saved order and payment 1ms
+   ✓ repeated requests use the same provider idempotency key and server-priced amount 1ms
+   ✓ a pending payment never appears as a completed order 1ms
+   ✓ a new card token is charged as the source without a customer 1ms
+   ✓ a saved card is charged with the shopper's Square customer 1ms
+   ✓ a body with both a token and a saved card is refused without charging 0ms
+   ✓ a body with neither a token nor a saved card is refused without charging 0ms
+   ✓ a body with a blank saved card id is refused without charging 0ms
+   ✓ another customer's saved card is refused without charging 0ms
+   ✓ a shopper with no Square customer cannot charge a saved card 0ms
+   ✓ a failed saved card lookup tells the shopper nothing was charged 0ms
+   ✓ a stored card submitted as a token cannot bypass the ownership check 0ms
+   ✓ retries of a saved-card charge preserve the provider idempotency key 1ms
+   ✓ CASH cannot be submitted as an online card payment 0ms
+   ✓ EXTERNAL cannot be submitted as an online card payment 0ms
+   × a prescription cart that pays by invoice is refused before any charge 5ms
+     → expected 200 to be 400 // Object.is equality
+   × a cart with nothing the buyer may order is refused before any charge 1ms
+     → expected 409 to be 400 // Object.is equality
+   ✓ lines the plan removes are not charged and stay in the cart 1ms
+   ✓ a total the buyer did not see is refused before any charge 0ms
+   ✓ a payment plan that cannot load is refused before any charge 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/payment-route.test.ts > a prescription cart that pays by invoice is refused before any charge
+AssertionError: expected 200 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 200
+
+ ❯ test/payment-route.test.ts:270:27
+    268|   });
+    269|   const response = await POST(request());
+    270|   expect(response.status).toBe(400);
+       |                           ^
+    271|   expect((await response.json()).outcome).toBe("not_charged");
+    272|   expect(deps.charge).not.toHaveBeenCalled();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/payment-route.test.ts > a cart with nothing the buyer may order is refused before any charge
+AssertionError: expected 409 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 409
+
+ ❯ test/payment-route.test.ts:281:27
+    279|   });
+    280|   const response = await POST(request());
+    281|   expect(response.status).toBe(400);
+       |                           ^
+    282|   expect(deps.charge).not.toHaveBeenCalled();
+    283| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 23 passed (25)
+   Start at  23:55:35
+   Duration  872ms (transform 85ms, setup 0ms, collect 650ms, tests 34ms, environment 0ms, prepare 53ms)
+
+error: "vitest" exited with code 1
+
+Restored exit code: 0 (expected 0)
+
+ Test Files  1 passed (1)
+      Tests  25 passed (25)
+   Start at  23:55:36
+   Duration  694ms (transform 77ms, setup 0ms, collect 445ms, tests 29ms, environment 0ms, prepare 57ms)
+
+
+========================================================================
+## Mutant 3: placeInvoiceOrder bypasses plan.method !== invoice guard
+Target file: packages/backend/convex/fulfillment.ts
+Command: bun run --cwd packages/backend vitest run --environment edge-runtime convex/checkoutInvoice.test.ts
+Mutated exit code: 1 (expected non-zero)
+RUN  v3.2.7 /tmp/ths-falsify-pr03/packages/backend
+
+ ❯ convex/checkoutInvoice.test.ts (5 tests | 2 failed) 347ms
+   ✓ checkout reads the plan for the ship-to state the shopper picks 218ms
+   ✓ an approved Rx cart becomes one unpaid order with an issued invoice, and a repeat submit returns it 75ms
+   × an invoice order is refused for a card plan or a plan with removed lines, and creates nothing 23ms
+     → promise resolved "{ invoiceNumber: 'INV-VYM4M4', …(3) }" instead of rejecting
+   × a client without Rx approval cannot place an invoice order 14ms
+     → expected [Function] to throw error matching /not_invoice/ but got '{"code":"lines_removed","message":"So…'
+   ✓ another user cannot reuse someone else's checkout attempt key 16ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  convex/checkoutInvoice.test.ts > an invoice order is refused for a card plan or a plan with removed lines, and creates nothing
+AssertionError: promise resolved "{ invoiceNumber: 'INV-VYM4M4', …(3) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "invoiceNumber": "INV-VYM4M4",
++   "orderNumber": "BT-F82AD01C",
++   "storefrontOrderId": "10069;storefrontOrders",
++   "total": 25.7,
+  }
+
+ ❯ convex/checkoutInvoice.test.ts:125:83
+    123| test("an invoice order is refused for a card plan or a plan with remov…
+    124|   const { t } = await setup({ approvedFor: "TX" });
+    125|   await expect(t.mutation(internal.fulfillment.placeInvoiceOrder, orde…
+       |                                                                                   ^
+    126|   await expect(t.mutation(internal.fulfillment.placeInvoiceOrder, orde…
+    127|   await t.run(async (ctx) => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  convex/checkoutInvoice.test.ts > a client without Rx approval cannot place an invoice order
+AssertionError: expected [Function] to throw error matching /not_invoice/ but got '{"code":"lines_removed","message":"So…'
+
+- Expected: 
+/not_invoice/
+
++ Received: 
+"{\"code\":\"lines_removed\",\"message\":\"Some products in your cart can't be ordered. Review your order and try again.\"}"
+
+ ❯ convex/checkoutInvoice.test.ts:138:3
+    136| test("a client without Rx approval cannot place an invoice order", asy…
+    137|   const { t } = await setup({ approvedFor: null });
+    138|   await expect(t.mutation(internal.fulfillment.placeInvoiceOrder, orde…
+       |   ^
+    139| });
+    140| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 3 passed (5)
+   Start at  23:55:37
+   Duration  794ms (transform 328ms, setup 0ms, collect 227ms, tests 347ms, environment 23ms, prepare 69ms)
+
+error: "vitest" exited with code 1
+
+Restored exit code: 0 (expected 0)
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  23:55:38
+   Duration  775ms (transform 328ms, setup 0ms, collect 225ms, tests 334ms, environment 23ms, prepare 59ms)
+
+
+ALL 3 PAYMENT/CHECKOUT GUARD FALSIFICATIONS DETECTED AND CLEANLY RESTORED.

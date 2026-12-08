@@ -1,0 +1,49 @@
+# Commit: 60f743f310428b080f8903d21f4fe9299009d6e5
+# Command: bun run --cwd packages/backend vitest run --reporter=verbose --environment edge-runtime convex/lib/payment.test.ts convex/checkoutInvoice.test.ts convex/recurring.test.ts convex/memberMail.test.ts
+# Date (UTC): 2026-12-08T05:54:25Z
+
+
+ RUN  v3.2.7 /home/ramses/Code/total-health-supply/packages/backend
+
+ ✓ convex/lib/payment.test.ts > a general-only cart pays by card 1ms
+ ✓ convex/lib/payment.test.ts > general plus Rx with approval for the ship-to state pays by invoice 0ms
+ ✓ convex/lib/payment.test.ts > Rx only with approval pays by invoice 0ms
+ ✓ convex/lib/payment.test.ts > an unclassified line is never sold 0ms
+ ✓ convex/lib/payment.test.ts > an Rx line without approval leaves the general lines on card 0ms
+ ✓ convex/lib/payment.test.ts > a TX approval does not cover a ship-to of OK 0ms
+ ✓ convex/lib/payment.test.ts > an Rx-only cart without approval has nothing to pay 0ms
+ ✓ convex/lib/payment.test.ts > a verified license counts only while the membership is approved 0ms
+ ✓ convex/memberMail.test.ts > prescription access mail says what was asked, links every shopper to the status page, and routes requests to staff 11ms
+ ✓ convex/memberMail.test.ts > shopper mail never says a practice can order Rx before its membership is approved, and names states in full 1ms
+ ✓ convex/memberMail.test.ts > renewal mail tells the practice its approval continues, and links to that state's row 1ms
+ ✓ convex/memberMail.test.ts > buildMemberMail produces expected copy and routing for every lifecycle event 0ms
+ ✓ convex/memberMail.test.ts > memberMail.send no-ops when unconfigured and handles SendGrid 202, non-202, and network errors 17ms
+ ✓ convex/memberMail.test.ts > renewal emails reflect expired prior approval when stillCurrent is false 1ms
+ ✓ convex/memberMail.test.ts > an invoice email lists the lines and total, prints the bank transfer instructions, and says when the order ships 2ms
+ ✓ convex/checkoutInvoice.test.ts > checkout reads the plan for the ship-to state the shopper picks 192ms
+ ✓ convex/checkoutInvoice.test.ts > an approved Rx cart becomes one unpaid order with an issued invoice, and a repeat submit returns it 75ms
+ ✓ convex/checkoutInvoice.test.ts > an invoice order is refused for a card plan or a plan with removed lines, and creates nothing 11ms
+ ✓ convex/checkoutInvoice.test.ts > a client without Rx approval cannot place an invoice order 8ms
+ ✓ convex/checkoutInvoice.test.ts > another user cannot reuse someone else's checkout attempt key 10ms
+ ✓ convex/recurring.test.ts > activation requires verified approved identity and exact backend configuration 260ms
+ ✓ convex/recurring.test.ts > card ownership, enabled flag and expiry are checked at activation and execution 54ms
+ ✓ convex/recurring.test.ts > quote normalizes duplicate SKU demand and uses lower-of pricing without stacking 19ms
+ ✓ convex/recurring.test.ts > stale quotes, unaccepted consent, dates, addresses and unsafe quantities cannot activate 16ms
+ ✓ convex/recurring.test.ts > double preparation, claims and completion produce one normal company order and one reservation 21ms
+ ✓ convex/recurring.test.ts > stock shortage across products leaves no partial reservation or order and no payment 14ms
+ ✓ convex/recurring.test.ts > pause before claim releases once and prevents a charge 14ms
+ ✓ convex/recurring.test.ts > cancel before claim releases once and prevents a charge 14ms
+ ✓ convex/recurring.test.ts > terminal decline releases once, ambiguous responses retain reservation and cannot resend 42ms
+ ✓ convex/recurring.test.ts > pause after claim blocks future orders but completion settles current order; staff cannot release in flight 14ms
+ ✓ convex/recurring.test.ts > stale sending never grants another POST; signed webhook reconciles lost response and is replay safe 62ms
+ ✓ convex/recurring.test.ts > known pending IDs poll GET only; wrong payment binding cannot settle 13ms
+ ✓ convex/recurring.test.ts > removed member, changed price above maximum and changed merchant cannot execute 26ms
+ ✓ convex/recurring.test.ts > an automatic reorder never charges a card for an Rx product: the next run blocks and new plans are refused 10ms
+ ✓ convex/recurring.test.ts > owner-only management and resume keep the original ceiling and skip missed periods 11ms
+ ✓ convex/recurring.test.ts > monthly restores anchor after short months; weekly and biweekly skip every missed slot 0ms
+
+ Test Files  4 passed (4)
+      Tests  36 passed (36)
+   Start at  23:54:25
+   Duration  981ms (transform 609ms, setup 0ms, collect 790ms, tests 922ms, environment 75ms, prepare 159ms)
+
