@@ -86,7 +86,6 @@ export function CheckoutOrderSummary({
   const included = view.lines.filter((line) => line.removed === null);
   const removed = view.lines.filter((line) => line.removed !== null);
   const { payable } = view;
-  const removedUnits = removed.reduce((sum, line) => sum + line.quantity, 0);
   return (
     <section
       aria-labelledby="checkout-order-heading"
@@ -164,7 +163,9 @@ export function CheckoutOrderSummary({
           <p className="font-display text-xs text-ink-secondary">
             {view.method === null
               ? "Nothing in your cart can be ordered for this address yet."
-              : `Excludes ${removedUnits} ${removedUnits === 1 ? "item" : "items"} you can't order yet. ${removed.length === 1 ? "It stays" : "They stay"} in your cart.`}
+              : removed.length === 1
+                ? "Excludes 1 product you can't order yet. It stays in your cart."
+                : `Excludes ${removed.length} products you can't order yet. They stay in your cart.`}
           </p>
         ) : null}
         {payable.hasSubscriptions ? (

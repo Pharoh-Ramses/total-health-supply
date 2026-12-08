@@ -111,12 +111,12 @@ export function NothingToPay({ view }: { view: CheckoutView }) {
 const STEPS = [
   {
     title: "Place your order",
-    body: "We reserve your items. Nothing is charged.",
+    body: "We save your order. Nothing is charged to a card.",
   },
   {
     title: "We email your invoice",
     body: (email: string) =>
-      `It goes to ${email || "your email"} with our bank transfer details. You'll also find it under Orders in your account.`,
+      `It goes to ${email || "your email"} and says how to pay by bank transfer. You'll also find it under Orders in your account.`,
   },
   {
     title: "We ship when your transfer arrives",

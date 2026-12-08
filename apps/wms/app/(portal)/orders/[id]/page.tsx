@@ -157,7 +157,7 @@ export default function OrderDetail() {
         <Section title="Confirm payment received">
           <p className="text-sm">
             {data.invoice
-              ? `Invoice ${data.invoice.number} for ${money(data.invoice.total)} waits on a bank transfer. Confirm it once the transfer arrives, with its reference. The order goes to ShipStation once it is paid.`
+              ? `Invoice ${data.invoice.number} for ${money(data.invoice.total)} waits on a bank transfer. Confirm it once the transfer arrives, with its reference. Then it ships like a card order.`
               : "Use this only after verifying payment outside the WMS. Record the transaction reference or reconciliation evidence."}
           </p>
           <form
