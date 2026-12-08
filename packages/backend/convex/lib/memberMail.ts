@@ -136,6 +136,17 @@ export const memberMailEventV = v.union(
     state: v.string(),
     reason: v.string(),
   }),
+  v.object({
+    kind: v.literal("invoice_issued"),
+    to: v.string(),
+    contactName: v.optional(v.string()),
+    clientName: v.optional(v.string()),
+    orderId: v.id("storefrontOrders"),
+    orderNumber: v.string(),
+    invoiceNumber: v.string(),
+    total: v.number(),
+    lines: v.array(v.object({ title: v.string(), sku: v.string(), quantity: v.number(), lineTotal: v.number() })),
+  }),
 );
 
 export type MemberMailEvent = Infer<typeof memberMailEventV>;
@@ -143,7 +154,16 @@ export type MemberMailEvent = Infer<typeof memberMailEventV>;
 export type MemberMailConfig = {
   staffEmail?: string;
   shopUrl?: string;
+  /** BANK_TRANSFER_INSTRUCTIONS. Invoices say the details follow by email until the operator sets it. */
+  bankTransfer?: string | null;
 };
+
+export const BANK_TRANSFER_PENDING =
+  "We'll email you our bank account details for this transfer separately. Reply to this email if you need them sooner.";
+
+function usd(amount: number): string {
+  return amount.toLocaleString("en-US", { style: "currency", currency: "USD" });
+}
 
 export type BuiltMemberMail = {
   to: string;
@@ -463,5 +483,31 @@ export function buildMemberMail(
         ]),
       };
     }
+
+    case "invoice_issued":
+      return {
+        to: event.to,
+        subject: `Invoice ${event.invoiceNumber} for order ${event.orderNumber}`,
+        text: lines([
+          greeting(event.contactName),
+          "",
+          `Thank you for order ${event.orderNumber}${event.clientName ? ` for ${event.clientName}` : ""}. It includes prescription products, so you pay by bank transfer instead of card.`,
+          "",
+          `Invoice ${event.invoiceNumber}`,
+          ...event.lines.map((line) => `${line.quantity} x ${line.title} (${line.sku}): ${usd(line.lineTotal)}`),
+          `Total due on receipt: ${usd(event.total)}`,
+          "",
+          "How to pay",
+          config.bankTransfer?.trim() || BANK_TRANSFER_PENDING,
+          `Use ${event.invoiceNumber} as the payment reference.`,
+          "",
+          "We ship your order as soon as the transfer arrives, and email you when it leaves.",
+          `View or print your invoice: ${shopUrl}/account/orders/${event.orderId}/invoice`,
+          "",
+          `Questions? Reply to this email or contact ${staffEmail}.`,
+          "",
+          "Total Health Supply",
+        ]),
+      };
   }
 }

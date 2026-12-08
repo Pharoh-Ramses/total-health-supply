@@ -54,80 +54,100 @@ export const getByOrder = staffQuery({
   },
 });
 
-export const createDraft = internalMutation({
-  args: { actor: actorV, orderId: v.id("fulfillmentOrders") },
-  handler: async (ctx, args) => {
-    const existing = await invoicesForOrder(ctx, args.orderId);
-    const issued = existing.find((row) => row.status === "issued");
-    if (issued) return issued._id;
-    const draft = existing.find((row) => row.status === "draft");
-    if (draft) return draft._id;
+type BillTo = Pick<
+  Doc<"customerInvoices">,
+  "billToName" | "billToAddress1" | "billToAddress2" | "billToCity" | "billToState" | "billToPostcode" | "billToCountry"
+>;
 
-    const order = await ctx.db.get(args.orderId);
-    if (!order) throw new Error("Order not found.");
+/** A draft that snapshots the order's lines and prices. Bills the ship-to unless `billTo` is given. */
+async function draftInvoice(ctx: MutationCtx, orderId: Id<"fulfillmentOrders">, billTo?: BillTo): Promise<Id<"customerInvoices">> {
+  const existing = await invoicesForOrder(ctx, orderId);
+  const issued = existing.find((row) => row.status === "issued");
+  if (issued) return issued._id;
+  const draft = existing.find((row) => row.status === "draft");
+  if (draft) return draft._id;
 
-    const lines = await ctx.db
-      .query("fulfillmentLines")
-      .withIndex("by_order", (q) => q.eq("orderId", order._id))
-      .collect();
+  const order = await ctx.db.get(orderId);
+  if (!order) throw new Error("Order not found.");
 
-    const invoiceLines = [];
-    for (const line of lines) {
-      const sku = await ctx.db.get(line.skuId);
-      const unitPrice = line.sellUnitPrice ?? line.wholesaleUnitPrice;
-      const lineTotal = roundCents(unitPrice * line.quantity);
-      invoiceLines.push({
-        sku: sku?.sku ?? "unknown",
-        title: sku?.title ?? "Unknown SKU",
-        quantity: line.quantity,
-        unitPrice,
-        lineTotal,
-      });
-    }
-    const total = roundCents(invoiceLines.reduce((sum, line) => sum + line.lineTotal, 0));
+  const lines = await ctx.db
+    .query("fulfillmentLines")
+    .withIndex("by_order", (q) => q.eq("orderId", order._id))
+    .collect();
 
-    return await ctx.db.insert("customerInvoices", {
-      orderId: order._id,
-      status: "draft",
+  const invoiceLines = [];
+  for (const line of lines) {
+    const sku = await ctx.db.get(line.skuId);
+    const unitPrice = line.sellUnitPrice ?? line.wholesaleUnitPrice;
+    const lineTotal = roundCents(unitPrice * line.quantity);
+    invoiceLines.push({
+      sku: sku?.sku ?? "unknown",
+      title: sku?.title ?? "Unknown SKU",
+      quantity: line.quantity,
+      unitPrice,
+      lineTotal,
+    });
+  }
+  const total = roundCents(invoiceLines.reduce((sum, line) => sum + line.lineTotal, 0));
+
+  return await ctx.db.insert("customerInvoices", {
+    orderId: order._id,
+    status: "draft",
+    ...(billTo ?? {
       billToName: order.shipToName,
       billToAddress1: order.shipToAddress1,
       billToCity: order.shipToCity,
       billToState: order.shipToState,
       billToPostcode: order.shipToPostcode,
       billToCountry: order.shipToCountry,
-      shipToName: order.shipToName,
-      shipToAddress1: order.shipToAddress1,
-      shipToCity: order.shipToCity,
-      shipToState: order.shipToState,
-      shipToPostcode: order.shipToPostcode,
-      shipToCountry: order.shipToCountry,
-      ...(order.shipToAddress2
-        ? {
-            billToAddress2: order.shipToAddress2,
-            shipToAddress2: order.shipToAddress2,
-          }
-        : {}),
-      lines: invoiceLines,
-      total,
-    });
-  },
+      ...(order.shipToAddress2 ? { billToAddress2: order.shipToAddress2 } : {}),
+    }),
+    shipToName: order.shipToName,
+    shipToAddress1: order.shipToAddress1,
+    shipToCity: order.shipToCity,
+    shipToState: order.shipToState,
+    shipToPostcode: order.shipToPostcode,
+    shipToCountry: order.shipToCountry,
+    ...(order.shipToAddress2 ? { shipToAddress2: order.shipToAddress2 } : {}),
+    lines: invoiceLines,
+    total,
+  });
+}
+
+async function issueDraft(ctx: MutationCtx, orderId: Id<"fulfillmentOrders">): Promise<Id<"customerInvoices">> {
+  const existing = await invoicesForOrder(ctx, orderId);
+  const issued = existing.find((row) => row.status === "issued");
+  if (issued) return issued._id;
+  const draft = existing.find((row) => row.status === "draft");
+  if (!draft) throw new Error("Create a draft invoice first.");
+
+  const invoiceNumber = await allocateInvoiceNumber(ctx);
+  await ctx.db.patch(draft._id, {
+    status: "issued",
+    invoiceNumber,
+    issuedAt: Date.now(),
+  });
+  return draft._id;
+}
+
+/** Drafts and issues the order's invoice in the caller's transaction. Returns the issued invoice. */
+export async function issueInvoice(
+  ctx: MutationCtx,
+  orderId: Id<"fulfillmentOrders">,
+  billTo: BillTo,
+): Promise<Doc<"customerInvoices"> & { invoiceNumber: string }> {
+  await draftInvoice(ctx, orderId, billTo);
+  const invoice = await ctx.db.get(await issueDraft(ctx, orderId));
+  if (!invoice?.invoiceNumber) throw new Error("Invoice was not issued.");
+  return { ...invoice, invoiceNumber: invoice.invoiceNumber };
+}
+
+export const createDraft = internalMutation({
+  args: { actor: actorV, orderId: v.id("fulfillmentOrders") },
+  handler: (ctx, args) => draftInvoice(ctx, args.orderId),
 });
 
 export const issue = internalMutation({
   args: { actor: actorV, orderId: v.id("fulfillmentOrders") },
-  handler: async (ctx, args) => {
-    const existing = await invoicesForOrder(ctx, args.orderId);
-    const issued = existing.find((row) => row.status === "issued");
-    if (issued) return issued._id;
-    const draft = existing.find((row) => row.status === "draft");
-    if (!draft) throw new Error("Create a draft invoice first.");
-
-    const invoiceNumber = await allocateInvoiceNumber(ctx);
-    await ctx.db.patch(draft._id, {
-      status: "issued",
-      invoiceNumber,
-      issuedAt: Date.now(),
-    });
-    return draft._id;
-  },
+  handler: (ctx, args) => issueDraft(ctx, args.orderId),
 });

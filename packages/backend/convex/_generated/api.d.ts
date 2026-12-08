@@ -41,6 +41,7 @@ import type * as lib_orderHistory from "../lib/orderHistory.js";
 import type * as lib_orderLines from "../lib/orderLines.js";
 import type * as lib_orderStatus from "../lib/orderStatus.js";
 import type * as lib_orders from "../lib/orders.js";
+import type * as lib_payment from "../lib/payment.js";
 import type * as lib_productGrouping from "../lib/productGrouping.js";
 import type * as lib_products from "../lib/products.js";
 import type * as lib_qbo_collect from "../lib/qbo/collect.js";
@@ -131,6 +132,7 @@ declare const fullApi: ApiFromModules<{
   "lib/orderLines": typeof lib_orderLines;
   "lib/orderStatus": typeof lib_orderStatus;
   "lib/orders": typeof lib_orders;
+  "lib/payment": typeof lib_payment;
   "lib/productGrouping": typeof lib_productGrouping;
   "lib/products": typeof lib_products;
   "lib/qbo/collect": typeof lib_qbo_collect;

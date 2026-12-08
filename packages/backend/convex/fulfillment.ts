@@ -1,14 +1,17 @@
 import { paginationOptsValidator } from "convex/server";
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx } from "./_generated/server";
+import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { shopperClientId } from "./commerce";
 import { staffQuery } from "./lib/access";
 import { resolveStorefrontPrice } from "./lib/clientCatalog";
 import { actorV, refuse, requireNote } from "./lib/command";
 import { packingSlipName } from "./lib/domain";
+import { businessDay } from "./lib/licenses";
+import { buyerRx, INVOICE_METHOD_TITLE, paymentPlan } from "./lib/payment";
+import { issueInvoice } from "./invoices";
 import { loadThsRetailPriceForSku } from "./lib/listings";
 import {
   applyPayment,
@@ -430,6 +433,64 @@ async function fulfillCheckout(
   }
 }
 
+const checkoutBuyerV = v.object({
+  clerkUserId: v.string(),
+  email: v.string(),
+  verifiedEmail: v.optional(v.string()),
+  firstName: v.optional(v.string()),
+  lastName: v.optional(v.string()),
+  billing: storefrontAddress,
+  shipping: storefrontAddress,
+});
+type CheckoutBuyer = Infer<typeof checkoutBuyerV>;
+
+/**
+ * The buyer's THS customer row, created on first checkout, and the client the
+ * order is for. Only Clerk's verified email proves the client; the typed
+ * checkout `email` proves nothing, so the client is read before it is saved.
+ */
+async function checkoutBuyer(ctx: MutationCtx, storefrontId: Id<"storefronts">, args: CheckoutBuyer) {
+  const clerkUserId = args.clerkUserId.trim();
+  const email = args.email.trim().toLowerCase();
+  let customer = await ctx.db
+    .query("storefrontCustomers")
+    .withIndex("by_storefront_clerk", (q) => q.eq("storefrontId", storefrontId).eq("clerkUserId", clerkUserId))
+    .unique();
+  if (!customer) {
+    const customerId = await ctx.db.insert("storefrontCustomers", {
+      storefrontId,
+      clerkUserId,
+      email,
+      firstName: args.firstName?.trim() || undefined,
+      lastName: args.lastName?.trim() || undefined,
+      billing: args.billing,
+      shipping: args.shipping,
+      ordersCount: 0,
+      totalSpent: 0,
+    });
+    customer = await ctx.db.get(customerId);
+    if (!customer) throw new Error("Unable to create customer.");
+  }
+  const clientId = await shopperClientId(
+    ctx,
+    { clerkUserId, verifiedEmail: args.verifiedEmail?.trim().toLowerCase() || null },
+    customer,
+  );
+  return { clerkUserId, email, customer, clientId };
+}
+
+async function countOrder(ctx: MutationCtx, customer: Doc<"storefrontCustomers">, args: CheckoutBuyer, total: number) {
+  await ctx.db.patch(customer._id, {
+    email: args.email.trim().toLowerCase(),
+    firstName: args.firstName?.trim() || customer.firstName,
+    lastName: args.lastName?.trim() || customer.lastName,
+    billing: args.billing,
+    shipping: args.shipping,
+    ordersCount: customer.ordersCount + 1,
+    totalSpent: roundCents(customer.totalSpent + total),
+  });
+}
+
 /**
  * Records the shopper's order and its fulfillment order in one transaction,
  * keyed on the Square payment id. A line the warehouse cannot resolve holds
@@ -439,18 +500,12 @@ async function fulfillCheckout(
  */
 export const acceptCheckout = internalMutation({
   args: {
-    clerkUserId: v.string(),
-    email: v.string(),
-    verifiedEmail: v.optional(v.string()),
-    firstName: v.optional(v.string()),
-    lastName: v.optional(v.string()),
+    ...checkoutBuyerV.fields,
     squarePaymentId: v.string(),
     paymentStatus: v.optional(v.string()),
     total: v.number(),
     environment: v.union(v.literal("sandbox"), v.literal("live")),
     receiptUrl: v.optional(v.string()),
-    billing: storefrontAddress,
-    shipping: storefrontAddress,
     lineItems: v.array(storefrontOrderLine),
   },
   returns: checkoutResultV,
@@ -469,39 +524,12 @@ export const acceptCheckout = internalMutation({
       .unique();
     if (!storefront)
       refuse("no_storefront", "THS storefront is not configured.");
-    const clerkUserId = args.clerkUserId.trim();
-    const email = args.email.trim().toLowerCase();
-    let customer = await ctx.db
-      .query("storefrontCustomers")
-      .withIndex("by_storefront_clerk", (q) =>
-        q.eq("storefrontId", storefront._id).eq("clerkUserId", clerkUserId),
-      )
-      .unique();
-    if (!customer) {
-      const customerId = await ctx.db.insert("storefrontCustomers", {
-        storefrontId: storefront._id,
-        clerkUserId,
-        email,
-        firstName: args.firstName?.trim() || undefined,
-        lastName: args.lastName?.trim() || undefined,
-        billing: args.billing,
-        shipping: args.shipping,
-        ordersCount: 0,
-        totalSpent: 0,
-      });
-      customer = await ctx.db.get(customerId);
-      if (!customer) throw new Error("Unable to create customer.");
-    }
+    const { clerkUserId, email, customer, clientId } = await checkoutBuyer(ctx, storefront._id, args);
     const suffix = args.squarePaymentId
       .replace(/[^a-zA-Z0-9]/g, "")
       .slice(-8)
       .toUpperCase();
     const completed = args.paymentStatus?.toUpperCase() === "COMPLETED";
-    const clientId = await shopperClientId(
-      ctx,
-      { clerkUserId, verifiedEmail: args.verifiedEmail?.trim().toLowerCase() || null },
-      customer,
-    );
     const storefrontOrderId = await ctx.db.insert("storefrontOrders", {
       storefrontId: storefront._id,
       customerId: customer._id,
@@ -520,15 +548,7 @@ export const acceptCheckout = internalMutation({
       lineItems: args.lineItems,
       createdAt: Date.now(),
     });
-    await ctx.db.patch(customer._id, {
-      email,
-      firstName: args.firstName?.trim() || customer.firstName,
-      lastName: args.lastName?.trim() || customer.lastName,
-      billing: args.billing,
-      shipping: args.shipping,
-      ordersCount: customer.ordersCount + 1,
-      totalSpent: roundCents(customer.totalSpent + args.total),
-    });
+    await countOrder(ctx, customer, args, args.total);
     const recorded = await ctx.db.get(storefrontOrderId);
     if (!recorded) throw new Error("Storefront order vanished.");
     await writeOrderLines(ctx, recorded, await linesFromItems(ctx, recorded));
@@ -536,6 +556,152 @@ export const acceptCheckout = internalMutation({
     const final = await ctx.db.get(storefrontOrderId);
     if (!final) throw new Error("Storefront order vanished.");
     return checkoutResult(final);
+  },
+});
+
+const invoiceOrderV = v.object({
+  storefrontOrderId: v.id("storefrontOrders"),
+  orderNumber: v.string(),
+  invoiceNumber: v.string(),
+  total: v.number(),
+});
+
+async function invoiceOrderResult(ctx: MutationCtx, order: Doc<"storefrontOrders">) {
+  const invoice = order.fulfillmentOrderId
+    ? await ctx.db
+        .query("customerInvoices")
+        .withIndex("by_order", (q) => q.eq("orderId", order.fulfillmentOrderId!))
+        .unique()
+    : null;
+  if (!invoice?.invoiceNumber) throw new Error("Invoice order has no issued invoice.");
+  return { storefrontOrderId: order._id, orderNumber: order.orderNumber, invoiceNumber: invoice.invoiceNumber, total: order.total };
+}
+
+async function allocateInvoiceOrderNumber(ctx: MutationCtx, storefrontId: Id<"storefronts">): Promise<string> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const orderNumber = `BT-${crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+    const taken = await ctx.db
+      .query("fulfillmentOrders")
+      .withIndex("by_storefront_external", (q) => q.eq("storefrontId", storefrontId).eq("externalOrderId", orderNumber))
+      .first();
+    if (!taken) return orderNumber;
+  }
+  throw new Error("Could not allocate an order number.");
+}
+
+/**
+ * An order whose payment plan is invoice: the storefront order, the unpaid
+ * fulfillment order that reserves stock, and the issued invoice, in one
+ * transaction. It ships after staff confirm the bank transfer. The same
+ * attempt key returns the first order. Nothing is charged, so a line the
+ * warehouse cannot resolve refuses the order instead of holding it.
+ */
+export const placeInvoiceOrder = internalMutation({
+  args: {
+    ...checkoutBuyerV.fields,
+    attemptKey: v.string(),
+    lineItems: v.array(storefrontOrderLine),
+  },
+  returns: invoiceOrderV,
+  handler: async (ctx, args) => {
+    const attemptKey = args.attemptKey.trim();
+    if (!attemptKey || attemptKey.length > 100) refuse("invalid", "A checkout attempt key is required.");
+    const prior = await ctx.db
+      .query("storefrontOrders")
+      .withIndex("by_checkout_attempt", (q) => q.eq("checkoutAttempt", attemptKey))
+      .unique();
+    if (prior) {
+      if (prior.clerkUserId !== args.clerkUserId.trim()) refuse("attempt_taken", "Start checkout again.");
+      return await invoiceOrderResult(ctx, prior);
+    }
+
+    const found = await storefrontBySlug(ctx, THS_STOREFRONT_SLUG);
+    if (!found) refuse("no_storefront", "The THS storefront or its client is missing or paused.");
+    const resolved = await resolveItems(
+      ctx,
+      found.storefront,
+      found.client,
+      args.lineItems.map((line) => ({ sku: line.sku, quantity: line.quantity, sellUnitPrice: line.unitPrice })),
+    );
+    if (!resolved.ok) refuse(resolved.reason, resolved.detail);
+    const { clerkUserId, email, customer, clientId } = await checkoutBuyer(ctx, found.storefront._id, args);
+    const client = clientId ? await ctx.db.get(clientId) : null;
+    const plan = paymentPlan(
+      resolved.rows.map((row) => ({ skuId: row.sku._id, class: row.sku.distributionClass })),
+      buyerRx(client, args.shipping.state, businessDay(Date.now())),
+    );
+    if (plan.kind !== "pay" || plan.method !== "invoice") refuse("not_invoice", "This cart is not paid by invoice. Review your order and try again.");
+    if (plan.removed.length > 0) refuse("lines_removed", "Some products in your cart can't be ordered. Review your order and try again.");
+
+    const total = roundCents(args.lineItems.reduce((sum, line) => sum + line.lineTotal, 0));
+    const orderNumber = await allocateInvoiceOrderNumber(ctx, found.storefront._id);
+    const fulfillmentOrderId = await insertOrder(ctx, {
+      storefront: found.storefront,
+      client: found.client,
+      externalOrderId: orderNumber,
+      shipTo: {
+        shipToName: `${args.shipping.firstName} ${args.shipping.lastName}`.trim(),
+        shipToAddress1: args.shipping.address1,
+        shipToAddress2: args.shipping.address2,
+        shipToCity: args.shipping.city,
+        shipToState: args.shipping.state,
+        shipToPostcode: args.shipping.postcode,
+        shipToCountry: args.shipping.country,
+      },
+      channel: "ths",
+      rows: resolved.rows,
+    });
+    await refreshOrder(ctx, fulfillmentOrderId);
+    const storefrontOrderId = await ctx.db.insert("storefrontOrders", {
+      storefrontId: found.storefront._id,
+      customerId: customer._id,
+      clientId: clientId ?? undefined,
+      clerkUserId,
+      orderNumber,
+      status: "pending",
+      email,
+      total,
+      currency: "USD",
+      paymentMethodTitle: INVOICE_METHOD_TITLE,
+      source: "invoice",
+      checkoutAttempt: attemptKey,
+      fulfillmentOrderId,
+      queue: "accepted",
+      billing: args.billing,
+      shipping: args.shipping,
+      lineItems: args.lineItems,
+      createdAt: Date.now(),
+    });
+    await moveCounted(ctx, "checkout", undefined, "accepted");
+    await countOrder(ctx, customer, args, total);
+    const recorded = await ctx.db.get(storefrontOrderId);
+    if (!recorded) throw new Error("Storefront order vanished.");
+    await writeOrderLines(ctx, recorded, await linesFromItems(ctx, recorded));
+
+    const billing = args.billing;
+    const invoice = await issueInvoice(ctx, fulfillmentOrderId, {
+      billToName: billing.company?.trim() || `${billing.firstName} ${billing.lastName}`.trim(),
+      billToAddress1: billing.address1,
+      billToAddress2: billing.address2 || undefined,
+      billToCity: billing.city,
+      billToState: billing.state,
+      billToPostcode: billing.postcode,
+      billToCountry: billing.country,
+    });
+    await ctx.scheduler.runAfter(0, internal.memberMail.send, {
+      event: {
+        kind: "invoice_issued",
+        to: email,
+        contactName: args.billing.firstName.trim() || undefined,
+        clientName: client?.name,
+        orderId: storefrontOrderId,
+        orderNumber,
+        invoiceNumber: invoice.invoiceNumber,
+        total,
+        lines: args.lineItems.map((line) => ({ title: line.title, sku: line.sku, quantity: line.quantity, lineTotal: line.lineTotal })),
+      },
+    });
+    return { storefrontOrderId, orderNumber, invoiceNumber: invoice.invoiceNumber, total };
   },
 });
 
@@ -649,6 +815,11 @@ export const confirmPayment = internalMutation({
       note,
       at: Date.now(),
     });
+    const storefrontOrder = await ctx.db
+      .query("storefrontOrders")
+      .withIndex("by_fulfillment_order", (q) => q.eq("fulfillmentOrderId", order._id))
+      .first();
+    if (storefrontOrder?.status === "pending") await ctx.db.patch(storefrontOrder._id, { status: "processing" });
     return { kind: result };
   },
 });
@@ -854,6 +1025,14 @@ export const markDispatched = internalMutation({
   },
 });
 
+async function issuedInvoice(ctx: QueryCtx, orderId: Id<"fulfillmentOrders">) {
+  const invoices = await ctx.db
+    .query("customerInvoices")
+    .withIndex("by_order", (q) => q.eq("orderId", orderId))
+    .collect();
+  return invoices.find((invoice) => invoice.status === "issued") ?? null;
+}
+
 const orderRow = async (
   ctx: Parameters<typeof loadOrderFacts>[0],
   order: Doc<"fulfillmentOrders">,
@@ -870,6 +1049,7 @@ const orderRow = async (
     shipToState: order.shipToState,
     channel: order.channel ?? null,
     paymentStatus: order.paymentStatus ?? "unpaid",
+    invoiceNumber: (await issuedInvoice(ctx, order._id))?.invoiceNumber ?? null,
     status: order.status,
     wholesaleTotal: order.wholesaleTotal,
     units: loaded.lines.reduce((sum, line) => sum + line.quantity, 0),
@@ -913,14 +1093,15 @@ export const orderDetail = staffQuery({
     const loaded = await loadOrderFacts(ctx, order);
     const storefrontOrder = await ctx.db
       .query("storefrontOrders")
-      .withIndex("by_square_payment", (q) =>
-        q.eq("squarePaymentId", order.externalOrderId),
-      )
-      .unique();
+      .withIndex("by_fulfillment_order", (q) => q.eq("fulfillmentOrderId", order._id))
+      .first();
+    const invoice = await issuedInvoice(ctx, order._id);
     return {
       order,
       storefrontName: storefront?.name ?? "Unknown storefront",
       storefrontOrderNumber: storefrontOrder?.orderNumber ?? null,
+      paymentMethodTitle: storefrontOrder?.paymentMethodTitle ?? null,
+      invoice: invoice?.invoiceNumber ? { number: invoice.invoiceNumber, issuedAt: invoice.issuedAt ?? null, total: invoice.total } : null,
       lines: loaded.lines.map((line, index) => ({
         ...line,
         ...lineQuantities(line),

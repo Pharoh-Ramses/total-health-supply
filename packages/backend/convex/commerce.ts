@@ -5,6 +5,8 @@ import { shopperMutation, shopperQuery, type Shopper } from "./lib/access";
 import type { Doc, Id } from "./_generated/dataModel";
 import { linksFor } from "./clients";
 import { membershipsOf, shopperPrice, termsOf, type ClientMembership } from "./lib/clients";
+import { businessDay, isCurrent, licensesOf } from "./lib/licenses";
+import { buyerRx, paymentPlan, paymentPlanV } from "./lib/payment";
 import { storefrontAddress, storefrontOrderLine } from "./schema";
 
 const THS_STOREFRONT_SLUG = "ths";
@@ -180,6 +182,32 @@ export const negotiatedPrices = shopperQuery({
       if (price) prices.push({ skuId: row.skuId, ...price });
     }
     return { client: { name: client.name }, prices };
+  },
+});
+
+/**
+ * How the shopper's cart pays when shipped to `shipToState`, and which lines
+ * they may not order. A null state asks about any approved state, before the
+ * shopper picks one. Checkout reads this; both payment paths enforce it.
+ */
+export const checkoutPlan = shopperQuery({
+  args: { skuIds: v.array(v.id("skus")), shipToState: v.union(v.string(), v.null()) },
+  returns: v.object({ plan: paymentPlanV, approvedStates: v.array(v.string()) }),
+  handler: async (ctx, args) => {
+    const found = await thsAccount(ctx);
+    const clientId = await shopperClientId(ctx, ctx.shopper, found?.customer ?? null);
+    const client = clientId ? await ctx.db.get(clientId) : null;
+    const lines = [];
+    for (const skuId of args.skuIds) {
+      const sku = await ctx.db.get(skuId);
+      lines.push({ skuId, class: sku?.distributionClass ?? ("unclassified" as const) });
+    }
+    const today = businessDay(Date.now());
+    const approvedStates =
+      client?.membership?.status === "approved"
+        ? licensesOf(client).flatMap((license) => (isCurrent(license, today) ? [license.state] : []))
+        : [];
+    return { plan: paymentPlan(lines, buyerRx(client, args.shipToState, today)), approvedStates };
   },
 });
 

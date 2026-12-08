@@ -2,7 +2,8 @@ import { convexTest } from "convex-test";
 import { afterEach, expect, test } from "vitest";
 
 import { internal } from "./_generated/api";
-import { buildMemberMail, DEFAULT_SHOP_URL, DEFAULT_STAFF_EMAIL } from "./lib/memberMail";
+import type { Id } from "./_generated/dataModel";
+import { BANK_TRANSFER_PENDING, buildMemberMail, DEFAULT_SHOP_URL, DEFAULT_STAFF_EMAIL } from "./lib/memberMail";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/!(*.*.*)*.*s");
@@ -350,4 +351,30 @@ test("renewal emails reflect expired prior approval when stillCurrent is false",
   });
   expect(pendingDeclined.text).toContain("once your membership is approved");
   expect(pendingDeclined.text).not.toContain("current approval continues");
+});
+
+test("an invoice email lists the lines and total, prints the bank transfer instructions, and says when the order ships", () => {
+  const event = {
+    kind: "invoice_issued" as const,
+    to: "ada@bright.example",
+    contactName: "Ada",
+    clientName: "Bright Clinic",
+    orderId: "order_1" as Id<"storefrontOrders">,
+    orderNumber: "BT-1A2B3C4D",
+    invoiceNumber: "INV-ABC234",
+    total: 1254.7,
+    lines: [
+      { title: "Nitrile exam gloves", sku: "GLV-NIT-300", quantity: 2, lineTotal: 25.7 },
+      { title: "Tirzepatide 10 mg", sku: "TIRZ-10", quantity: 1, lineTotal: 1229 },
+    ],
+  };
+  const mail = buildMemberMail(event, { bankTransfer: "Bank: First Test Bank\nAccount: 000" });
+  expect(mail).toMatchObject({ to: "ada@bright.example", subject: "Invoice INV-ABC234 for order BT-1A2B3C4D" });
+  expect(mail.text).toContain("1 x Tirzepatide 10 mg (TIRZ-10): $1,229.00");
+  expect(mail.text).toContain("Total due on receipt: $1,254.70");
+  expect(mail.text).toContain("Bank: First Test Bank\nAccount: 000");
+  expect(mail.text).toContain("Use INV-ABC234 as the payment reference.");
+  expect(mail.text).toContain("as soon as the transfer arrives");
+  expect(mail.text).toContain(`${DEFAULT_SHOP_URL}/account/orders/order_1/invoice`);
+  expect(buildMemberMail(event).text).toContain(BANK_TRANSFER_PENDING);
 });
