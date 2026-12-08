@@ -4,14 +4,13 @@ import { ZoneLink } from "@/components/zone-link";
 
 import { CheckoutForm } from "@/components/checkout/checkout-form";
 import { CheckoutOrderSummary } from "@/components/checkout/checkout-order-summary";
-import { getCheckoutSummary } from "@/lib/cart/checkout";
 import { getCart } from "@/lib/cart/store";
 import {
   addressFromPortal,
   checkoutAddressesEqual,
   hasStreetAddress,
 } from "@/lib/checkout/address";
-import { loadCheckoutView } from "@/lib/checkout/plan";
+import { loadCheckout } from "@/lib/checkout/plan";
 import { getCustomerSession } from "@/lib/commerce/customer-session";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { listShopperCards } from "@/lib/square/shopper-cards";
@@ -64,8 +63,7 @@ export default async function CheckoutPage() {
   let summary;
   let view;
   try {
-    summary = await getCheckoutSummary(cart);
-    view = await loadCheckoutView(summary, initialShipping.state);
+    ({ summary, view } = await loadCheckout(cart, initialShipping.state));
   } catch {
     return (
       <div className="mx-auto w-full max-w-3xl px-6 py-12">

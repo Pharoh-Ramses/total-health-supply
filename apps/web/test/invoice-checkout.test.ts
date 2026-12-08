@@ -17,17 +17,13 @@ vi.mock("@/lib/cart/store", () => ({
   removeCartItems: deps.remove,
 }));
 vi.mock("@/lib/catalog/queries", () => ({ getProductsByIds: deps.products }));
-vi.mock("@/lib/convex/client", () => ({
-  getShopperConvexClient: async () => null,
-}));
-vi.mock("@/lib/checkout/plan", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/checkout/plan")>();
+vi.mock("@/lib/convex/client", async () => {
+  const { getFunctionName } = await import("convex/server");
   return {
-    ...actual,
-    loadCheckoutView: async (
-      summary: Parameters<typeof actual.checkoutView>[0],
-      state: string | null,
-    ) => actual.checkoutView(summary, await deps.plan(), state),
+    getShopperConvexClient: async () => ({
+      query: async (ref: Parameters<typeof getFunctionName>[0]) =>
+        getFunctionName(ref) === "commerce:checkoutPlan" ? deps.plan() : null,
+    }),
   };
 });
 vi.mock("@/lib/convex/command", async (importOriginal) => ({
@@ -162,6 +158,11 @@ test("a refusal places nothing, and a lost response asks for a retry with the sa
     outcome: "not_placed",
     error: "Some products can't ship to TX.",
   });
+
+  deps.command.mockRejectedValueOnce(new StorefrontCommandError("unauthorized", "Storefront command failed."));
+  const unauthorized = await placeInvoiceOrderAction(input());
+  expect(unauthorized).toMatchObject({ ok: false, outcome: "not_placed" });
+  expect(!unauthorized.ok && unauthorized.error).toContain("We could not place your order");
 
   deps.command.mockRejectedValueOnce(new TypeError("fetch failed"));
   const lost = await placeInvoiceOrderAction(input());

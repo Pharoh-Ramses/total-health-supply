@@ -3,10 +3,12 @@ import type { Id } from "@ths/backend/dataModel";
 import type { FunctionReturnType } from "convex/server";
 
 import {
+  getCheckoutSummary,
   summarize,
   type CheckoutLineItem,
   type CheckoutSummary,
 } from "@/lib/cart/checkout";
+import type { Cart } from "@/lib/cart/types";
 import { getShopperConvexClient } from "@/lib/convex/client";
 
 type CheckoutPlanResult = FunctionReturnType<typeof api.commerce.checkoutPlan>;
@@ -59,20 +61,26 @@ export class CheckoutPlanUnavailable extends Error {
   }
 }
 
-/** Asks Convex, as the signed-in shopper, how this cart pays when shipped to `shipToState`. */
-export async function loadCheckoutView(
-  summary: CheckoutSummary,
+/**
+ * Prices the cart and asks Convex, as the signed-in shopper, how it pays when
+ * shipped to `shipToState`. The shopper's token loads while the cart prices.
+ * Throws CheckoutPlanUnavailable when only the plan failed.
+ */
+export async function loadCheckout(
+  cart: Cart,
   shipToState: string | null,
-): Promise<CheckoutView> {
-  const state = shipToState?.trim().toUpperCase() || null;
-  const client = await getShopperConvexClient();
+): Promise<{ summary: CheckoutSummary; view: CheckoutView }> {
+  const shopper = getShopperConvexClient().catch(() => null);
+  const summary = await getCheckoutSummary(cart);
+  const client = await shopper;
   if (!client) throw new CheckoutPlanUnavailable();
+  const state = shipToState?.trim().toUpperCase() || null;
   try {
     const result = await client.query(api.commerce.checkoutPlan, {
       skuIds: summary.items.map((item) => item.skuId as Id<"skus">),
       shipToState: state,
     });
-    return checkoutView(summary, result, state);
+    return { summary, view: checkoutView(summary, result, state) };
   } catch {
     throw new CheckoutPlanUnavailable();
   }

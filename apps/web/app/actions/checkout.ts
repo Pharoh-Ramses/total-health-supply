@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 
 import { getAuthUser, getAuthUserId } from "@/lib/auth";
-import { getCheckoutSummary } from "@/lib/cart/checkout";
 import { getCart, removeCartItems } from "@/lib/cart/store";
 import {
   firstCheckoutAddressError,
@@ -12,7 +11,7 @@ import {
   validateCheckoutAddress,
   validateCheckoutEmail,
 } from "@/lib/checkout/address";
-import { loadCheckoutView, type CheckoutView } from "@/lib/checkout/plan";
+import { loadCheckout, type CheckoutView } from "@/lib/checkout/plan";
 import { orderLines } from "@/lib/commerce/record-square-order";
 import {
   StorefrontCommandError,
@@ -31,8 +30,8 @@ export async function checkoutViewAction(
   if (!(await getAuthUserId()))
     return { ok: false, error: "Sign in to check out." };
   try {
-    const summary = await getCheckoutSummary(await getCart());
-    return { ok: true, view: await loadCheckoutView(summary, shipToState) };
+    const { view } = await loadCheckout(await getCart(), shipToState);
+    return { ok: true, view };
   } catch {
     return {
       ok: false,
@@ -55,6 +54,15 @@ export type PlaceInvoiceOrderInput = {
 export type PlaceInvoiceOrderResult =
   | { ok: true; orderId: string; orderNumber: string; invoiceNumber: string }
   | { ok: false; outcome: "not_placed" | "unknown"; error: string };
+
+/** Command failures that ran no order and carry no message for the buyer. Any other code is a refusal. */
+const UNPLACED_CODES = new Set([
+  "not_configured",
+  "unauthorized",
+  "invalid",
+  "unknown_command",
+  "failed",
+]);
 
 const notPlaced = (error: string): PlaceInvoiceOrderResult => ({
   ok: false,
@@ -89,16 +97,15 @@ export async function placeInvoiceOrderAction(
   if (cart.items.length === 0) return notPlaced("Your cart is empty.");
   let view;
   try {
-    const summary = await getCheckoutSummary(cart);
-    if (summary.missingPriceKeys.length > 0) {
-      return notPlaced(
-        "Some cart items are missing prices. Remove them before placing your order.",
-      );
-    }
-    view = await loadCheckoutView(summary, shipping.state);
+    ({ view } = await loadCheckout(cart, shipping.state));
   } catch {
     return notPlaced(
       "We could not price your order right now. Try again shortly.",
+    );
+  }
+  if (view.payable.missingPriceKeys.length > 0) {
+    return notPlaced(
+      "Some cart items are missing prices. Remove them before placing your order.",
     );
   }
   if (view.method !== "invoice") {
@@ -144,7 +151,7 @@ export async function placeInvoiceOrderAction(
       !error.code.startsWith("http_")
     ) {
       return notPlaced(
-        error.code === "failed" || error.code === "not_configured"
+        UNPLACED_CODES.has(error.code)
           ? "We could not place your order. Try again shortly, or contact customer care."
           : error.message,
       );

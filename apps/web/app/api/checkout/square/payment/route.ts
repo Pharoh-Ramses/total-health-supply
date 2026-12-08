@@ -3,7 +3,6 @@ import { NextResponse } from "next/server";
 import { SquareError } from "square";
 
 import { getAuthUser, getAuthUserId } from "@/lib/auth";
-import { getCheckoutSummary } from "@/lib/cart/checkout";
 import { getCart, removeCartItems } from "@/lib/cart/store";
 import {
   firstCheckoutAddressError,
@@ -13,7 +12,7 @@ import {
   validateCheckoutAddress,
   validateCheckoutEmail,
 } from "@/lib/checkout/address";
-import { loadCheckoutView } from "@/lib/checkout/plan";
+import { CheckoutPlanUnavailable, loadCheckout } from "@/lib/checkout/plan";
 import { recordSquareOrder } from "@/lib/commerce/record-square-order";
 import { findSquareCustomer, ownedCard } from "@/lib/square/cards";
 import { getSquareClient } from "@/lib/square/client";
@@ -155,11 +154,18 @@ export async function POST(request: Request) {
   }
 
   let summary;
+  let view;
   try {
-    summary = await getCheckoutSummary(cart);
-  } catch {
+    ({ summary, view } = await loadCheckout(cart, shipping.state));
+  } catch (error) {
     return NextResponse.json(
-      { outcome: "not_charged", error: "Unable to price the cart right now." },
+      {
+        outcome: "not_charged",
+        error:
+          error instanceof CheckoutPlanUnavailable
+            ? "We could not confirm how this order is paid. Nothing was charged. Try again shortly."
+            : "Unable to price the cart right now.",
+      },
       { status: 503 },
     );
   }
@@ -181,18 +187,6 @@ export async function POST(request: Request) {
     );
   }
 
-  let view;
-  try {
-    view = await loadCheckoutView(summary, shipping.state);
-  } catch {
-    return NextResponse.json(
-      {
-        outcome: "not_charged",
-        error: "We could not confirm how this order is paid. Nothing was charged. Try again shortly.",
-      },
-      { status: 503 },
-    );
-  }
   if (view.method !== "card") {
     return NextResponse.json(
       {

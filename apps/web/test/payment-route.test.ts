@@ -32,20 +32,16 @@ vi.mock("@/lib/cart/store", () => ({
   getCart: async () => deps.cart(),
   removeCartItems: deps.clear,
 }));
-vi.mock("@/lib/checkout/plan", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/checkout/plan")>();
+vi.mock("@/lib/catalog/queries", () => ({ getProductsByIds: deps.products }));
+vi.mock("@/lib/convex/client", async () => {
+  const { getFunctionName } = await import("convex/server");
   return {
-    ...actual,
-    loadCheckoutView: async (
-      summary: Parameters<typeof actual.checkoutView>[0],
-      state: string | null,
-    ) => actual.checkoutView(summary, await deps.plan(), state),
+    getShopperConvexClient: async () => ({
+      query: async (ref: Parameters<typeof getFunctionName>[0]) =>
+        getFunctionName(ref) === "commerce:checkoutPlan" ? deps.plan() : null,
+    }),
   };
 });
-vi.mock("@/lib/catalog/queries", () => ({ getProductsByIds: deps.products }));
-vi.mock("@/lib/convex/client", () => ({
-  getShopperConvexClient: async () => null,
-}));
 vi.mock("@/lib/square/client", () => ({
   getSquareClient: () => ({
     payments: { create: deps.charge },
