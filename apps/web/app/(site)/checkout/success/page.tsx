@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { BankTransfer } from "@/components/checkout/bank-transfer";
+import { getAccountOrder, type AccountOrder } from "@/lib/commerce/account";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { formatPrice } from "@/lib/utils";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "Payment received",
-  description: "Your Total Health Supply payment was received.",
+  title: "Order received",
+  description: "Your Total Health Supply order was received.",
   path: "/checkout/success",
   noIndex: true,
 });
@@ -25,6 +28,10 @@ export default async function CheckoutSuccessPage({
   const paymentId = params.paymentId?.trim();
   const orderId = params.orderId?.trim();
   const orderNumber = params.orderNumber?.trim();
+  const order = orderId
+    ? await getAccountOrder(orderId).catch(() => null)
+    : null;
+  if (order?.bankTransfer) return <InvoicePlaced order={order} />;
 
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-12">
@@ -87,6 +94,71 @@ export default async function CheckoutSuccessPage({
           href="/products"
           className="inline-flex h-11 items-center justify-center rounded-md border border-border bg-bg px-5 font-display text-sm font-medium text-ink transition-colors hover:bg-surface"
         >
+          Continue shopping
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+const primaryLink =
+  "inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 font-display text-sm font-medium text-bg transition-colors hover:bg-primary-hover";
+const secondaryLink =
+  "inline-flex h-11 items-center justify-center rounded-md border border-border bg-bg px-5 font-display text-sm font-medium text-ink transition-colors hover:bg-surface";
+
+function InvoicePlaced({ order }: { order: AccountOrder }) {
+  const email = order.billing.email ?? order.placedBy.email;
+  return (
+    <div className="mx-auto w-full max-w-3xl px-6 py-12">
+      <p className="font-display text-sm font-medium text-primary">Checkout</p>
+      <h1 className="mt-2 font-display text-3xl font-semibold text-ink">
+        Order placed
+      </h1>
+      <p className="mt-2 text-sm leading-6 text-ink-secondary">
+        Order {order.orderNumber} is saved to your account. Nothing was charged
+        to a card. We emailed invoice {order.invoice.number} to {email}.
+      </p>
+
+      <dl className="mt-8 grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-3">
+        {[
+          { label: "Invoice", value: order.invoice.number },
+          { label: "Total due", value: formatPrice(order.total) },
+          { label: "Due", value: "On receipt" },
+        ].map((item) => (
+          <div key={item.label} className="bg-surface px-5 py-4">
+            <dt className="font-display text-xs uppercase tracking-wide text-muted">
+              {item.label}
+            </dt>
+            <dd className="mt-2 font-display text-sm font-medium text-ink">
+              {item.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <section className="mt-6 rounded-lg border border-primary/20 bg-primary-subtle p-5">
+        <h2 className="font-display text-base font-semibold text-ink">
+          Pay by bank transfer
+        </h2>
+        <div className="mt-2">
+          <BankTransfer
+            invoiceNumber={order.invoice.number}
+            instructions={order.bankTransfer?.instructions ?? null}
+          />
+        </div>
+      </section>
+
+      <div className="mt-8 flex flex-wrap gap-3">
+        <Link
+          href={`/account/orders/${order._id}/invoice`}
+          className={primaryLink}
+        >
+          View invoice
+        </Link>
+        <Link href={`/account/orders/${order._id}`} className={secondaryLink}>
+          View order
+        </Link>
+        <Link href="/products" className={secondaryLink}>
           Continue shopping
         </Link>
       </div>

@@ -16,9 +16,13 @@ export type CheckoutPriceKind = "retail" | "company" | "subscribe";
 export type CheckoutLineItem = {
   key: string;
   productId: string;
+  /** The listing's SKU id, which the payment plan reads. */
+  skuId: string;
   slug: string;
   title: string;
   sku: string | null;
+  /** A provider-only (Rx) product: invoice only, never Subscribe & Save. */
+  prescription: boolean;
   variationWooCommerceId: number | null;
   quantity: number;
   purchaseType: PurchaseType;
@@ -119,22 +123,43 @@ function chooseUnitPrice(
   };
 }
 
+/** Totals over priced lines. A plan that removes lines summarizes what is left. */
+export function summarize(
+  items: CheckoutLineItem[],
+  missingPriceKeys: string[] = [],
+): CheckoutSummary {
+  const subtotalCents = items.reduce((sum, item) => sum + item.lineTotalCents, 0);
+  const listSubtotalCents = items.reduce(
+    (sum, item) => sum + item.unitListPriceCents * item.quantity,
+    0,
+  );
+  const savings = (kind: CheckoutPriceKind) =>
+    items
+      .filter((item) => item.priceKind === kind)
+      .reduce(
+        (sum, item) =>
+          sum +
+          Math.max(0, item.unitListPriceCents - item.unitPriceCents) *
+            item.quantity,
+        0,
+      );
+  return {
+    items,
+    itemCount: items.reduce((sum, item) => sum + item.quantity, 0),
+    subtotalCents,
+    listSubtotalCents,
+    savingsCents: Math.max(0, listSubtotalCents - subtotalCents),
+    companySavingsCents: savings("company"),
+    subscribeSavingsCents: savings("subscribe"),
+    amount: centsToDollarString(subtotalCents),
+    currency: "USD",
+    missingPriceKeys,
+    hasSubscriptions: items.some((item) => item.purchaseType === "subscribe"),
+  };
+}
+
 export async function getCheckoutSummary(cart: Cart): Promise<CheckoutSummary> {
-  if (cart.items.length === 0) {
-    return {
-      items: [],
-      itemCount: 0,
-      subtotalCents: 0,
-      listSubtotalCents: 0,
-      savingsCents: 0,
-      companySavingsCents: 0,
-      subscribeSavingsCents: 0,
-      amount: "0.00",
-      currency: "USD",
-      missingPriceKeys: [],
-      hasSubscriptions: false,
-    };
-  }
+  if (cart.items.length === 0) return summarize([]);
 
   const productIds = Array.from(
     new Set(cart.items.map((item) => item.productId)),
@@ -153,13 +178,12 @@ export async function getCheckoutSummary(cart: Cart): Promise<CheckoutSummary> {
 
   const items: CheckoutLineItem[] = [];
   const missingPriceKeys: string[] = [];
-  let companySavingsCents = 0;
-  let subscribeSavingsCents = 0;
 
   for (const item of cart.items) {
     const product = productsById.get(item.productId);
     const unitListPrice = resolveUnitListPrice(item, product);
     if (
+      !product ||
       unitListPrice == null ||
       !Number.isFinite(unitListPrice) ||
       unitListPrice <= 0
@@ -171,34 +195,38 @@ export async function getCheckoutSummary(cart: Cart): Promise<CheckoutSummary> {
     // Negotiated prices are keyed by the listing SKU id. A variation price is a
     // different unit, and this catalog line does not carry that variation's SKU id.
     const companyCents =
-      item.variationWooCommerceId == null && product
+      item.variationWooCommerceId == null
         ? (companyPrices?.get(product._id) ?? null)
         : null;
+    const variation =
+      item.variationWooCommerceId == null
+        ? null
+        : product.variations.find(
+            (entry) => entry.wooCommerceId === item.variationWooCommerceId,
+          );
+    const prescription = product.distributionClass === "provider_only";
+    const purchaseType = prescription ? "one_time" : item.purchaseType;
     const priced = chooseUnitPrice(
       unitListPrice,
       companyCents,
-      item.purchaseType === "subscribe",
+      purchaseType === "subscribe",
     );
     const unitListPriceCents = dollarsToCents(unitListPrice);
-    const lineSavingsCents = Math.max(
-      0,
-      unitListPriceCents - priced.unitPriceCents,
-    ) * item.quantity;
-    if (priced.priceKind === "company") companySavingsCents += lineSavingsCents;
-    if (priced.priceKind === "subscribe") subscribeSavingsCents += lineSavingsCents;
 
     items.push({
       key: item.key,
       productId: item.productId,
+      skuId: variation?.skuId ?? product._id,
       slug: item.slug,
       title: item.title,
-      sku: item.sku,
+      sku: variation ? (variation.sku ?? item.sku) : (product.sku ?? item.sku),
+      prescription,
       variationWooCommerceId: item.variationWooCommerceId,
       quantity: item.quantity,
-      purchaseType: item.purchaseType,
-      subscriptionFrequency: item.subscriptionFrequency,
-      packaging: product?.packaging ?? null,
-      imageUrl: product?.imageUrl ?? null,
+      purchaseType,
+      subscriptionFrequency: purchaseType === "subscribe" ? item.subscriptionFrequency : null,
+      packaging: product.packaging ?? null,
+      imageUrl: product.imageUrl ?? null,
       unitListPrice,
       unitListPriceCents,
       unitPrice: priced.unitPrice,
@@ -207,32 +235,11 @@ export async function getCheckoutSummary(cart: Cart): Promise<CheckoutSummary> {
       priceKind: priced.priceKind,
       lineTotalCents: priced.unitPriceCents * item.quantity,
       frequencyLabel:
-        item.purchaseType === "subscribe"
+        purchaseType === "subscribe"
           ? formatSubscriptionFrequency(item.subscriptionFrequency)
           : null,
     });
   }
 
-  const subtotalCents = items.reduce(
-    (sum, item) => sum + item.lineTotalCents,
-    0,
-  );
-  const listSubtotalCents = items.reduce(
-    (sum, item) => sum + item.unitListPriceCents * item.quantity,
-    0,
-  );
-
-  return {
-    items,
-    itemCount: items.reduce((sum, item) => sum + item.quantity, 0),
-    subtotalCents,
-    listSubtotalCents,
-    savingsCents: Math.max(0, listSubtotalCents - subtotalCents),
-    companySavingsCents,
-    subscribeSavingsCents,
-    amount: centsToDollarString(subtotalCents),
-    currency: "USD",
-    missingPriceKeys,
-    hasSubscriptions: items.some((item) => item.purchaseType === "subscribe"),
-  };
+  return summarize(items, missingPriceKeys);
 }

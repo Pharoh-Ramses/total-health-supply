@@ -28,6 +28,20 @@ function dollarsFromCents(cents: number): number {
   return Number(centsToDollarString(cents));
 }
 
+/** The storefront order lines for the lines a shopper pays for. */
+export function orderLines(summary: CheckoutSummary) {
+  return summary.items.map((item) => ({
+    sku: item.sku ?? item.productId,
+    title: item.title,
+    slug: item.slug,
+    quantity: item.quantity,
+    unitPrice: dollarsFromCents(item.unitPriceCents),
+    lineTotal: dollarsFromCents(item.lineTotalCents),
+    purchaseType: item.purchaseType,
+    subscriptionFrequency: item.subscriptionFrequency ?? undefined,
+  }));
+}
+
 /**
  * Records the shopper order and its fulfillment in one Convex transaction.
  * A line the warehouse cannot fulfill holds for staff; the paid record stays.
@@ -49,16 +63,7 @@ export async function recordSquareOrder(
     receiptUrl: input.receiptUrl ?? undefined,
     billing: toStorefrontAddress(input.billing, email),
     shipping: toStorefrontAddress(input.shipping, email),
-    lineItems: input.summary.items.map((item) => ({
-      sku: item.sku ?? item.productId,
-      title: item.title,
-      slug: item.slug,
-      quantity: item.quantity,
-      unitPrice: dollarsFromCents(item.unitPriceCents),
-      lineTotal: dollarsFromCents(item.lineTotalCents),
-      purchaseType: item.purchaseType,
-      subscriptionFrequency: item.subscriptionFrequency ?? undefined,
-    })),
+    lineItems: orderLines(input.summary),
   });
 
   if (recorded.fulfillment.kind === "held") {

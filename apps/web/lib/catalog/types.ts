@@ -47,6 +47,8 @@ export type ProductListItem = {
   primaryAttributeName?: string | null;
   imageUrl: string | null;
   imageAlt: string | null;
+  /** provider_only is a prescription (Rx) product, paid by invoice. */
+  distributionClass?: "otc" | "provider_only" | "unclassified";
 };
 
 export type ProductDetail = ProductListItem & {

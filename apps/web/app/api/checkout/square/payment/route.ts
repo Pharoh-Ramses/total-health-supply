@@ -4,7 +4,7 @@ import { SquareError } from "square";
 
 import { getAuthUser, getAuthUserId } from "@/lib/auth";
 import { getCheckoutSummary } from "@/lib/cart/checkout";
-import { clearCart, getCart } from "@/lib/cart/store";
+import { getCart, removeCartItems } from "@/lib/cart/store";
 import {
   firstCheckoutAddressError,
   normalizePhoneForSquare,
@@ -13,6 +13,7 @@ import {
   validateCheckoutAddress,
   validateCheckoutEmail,
 } from "@/lib/checkout/address";
+import { loadCheckoutView } from "@/lib/checkout/plan";
 import { recordSquareOrder } from "@/lib/commerce/record-square-order";
 import { findSquareCustomer, ownedCard } from "@/lib/square/cards";
 import { getSquareClient } from "@/lib/square/client";
@@ -26,6 +27,7 @@ type PaymentBody = {
   sourceId?: unknown;
   cardId?: unknown;
   idempotencyKey?: unknown;
+  amountCents?: unknown;
   subscribeTermsAccepted?: unknown;
   email?: unknown;
   shipping?: unknown;
@@ -80,6 +82,7 @@ export async function POST(request: Request) {
       cardId: "cardId" in value ? value.cardId : undefined,
       idempotencyKey:
         "idempotencyKey" in value ? value.idempotencyKey : undefined,
+      amountCents: "amountCents" in value ? value.amountCents : undefined,
       subscribeTermsAccepted:
         "subscribeTermsAccepted" in value
           ? value.subscribeTermsAccepted
@@ -102,11 +105,11 @@ export async function POST(request: Request) {
   const shipping = parseCheckoutAddress(body.shipping);
   const billing = parseCheckoutAddress(body.billing) ?? shipping;
 
-  if (!source || !idempotencyKey) {
+  if (!source || !idempotencyKey || !Number.isSafeInteger(body.amountCents)) {
     return NextResponse.json(
       {
         outcome: "not_charged",
-        error: "Exactly one of sourceId or cardId, and an idempotencyKey, are required.",
+        error: "Exactly one of sourceId or cardId, an idempotencyKey, and the amountCents shown are required.",
       },
       { status: 400 },
     );
@@ -178,7 +181,42 @@ export async function POST(request: Request) {
     );
   }
 
-  if (summary.hasSubscriptions && body.subscribeTermsAccepted !== true) {
+  let view;
+  try {
+    view = await loadCheckoutView(summary, shipping.state);
+  } catch {
+    return NextResponse.json(
+      {
+        outcome: "not_charged",
+        error: "We could not confirm how this order is paid. Nothing was charged. Try again shortly.",
+      },
+      { status: 503 },
+    );
+  }
+  if (view.method !== "card") {
+    return NextResponse.json(
+      {
+        outcome: "not_charged",
+        error:
+          view.method === "invoice"
+            ? "This order includes prescription products, which are paid by invoice, not card. Nothing was charged. Reload checkout to place it by invoice."
+            : "Nothing in your cart can be ordered for delivery to this address. Nothing was charged.",
+      },
+      { status: 400 },
+    );
+  }
+  const payable = view.payable;
+  if (payable.subtotalCents !== body.amountCents) {
+    return NextResponse.json(
+      {
+        outcome: "not_charged",
+        error: `Your order total is now ${formatMoneyFromCents(payable.subtotalCents)}. Nothing was charged. Review your order and pay again.`,
+      },
+      { status: 409 },
+    );
+  }
+
+  if (payable.hasSubscriptions && body.subscribeTermsAccepted !== true) {
     return NextResponse.json(
       {
         outcome: "not_charged",
@@ -231,10 +269,10 @@ export async function POST(request: Request) {
       locationId: config.locationId,
       autocomplete: true,
       amountMoney: {
-        amount: BigInt(summary.subtotalCents),
+        amount: BigInt(payable.subtotalCents),
         currency: "USD",
       },
-      note: summary.hasSubscriptions
+      note: payable.hasSubscriptions
         ? "Total Health Supply checkout (includes Subscribe & Save)"
         : "Total Health Supply checkout",
       referenceId: userId.slice(0, 40),
@@ -286,8 +324,8 @@ export async function POST(request: Request) {
             : undefined,
         paymentId: payment.id,
         paymentStatus: payment.status ?? null,
-        amountCents: summary.subtotalCents,
-        summary,
+        amountCents: payable.subtotalCents,
+        summary: payable,
         email: email!,
         billing,
         shipping,
@@ -304,14 +342,14 @@ export async function POST(request: Request) {
           error:
             "Payment received — we’re finalizing your order. Contact customer care with your payment reference.",
           paymentId: payment.id,
-          amount: formatMoneyFromCents(summary.subtotalCents),
+          amount: formatMoneyFromCents(payable.subtotalCents),
         },
         { status: 500 },
       );
     }
 
     try {
-      await clearCart();
+      await removeCartItems(payable.items.map((item) => item.key));
     } catch (error) {
       console.error("[checkout] paid cart cleanup failed", {
         paymentId: payment.id,
@@ -326,8 +364,8 @@ export async function POST(request: Request) {
       orderNumber: recorded.orderNumber,
       status: payment.status ?? null,
       receiptUrl: payment.receiptUrl ?? null,
-      amount: formatMoneyFromCents(summary.subtotalCents),
-      amountCents: summary.subtotalCents,
+      amount: formatMoneyFromCents(payable.subtotalCents),
+      amountCents: payable.subtotalCents,
       environment: config.environment,
     });
   } catch (error) {

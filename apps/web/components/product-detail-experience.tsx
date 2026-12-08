@@ -41,6 +41,7 @@ import {
   resolveProductDetails,
 } from "@/lib/catalog/product-variants";
 import type { ProductDetail, ProductVariation } from "@/lib/catalog/types";
+import { PRESCRIPTION_ACCESS_HREF } from "@/lib/checkout/rx-reasons";
 import { cn, formatPrice } from "@/lib/utils";
 
 type ProductDetailExperienceProps = {
@@ -138,6 +139,7 @@ export function ProductDetailExperience({
     ? null
     : (selectedVariation?.wooCommerceId ?? null);
 
+  const prescription = product.distributionClass === "provider_only";
   const subscribing = purchaseType === "subscribe";
   const subscribePrice =
     activePrice != null ? applySubscribeAndSaveDiscount(activePrice) : null;
@@ -281,22 +283,39 @@ export function ProductDetailExperience({
           </div>
         ) : null}
 
-        <div className="mt-5">
-          <PurchaseOptions
-            purchaseType={purchaseType}
-            onPurchaseTypeChange={(type) => {
-              setPurchaseType(type);
-              if (type === "one_time") setTermsAccepted(false);
-            }}
-            oneTimePrice={activePrice}
-            subscribePrice={subscribePrice}
-            frequency={subscriptionFrequency}
-            onFrequencyChange={setSubscriptionFrequency}
-            nextDeliveryLabel={nextDeliveryLabel}
-            termsAccepted={termsAccepted}
-            onTermsAcceptedChange={setTermsAccepted}
-          />
-        </div>
+        {prescription ? (
+          <p className="mt-5 rounded-md border border-border bg-surface px-3.5 py-3 text-sm leading-6 text-ink-secondary">
+            <span className="font-display font-semibold text-ink">
+              Prescription product.
+            </span>{" "}
+            Ordered one time and paid by invoice and bank transfer. Your
+            practice needs{" "}
+            <Link
+              href={PRESCRIPTION_ACCESS_HREF}
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              prescription access
+            </Link>{" "}
+            for the state you ship to.
+          </p>
+        ) : (
+          <div className="mt-5">
+            <PurchaseOptions
+              purchaseType={purchaseType}
+              onPurchaseTypeChange={(type) => {
+                setPurchaseType(type);
+                if (type === "one_time") setTermsAccepted(false);
+              }}
+              oneTimePrice={activePrice}
+              subscribePrice={subscribePrice}
+              frequency={subscriptionFrequency}
+              onFrequencyChange={setSubscriptionFrequency}
+              nextDeliveryLabel={nextDeliveryLabel}
+              termsAccepted={termsAccepted}
+              onTermsAcceptedChange={setTermsAccepted}
+            />
+          </div>
+        )}
 
         {selectedChoice && choices.length > CARD_LIMIT ? (
           <p className="mt-5 rounded-md bg-surface px-3.5 py-2.5 font-display text-sm leading-snug text-ink-secondary">

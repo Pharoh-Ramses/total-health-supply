@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import type { Metadata } from "next";
 import { ZoneLink } from "@/components/zone-link";
 
+import { CheckoutForm } from "@/components/checkout/checkout-form";
 import { CheckoutOrderSummary } from "@/components/checkout/checkout-order-summary";
-import { SquareCardForm } from "@/components/checkout/square-card-form";
 import { getCheckoutSummary } from "@/lib/cart/checkout";
 import { getCart } from "@/lib/cart/store";
 import {
@@ -11,6 +11,7 @@ import {
   checkoutAddressesEqual,
   hasStreetAddress,
 } from "@/lib/checkout/address";
+import { loadCheckoutView } from "@/lib/checkout/plan";
 import { getCustomerSession } from "@/lib/commerce/customer-session";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { listShopperCards } from "@/lib/square/shopper-cards";
@@ -48,9 +49,23 @@ export default async function CheckoutPage() {
     );
   }
 
+  const session = await getCustomerSession();
+  const customer = session.matched ? session.customer : null;
+  const nameFallback = {
+    firstName: customer?.firstName ?? "",
+    lastName: customer?.lastName ?? "",
+  };
+  const savedShipping = addressFromPortal(customer?.shipping, nameFallback);
+  const savedBilling = addressFromPortal(customer?.billing, nameFallback);
+  const initialShipping = hasStreetAddress(savedShipping)
+    ? savedShipping
+    : savedBilling;
+
   let summary;
+  let view;
   try {
     summary = await getCheckoutSummary(cart);
+    view = await loadCheckoutView(summary, initialShipping.state);
   } catch {
     return (
       <div className="mx-auto w-full max-w-3xl px-6 py-12">
@@ -71,7 +86,6 @@ export default async function CheckoutPage() {
     );
   }
 
-  const session = await getCustomerSession();
   let savedCards: SavedCard[] = [];
   let cardsUnavailable = false;
   if (squareReady && session.clerkUserId) {
@@ -81,16 +95,6 @@ export default async function CheckoutPage() {
       cardsUnavailable = true;
     }
   }
-  const customer = session.matched ? session.customer : null;
-  const nameFallback = {
-    firstName: customer?.firstName ?? "",
-    lastName: customer?.lastName ?? "",
-  };
-  const savedShipping = addressFromPortal(customer?.shipping, nameFallback);
-  const savedBilling = addressFromPortal(customer?.billing, nameFallback);
-  const initialShipping = hasStreetAddress(savedShipping)
-    ? savedShipping
-    : savedBilling;
   const initialBilling = hasStreetAddress(savedBilling)
     ? savedBilling
     : initialShipping;
@@ -99,11 +103,11 @@ export default async function CheckoutPage() {
     checkoutAddressesEqual(initialShipping, initialBilling);
   const initialEmail = session.email ?? customer?.email ?? "";
 
-  const canCharge =
-    squareReady &&
+  const canCheckout =
     summary.items.length > 0 &&
     summary.subtotalCents > 0 &&
     summary.missingPriceKeys.length === 0;
+  const square = squareReady ? squareConfig : null;
 
   return (
     <div className="mx-auto w-full max-w-6xl px-6 py-12">
@@ -112,73 +116,70 @@ export default async function CheckoutPage() {
           Checkout
         </h1>
         <p className="mt-2 text-sm text-ink-secondary">
-          Enter shipping details, then pay by card. Successful payments are
-          saved to your account order history.
+          Enter shipping details, then pay. Every order is saved to your account
+          order history.
         </p>
       </header>
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-        <aside className="order-1 lg:order-2 lg:sticky lg:top-24">
-          <CheckoutOrderSummary summary={summary} />
-          {summary.missingPriceKeys.length > 0 ? (
-            <p className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-100">
-              Some cart items are missing prices and were excluded from the
-              chargeable total. Remove them from the cart or contact customer
-              care before paying.
-            </p>
-          ) : null}
-        </aside>
-
-        <div className="order-2 min-w-0 lg:order-1">
-          {!squareConfig || !squareReady ? (
-            <div className="rounded-lg border border-border bg-surface px-5 py-6">
-              <h2 className="font-display text-lg font-semibold text-ink">
-                Card payments are temporarily unavailable
-              </h2>
-              <p className="mt-2 text-sm text-ink-secondary">
-                Please try again shortly or{" "}
-                <ZoneLink href="/contact" className="text-primary underline">
-                  contact customer care
-                </ZoneLink>{" "}
-                for help placing your order.
-              </p>
+        {canCheckout && (square || view.method !== "card") ? (
+          <CheckoutForm
+            savedCards={savedCards}
+            cardsUnavailable={cardsUnavailable}
+            checkoutKey={createHash("sha256")
+              .update(
+                JSON.stringify([initialEmail, cart.updatedAt, cart.items]),
+              )
+              .digest("hex")}
+            applicationId={square?.applicationId ?? ""}
+            locationId={square?.locationId ?? ""}
+            environment={square?.environment ?? "sandbox"}
+            webPaymentsSdkUrl={square?.webPaymentsSdkUrl ?? ""}
+            initialView={view}
+            initialEmail={initialEmail}
+            initialShipping={initialShipping}
+            initialBilling={initialBilling}
+            billingSameAsShipping={billingSameAsShipping}
+          />
+        ) : (
+          <>
+            <aside className="order-1 lg:order-2 lg:sticky lg:top-24">
+              <CheckoutOrderSummary view={view} />
+            </aside>
+            <div className="order-2 min-w-0 lg:order-1">
+              {canCheckout ? (
+                <div className="rounded-lg border border-border bg-surface px-5 py-6">
+                  <h2 className="font-display text-lg font-semibold text-ink">
+                    Card payments are temporarily unavailable
+                  </h2>
+                  <p className="mt-2 text-sm text-ink-secondary">
+                    Please try again shortly or{" "}
+                    <ZoneLink
+                      href="/contact"
+                      className="text-primary underline"
+                    >
+                      contact customer care
+                    </ZoneLink>{" "}
+                    for help placing your order.
+                  </p>
+                </div>
+              ) : (
+                <p className="rounded-md border border-warning-ink/25 bg-warning-bg px-4 py-3 text-sm text-ink">
+                  Some cart items are missing prices, so checkout can&apos;t
+                  take this order yet. Remove them from the cart or contact
+                  customer care.
+                </p>
+              )}
             </div>
-          ) : canCharge ? (
-            <SquareCardForm
-              savedCards={savedCards}
-              cardsUnavailable={cardsUnavailable}
-              checkoutKey={createHash("sha256")
-                .update(
-                  JSON.stringify([initialEmail, cart.updatedAt, cart.items]),
-                )
-                .digest("hex")}
-              applicationId={squareConfig.applicationId}
-              locationId={squareConfig.locationId}
-              environment={squareConfig.environment}
-              webPaymentsSdkUrl={squareConfig.webPaymentsSdkUrl}
-              amount={summary.amount}
-              currency={summary.currency}
-              requireSubscribeTerms={summary.hasSubscriptions}
-              initialEmail={initialEmail}
-              initialShipping={initialShipping}
-              initialBilling={initialBilling}
-              billingSameAsShipping={billingSameAsShipping}
-            />
-          ) : (
-            <p className="text-sm text-ink-secondary">
-              Checkout cannot charge yet. Confirm every cart line has a price
-              greater than zero.
-            </p>
-          )}
-
-          <div className="mt-8">
-            <ZoneLink
-              href="/cart"
-              className="font-display text-sm font-medium text-primary hover:text-primary-hover"
-            >
-              Back to cart
-            </ZoneLink>
-          </div>
+          </>
+        )}
+        <div className="order-3 lg:col-start-1">
+          <ZoneLink
+            href="/cart"
+            className="font-display text-sm font-medium text-primary hover:text-primary-hover"
+          >
+            Back to cart
+          </ZoneLink>
         </div>
       </div>
     </div>

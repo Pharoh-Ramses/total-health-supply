@@ -10,6 +10,7 @@ import {
   updateCartItemQuantityAction,
 } from "@/app/actions/cart";
 import { ProductImage } from "@/components/product-card";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
   formatSubscriptionFrequency,
@@ -27,7 +28,10 @@ type CartLineItemRowProps = {
 export function CartLineItemRow({ item, pricing }: CartLineItemRowProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const isSubscribe = item.purchaseType === "subscribe";
+  const isSubscribe =
+    (pricing?.purchaseType ?? item.purchaseType) === "subscribe";
+  const subscribeRefused =
+    pricing?.prescription && item.purchaseType === "subscribe";
 
   return (
     <li
@@ -57,6 +61,17 @@ export function CartLineItemRow({ item, pricing }: CartLineItemRowProps) {
             .filter(Boolean)
             .join(" · ")}
         </p>
+        {pricing?.prescription ? (
+          <div className="mt-1.5">
+            <Badge variant="neutral">Prescription</Badge>
+          </div>
+        ) : null}
+        {subscribeRefused ? (
+          <p className="mt-1 font-display text-xs text-ink-secondary">
+            Prescription products are ordered one time. Subscribe &amp; Save
+            doesn&apos;t apply.
+          </p>
+        ) : null}
         {isSubscribe ? (
           <p className="mt-1 font-display text-xs text-accent">
             Subscribe &amp; Save ·{" "}

@@ -129,9 +129,11 @@ export function mapPortalOrderSummary(order: {
   const source =
     order.source === "woocommerce"
       ? "woocommerce"
-      : order.environment === "sandbox"
-        ? "square_sandbox"
-        : "square";
+      : order.source === "invoice"
+        ? "other"
+        : order.environment === "sandbox"
+          ? "square_sandbox"
+          : "square";
   const paymentMethodTitle =
     order.paymentMethodTitle ??
     (order.environment === "sandbox" ? "Square (Sandbox)" : "Square");
