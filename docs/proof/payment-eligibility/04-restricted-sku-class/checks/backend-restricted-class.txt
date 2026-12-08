@@ -1,0 +1,46 @@
+# Commit: a020f96b111116b23ec98a90a2e6c82f1baafe6f
+# Command: bun run --cwd packages/backend tsx domain.test.ts && bun run --cwd packages/backend vitest run --reporter=verbose --environment edge-runtime convex/products.test.ts convex/wooSync.test.ts
+# Date (UTC): 2026-12-08T06:03:11Z
+
+## bun run --cwd packages/backend tsx domain.test.ts
+domain: all checks passed
+domain.test.ts exit: 0
+
+## vitest run convex/products.test.ts convex/wooSync.test.ts
+
+ RUN  v3.2.7 /home/ramses/Code/total-health-supply/.claude/worktrees/agent-ab65be4d5ab981577/packages/backend
+
+ ✓ convex/products.test.ts > seed.demo populates products, productCategories, storefrontProducts, and grouped counts 110ms
+ ✓ convex/products.test.ts > multi-variant SKUs share one parent product, roll up prices/stock/categories, and appear in WMS grouped view and productDetail 115ms
+stderr | convex/wooSync.test.ts > a rejected key fails the run with a reason and frees the next one
+[sync] woo failed: WooCommerce answered HTTP 401. Check WOO_CONSUMER_KEY and WOO_CONSUMER_SECRET.
+
+ ✓ convex/wooSync.test.ts > a full run creates new products, follows Woo on untouched ones, keeps staff copy, and marks trashed ones 313ms
+ ✓ convex/wooSync.test.ts > a full run keeps the cost staff set, and setting a cost leaves the product following Woo 39ms
+ ✓ convex/wooSync.test.ts > a changes run asks Woo only for products modified since the last success 35ms
+ ✓ convex/wooSync.test.ts > a first changes run reads everything, and a live run blocks a second start 8ms
+ ✓ convex/wooSync.test.ts > a rejected key fails the run with a reason and frees the next one 9ms
+stderr | convex/wooSync.test.ts > a page that cannot be saved fails the run instead of leaving it running
+[sync] woo failed: Saving page 1 failed: unique() query returned more than one result from table categories:
+ [10065;categories, 10066;categories, ...]
+
+ ✓ convex/products.test.ts > migrations.groupProducts collapses multi-page multi-variant SKUs and a repeat run writes nothing 127ms
+ ✓ convex/products.test.ts > skus.groupedProductsPage enforces staff access 8ms
+ ✓ convex/products.test.ts > storefront public queries serve collapsed grouped products, exact-SKU search past 500 chars, parent and leaf slug resolution, and leaf getListingsByIds 52ms
+ ✓ convex/products.test.ts > storefront queries fall back to storefrontListings when nextProductListIndex is 0 2ms
+ ✓ convex/products.test.ts > a restricted SKU leaves the THS shop's product page and search, and returns when staff reclassify it 19ms
+ ✓ convex/products.test.ts > one active restricted variant restricts its product, and the shop sells only the other variant 20ms
+ ✓ convex/wooSync.test.ts > scheduled runs start only where SCHEDULED_SYNC is on 11ms
+ ✓ convex/wooSync.test.ts > a live duplicate relists a merged SKU whose first Woo product was trashed 12ms
+ ✓ convex/wooSync.test.ts > a run that stops responding is recorded as failed when the next run replaces it 8ms
+ ✓ convex/wooSync.test.ts > a page that cannot be saved fails the run instead of leaving it running 8ms
+ ✓ convex/wooSync.test.ts > a webhook ping answers before a secret exists, and an unsigned product change is refused 79ms
+ ✓ convex/wooSync.test.ts > signed webhooks update, create, and remove products, and record when the last one arrived 22ms
+ ✓ convex/wooSync.test.ts > a variation webhook re-reads its parent so each variation keeps its own SKU 12ms
+ ✓ convex/wooSync.test.ts > a Woo update keeps the restricted class staff set 8ms
+
+ Test Files  2 passed (2)
+      Tests  21 passed (21)
+   Start at  00:03:11
+   Duration  1.11s (transform 506ms, setup 0ms, collect 509ms, tests 1.02s, environment 51ms, prepare 146ms)
+

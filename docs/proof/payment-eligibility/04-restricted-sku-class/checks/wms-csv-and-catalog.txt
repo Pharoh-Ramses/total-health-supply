@@ -1,0 +1,50 @@
+# Commit: a020f96b111116b23ec98a90a2e6c82f1baafe6f
+# Command: bun run --cwd apps/wms vitest run --reporter=verbose lib/catalog-csv.test.ts && bun run --cwd apps/wms test
+# Date (UTC): 2026-12-08T06:02:26Z
+
+## lib/catalog-csv.test.ts
+
+ RUN  v3.2.7 /home/ramses/Code/total-health-supply/.claude/worktrees/agent-ab65be4d5ab981577/apps/wms
+
+ ✓ lib/catalog-csv.test.ts > parseCatalogCsv class column > accepts restricted 1ms
+ ✓ lib/catalog-csv.test.ts > parseCatalogCsv class column > rejects an unknown class 0ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  00:02:26
+   Duration  188ms (transform 25ms, setup 0ms, collect 20ms, tests 2ms, environment 0ms, prepare 49ms)
+
+
+## full apps/wms suite
+$ bun scripts/verify-intake-reader.ts && vitest run
+wms intake reader checks ok
+
+ RUN  v3.2.7 /home/ramses/Code/total-health-supply/.claude/worktrees/agent-ab65be4d5ab981577/apps/wms
+
+ ✓ lib/page-number.test.ts (9 tests) 3ms
+ ✓ lib/storefront-format.test.ts (12 tests) 15ms
+ ✓ lib/chart-scale.test.ts (7 tests) 12ms
+ ✓ lib/inventory-report.test.ts (8 tests) 24ms
+ ✓ lib/form-submissions.test.ts (27 tests) 14ms
+ ✓ app/api/quickbooks/routes.test.ts (7 tests) 17ms
+stdout | app/api/quickbooks/inventory/route.test.ts > the largest page the bridge can send crosses the route with its exact byte length, far under Vercel's limit
+[route] worst-case page body bytes { skus: 904221, qbo: 1002651 }
+
+ ✓ lib/price-grid.test.ts (17 tests) 8ms
+ ✓ app/api/quickbooks/inventory/route.test.ts (8 tests) 90ms
+ ✓ lib/wms-command.test.ts (2 tests) 6ms
+ ✓ lib/user-delete.test.ts (7 tests) 7ms
+ ✓ lib/wms-nav.test.ts (6 tests) 5ms
+ ✓ lib/page-trail.test.ts (6 tests) 4ms
+ ✓ app/(portal)/receiving/delivery-draft.test.ts (16 tests) 6ms
+ ✓ lib/staff-names.test.ts (5 tests) 3ms
+ ✓ app/(portal)/products/catalog-filter.test.ts (3 tests) 4ms
+ ✓ lib/client-invite.test.ts (7 tests) 12ms
+ ✓ lib/order-totals.test.ts (4 tests) 3ms
+ ✓ lib/catalog-csv.test.ts (2 tests) 2ms
+
+ Test Files  18 passed (18)
+      Tests  153 passed (153)
+   Start at  00:02:26
+   Duration  703ms (transform 601ms, setup 0ms, collect 1.05s, tests 236ms, environment 2ms, prepare 923ms)
+

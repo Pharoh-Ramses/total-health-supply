@@ -1,0 +1,291 @@
+# Commit: a020f96b111116b23ec98a90a2e6c82f1baafe6f
+# Date (UTC): 2026-12-08T06:04:12Z
+# Isolated detached worktree falsification: break each restricted-class guard, confirm checks FAIL, restore exact bytes, confirm PASS.
+
+========================================================================
+## Mutant 1a: canListDistributionClass allows restricted SKUs (domain.test.ts)
+Target file: packages/backend/convex/lib/domain.ts
+Command: bun run --cwd packages/backend tsx domain.test.ts
+Mutated exit code: 1 (expected non-zero)
+node:internal/modules/esm/module_job:702
+    return this.module.evaluateSync();
+                       ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
++ actual - expected
+
++ 'listed'
+- 'restricted'
+
+    at <anonymous> (/tmp/ths-falsify-pr04/packages/backend/domain.test.ts:53:14)
+    at #evaluateSync (node:internal/modules/esm/module_job:702:24)
+    at ModuleJobSync.run (node:internal/modules/esm/module_job:687:25)
+    at node:internal/modules/esm/loader:698:42 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 'listed',
+  expected: 'restricted',
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v26.14.0
+error: "tsx" exited with code 1
+
+Restored exit code: 0 (expected 0)
+domain: all checks passed
+
+========================================================================
+## Mutant 1b: canListDistributionClass allows restricted SKUs (convex/products.test.ts)
+Target file: packages/backend/convex/lib/domain.ts
+Command: bun run --cwd packages/backend vitest run --environment edge-runtime convex/products.test.ts
+Mutated exit code: 1 (expected non-zero)
+RUN  v3.2.7 /tmp/ths-falsify-pr04/packages/backend
+
+ ❯ convex/products.test.ts (8 tests | 2 failed) 364ms
+   ✓ seed.demo populates products, productCategories, storefrontProducts, and grouped counts 94ms
+   ✓ multi-variant SKUs share one parent product, roll up prices/stock/categories, and appear in WMS grouped view and productDetail 77ms
+   ✓ migrations.groupProducts collapses multi-page multi-variant SKUs and a repeat run writes nothing 83ms
+   ✓ skus.groupedProductsPage enforces staff access 5ms
+   ✓ storefront public queries serve collapsed grouped products, exact-SKU search past 500 chars, parent and leaf slug resolution, and leaf getListingsByIds 76ms
+   ✓ storefront queries fall back to storefrontListings when nextProductListIndex is 0 1ms
+   × a restricted SKU leaves the THS shop's product page and search, and returns when staff reclassify it 13ms
+     → expected { advertisedPrice: 50, …(23) } to be null
+   × one active restricted variant restricts its product, and the shop sells only the other variant 13ms
+     → expected { advertisedPrice: 10, …(22) } to match object { variantCount: 1, …(2) }
+(20 matching properties omitted from actual)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  convex/products.test.ts > a restricted SKU leaves the THS shop's product page and search, and returns when staff reclassify it
+AssertionError: expected { advertisedPrice: 50, …(23) } to be null
+
+- Expected: 
+null
+
++ Received: 
+{
+  "advertisedPrice": 50,
+  "available": 0,
+  "brand": null,
+  "categories": [
+    {
+      "slug": "pharmacy",
+      "title": "Pharmacy",
+    },
+  ],
+  "description": null,
+  "distributionClass": "restricted",
+  "imageUrl": null,
+  "inStock": false,
+  "maxAdvertisedPrice": 50,
+  "maxRetailPrice": 50,
+  "minAdvertisedPrice": 50,
+  "minRetailPrice": 50,
+  "onHand": 0,
+  "packaging": null,
+  "productId": "10060;products",
+  "reserved": 0,
+  "retailPrice": 50,
+  "sku": "TRZ-1",
+  "skuId": "10059;skus",
+  "slug": "tirzepatide-vial",
+  "title": "Tirzepatide Vial",
+  "variantCount": 1,
+  "variants": [
+    {
+      "advertisedPrice": 50,
+      "available": 0,
+      "description": null,
+      "imageUrl": null,
+      "inStock": false,
+      "label": "TRZ-1",
+      "onHand": 0,
+      "packaging": null,
+      "reserved": 0,
+      "retailPrice": 50,
+      "sku": "TRZ-1",
+      "skuId": "10059;skus",
+      "slug": "tirzepatide-vial",
+    },
+  ],
+  "wholesalePrice": null,
+}
+
+ ❯ convex/products.test.ts:755:26
+    753|     changes: { distributionClass: "restricted" },
+    754|   });
+    755|   expect(await onShop()).toBeNull();
+       |                          ^
+    756|   expect(await searched()).toEqual([]);
+    757|   expect(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  convex/products.test.ts > one active restricted variant restricts its product, and the shop sells only the other variant
+AssertionError: expected { advertisedPrice: 10, …(22) } to match object { variantCount: 1, …(2) }
+(20 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "maxRetailPrice": 10,
++   "maxRetailPrice": 90,
+    "minRetailPrice": 10,
+-   "variantCount": 1,
++   "variantCount": 2,
+  }
+
+ ❯ convex/products.test.ts:802:5
+    800|   expect(
+    801|     page.products.find((row) => row.title === "Semaglutide Pen"),
+    802|   ).toMatchObject({ variantCount: 1, minRetailPrice: 10, maxRetailPric…
+       |     ^
+    803| });
+    804| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 6 passed (8)
+   Start at  00:04:12
+   Duration  719ms (transform 268ms, setup 0ms, collect 176ms, tests 364ms, environment 17ms, prepare 56ms)
+
+error: "vitest" exited with code 1
+
+Restored exit code: 0 (expected 0)
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  00:04:13
+   Duration  785ms (transform 287ms, setup 0ms, collect 185ms, tests 372ms, environment 17ms, prepare 63ms)
+
+
+========================================================================
+## Mutant 2: syncProduct omits restricted from STRICTEST_CLASS_FIRST
+Target file: packages/backend/convex/lib/products.ts
+Command: bun run --cwd packages/backend vitest run --environment edge-runtime convex/products.test.ts
+Mutated exit code: 1 (expected non-zero)
+RUN  v3.2.7 /tmp/ths-falsify-pr04/packages/backend
+
+ ❯ convex/products.test.ts (8 tests | 1 failed) 372ms
+   ✓ seed.demo populates products, productCategories, storefrontProducts, and grouped counts 92ms
+   ✓ multi-variant SKUs share one parent product, roll up prices/stock/categories, and appear in WMS grouped view and productDetail 85ms
+   ✓ migrations.groupProducts collapses multi-page multi-variant SKUs and a repeat run writes nothing 85ms
+   ✓ skus.groupedProductsPage enforces staff access 6ms
+   ✓ storefront public queries serve collapsed grouped products, exact-SKU search past 500 chars, parent and leaf slug resolution, and leaf getListingsByIds 76ms
+   ✓ storefront queries fall back to storefrontListings when nextProductListIndex is 0 1ms
+   ✓ a restricted SKU leaves the THS shop's product page and search, and returns when staff reclassify it 11ms
+   × one active restricted variant restricts its product, and the shop sells only the other variant 16ms
+     → expected [ { _id: '10060;products', …(16) } ] to match object [ { title: 'Semaglutide Pen', …(1) } ]
+(15 matching properties omitted from actual)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  convex/products.test.ts > one active restricted variant restricts its product, and the shop sells only the other variant
+AssertionError: expected [ { _id: '10060;products', …(16) } ] to match object [ { title: 'Semaglutide Pen', …(1) } ]
+(15 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  [
+    {
+-     "distributionClass": "restricted",
++     "distributionClass": "otc",
+      "title": "Semaglutide Pen",
+    },
+  ]
+
+ ❯ convex/products.test.ts:793:24
+    791|     paginationOpts: { numItems: 25, cursor: null },
+    792|   });
+    793|   expect(grouped.page).toMatchObject([
+       |                        ^
+    794|     { title: "Semaglutide Pen", distributionClass: "restricted" },
+    795|   ]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+   Start at  00:04:15
+   Duration  746ms (transform 278ms, setup 0ms, collect 184ms, tests 372ms, environment 17ms, prepare 42ms)
+
+error: "vitest" exited with code 1
+
+Restored exit code: 0 (expected 0)
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  00:04:16
+   Duration  758ms (transform 276ms, setup 0ms, collect 182ms, tests 390ms, environment 17ms, prepare 41ms)
+
+
+========================================================================
+## Mutant 3: WMS catalog CSV parser drops restricted class support
+Target file: apps/wms/lib/catalog-csv.ts
+Command: bun run --cwd apps/wms vitest run lib/catalog-csv.test.ts
+Mutated exit code: 1 (expected non-zero)
+RUN  v3.2.7 /tmp/ths-falsify-pr04/apps/wms
+
+ ❯ lib/catalog-csv.test.ts (2 tests | 1 failed) 7ms
+   × parseCatalogCsv class column > accepts restricted 6ms
+     → expected { ok: true, rows: [], …(1) } to deeply equal { ok: true, …(2) }
+   ✓ parseCatalogCsv class column > rejects an unknown class 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  lib/catalog-csv.test.ts > parseCatalogCsv class column > accepts restricted
+AssertionError: expected { ok: true, rows: [], …(1) } to deeply equal { ok: true, …(2) }
+
+- Expected
++ Received
+
+  {
+-   "issues": [],
+-   "ok": true,
+-   "rows": [
++   "issues": [
+      {
+-       "distributionClass": "restricted",
+        "line": 2,
+-       "sku": "PEP-1",
+-       "title": "Semaglutide",
++       "message": "Class must be otc, provider_only, restricted, or unclassified.",
+      },
+    ],
++   "ok": true,
++   "rows": [],
+  }
+
+ ❯ lib/catalog-csv.test.ts:11:33
+      9| describe("parseCatalogCsv class column", () => {
+     10|   it("accepts restricted", () => {
+     11|     expect(parse("restricted")).toEqual({
+       |                                 ^
+     12|       ok: true,
+     13|       rows: [
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  00:04:17
+   Duration  201ms (transform 21ms, setup 0ms, collect 19ms, tests 7ms, environment 0ms, prepare 38ms)
+
+error: "vitest" exited with code 1
+
+Restored exit code: 0 (expected 0)
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  00:04:17
+   Duration  188ms (transform 24ms, setup 0ms, collect 23ms, tests 2ms, environment 0ms, prepare 42ms)
+
+
+ALL 4 RESTRICTED-CLASS GUARD FALSIFICATIONS DETECTED AND CLEANLY RESTORED.
