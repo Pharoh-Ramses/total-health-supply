@@ -695,3 +695,109 @@ test("storefront queries fall back to storefrontListings when nextProductListInd
   });
   expect(stats.listingCount).toBe(1);
 });
+
+async function listedProduct(
+  t: Tester,
+  sku: string,
+  title: string,
+  distributionClass: "otc" | "provider_only",
+  retailPrice: number,
+) {
+  const created = await t.mutation(internal.skus.createProduct, {
+    actor,
+    sku,
+    title,
+    distributionClass,
+    retailPrice,
+  });
+  await t.mutation(internal.skus.setListing, {
+    actor,
+    skuId: created.skuId,
+    categorySlugs: ["pharmacy"],
+  });
+  return created.skuId;
+}
+
+test("a restricted SKU leaves the THS shop's product page and search, and returns when staff reclassify it", async () => {
+  const t = await seeded();
+  const now = Date.now();
+  const skuId = await listedProduct(
+    t,
+    "TRZ-1",
+    "Tirzepatide Vial",
+    "provider_only",
+    50,
+  );
+  const onShop = () =>
+    t.query(api.storefronts.getListingBySlug, {
+      storefrontSlug: "ths",
+      slug: "tirzepatide-vial",
+      now,
+    });
+  const searched = async () =>
+    (
+      await t.query(api.storefronts.search, {
+        storefrontSlug: "ths",
+        query: "Tirzepatide",
+        limit: 8,
+        now,
+      })
+    ).map((row) => row.sku);
+
+  expect(await onShop()).toMatchObject({ sku: "TRZ-1" });
+  expect(await searched()).toEqual(["TRZ-1"]);
+
+  await t.mutation(internal.skus.editProduct, {
+    actor,
+    skuId,
+    changes: { distributionClass: "restricted" },
+  });
+  expect(await onShop()).toBeNull();
+  expect(await searched()).toEqual([]);
+  expect(
+    (await t.query(api.skus.productDetail, { skuId }))?.listingBlocks,
+  ).toMatchObject([{ block: "distribution_class" }]);
+
+  await t.mutation(internal.skus.editProduct, {
+    actor,
+    skuId,
+    changes: { distributionClass: "provider_only" },
+  });
+  expect(await onShop()).toMatchObject({ sku: "TRZ-1" });
+  expect(await searched()).toEqual(["TRZ-1"]);
+});
+
+test("one active restricted variant restricts its product, and the shop sells only the other variant", async () => {
+  const t = await seeded();
+  await listedProduct(t, "SEM-BX", "Semaglutide Pen (BX)", "otc", 10);
+  const caseSku = await listedProduct(
+    t,
+    "SEM-CS",
+    "Semaglutide Pen (CS)",
+    "otc",
+    90,
+  );
+
+  await t.mutation(internal.skus.editProduct, {
+    actor,
+    skuId: caseSku,
+    changes: { distributionClass: "restricted" },
+  });
+
+  const grouped = await t.query(api.skus.groupedProductsPage, {
+    view: "active",
+    search: "Semaglutide",
+    searchBy: "name",
+    paginationOpts: { numItems: 25, cursor: null },
+  });
+  expect(grouped.page).toMatchObject([
+    { title: "Semaglutide Pen", distributionClass: "restricted" },
+  ]);
+  const page = await t.query(api.storefronts.catalogPage, {
+    storefrontSlug: "ths",
+    now: Date.now(),
+  });
+  expect(
+    page.products.find((row) => row.title === "Semaglutide Pen"),
+  ).toMatchObject({ variantCount: 1, minRetailPrice: 10, maxRetailPrice: 10 });
+});

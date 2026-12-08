@@ -53,6 +53,7 @@ type GroupedRow = GroupedResult["page"][number];
 const DISTRIBUTION: Record<SkuRow["distributionClass"], string> = {
   otc: "OTC",
   provider_only: "Provider only",
+  restricted: "Restricted: controlled, compounded, or peptide",
   unclassified: "Unclassified",
 };
 

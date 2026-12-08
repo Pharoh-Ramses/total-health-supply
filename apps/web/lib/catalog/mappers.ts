@@ -36,7 +36,7 @@ export type CatalogRow = {
   packaging?: string | null;
   sellingUnit?: string;
   brand: string | null;
-  distributionClass: "otc" | "provider_only" | "unclassified";
+  distributionClass: "otc" | "provider_only" | "restricted" | "unclassified";
   imageUrl: string | null;
   retailPrice: number;
   advertisedPrice: number;

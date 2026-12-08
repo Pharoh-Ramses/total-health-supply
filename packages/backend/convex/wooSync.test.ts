@@ -314,3 +314,14 @@ test("a variation webhook re-reads its parent so each variation keeps its own SK
   expect(await sku(t, "VAR-EA")).toMatchObject({ title: "Var – Each", wooRetailPrice: 2 });
   expect(await sku(t, "VAR-BX")).toMatchObject({ wooRetailPrice: 10 });
 });
+
+test("a Woo update keeps the restricted class staff set", async () => {
+  const t = await seeded();
+  vi.stubEnv("WOO_WEBHOOK_SECRET", "whsec");
+  const rx = await sku(t, "RX-1");
+  await t.mutation(internal.skus.editProduct, { actor, skuId: rx!._id, changes: { distributionClass: "restricted" } });
+
+  const prescription = { categories: [{ id: 7, name: "Prescription", slug: "prescription" }] };
+  await deliver(t, "product.updated", JSON.stringify(product(100, "RX-1", "Lidocaine", "6", prescription)));
+  expect(await sku(t, "RX-1")).toMatchObject({ distributionClass: "restricted", wooRetailPrice: 6 });
+});

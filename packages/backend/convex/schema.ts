@@ -24,6 +24,7 @@ import { integrationSyncFields } from "./lib/syncState";
 export const distributionClass = v.union(
   v.literal("otc"),
   v.literal("provider_only"),
+  v.literal("restricted"),
   v.literal("unclassified"),
 );
 
