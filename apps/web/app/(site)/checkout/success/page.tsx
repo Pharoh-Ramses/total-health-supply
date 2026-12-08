@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { BankTransfer } from "@/components/checkout/bank-transfer";
+import { getCart } from "@/lib/cart/store";
 import { getAccountOrder, type AccountOrder } from "@/lib/commerce/account";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { formatPrice } from "@/lib/utils";
@@ -32,6 +33,10 @@ export default async function CheckoutSuccessPage({
     ? await getAccountOrder(orderId).catch(() => null)
     : null;
   if (order?.bankTransfer) return <InvoicePlaced order={order} />;
+  const subscribed = order?.lineItems.some(
+    (line) => line.purchaseType === "subscribe",
+  );
+  const leftInCart = (await getCart()).items.length;
 
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-12">
@@ -42,13 +47,31 @@ export default async function CheckoutSuccessPage({
       <p className="mt-2 text-sm text-ink-secondary">
         {orderNumber
           ? `Order ${orderNumber} is saved to your account.`
-          : "Your payment completed and the order was saved to your account."}{" "}
-        A Subscribe &amp; Save line on the order records that choice. It does
-        not start an automatic reorder. Set a schedule on{" "}
-        <Link href="/account/auto-reorders" className="text-primary hover:text-primary-hover">
-          automatic reorders
-        </Link>.
+          : "Your payment completed and the order was saved to your account."}
+        {subscribed ? (
+          <>
+            {" "}
+            A Subscribe &amp; Save line on the order records that choice. It
+            does not start an automatic reorder. Set a schedule on{" "}
+            <Link href="/account/auto-reorders" className="text-primary hover:text-primary-hover">
+              automatic reorders
+            </Link>
+            .
+          </>
+        ) : null}
       </p>
+
+      {leftInCart > 0 ? (
+        <div className="mt-6 rounded-lg border border-warning-ink/25 bg-warning-bg p-4 text-sm leading-6 text-ink">
+          {leftInCart === 1
+            ? "1 product was not part of this order and is still in your cart."
+            : `${leftInCart} products were not part of this order and are still in your cart.`}{" "}
+          <Link href="/cart" className="font-medium text-primary hover:text-primary-hover">
+            See why in your cart
+          </Link>
+          .
+        </div>
+      ) : null}
 
       <div className="mt-8 space-y-3">
         {orderNumber ? (
