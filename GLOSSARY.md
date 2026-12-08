@@ -12,6 +12,10 @@ _Avoid_: SKU, item
 A single sellable variant that the warehouse buys, stocks, and ships under a product. Archiving a SKU keeps existing orders' reserved units and procurement tasks.
 _Avoid_: item, parent product
 
+**SKU class**:
+Who a SKU may be sold to. **OTC** ("OTC") sells to anyone. **Provider only** ("Provider only") sells only where the client is approved for it, never on a consumer marketplace. **Restricted** ("Restricted: controlled, compounded, or peptide") covers controlled, compounded, and peptide products, and no storefront lists it. **Unclassified** ("Unclassified") stays in the warehouse catalog until staff classify it. A product takes the strictest class among its active SKUs, from restricted down to OTC.
+_Avoid_: Rx flag
+
 **Listed**:
 A SKU shown for sale on a storefront. A SKU is listed when the storefront's client is offered it and its listing has a retail price above zero. Staff do not publish products one at a time. A listed SKU is shown as in stock.
 _Avoid_: available, in stock, published
