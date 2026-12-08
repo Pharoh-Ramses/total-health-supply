@@ -137,3 +137,20 @@ test("a client without Rx approval cannot place an invoice order", async () => {
   const { t } = await setup({ approvedFor: null });
   await expect(t.mutation(internal.fulfillment.placeInvoiceOrder, order([lido]))).rejects.toThrow(/not_invoice/);
 });
+
+test("another user cannot reuse someone else's checkout attempt key", async () => {
+  const { t } = await setup({ approvedFor: "TX" });
+  const placed = await t.mutation(internal.fulfillment.placeInvoiceOrder, order([gloves, lido], "TX", "attempt-shared"));
+  await expect(
+    t.mutation(internal.fulfillment.placeInvoiceOrder, {
+      ...order([gloves, lido], "TX", "attempt-shared"),
+      clerkUserId: "other-buyer",
+      verifiedEmail: "other@practice.example",
+      email: "other@practice.example",
+    }),
+  ).rejects.toThrow(/attempt_taken/);
+  const rows = await invoiceOrders(t);
+  expect(rows).toHaveLength(1);
+  expect(rows[0].order.orderNumber).toBe(placed.orderNumber);
+  expect(rows[0].order.clerkUserId).toBe("buyer");
+});
