@@ -4,18 +4,20 @@ import { AccountIcon } from "@/components/account/account-icon";
 import { PortalFrame } from "@/components/account/portal-frame";
 import { PortalOrders } from "@/components/account/portal-orders";
 import { accountClient, getAccountPortal } from "@/lib/commerce/account";
+import { formatMoneyFromCents } from "@/lib/square/money";
 
 export default async function AccountPage() {
   const portal = await getAccountPortal();
   if (portal.kind !== "client")
     return <PortalFrame title="Purchasing overview">{null}</PortalFrame>;
   const client = await accountClient();
-  const [orders, catalog, team] = await Promise.all([
+  const [orders, catalog, team, credit] = await Promise.all([
     client.query(api.account.orders, {
       paginationOpts: { numItems: 5, cursor: null },
     }),
     client.query(api.account.catalog, {}),
     client.query(api.account.team, {}),
+    client.query(api.account.creditTerms, {}),
   ]);
   const saved = catalog.rows.filter((row) => row.saved).length;
   const negotiated = catalog.rows.filter(
@@ -105,6 +107,35 @@ export default async function AccountPage() {
           <PortalOrders orders={orders.page} />
         </section>
         <div className="space-y-5">
+          {credit?.terms ? (
+            <section className="rounded-xl border border-border bg-bg p-5 sm:p-6">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-semibold">
+                  Net {credit.terms.netDays} credit
+                </h2>
+                <span className="font-display text-xs font-medium text-primary">
+                  {credit.terms.pastDueCount > 0
+                    ? "Past due"
+                    : credit.terms.status === "paused"
+                      ? "Paused"
+                      : "Active"}
+                </span>
+              </div>
+              <p className="mt-3 font-display text-2xl font-semibold tabular-nums text-ink">
+                {formatMoneyFromCents(credit.terms.availableCents)}
+              </p>
+              <p className="mt-0.5 text-xs text-muted">
+                available of {formatMoneyFromCents(credit.terms.limitCents)}{" "}
+                limit · {formatMoneyFromCents(credit.terms.usedCents)} unpaid
+              </p>
+              <Link
+                href="/account/payments"
+                className="mt-4 flex min-h-11 items-center justify-between gap-3 rounded-lg border border-border px-4 text-xs font-semibold transition-colors hover:bg-surface"
+              >
+                Track credit &amp; invoices <AccountIcon name="arrow" />
+              </Link>
+            </section>
+          ) : null}
           <section className="rounded-xl border border-border bg-bg p-5 sm:p-6">
             <h2 className="text-base font-semibold">Your product pricing</h2>
             <p className="mt-2 text-sm leading-6 text-ink-secondary">

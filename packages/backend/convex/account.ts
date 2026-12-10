@@ -20,6 +20,7 @@ import { businessDay } from "./lib/licenses";
 import { orderHistoryFilterV, orderHistoryPage } from "./lib/orderHistory";
 import { bankTransferInstructions, INVOICE_METHOD_TITLE, TERMS_METHOD_TITLE } from "./lib/payment";
 import { isPastDue } from "./lib/terms";
+import { clientTermsActivity } from "./lib/termsLedger";
 import { refuse } from "./lib/command";
 import { requireMember } from "./members";
 import { storefrontAddress, storefrontOrderLine } from "./schema";
@@ -501,5 +502,106 @@ export const removeUser = shopperMutation({
       undefined,
     );
     return null;
+  },
+});
+
+/** Shopper-facing Net 30 credit standing, balance, open invoices, and recently paid Net 30 invoices. */
+export const creditTerms = shopperQuery({
+  args: {},
+  returns: v.union(
+    v.null(),
+    v.object({
+      membershipApproved: v.boolean(),
+      terms: v.union(
+        v.null(),
+        v.object({
+          status: v.union(v.literal("active"), v.literal("paused")),
+          netDays: v.number(),
+          limitCents: v.number(),
+          usedCents: v.number(),
+          availableCents: v.number(),
+          pastDueCount: v.number(),
+        }),
+      ),
+      openInvoices: v.array(
+        v.object({
+          orderId: v.id("storefrontOrders"),
+          orderNumber: v.string(),
+          invoiceNumber: v.union(v.string(), v.null()),
+          total: v.number(),
+          createdAt: v.number(),
+          dueDay: v.union(v.string(), v.null()),
+          pastDue: v.boolean(),
+        }),
+      ),
+      recentPaidInvoices: v.array(
+        v.object({
+          orderId: v.id("storefrontOrders"),
+          orderNumber: v.string(),
+          invoiceNumber: v.union(v.string(), v.null()),
+          total: v.number(),
+          paidAt: v.union(v.number(), v.null()),
+          dueDay: v.union(v.string(), v.null()),
+        }),
+      ),
+    }),
+  ),
+  handler: async (ctx) => {
+    const { clientId, client } = await scope(ctx);
+    if (!clientId || !client) return null;
+    const today = businessDay(Date.now());
+    const activity = await clientTermsActivity(ctx, clientId, today, 5);
+    const activeOrPaused =
+      client.creditTerms && client.creditTerms.status !== "revoked"
+        ? client.creditTerms
+        : null;
+
+    const invoiceNumberFor = async (fulfillmentOrderId: Doc<"fulfillmentOrders">["_id"]) => {
+      const invoice = await ctx.db
+        .query("customerInvoices")
+        .withIndex("by_order", (q) => q.eq("orderId", fulfillmentOrderId))
+        .unique();
+      return invoice?.status === "issued" ? (invoice.invoiceNumber ?? null) : null;
+    };
+
+    const [openInvoices, recentPaidInvoices] = await Promise.all([
+      Promise.all(
+        activity.openOrders.map(async (item) => ({
+          orderId: item.storefrontOrderId,
+          orderNumber: item.orderNumber,
+          invoiceNumber: await invoiceNumberFor(item.fulfillmentOrderId),
+          total: item.total,
+          createdAt: item.createdAt,
+          dueDay: item.dueDay,
+          pastDue: item.pastDue,
+        })),
+      ),
+      Promise.all(
+        activity.recentPaid.map(async (item) => ({
+          orderId: item.storefrontOrderId,
+          orderNumber: item.orderNumber,
+          invoiceNumber: await invoiceNumberFor(item.fulfillmentOrderId),
+          total: item.total,
+          paidAt: item.paidAt,
+          dueDay: item.dueDay,
+        })),
+      ),
+    ]);
+
+    return {
+      membershipApproved: client.membership?.status === "approved",
+      terms: activeOrPaused
+        ? {
+            status: activeOrPaused.status as "active" | "paused",
+            netDays: activeOrPaused.netDays,
+            limitCents: activeOrPaused.limitCents,
+            usedCents: activity.unpaidCents,
+            availableCents: Math.max(0, activeOrPaused.limitCents - activity.unpaidCents),
+            pastDueCount: activity.pastDueCount,
+          }
+        : null,
+      openInvoices,
+      recentPaidInvoices,
+    };
   },
 });

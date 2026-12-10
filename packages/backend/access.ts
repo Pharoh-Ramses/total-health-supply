@@ -34,6 +34,7 @@ export const ACCESS = {
   "account:orders": "shopper",
   "account:order": "shopper",
   "account:catalog": "shopper",
+  "account:creditTerms": "shopper",
   "account:team": "shopper",
   "account:inviteUser": "shopper",
   "account:removeUser": "shopper",

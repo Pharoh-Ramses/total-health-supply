@@ -617,3 +617,97 @@ test("refuses clients without active terms, paused/revoked/unapproved accounts, 
     expect((await termsOrders(t))[0].order.orderNumber).toBe(placed.orderNumber);
   }
 });
+
+test("account.creditTerms tracks live Net 30 usage, open invoices, and payment restoration for shoppers", async () => {
+  const { t, buyer, clientId } = await setup({ enableTerms: false });
+
+  // Before Net 30 is enabled: terms is null and invoice lists are empty.
+  expect(await buyer.query(api.account.creditTerms, {})).toEqual({
+    membershipApproved: true,
+    terms: null,
+    openInvoices: [],
+    recentPaidInvoices: [],
+  });
+
+  // Enable Net 30 ($5,000 limit, 30 days).
+  await t.mutation(internal.clients.setCreditTerms, {
+    actor,
+    clientId,
+    status: "active",
+    limitCents: 500_000,
+    netDays: 30,
+  });
+  expect(await buyer.query(api.account.creditTerms, {})).toEqual({
+    membershipApproved: true,
+    terms: {
+      status: "active",
+      netDays: 30,
+      limitCents: 500_000,
+      usedCents: 0,
+      availableCents: 500_000,
+      pastDueCount: 0,
+    },
+    openInvoices: [],
+    recentPaidInvoices: [],
+  });
+
+  // Place a Net 30 order ($54.70): balance rises and invoice appears in openInvoices.
+  const placed = await t.mutation(
+    internal.fulfillment.placeTermsOrder,
+    termsInput([gloves, lido], "TX", "tracker-order-1"),
+  );
+  const whileOpen = await buyer.query(api.account.creditTerms, {});
+  expect(whileOpen).toMatchObject({
+    membershipApproved: true,
+    terms: {
+      status: "active",
+      netDays: 30,
+      limitCents: 500_000,
+      usedCents: 5_470,
+      availableCents: 494_530,
+      pastDueCount: 0,
+    },
+    openInvoices: [
+      {
+        orderId: placed.storefrontOrderId,
+        orderNumber: placed.orderNumber,
+        invoiceNumber: placed.invoiceNumber,
+        total: 54.7,
+        dueDay: "2027-01-04",
+        pastDue: false,
+      },
+    ],
+    recentPaidInvoices: [],
+  });
+
+  // Confirm payment: unpaid balance returns to $0 and invoice moves into recentPaidInvoices.
+  const [row] = await termsOrders(t);
+  await t.mutation(internal.fulfillment.confirmPayment, {
+    actor,
+    orderId: row.fulfillment!._id,
+    note: "ACH confirmed",
+  });
+  const afterPaid = await buyer.query(api.account.creditTerms, {});
+  expect(afterPaid).toMatchObject({
+    membershipApproved: true,
+    terms: {
+      status: "active",
+      netDays: 30,
+      limitCents: 500_000,
+      usedCents: 0,
+      availableCents: 500_000,
+      pastDueCount: 0,
+    },
+    openInvoices: [],
+    recentPaidInvoices: [
+      {
+        orderId: placed.storefrontOrderId,
+        orderNumber: placed.orderNumber,
+        invoiceNumber: placed.invoiceNumber,
+        total: 54.7,
+        dueDay: "2027-01-04",
+      },
+    ],
+  });
+  expect(afterPaid?.recentPaidInvoices[0]?.paidAt).toBeTypeOf("number");
+});
