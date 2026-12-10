@@ -183,7 +183,7 @@ async function eligibilityOf(t: Awaited<ReturnType<typeof setup>>["t"], storefro
   return detail!.eligibility;
 }
 
-test("an invoice order keeps the license its Rx line relied on, and a later license edit leaves that record as it was", async () => {
+test("an invoice order keeps the license its Rx line relied on, and later license and SKU class edits leave that record as it was", async () => {
   const { t, clientId } = await setup({ approvedFor: "TX" });
   const ids = await skuIdsByCode(t);
   const placed = await t.mutation(internal.fulfillment.placeInvoiceOrder, order([gloves, lido]));
@@ -203,6 +203,7 @@ test("an invoice order keeps the license its Rx line relied on, and a later lice
   await t.mutation(internal.clients.verifyLicense, { actor, clientId, state: "TX", number: "D-2", expiresOn: "2028-01-31", reviewedAt: 1 });
   const renewed = await t.run((ctx) => ctx.db.get(clientId));
   expect(renewed?.licenses?.[0]).toMatchObject({ number: "D-2", review: { status: "verified", expiresOn: "2028-01-31" } });
+  await t.run((ctx) => ctx.db.patch(ids.lido, { distributionClass: "restricted" }));
   expect(await eligibilityOf(t, placed.storefrontOrderId)).toEqual(recorded);
 });
 
