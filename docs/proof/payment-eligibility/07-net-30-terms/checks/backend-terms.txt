@@ -1,0 +1,51 @@
+
+ RUN  v3.2.7 /tmp/ths-net-30/packages/backend
+
+ ✓ convex/lib/terms.test.ts > NET_30_DEFAULTS and calendar math > ships with standard test defaults of Net 30 and $5,000 limit 1ms
+ ✓ convex/lib/terms.test.ts > NET_30_DEFAULTS and calendar math > adds whole calendar days across year and leap-year boundaries 0ms
+ ✓ convex/lib/terms.test.ts > NET_30_DEFAULTS and calendar math > treats an invoice as current on its due day and past due the next day 0ms
+ ✓ convex/lib/terms.test.ts > checkoutTerms > returns null when client has no terms or revoked terms 0ms
+ ✓ convex/lib/terms.test.ts > checkoutTerms > reports eligible, paused, past_due, and not_approved with live balances 0ms
+ ✓ convex/lib/terms.test.ts > checkTermsOrder > allows an order up to the exact remaining limit and refuses 1 cent over 9ms
+ ✓ convex/lib/terms.test.ts > checkTermsOrder > refuses no terms with { membershipApproved: true, creditTerms: undefined, unpaidCents: +0, pastDueCount: +0, orderTotalCents: 1000 } 0ms
+ ✓ convex/lib/terms.test.ts > checkTermsOrder > refuses revoked terms with { membershipApproved: true, creditTerms: { status: 'revoked', kind: 'net_30', netDays: 30, limitCents: 500000, updatedAt: 1, updatedBy: 'user_staff' }, unpaidCents: +0, pastDueCount: +0, orderTotalCents: 1000 } 0ms
+ ✓ convex/lib/terms.test.ts > checkTermsOrder > refuses unapproved membership with { membershipApproved: false, creditTerms: { status: 'active', kind: 'net_30', netDays: 30, limitCents: 500000, updatedAt: 1, updatedBy: 'user_staff' }, unpaidCents: +0, pastDueCount: +0, orderTotalCents: 1000 } 0ms
+ ✓ convex/lib/terms.test.ts > checkTermsOrder > refuses paused terms with { membershipApproved: true, creditTerms: { status: 'paused', kind: 'net_30', netDays: 30, limitCents: 500000, updatedAt: 1, updatedBy: 'user_staff' }, unpaidCents: +0, pastDueCount: +0, orderTotalCents: 1000 } 0ms
+ ✓ convex/lib/terms.test.ts > checkTermsOrder > refuses past-due invoice with { membershipApproved: true, creditTerms: { status: 'active', kind: 'net_30', netDays: 30, limitCents: 500000, updatedAt: 1, updatedBy: 'user_staff' }, unpaidCents: 1000, pastDueCount: 1, orderTotalCents: 1000 } 0ms
+ ✓ convex/lib/terms.test.ts > checkTermsOrder > refuses zero total with { membershipApproved: true, creditTerms: { status: 'active', kind: 'net_30', netDays: 30, limitCents: 500000, updatedAt: 1, updatedBy: 'user_staff' }, unpaidCents: +0, pastDueCount: +0, orderTotalCents: +0 } 0ms
+ ✓ convex/lib/payment.test.ts > a general-only cart pays by card 1ms
+ ✓ convex/lib/payment.test.ts > general plus Rx with approval for the ship-to state pays by invoice 0ms
+ ✓ convex/lib/payment.test.ts > Rx only with approval pays by invoice 0ms
+ ✓ convex/lib/payment.test.ts > an unclassified line is never sold 0ms
+ ✓ convex/lib/payment.test.ts > a restricted line is never sold 0ms
+ ✓ convex/lib/payment.test.ts > an Rx line without approval leaves the general lines on card 0ms
+ ✓ convex/lib/payment.test.ts > a TX approval does not cover a ship-to of OK 0ms
+ ✓ convex/lib/payment.test.ts > an Rx-only cart without approval has nothing to pay 0ms
+ ✓ convex/lib/payment.test.ts > a verified license counts only while the membership is approved 0ms
+ ✓ convex/memberMail.test.ts > prescription access mail says what was asked, links every shopper to the status page, and routes requests to staff 11ms
+ ✓ convex/memberMail.test.ts > shopper mail never says a practice can order Rx before its membership is approved, and names states in full 1ms
+ ✓ convex/memberMail.test.ts > renewal mail tells the practice its approval continues, and links to that state's row 1ms
+ ✓ convex/memberMail.test.ts > buildMemberMail produces expected copy and routing for every lifecycle event 0ms
+ ✓ convex/memberMail.test.ts > memberMail.send no-ops when unconfigured and handles SendGrid 202, non-202, and network errors 16ms
+ ✓ convex/memberMail.test.ts > renewal emails reflect expired prior approval when stillCurrent is false 1ms
+ ✓ convex/memberMail.test.ts > an invoice email lists the lines and total, prints the bank transfer instructions, and says when the order ships 2ms
+ ✓ convex/memberMail.test.ts > a Net 30 invoice email states the due date and says the order is being prepared now 0ms
+ ✓ convex/checkoutTerms.test.ts > staff can enable Net 30 with standard defaults, edit, pause, revoke, and pending members are refused 182ms
+ ✓ convex/checkoutInvoice.test.ts > checkout reads the plan for the ship-to state the shopper picks 176ms
+ ✓ convex/checkoutInvoice.test.ts > an approved Rx cart becomes one unpaid order with an issued invoice, and a repeat submit returns it 65ms
+ ✓ convex/checkoutInvoice.test.ts > an invoice order is refused for a card plan or a plan with removed lines, and creates nothing 11ms
+ ✓ convex/checkoutInvoice.test.ts > a client without Rx approval cannot place an invoice order 8ms
+ ✓ convex/checkoutInvoice.test.ts > another user cannot reuse someone else's checkout attempt key 10ms
+ ✓ convex/checkoutInvoice.test.ts > an invoice order keeps the license its Rx line relied on, and later license and SKU class edits leave that record as it was 12ms
+ ✓ convex/checkoutInvoice.test.ts > a general-only card order records card and its ship-to state, and no license even when the client holds one 8ms
+ ✓ convex/checkoutInvoice.test.ts > a paid card line that matches no SKU is recorded unclassified, and an order from before records were kept has none 9ms
+ ✓ convex/checkoutTerms.test.ts > an approved Rx or OTC Net 30 order ships before payment, keeps eligibility snapshot, and confirms payment after dispatch 70ms
+ ✓ convex/checkoutTerms.test.ts > out-of-stock Net 30 order opens purchasing tasks, receives stock while unpaid, and cancellation restores credit 36ms
+ ✓ convex/checkoutTerms.test.ts > enforces credit limit and past-due pause atomically at the server boundary 17ms
+ ✓ convex/checkoutTerms.test.ts > refuses clients without active terms, paused/revoked/unapproved accounts, unapproved Rx, restricted SKUs, and cross-user key reuse 19ms
+
+ Test Files  5 passed (5)
+      Tests  42 passed (42)
+   Start at  00:25:14
+   Duration  687ms (transform 461ms, setup 0ms, collect 735ms, tests 670ms, environment 105ms, prepare 227ms)
+
