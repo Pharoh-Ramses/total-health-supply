@@ -1,0 +1,18 @@
+# Live checks A, B, C from issue 06 in headless Chromium against `next build && next start` of the application commit.
+# application commit 9251a161addcd8db0a5b5cb982bc23bb8a410fed; Convex dev:cheerful-crow-480 with the branch's functions pushed under the dev lock.
+# Clerk dev test accounts: council-tour-checkout-rx (client with Rx approval for TX), council-tour-checkout-norx (approved member, no Rx approval).
+# C runs first and records its real Add to cart server action request. A and B replay that request from their own browser session.
+# Captured 2026-12-10T05:27Z.
+# $ node checks/live/tour.mjs <out>
+# The script exits 0 only when A, B, and C all pass. This run printed the PASS line below.
+
+c-rx-approved-product {"memberRouteCalledByPage":{"status":200,"bySlug":["ceftriaxone-1-g-single-dose-vial-10-box"]},"rxOnlyNotice":false,"prescriptionAccessLinks":1,"priceShown":true,"addToCartButtons":1}
+c-rx-approved direct /member/rx-products: http=200 price=25.4
+c-rx-approved Add to cart: action captured=true
+c-rx-approved checkout {"path":"/checkout","ceftriaxone":true,"price":true,"bankTransfer":true}
+a-signed-out-product {"memberRouteCalledByPage":"not called","rxOnlyNotice":true,"prescriptionAccessLinks":1,"priceShown":false,"addToCartButtons":0}
+a-signed-out replayed Add to cart server action: http=200 refused=true added=false
+b-no-rx-product {"memberRouteCalledByPage":{"status":200,"bySlug":[]},"rxOnlyNotice":true,"prescriptionAccessLinks":1,"priceShown":false,"addToCartButtons":0}
+b-no-rx direct /member/rx-products: http=200 bySlug={}
+b-no-rx replayed Add to cart server action: http=200 refused=true added=false
+PASS {"A":true,"B":true,"C":true}

@@ -39,6 +39,7 @@ export const ACCESS = {
   "account:removeUser": "shopper",
   "commerce:negotiatedPrices": "shopper",
   "commerce:checkoutPlan": "shopper",
+  "commerce:rxAccess": "shopper",
   "licenseDocuments:available": "shopper",
   "licenseDocuments:uploadUrl": "shopper",
   "members:domainMatches": "shopper",

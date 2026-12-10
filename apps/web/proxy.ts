@@ -25,5 +25,7 @@ export const config = {
     "/api/checkout(.*)",
     "/manage(.*)",
     "/__clerk/(.*)",
+    // Server actions posted from catalog pages, such as an Rx add to cart, read the session.
+    { source: "/((?!_next/static|_next/image).*)", has: [{ type: "header", key: "next-action" }] },
   ],
 };

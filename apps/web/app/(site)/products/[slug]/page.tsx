@@ -112,6 +112,7 @@ export default async function ProductPage({ params }: PageProps) {
             offerCount: variable ? product.variationCount : 1,
             stockStatus: product.stockStatus,
             stockConfirmed: false,
+            distributionClass: product.distributionClass,
           }),
           breadcrumbJsonLd(breadcrumbItems),
         ])}

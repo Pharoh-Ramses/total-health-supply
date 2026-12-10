@@ -6,7 +6,9 @@ import {
   mapCatalogListItem,
   mapFacetBrand,
   mapFacetCategory,
+  type CatalogRow,
 } from "@/lib/catalog/mappers";
+import { withoutRxPrice } from "@/lib/catalog/rx-price";
 import { THS_STOREFRONT_SLUG } from "@/lib/catalog/storefront";
 import type {
   BrandItem,
@@ -21,6 +23,11 @@ import { getCategorySeoContent } from "@/lib/seo/category-content";
 
 function now() {
   return Date.now();
+}
+
+/** A catalog row as public pages show it, without any Rx price. */
+function publicListItem(row: CatalogRow): ProductListItem {
+  return withoutRxPrice(mapCatalogListItem(row));
 }
 
 export type CatalogPageResult = {
@@ -106,7 +113,16 @@ export async function getCatalogFacets(scope: {
   }
 }
 
+/** The product page as the public sees it: an Rx product carries no price. */
 export async function getProductBySlug(
+  slug: string,
+): Promise<ProductDetail | null> {
+  const product = await getPricedProductBySlug(slug);
+  return product && withoutRxPrice(product);
+}
+
+/** The product with every price, Rx included. Only a shopper with Rx approval may see it. */
+export async function getPricedProductBySlug(
   slug: string,
 ): Promise<ProductDetail | null> {
   const client = getConvexHttpClient();
@@ -125,6 +141,7 @@ export async function getProductBySlug(
   }
 }
 
+/** Listings with every price, Rx included, for pricing cart lines. */
 export async function getProductsByIds(
   ids: string[],
 ): Promise<ProductDetail[]> {
@@ -211,7 +228,7 @@ export async function searchProducts(
       limit,
       now: now(),
     });
-    return rows.map(mapCatalogListItem);
+    return rows.map(publicListItem);
   } catch (error) {
     console.warn("[catalog] search failed", error);
     return [];
@@ -227,7 +244,7 @@ export async function searchProductsPage(query: string, cursor: string | null) {
     cursor,
     now: now(),
   });
-  return { ...page, products: page.products.map(mapCatalogListItem) };
+  return { ...page, products: page.products.map(publicListItem) };
 }
 
 export async function getFeaturedProducts(
@@ -297,7 +314,7 @@ export async function getFilteredCatalogPage(
       cursor: params.cursor,
     });
     return {
-      products: result.products.map(mapCatalogListItem),
+      products: result.products.map(publicListItem),
       total: result.total,
       totalPages: result.totalPages,
       continueCursor: result.continueCursor,

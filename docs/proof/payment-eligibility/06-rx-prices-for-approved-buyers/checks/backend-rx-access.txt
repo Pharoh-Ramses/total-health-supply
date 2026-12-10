@@ -1,0 +1,25 @@
+# commit 9251a161addcd8db0a5b5cb982bc23bb8a410fed (tracked files changed: 0)
+# date 2026-12-10T05:20:17Z
+$ cd packages/backend && bunx vitest run --reporter=verbose --environment edge-runtime convex/rxAccess.test.ts convex/access.test.ts
+
+ RUN  v3.2.7 <repo>/packages/backend
+
+ ✓ convex/rxAccess.test.ts > a client with a current verified license and an approved membership sees Rx prices in any state 129ms
+ ✓ convex/rxAccess.test.ts > a client without Rx approval is denied with the reason 33ms
+ ✓ convex/rxAccess.test.ts > a shopper with no client is denied, and a signed-out caller is refused 8ms
+ ✓ convex/access.test.ts > every public function is built by the access builder its registry entry names 484ms
+ ✓ convex/access.test.ts > staff reads refuse anonymous callers and members of another organization 37ms
+ ✓ convex/access.test.ts > staff access fails closed when the admin organization is not configured 9ms
+ ✓ convex/access.test.ts > merchandising writes are staff writes 6ms
+ ✓ convex/access.test.ts > the storefront catalog answers anonymous callers 7ms
+ ✓ convex/access.test.ts > only staff read wholesale cost through the catalog 6ms
+ ✓ convex/access.test.ts > no public storefront read returns wholesale cost 8ms
+ ✓ convex/access.test.ts > no public or shopper read returns a product's cost 15ms
+ ✓ convex/access.test.ts > a shopper reads only their own orders and customer record, and anonymous callers read none 11ms
+
+ Test Files  2 passed (2)
+      Tests  12 passed (12)
+   Start at  23:20:17
+   Duration  941ms (transform 531ms, setup 0ms, collect 371ms, tests 754ms, environment 35ms, prepare 82ms)
+
+# exit 0
