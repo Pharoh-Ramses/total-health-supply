@@ -1,0 +1,19 @@
+commit: 5dc34e2910cd3923cf472b77184e4f2ed2bd23d8
+date (UTC): 2026-12-10T05:29:44Z
+command: bun run --cwd apps/wms vitest run --reporter=verbose lib/eligibility.test.ts
+
+
+ RUN  v3.2.7 /home/ramses/Code/total-health-supply/.claude/worktrees/agent-ab1445b4538231f94/apps/wms
+
+ ✓ lib/eligibility.test.ts > classCounts > counts lines by SKU class, least strict first 1ms
+ ✓ lib/eligibility.test.ts > classCounts > names a class no storefront sells when checkout read one 0ms
+ ✓ lib/eligibility.test.ts > licenseText > names the license, who verified it and when, and its expiry as copied at checkout 0ms
+ ✓ lib/eligibility.test.ts > licenseText > leaves out a practitioner the license does not name 0ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  23:29:44
+   Duration  282ms (transform 73ms, setup 0ms, collect 99ms, tests 2ms, environment 0ms, prepare 36ms)
+
+
+exit: 0
