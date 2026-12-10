@@ -7,6 +7,7 @@ import { sameValue } from "./sameValue";
 const MAX_GROUP_VARIANTS = 1024;
 const MAX_PRODUCT_CATEGORIES = 16;
 const MAX_SEARCH_TEXT = 500;
+const STRICTEST_CLASS_FIRST = ["restricted", "provider_only", "otc"] as const;
 
 async function uniqueProductSlug(
   ctx: MutationCtx,
@@ -175,13 +176,10 @@ export async function syncProduct(
   const pool =
     active.length > 0 ? active : nonArchived.length > 0 ? nonArchived : children;
 
-  const distributionClass: Doc<"products">["distributionClass"] = active.some(
-    (child) => child.distributionClass === "provider_only",
-  )
-    ? "provider_only"
-    : active.some((child) => child.distributionClass === "otc")
-      ? "otc"
-      : pool[0]!.distributionClass;
+  const distributionClass: Doc<"products">["distributionClass"] =
+    STRICTEST_CLASS_FIRST.find((candidate) =>
+      active.some((child) => child.distributionClass === candidate),
+    ) ?? pool[0]!.distributionClass;
 
   const imageUrl =
     pool.find((child) => child.photo?.url)?.photo?.url ??
