@@ -1,0 +1,19 @@
+# commit 9251a161addcd8db0a5b5cb982bc23bb8a410fed (tracked files changed: 0)
+# date 2026-12-10T05:20:17Z
+$ cd apps/web && bunx vitest run --reporter=verbose test/rx-prices.test.ts
+
+ RUN  v3.2.7 <repo>/apps/web
+
+ ✓ test/rx-prices.test.ts > public catalog reads carry no Rx price, and keep general prices 3ms
+ ✓ test/rx-prices.test.ts > product JSON-LD omits offers for an Rx product and keeps them for a general one 1ms
+ ✓ test/rx-prices.test.ts > the member route gives Rx prices only to a shopper whose client has Rx approval 5ms
+ ✓ test/rx-prices.test.ts > the cart action refuses an Rx add without Rx approval 1ms
+ ✓ test/rx-prices.test.ts > the cart action adds an Rx line for a shopper with Rx approval, and a general line for anyone 1ms
+ ✓ test/rx-prices.test.ts > a reorder holding an Rx line is refused without Rx approval 1ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  23:20:17
+   Duration  322ms (transform 100ms, setup 0ms, collect 152ms, tests 13ms, environment 0ms, prepare 35ms)
+
+# exit 0

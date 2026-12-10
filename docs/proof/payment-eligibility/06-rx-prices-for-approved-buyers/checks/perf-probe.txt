@@ -1,0 +1,51 @@
+# Issue 06 perf probe: curl time_starttransfer, 3 warm-ups then 20 sequential samples per page, signed out.
+# main = origin/main 2d92b5ccdecd3ed5e32d1e87b5fb5d75cbad5e96; A = application commit 9251a161addcd8db0a5b5cb982bc23bb8a410fed (chosen shape);
+# B = shape B prototype on main: proxy on /products, /categories, /search and server actions, plus auth() in the product render.
+# All builds are `next build && next start` on one machine against Convex dev:cheerful-crow-480. Captured 2026-12-10T05:23Z to 05:29Z.
+# Round 1 (main1, A1) ran first; rounds 2 and 3 alternate main, B, A to show drift in the dev deployment.
+# $ checks/live/probe.sh <label> <out>
+# Every round completed under set -euo pipefail with http=200 on all samples.
+# Bar: neither p50 may rise more than 50 ms over main.
+
+ main1      rx n=20 http=200 p50=80.3ms p90=87.7ms min=76.8ms max=88.8ms
+ main1 general n=20 http=200 p50=78.9ms p90=86.8ms min=76.3ms max=108.3ms
+    A1      rx n=20 http=200 p50=94.1ms p90=106.7ms min=88.7ms max=123.8ms
+    A1 general n=20 http=200 p50=91.5ms p90=98.8ms min=88.3ms max=247.7ms
+ main2      rx n=20 http=200 p50=79.6ms p90=96.6ms min=74.6ms max=126.5ms
+ main2 general n=20 http=200 p50=78.8ms p90=90.2ms min=73.9ms max=110.7ms
+    B1      rx n=20 http=200 p50=80.9ms p90=97.3ms min=74.1ms max=108.1ms
+    B1 general n=20 http=200 p50=77.8ms p90=89.6ms min=74.5ms max=91.8ms
+    A2      rx n=20 http=200 p50=81.9ms p90=92.8ms min=78.9ms max=104.9ms
+    A2 general n=20 http=200 p50=80.3ms p90=84.9ms min=77.8ms max=155.5ms
+ main3      rx n=20 http=200 p50=86.8ms p90=89.0ms min=81.9ms max=101.8ms
+ main3 general n=20 http=200 p50=86.5ms p90=94.4ms min=80.7ms max=120.3ms
+    B2      rx n=20 http=200 p50=83.4ms p90=88.0ms min=78.8ms max=204.7ms
+    B2 general n=20 http=200 p50=82.6ms p90=85.4ms min=80.1ms max=86.4ms
+    A3      rx n=20 http=200 p50=84.2ms p90=96.9ms min=76.5ms max=99.0ms
+    A3 general n=20 http=200 p50=80.1ms p90=83.8ms min=76.2ms max=227.5ms
+
+# p50 by build
+     rx main p50 per round: 80.3, 79.6, 86.8 ms (median 80.3 ms)
+     rx A    p50 per round: 94.1, 81.9, 84.2 ms (median 84.2 ms)
+     rx B    p50 per round: 80.9, 83.4 ms (median 82.2 ms)
+general main p50 per round: 78.9, 78.8, 86.5 ms (median 78.9 ms)
+general A    p50 per round: 91.5, 80.3, 80.1 ms (median 80.3 ms)
+general B    p50 per round: 77.8, 82.6 ms (median 80.2 ms)
+
+# raw samples (ms)
+main1 rx: 88.8 76.8 80.2 88.6 80.3 79.6 80.9 79.8 80.9 87.7 80.4 83.7 77.7 84.8 79.9 83.2 80.2 79.1 79.2 76.8
+main1 general: 77.8 93.8 82.2 78.0 86.8 77.8 83.6 78.4 76.3 81.5 77.8 81.9 76.6 81.3 108.3 79.4 78.0 82.3 77.4 77.2
+A1 rx: 93.2 95.1 96.3 95.5 97.6 91.6 100.9 123.8 103.1 92.1 88.7 92.7 90.0 90.0 103.5 115.1 106.7 90.2 91.8 90.0
+A1 general: 94.8 91.6 89.2 90.7 88.3 96.3 98.8 89.7 90.1 91.8 90.4 95.0 89.7 89.6 111.4 94.4 91.1 96.6 91.3 247.7
+main2 rx: 84.3 80.3 101.9 84.1 80.0 92.4 96.6 81.1 79.3 90.1 76.1 79.2 77.0 77.0 76.8 77.5 126.5 75.5 74.6 75.3
+main2 general: 77.3 79.6 98.4 76.7 77.6 86.9 79.4 90.2 81.3 76.8 79.8 80.9 76.4 74.8 110.7 78.3 74.5 73.9 89.6 77.4
+B1 rx: 93.3 98.7 78.7 108.1 91.8 84.2 77.0 80.1 79.0 74.1 74.8 81.2 75.0 75.1 81.3 81.0 97.3 83.0 80.9 75.2
+B1 general: 89.6 75.7 78.3 76.1 75.0 76.2 78.8 90.8 78.6 76.9 79.3 74.5 79.7 78.9 81.9 77.2 77.4 75.8 77.4 91.8
+A2 rx: 87.0 81.8 81.4 79.0 80.0 104.9 81.2 79.8 79.4 80.6 79.8 97.0 78.9 88.6 82.0 87.4 84.1 92.8 85.0 92.3
+A2 general: 78.6 78.5 82.6 84.9 82.0 84.9 79.8 82.9 86.3 79.6 81.2 78.5 78.7 80.5 80.1 78.9 78.5 84.0 155.5 77.8
+main3 rx: 82.8 86.8 88.4 92.8 101.8 89.0 83.4 84.7 86.9 83.8 85.5 85.3 88.7 88.2 87.8 87.1 86.2 88.2 86.0 81.9
+main3 general: 85.6 87.3 82.5 87.2 86.5 100.5 120.3 89.1 88.2 86.6 86.4 84.8 80.7 82.3 85.7 81.2 82.6 86.7 94.4 86.0
+B2 rx: 80.6 79.7 78.8 82.1 82.8 86.5 81.4 87.0 83.4 81.3 91.8 84.3 87.1 88.0 204.7 85.1 84.2 83.3 81.9 80.9
+B2 general: 85.5 83.3 81.9 82.5 83.3 80.1 81.6 86.4 81.7 83.4 80.5 84.4 80.3 80.4 85.4 84.8 82.6 82.9 82.3 82.4
+A3 rx: 94.1 79.1 81.4 84.1 90.6 86.3 84.3 98.5 87.5 78.3 94.6 85.9 79.6 81.5 78.6 96.9 99.0 78.5 76.5 78.9
+A3 general: 81.7 79.0 83.0 77.6 83.5 227.5 81.7 80.6 79.7 79.1 92.9 76.2 79.0 80.5 77.7 83.8 77.9 82.6 78.1 79.5

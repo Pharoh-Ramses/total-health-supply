@@ -230,6 +230,28 @@ export const checkoutPlan = shopperQuery({
   },
 });
 
+/**
+ * Whether the shopper's client has Rx approval in any state. The shop shows a
+ * provider-only price and Add to cart only when this is approved.
+ */
+export const rxAccess = shopperQuery({
+  args: {},
+  returns: v.union(
+    v.object({ kind: v.literal("approved") }),
+    v.object({
+      kind: v.literal("denied"),
+      reason: v.union(v.literal("no_license"), v.literal("not_approved"), v.literal("expired"), v.literal("other_state")),
+    }),
+  ),
+  handler: async (ctx) => {
+    const found = await thsAccount(ctx);
+    const clientId = await shopperClientId(ctx, ctx.shopper, found?.customer ?? null);
+    const client = clientId ? await ctx.db.get(clientId) : null;
+    const access = buyerRx(client, null, businessDay(Date.now()));
+    return access.kind === "approved" ? { kind: "approved" as const } : access;
+  },
+});
+
 type CustomerFields = { email: string; firstName?: string; lastName?: string };
 
 /**

@@ -1,0 +1,67 @@
+# Route tables printed by `next build` in apps/web (Next.js 16.2.9, Turbopack).
+# main = origin/main 2d92b5ccdecd3ed5e32d1e87b5fb5d75cbad5e96; branch = application commit 9251a161addcd8db0a5b5cb982bc23bb8a410fed; B = shape B prototype on main.
+# $ cd apps/web && bunx next build
+# branch and B builds recorded exit 0. The main build finished and printed the table below (its log has no exit line).
+
+# branch vs main: lines only in branch
+├ ƒ /member/rx-products
+# branch vs main: lines only in main
+(none)
+
+# shape B prototype: catalog and llms.txt rows
+├ ƒ /account/products
+├ ƒ /api/search
+├ ƒ /categories
+├ ƒ /categories/[slug]
+├ ○ /llms.txt                                    1h      1y
+├ ƒ /products
+├ ƒ /products/[slug]
+├ ● /products/sitemap/[__metadata_id__]
+├ ƒ /search
+└ ƒ /welcome/products
+ƒ Proxy (Middleware)
+
+# main route table
+┌ ○ /_not-found
+├ ƒ /account
+├ ƒ /account/addresses
+├ ƒ /account/auto-reorders
+├ ƒ /account/orders
+├ ƒ /account/orders/[id]
+├ ƒ /account/orders/[id]/invoice
+├ ƒ /account/payments
+├ ƒ /account/practice
+├ ƒ /account/products
+├ ƒ /account/settings
+├ ƒ /account/team
+├ ƒ /api/checkout/square/payment
+├ ƒ /api/contact
+├ ƒ /api/search
+├ ƒ /api/shipstation/webhook
+├ ƒ /cart
+├ ƒ /categories
+├ ƒ /categories/[slug]
+├ ƒ /checkout
+├ ƒ /checkout/success
+├ ○ /llms.txt                                    1h      1y
+├ ○ /manage
+├ ○ /manage/listings
+├ ○ /manage/promotions
+├ ƒ /member/saved-products
+├ ○ /opengraph-image
+├ ƒ /products
+├ ƒ /products/[slug]
+├ ● /products/sitemap/[__metadata_id__]
+├ ○ /robots.txt
+├ ƒ /search
+├ ○ /shop-static/catalog/sitemap.xml             1h      1y
+├ ○ /shop-static/opengraph-image                 1h      1y
+├ ○ /shop-static/site.webmanifest                1h      1y
+├ ○ /shop-static/sitemap-index.xml               1h      1y
+├ ƒ /sign-in/[[...sign-in]]
+├ ƒ /sign-up/[[...sign-up]]
+├ ○ /sitemap.xml                                 1h      1y
+├ ƒ /welcome
+├ ƒ /welcome/pricing
+└ ƒ /welcome/products
+ƒ Proxy (Middleware)

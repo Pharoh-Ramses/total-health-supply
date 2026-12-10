@@ -1,6 +1,7 @@
 import { CONTACT_EMAIL, CONTACT_PHONE_HREF } from "@/lib/contact-config";
 import { FOOTER_ADDRESS, footerSocialLinks } from "@/lib/footer-config";
-import type { StockStatus } from "@/lib/catalog/types";
+import { isRxProduct } from "@/lib/catalog/rx-price";
+import type { ProductListItem, StockStatus } from "@/lib/catalog/types";
 import { SITE_DEFAULT_DESCRIPTION, SITE_NAME } from "@/lib/seo/metadata";
 import { shopAssetUrl } from "@/lib/seo/asset-path";
 import { absoluteUrl, getSiteUrl } from "@/lib/seo/site";
@@ -105,6 +106,7 @@ export function productJsonLd(input: {
   offerCount?: number | null;
   stockStatus?: StockStatus | null;
   stockConfirmed?: boolean;
+  distributionClass?: ProductListItem["distributionClass"];
 }): JsonLd {
   const url = absoluteUrl(input.path);
   const availability =
@@ -161,7 +163,7 @@ export function productJsonLd(input: {
     brand: input.brand
       ? { "@type": "Brand", name: input.brand }
       : { "@type": "Brand", name: SITE_NAME },
-    offers,
+    offers: isRxProduct(input) ? undefined : offers,
   };
 }
 

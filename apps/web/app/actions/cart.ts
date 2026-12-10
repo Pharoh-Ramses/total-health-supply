@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 
 import { getCustomerSession } from "@/lib/commerce/customer-session";
 import { getCart, saveCart } from "@/lib/cart/store";
+import { getProductsByIds } from "@/lib/catalog/queries";
+import { shopperHasRxApproval } from "@/lib/catalog/rx-access";
+import { isRxProduct, RX_ONLY_LABEL } from "@/lib/catalog/rx-price";
 import {
   createCartItem,
   emptyCart,
@@ -50,9 +53,21 @@ function purchaseToCartItem(purchase: PortalPurchase): CartItem | null {
   });
 }
 
+/** Whether `items` hold an Rx line the shopper may not order, which checkout would remove. */
+async function refusesRx(items: CartItem[]): Promise<boolean> {
+  const products = await getProductsByIds(items.map((item) => item.productId));
+  return products.some(isRxProduct) && !(await shopperHasRxApproval());
+}
+
 async function addItemsToCart(items: CartItem[]): Promise<CartActionResult> {
   if (items.length === 0) {
     return { ok: false, error: "No items could be added to your cart." };
+  }
+  if (await refusesRx(items)) {
+    return {
+      ok: false,
+      error: `${RX_ONLY_LABEL}. Your practice needs prescription access to order prescription products.`,
+    };
   }
 
   const cart = await getCart();

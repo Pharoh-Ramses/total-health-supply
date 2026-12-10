@@ -2,9 +2,7 @@ import { NextResponse } from "next/server";
 
 import { readSavedProductsStore, setProductSaved } from "@/lib/members/shopper";
 
-// Catalog pages sit outside the Clerk proxy matcher, so a server action posted
-// from one cannot read auth(). Save buttons call this route under /member,
-// which the proxy covers.
+// Save buttons call this route under /member, which the proxy covers.
 
 const noStore = { "Cache-Control": "no-store" };
 

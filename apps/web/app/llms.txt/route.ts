@@ -13,7 +13,7 @@ export function GET(): Response {
 
 > ${SITE_DEFAULT_DESCRIPTION}
 
-${SITE_NAME} is a wholesale medical and surgical supply catalog for licensed clinics, ambulatory surgery centers, urgent care, laboratories, and care facilities. Product pages show SKU, pricing, and stock status for purchasing — not clinical advice.
+${SITE_NAME} is a wholesale medical and surgical supply catalog for licensed clinics, ambulatory surgery centers, urgent care, laboratories, and care facilities. Product pages show SKU, pricing, and stock status for purchasing — not clinical advice. Prescription (Rx) products are for licensed practitioners only: their prices show only to signed-in practices with prescription access.
 
 ## Primary pages
 

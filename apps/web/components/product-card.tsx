@@ -1,15 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import { QuickAdd } from "@/components/cart/quick-add";
+import { CardPrice, CardPurchase } from "@/components/product-card-commerce";
 import { ProductVariantHint } from "@/components/product-variant-hint";
 import { SaveButton } from "@/components/saved-products/save-button";
 import { StockBadge } from "@/components/ui/badge";
-import {
-  formatListPrice,
-  isVariableProduct,
-} from "@/lib/catalog/product-variants";
-import { cn, formatPrice } from "@/lib/utils";
+import { isVariableProduct } from "@/lib/catalog/product-variants";
+import { cn } from "@/lib/utils";
 import type { ProductListItem } from "@/lib/catalog/types";
 
 type ProductCardProps = {
@@ -71,8 +68,8 @@ export function ProductCard({
           <ProductMeta product={product} className="mt-1" />
         </div>
         <div className="col-span-2 col-start-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:contents">
-          <ProductPrice product={product} className="min-w-0 text-base sm:col-start-3 sm:row-start-1 sm:text-right" />
-          <PurchaseAction
+          <CardPrice product={product} className="min-w-0 text-base sm:col-start-3 sm:row-start-1 sm:text-right" />
+          <CardPurchase
             product={product}
             className="ml-auto w-[8.5rem] shrink-0 sm:col-start-4 sm:row-start-1 sm:ml-0 sm:w-[10.5rem]"
           />
@@ -112,8 +109,8 @@ export function ProductCard({
         {title}
         <ProductMeta product={product} />
         <div className="mt-auto flex flex-col gap-2.5 pt-2">
-          <ProductPrice product={product} className="text-base sm:text-lg" inlineUnit />
-          <PurchaseAction product={product} className="w-full" />
+          <CardPrice product={product} className="text-base sm:text-lg" inlineUnit />
+          <CardPurchase product={product} className="w-full" />
         </div>
       </div>
       <SaveButton
@@ -123,41 +120,6 @@ export function ProductCard({
       />
     </article>
   );
-}
-
-function PurchaseAction({
-  product,
-  className,
-}: {
-  product: ProductListItem;
-  className?: string;
-}) {
-  if (isVariableProduct(product)) {
-    return (
-      <span
-        aria-hidden
-        className={cn(
-          "inline-flex h-10 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-border bg-surface px-2 font-display text-[0.8125rem] font-medium text-ink transition-colors group-hover:bg-surface-raised sm:h-9 sm:gap-1.5 sm:px-3 sm:text-sm",
-          className,
-        )}
-      >
-        Choose options
-        <svg
-          viewBox="0 0 16 16"
-          className="hidden size-3.5 text-ink-secondary min-[400px]:block"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden
-        >
-          <path d="M6 3.5 10.5 8 6 12.5" />
-        </svg>
-      </span>
-    );
-  }
-  return <QuickAdd product={product} className={className} />;
 }
 
 function ProductMeta({
@@ -187,39 +149,6 @@ function ProductMeta({
         <StockBadge status={product.stockStatus} />
       )}
     </div>
-  );
-}
-
-function ProductPrice({
-  product,
-  className = "",
-  inlineUnit = false,
-}: {
-  product: ProductListItem;
-  className?: string;
-  inlineUnit?: boolean;
-}) {
-  return (
-    <p className={cn("font-display tabular-nums", className)}>
-      <span className="font-semibold text-ink">{formatListPrice(product)}</span>
-      {product.onSale && product.regularPrice != null && (
-        <span className="ml-2 text-xs text-muted line-through">
-          <span className="sr-only">Regular price </span>
-          {formatPrice(product.regularPrice)}
-        </span>
-      )}
-      {product.sellingUnit ? (
-        <span
-          className={cn(
-            "text-xs font-medium text-ink-secondary",
-            inlineUnit ? "ml-1.5 inline-block" : "block",
-          )}
-        >
-          <span className="sr-only">Sold as </span>
-          {product.sellingUnit}
-        </span>
-      ) : null}
-    </p>
   );
 }
 
