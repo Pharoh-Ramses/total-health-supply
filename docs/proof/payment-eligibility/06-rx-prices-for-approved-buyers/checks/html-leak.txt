@@ -1,0 +1,13 @@
+# Signed-out HTML of one Rx and one general product page, fetched with curl from `next build && next start`.
+# main = origin/main 2d92b5ccdecd3ed5e32d1e87b5fb5d75cbad5e96; branch = application commit 9251a161addcd8db0a5b5cb982bc23bb8a410fed.
+# Both builds ran against Convex dev:cheerful-crow-480 under the dev lock. Captured 2026-12-10T05:23Z.
+# Rx: ceftriaxone-1-g-single-dose-vial-10-box (APO 60505614804, provider_only, $25.40).
+# General: exel-tb-tuberculin-syringes-with-luer-slipcs (EXE 26040, otc, $14.50).
+# $ checks/live/leak.sh main <out>      # served main build on :3000
+# $ checks/live/leak.sh branch <out>    # served branch build on :3000
+# Both runs completed under set -euo pipefail and printed the rows below.
+
+main     rx      bytes=89148 "25.4"=6 "$25.40"=2 "offers"=1 "Add to cart"=2 "Rx: licensed practitioners only"=0 "Prescription access"=0
+main     general bytes=92157 "14.5"=7 "$14.50"=3 "offers"=1 "Add to cart"=2 "Rx: licensed practitioners only"=0 "Prescription access"=0
+branch   rx      bytes=85141 "25.4"=0 "$25.40"=0 "offers"=0 "Add to cart"=0 "Rx: licensed practitioners only"=1 "Prescription access"=1
+branch   general bytes=92034 "14.5"=7 "$14.50"=3 "offers"=1 "Add to cart"=2 "Rx: licensed practitioners only"=0 "Prescription access"=0

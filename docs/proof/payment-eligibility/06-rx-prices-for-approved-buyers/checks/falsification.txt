@@ -1,0 +1,100 @@
+# commit 9251a161addcd8db0a5b5cb982bc23bb8a410fed (tracked files changed: 0)
+# date 2026-12-10T05:20:21Z
+$ cd . && bash docs/proof/payment-eligibility/06-rx-prices-for-approved-buyers/checks/falsify.sh
+=== public reads keep Rx prices
+--- mutate apps/web/lib/catalog/rx-price.ts
+@@ -32 +32 @@ export function withoutRxPrice<T extends ProductListItem & { variations?: Produc
+-  if (!isRxProduct(product)) return product;
++  return product;
+   × public catalog reads carry no Rx price, and keep general prices 5ms
+     → product: expected true to be false // Object.is equality
+   ✓ product JSON-LD omits offers for an Rx product and keeps them for a general one 1ms
+   ✓ the member route gives Rx prices only to a shopper whose client has Rx approval 3ms
+   ✓ the cart action refuses an Rx add without Rx approval 1ms
+   ✓ the cart action adds an Rx line for a shopper with Rx approval, and a general line for anyone 1ms
+   ✓ a reorder holding an Rx line is refused without Rx approval 0ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/rx-prices.test.ts > public catalog reads carry no Rx price, and keep general prices
+AssertionError: product: expected true to be false // Object.is equality
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+KILLED: exit 1
+
+=== JSON-LD offers an Rx product
+--- mutate apps/web/lib/seo/json-ld.ts
+@@ -166 +166 @@ export function productJsonLd(input: {
+-    offers: isRxProduct(input) ? undefined : offers,
++    offers,
+   ✓ public catalog reads carry no Rx price, and keep general prices 3ms
+   × product JSON-LD omits offers for an Rx product and keeps them for a general one 4ms
+     → expected { '@type': 'Offer', …(6) } to be undefined
+   ✓ the member route gives Rx prices only to a shopper whose client has Rx approval 3ms
+   ✓ the cart action refuses an Rx add without Rx approval 1ms
+   ✓ the cart action adds an Rx line for a shopper with Rx approval, and a general line for anyone 1ms
+   ✓ a reorder holding an Rx line is refused without Rx approval 0ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/rx-prices.test.ts > product JSON-LD omits offers for an Rx product and keeps them for a general one
+AssertionError: expected { '@type': 'Offer', …(6) } to be undefined
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+KILLED: exit 1
+
+=== cart action skips the Rx check
+--- mutate apps/web/app/actions/cart.ts
+@@ -59 +59 @@ async function refusesRx(items: CartItem[]): Promise<boolean> {
+-  return products.some(isRxProduct) && !(await shopperHasRxApproval());
++  return false;
+   ✓ public catalog reads carry no Rx price, and keep general prices 2ms
+   ✓ product JSON-LD omits offers for an Rx product and keeps them for a general one 1ms
+   ✓ the member route gives Rx prices only to a shopper whose client has Rx approval 3ms
+   × the cart action refuses an Rx add without Rx approval 6ms
+     → expected { ok: true, itemCount: 2, added: 2 } to match object { ok: false, …(1) }
+   ✓ the cart action adds an Rx line for a shopper with Rx approval, and a general line for anyone 0ms
+   × a reorder holding an Rx line is refused without Rx approval 1ms
+     → expected { ok: true, itemCount: 2, added: 2 } to match object { ok: false }
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/rx-prices.test.ts > the cart action refuses an Rx add without Rx approval
+AssertionError: expected { ok: true, itemCount: 2, added: 2 } to match object { ok: false, …(1) }
+ FAIL  test/rx-prices.test.ts > a reorder holding an Rx line is refused without Rx approval
+AssertionError: expected { ok: true, itemCount: 2, added: 2 } to match object { ok: false }
+ Test Files  1 failed (1)
+      Tests  2 failed | 4 passed (6)
+KILLED: exit 1
+
+=== member route skips Rx approval
+--- mutate apps/web/lib/catalog/rx-access.ts
+@@ -20 +20 @@ export async function rxProductsForShopper(slugs: ReadonlyArray<string>): Promis
+-  if (slugs.length === 0 || !(await shopperHasRxApproval())) return {};
++  if (slugs.length === 0) return {};
+   ✓ public catalog reads carry no Rx price, and keep general prices 3ms
+   ✓ product JSON-LD omits offers for an Rx product and keeps them for a general one 0ms
+   × the member route gives Rx prices only to a shopper whose client has Rx approval 7ms
+     → expected { bySlug: { …(1) } } to deeply equal { bySlug: {} }
+   ✓ the cart action refuses an Rx add without Rx approval 1ms
+   ✓ the cart action adds an Rx line for a shopper with Rx approval, and a general line for anyone 1ms
+   ✓ a reorder holding an Rx line is refused without Rx approval 0ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/rx-prices.test.ts > the member route gives Rx prices only to a shopper whose client has Rx approval
+AssertionError: expected { bySlug: { …(1) } } to deeply equal { bySlug: {} }
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+KILLED: exit 1
+
+=== rxAccess ignores the membership
+--- mutate packages/backend/convex/commerce.ts
+@@ -231 +231 @@ export const rxAccess = shopperQuery({
+-    const access = buyerRx(client, null, businessDay(Date.now()));
++    const access = buyerRx(client && { ...client, membership: { status: "approved", approvedAt: 0, basis: "staff" } }, null, businessDay(Date.now()));
+   ✓ a client with a current verified license and an approved membership sees Rx prices in any state 187ms
+   × a client without Rx approval is denied with the reason 35ms
+     → expected { kind: 'approved' } to deeply equal { kind: 'denied', …(1) }
+   ✓ a shopper with no client is denied, and a signed-out caller is refused 7ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  convex/rxAccess.test.ts > a client without Rx approval is denied with the reason
+AssertionError: expected { kind: 'approved' } to deeply equal { kind: 'denied', …(1) }
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+KILLED: exit 1
+
+tree restored: git diff --exit-code = 0
+# exit 0

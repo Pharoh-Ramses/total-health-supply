@@ -1,0 +1,259 @@
+# commit 9251a161addcd8db0a5b5cb982bc23bb8a410fed (tracked files changed: 0)
+# date 2026-12-10T05:20:31Z
+$ bash -c 'bun run test && bun run typecheck && bun run lint && (cd apps/wms && bunx tsc --noEmit -p .) && echo "all gates passed"'
+$ turbo test
+• turbo 2.10.11
+
+   • Packages in scope: @ths/backend, @ths/marketing, @ths/site-routing, @ths/web, @ths/wms
+   • Running test in 5 packages
+   • Remote caching disabled, using shared worktree cache
+
+@ths/wms:test: cache bypass, force executing e289f7d4ed7c39ae
+@ths/backend:test: cache bypass, force executing bd41e63b8f86691e
+@ths/marketing:test: cache bypass, force executing fd819d2894bf8d4d
+@ths/web:test: cache bypass, force executing 0880eca070dc23cc
+@ths/site-routing:test: cache bypass, force executing 880c72ed36db0372
+@ths/backend:test: $ tsx domain.test.ts && tsx scripts/woo-transform.test.ts && tsx scripts/verify-intake-boundary.ts && vitest run --environment edge-runtime
+@ths/web:test: $ tsx scripts/verify-order-note-unit.ts && tsx scripts/verify-order-source-mapping-unit.ts && tsx scripts/verify-shipstation-unit.ts && tsx scripts/verify-purchase-patterns.ts && tsx scripts/verify-seo-unit.ts && tsx scripts/verify-catalog-stock-unit.ts && tsx scripts/verify-shopping-safety.ts && vitest run
+@ths/site-routing:test: $ bun src/public-site.test.ts
+@ths/wms:test: $ bun scripts/verify-intake-reader.ts && vitest run
+@ths/marketing:test: $ tsx scripts/verify-public-boundaries.ts && tsx scripts/verify-intake.ts && tsx scripts/verify-cms.ts && tsx scripts/verify-reference-resolution.ts && tsx scripts/verify-import-apply.ts
+@ths/site-routing:test: site routing checks ok
+@ths/wms:test: wms intake reader checks ok
+@ths/backend:test: domain: all checks passed
+@ths/web:test: order-note-unit: all checks passed
+@ths/marketing:test: marketing public boundaries ok
+@ths/wms:test: 
+@ths/wms:test:  RUN  v3.2.7 <repo>/apps/wms
+@ths/wms:test: 
+@ths/backend:test: woo-transform: all checks passed
+@ths/marketing:test: marketing intake checks ok
+@ths/backend:test: intake boundary ok
+@ths/wms:test:  ✓ lib/inventory-report.test.ts (8 tests) 24ms
+@ths/wms:test:  ✓ lib/wms-command.test.ts (2 tests) 10ms
+@ths/wms:test:  ✓ lib/user-delete.test.ts (7 tests) 9ms
+@ths/wms:test:  ✓ lib/chart-scale.test.ts (7 tests) 28ms
+@ths/wms:test:  ✓ lib/storefront-format.test.ts (12 tests) 25ms
+@ths/web:test: order-source-mapping-unit: all checks passed
+@ths/wms:test:  ✓ app/api/quickbooks/routes.test.ts (7 tests) 32ms
+@ths/backend:test: 
+@ths/backend:test:  RUN  v3.2.7 <repo>/packages/backend
+@ths/backend:test: 
+@ths/wms:test: stdout | app/api/quickbooks/inventory/route.test.ts > the largest page the bridge can send crosses the route with its exact byte length, far under Vercel's limit
+@ths/wms:test: [route] worst-case page body bytes { skus: [33m904221[39m, qbo: [33m1002651[39m }
+@ths/wms:test: 
+@ths/wms:test:  ✓ lib/shipstation-status.test.ts (9 tests) 4ms
+@ths/wms:test:  ✓ app/api/quickbooks/inventory/route.test.ts (8 tests) 318ms
+@ths/wms:test:  ✓ lib/catalog-csv.test.ts (2 tests) 11ms
+@ths/wms:test:  ✓ lib/client-invite.test.ts (7 tests) 19ms
+@ths/wms:test:  ✓ lib/page-number.test.ts (9 tests) 12ms
+@ths/web:test: shipstation-unit: all checks passed
+@ths/wms:test:  ✓ app/(portal)/receiving/delivery-draft.test.ts (16 tests) 9ms
+@ths/wms:test:  ✓ lib/form-submissions.test.ts (27 tests) 31ms
+@ths/wms:test:  ✓ lib/rx-approval.test.ts (40 tests) 32ms
+@ths/wms:test:  ✓ lib/price-grid.test.ts (17 tests) 79ms
+@ths/wms:test:  ✓ lib/page-trail.test.ts (6 tests) 8ms
+@ths/web:test: purchase-patterns: all checks passed
+@ths/wms:test:  ✓ lib/wms-nav.test.ts (6 tests) 30ms
+@ths/wms:test:  ✓ lib/staff-names.test.ts (5 tests) 4ms
+@ths/wms:test:  ✓ app/(portal)/products/catalog-filter.test.ts (3 tests) 5ms
+@ths/wms:test:  ✓ lib/order-totals.test.ts (4 tests) 4ms
+@ths/wms:test:  ✓ lib/client-list.test.ts (3 tests) 7ms
+@ths/web:test: seo-unit: all checks passed
+@ths/wms:test:  ✓ components/membership-dialogs.test.ts (7 tests) 4ms
+@ths/wms:test:  ✓ components/rx-review.test.ts (5 tests) 7ms
+@ths/wms:test: 
+@ths/wms:test:  Test Files  23 passed (23)
+@ths/wms:test:       Tests  217 passed (217)
+@ths/wms:test:    Start at  23:20:31
+@ths/wms:test:    Duration  2.41s (transform 2.34s, setup 0ms, collect 5.06s, tests 713ms, environment 80ms, prepare 2.38s)
+@ths/wms:test: 
+@ths/backend:test:  ✓ convex/rxAccess.test.ts (3 tests) 752ms
+@ths/backend:test:    ✓ a client with a current verified license and an approved membership sees Rx prices in any state  619ms
+@ths/web:test: catalog stock display checks passed
+@ths/backend:test:  ✓ convex/wooOrders.test.ts (11 tests) 999ms
+@ths/backend:test:    ✓ a full sync imports orders, customers, and lines and leaves stock, fulfillment, and queues alone  589ms
+@ths/web:test: shopping safety checks passed
+@ths/backend:test:  ✓ convex/clients.test.ts (28 tests) 1400ms
+@ths/backend:test:    ✓ orders group by billing company, and a staff login ordering for two companies is a user of neither  643ms
+@ths/backend:test:  ✓ convex/recurring.test.ts (16 tests) 1486ms
+@ths/backend:test:    ✓ activation requires verified approved identity and exact backend configuration  793ms
+@ths/web:test: 
+@ths/web:test:  RUN  v3.2.7 <repo>/apps/web
+@ths/web:test: 
+@ths/backend:test:  ✓ convex/users.test.ts (6 tests) 320ms
+@ths/backend:test:  ✓ convex/storefrontConnections.test.ts (7 tests) 649ms
+@ths/web:test:  ✓ test/catalog-mappers.test.ts (4 tests) 33ms
+@ths/backend:test:  ✓ convex/members.test.ts (35 tests) 1148ms
+@ths/web:test:  ✓ test/order-history.test.ts (6 tests) 7ms
+@ths/web:test:  ✓ test/checkout-pricing.test.ts (12 tests) 36ms
+@ths/web:test:  ✓ test/invoice-checkout.test.ts (6 tests) 106ms
+@ths/web:test:  ✓ test/product-variants.test.ts (16 tests) 29ms
+@ths/web:test:  ✓ test/storefront-command.test.ts (3 tests) 39ms
+@ths/web:test:  ✓ test/catalog-params.test.ts (17 tests) 58ms
+@ths/web:test:  ✓ test/rx-prices.test.ts (6 tests) 91ms
+@ths/backend:test:  ✓ convex/clientApi.test.ts (5 tests) 724ms
+@ths/backend:test:    ✓ authenticates Bearer keys, enforces scopes, revocation, and active storefront/client status  447ms
+@ths/web:test: stderr | test/payment-route.test.ts > a pending payment never appears as a completed order
+@ths/web:test: [checkout] payment confirmation pending { paymentId: [32m'payment-1'[39m, attemptId: [32m'attempt-1'[39m }
+@ths/web:test: 
+@ths/web:test:  ✓ test/shop-frame.test.ts (4 tests) 38ms
+@ths/web:test:  ✓ test/payment-route.test.ts (25 tests) 113ms
+@ths/web:test:  ✓ test/account-address.test.ts (3 tests) 6ms
+@ths/web:test:  ✓ test/auto-reorders-copy.test.ts (2 tests) 3ms
+@ths/web:test:  ✓ test/account-actions.test.ts (9 tests) 24ms
+@ths/backend:test: stderr | convex/wooSync.test.ts > a rejected key fails the run with a reason and frees the next one
+@ths/backend:test: [sync] woo failed: WooCommerce answered HTTP 401. Check WOO_CONSUMER_KEY and WOO_CONSUMER_SECRET.
+@ths/backend:test: 
+@ths/web:test:  ✓ test/theme-provider.test.ts (4 tests) 10ms
+@ths/web:test:  ✓ test/account-navigation.test.ts (6 tests) 20ms
+@ths/backend:test: stderr | convex/wooSync.test.ts > a page that cannot be saved fails the run instead of leaving it running
+@ths/backend:test: [sync] woo failed: Saving page 1 failed: unique() query returned more than one result from table categories:
+@ths/backend:test:  [10065;categories, 10066;categories, ...]
+@ths/backend:test: 
+@ths/web:test:  ✓ test/saved-products.test.ts (3 tests) 7ms
+@ths/backend:test:  ✓ convex/wooSync.test.ts (13 tests) 1205ms
+@ths/backend:test:    ✓ a full run creates new products, follows Woo on untouched ones, keeps staff copy, and marks trashed ones  432ms
+@ths/backend:test:    ✓ a full run keeps the cost staff set, and setting a cost leaves the product following Woo  303ms
+@ths/backend:test:  ✓ convex/checkoutInvoice.test.ts (5 tests) 233ms
+@ths/backend:test:  ✓ convex/qboStock.test.ts (9 tests) 1015ms
+@ths/backend:test:    ✓ with no posting policy a delivery still lands in stock and its QuickBooks job waits blocked with zero requests  395ms
+@ths/backend:test:  ✓ convex/account.test.ts (9 tests) 803ms
+@ths/web:test:  ✓ test/onboarding.test.ts (23 tests) 35ms
+@ths/web:test:  ✓ test/payment-methods.test.ts (10 tests) 16ms
+@ths/backend:test:  ✓ convex/products.test.ts (8 tests) 602ms
+@ths/web:test:  ✓ test/square-cards.test.ts (8 tests) 6ms
+@ths/web:test: 
+@ths/web:test:  Test Files  19 passed (19)
+@ths/web:test:       Tests  167 passed (167)
+@ths/web:test:    Start at  23:20:34
+@ths/web:test:    Duration  3.22s (transform 2.38s, setup 0ms, collect 7.25s, tests 677ms, environment 3ms, prepare 2.82s)
+@ths/web:test: 
+@ths/backend:test:  ✓ convex/intakeWork.test.ts (10 tests) 435ms
+@ths/backend:test:  ✓ convex/commandBoundary.test.ts (5 tests) 794ms
+@ths/backend:test:    ✓ every command routes to an internal mutation, and every staff command records its actor  588ms
+@ths/backend:test:  ✓ convex/access.test.ts (9 tests) 692ms
+@ths/backend:test:    ✓ every public function is built by the access builder its registry entry names  380ms
+@ths/backend:test:  ✓ convex/stockViews.test.ts (7 tests) 298ms
+@ths/backend:test:  ✓ convex/wms.flow.test.ts (31 tests) 5538ms
+@ths/backend:test:    ✓ a product is on the THS shop once it has a price, with no publish step; draft and archive hide it and keep history  692ms
+@ths/backend:test:    ✓ convergeListings applies the listing rule to every SKU, keeps storefront counts true, and a repeat changes nothing  3548ms
+@ths/backend:test:    ✓ overview totals are exact past list limits and stay uninitialized until the backfill finishes  393ms
+@ths/backend:test:  ✓ convex/invoices.test.ts (2 tests) 168ms
+@ths/backend:test:  ✓ convex/intake.test.ts (20 tests) 265ms
+@ths/backend:test:  ✓ convex/licenseDocuments.test.ts (3 tests) 168ms
+@ths/backend:test:  ✓ convex/storefront-shopping.test.ts (1 test) 174ms
+@ths/backend:test:  ✓ convex/categoryOptions.test.ts (1 test) 56ms
+@ths/backend:test:  ✓ convex/lib/licenses.test.ts (58 tests) 35ms
+@ths/backend:test:  ✓ convex/lib/qbo/intuit.test.ts (6 tests) 13ms
+@ths/backend:test:  ✓ convex/memberMail.test.ts (7 tests) 81ms
+@ths/backend:test:  ✓ convex/qboSurface.test.ts (2 tests) 15ms
+@ths/backend:test:  ✓ convex/lib/clientApi.test.ts (8 tests) 21ms
+@ths/backend:test:  ✓ convex/lib/qbo/protocol.test.ts (6 tests) 26ms
+@ths/backend:test:  ✓ convex/lib/clientCatalog.test.ts (12 tests) 17ms
+@ths/backend:test:  ✓ convex/lib/qbo/vault.test.ts (2 tests) 17ms
+@ths/backend:test:  ✓ convex/lib/qbo/comparison.test.ts (8 tests) 23ms
+@ths/backend:test:  ✓ convex/lib/productGrouping.test.ts (10 tests) 10ms
+@ths/backend:test:  ✓ convex/lib/qbo/model.test.ts (5 tests) 8ms
+@ths/backend:test:  ✓ convex/lib/members.test.ts (7 tests) 7ms
+@ths/marketing:test: marketing cms checks ok
+@ths/marketing:test: [{"slug":"/credit-program-terms-and-conditions","unsupported":[],"blocks":31},{"slug":"/fulfillment-policy-page","unsupported":["Unsupported HTML tag omitted: a-without-safe-href"],"blocks":40},{"slug":"/privacy-policy","unsupported":[],"blocks":46}]
+@ths/backend:test:  ✓ convex/lib/qbo/collect.test.ts (3 tests) 9ms
+@ths/backend:test:  ✓ convex/lib/stock.test.ts (4 tests) 6ms
+@ths/backend:test:  ✓ convex/lib/payment.test.ts (9 tests) 5ms
+@ths/marketing:test: unresolved CMS references are omitted
+@ths/marketing:test: import apply checks passed
+@ths/backend:test:  ✓ convex/catalogPaging.test.ts (10 tests) 13589ms
+@ths/backend:test:    ✓ unfiltered name sort reaches every page exactly once past the old scan limit  748ms
+@ths/backend:test:    ✓ a department larger than the in-memory limit pages by cursor in both name directions  12676ms
+@ths/backend:test: stdout | convex/qboBridge.test.ts > 66,936 SKUs and 70,000 QuickBooks items read completely in bounded pages and match a single pass
+@ths/backend:test: [67k read] pages [33m139[39m largest reply bytes { levels: [33m220[39m, qbo: [33m155383[39m, qbo_last: [33m68[39m, skus: [33m148265[39m }
+@ths/backend:test: 
+@ths/backend:test: stderr | convex/qboBridge.test.ts > a scheduled read that loses an item fails and keeps no partial read as current
+@ths/backend:test: [sync] qbo failed: QuickBooks read stopped: count mismatch.
+@ths/backend:test: 
+@ths/backend:test: stderr | convex/qboBridge.test.ts > a scheduled read without a connection fails with a reason and frees the next run
+@ths/backend:test: [sync] qbo failed: QuickBooks is not connected on this deployment.
+@ths/backend:test: 
+@ths/backend:test:  ✓ convex/qboBridge.test.ts (44 tests) 137966ms
+@ths/backend:test:    ✓ rejects an unsigned, tampered, stale, or unknown bridge call without writing  325ms
+@ths/backend:test:    ✓ two checks share one refresh  1027ms
+@ths/backend:test:    ✓ 66,936 SKUs and 70,000 QuickBooks items read completely in bounded pages and match a single pass  134205ms
+@ths/backend:test:    ✓ a page keeps its rows under the byte budget, and a row that cannot fit stops the read  676ms
+@ths/backend:test: 
+@ths/backend:test:  Test Files  40 passed (40)
+@ths/backend:test:       Tests  445 passed (445)
+@ths/backend:test:    Start at  23:20:31
+@ths/backend:test:    Duration  139.39s (transform 4.17s, setup 0ms, collect 8.63s, tests 171.77s, environment 1.82s, prepare 3.42s)
+@ths/backend:test: 
+
+ Tasks:    5 successful, 5 total
+Cached:    0 cached, 5 total
+  Time:    2m20.257s 
+
+$ turbo typecheck
+• turbo 2.10.11
+
+   • Packages in scope: @ths/backend, @ths/marketing, @ths/site-routing, @ths/web, @ths/wms
+   • Running typecheck in 5 packages
+   • Remote caching disabled, using shared worktree cache
+
+@ths/marketing:typecheck: cache hit, replaying logs c0c631af3fd89022
+@ths/web:typecheck: cache hit, replaying logs 74b903e00ca124d6
+@ths/marketing:typecheck: $ tsc --noEmit
+@ths/web:typecheck: $ tsc --noEmit
+
+ Tasks:    2 successful, 2 total
+Cached:    2 cached, 2 total
+  Time:    29ms >>> FULL TURBO
+
+$ turbo lint
+• turbo 2.10.11
+
+   • Packages in scope: @ths/backend, @ths/marketing, @ths/site-routing, @ths/web, @ths/wms
+   • Running lint in 5 packages
+   • Remote caching disabled, using shared worktree cache
+
+@ths/marketing:lint: cache hit, replaying logs 66c1351f880a0aed
+@ths/marketing:lint: $ eslint
+@ths/marketing:lint: 
+@ths/marketing:lint: <main-checkout>/apps/marketing/components/brand-logo-mark.tsx
+@ths/marketing:lint:   9:5  warning  Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+@ths/marketing:lint: 
+@ths/marketing:lint: ✖ 1 problem (0 errors, 1 warning)
+@ths/marketing:lint: 
+@ths/backend:lint: cache hit, replaying logs 1ec16d7d4a6e0ae6
+@ths/backend:lint: $ tsc --noEmit && bun scripts/codegen-api.ts --check
+@ths/web:lint: cache hit, replaying logs 8acbf22e05618110
+@ths/web:lint: $ eslint
+@ths/web:lint: 
+@ths/web:lint: <repo>/apps/web/components/brand-logo-mark.tsx
+@ths/web:lint:   10:5  warning  Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+@ths/web:lint: 
+@ths/web:lint: ✖ 1 problem (0 errors, 1 warning)
+@ths/web:lint: 
+@ths/wms:lint: cache hit, replaying logs 1000ec2394defa3b
+@ths/wms:lint: [0m[2m[35m$[0m [2m[1meslint[0m
+@ths/wms:lint: 
+@ths/wms:lint: /tmp/ths-fix-e2e/apps/wms/components/wms-logo.tsx
+@ths/wms:lint:   17:7  warning  Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+@ths/wms:lint: 
+@ths/wms:lint: /tmp/ths-fix-e2e/apps/wms/convex/_generated/api.js
+@ths/wms:lint:   1:1  warning  Unused eslint-disable directive (no problems were reported)
+@ths/wms:lint: 
+@ths/wms:lint: /tmp/ths-fix-e2e/apps/wms/convex/_generated/server.d.ts
+@ths/wms:lint:   1:1  warning  Unused eslint-disable directive (no problems were reported)
+@ths/wms:lint: 
+@ths/wms:lint: /tmp/ths-fix-e2e/apps/wms/convex/_generated/server.js
+@ths/wms:lint:   1:1  warning  Unused eslint-disable directive (no problems were reported)
+@ths/wms:lint: 
+@ths/wms:lint: ✖ 4 problems (0 errors, 4 warnings)
+@ths/wms:lint:   0 errors and 3 warnings potentially fixable with the `--fix` option.
+@ths/wms:lint: 
+
+ Tasks:    4 successful, 4 total
+Cached:    4 cached, 4 total
+  Time:    29ms >>> FULL TURBO
+
+all gates passed
+# exit 0
