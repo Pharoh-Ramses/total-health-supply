@@ -1,0 +1,58 @@
+Live checks A and B on Convex dev (dev:cheerful-crow-480), application commit fb2915770c791a6b8add45cb10222a510c9bdf65.
+Run by the pr05 lane under the shared dev lock on 2026-12-10 (UTC). No convex dev watcher ran; functions were pushed once.
+Times below are UTC. Shopper: council-tour-checkout-rx+clerk_test@example.com (client j97azmf36p8evq5pzk620wkpx58kqk47).
+Staff: convex-auth-staff+clerk_test@example.com (WMS user user_3Lv114Wwnu6gyONfZxJXgPsdH5M).
+
+$ cd packages/backend && CONVEX_DEPLOYMENT=dev:cheerful-crow-480 bunx convex dev --once
+✔ 23:14:27 Convex functions ready! (1.57s)
+
+------------------------------------------------------------------------
+1. After check A (05:19 UTC): one general-only card order and one invoice order with an Rx line, placed in the shop.
+
+$ CONVEX_DEPLOYMENT=dev:cheerful-crow-480 bunx convex data storefrontOrders --limit 2 --format jsonLines | <keep _id, orderNumber, fulfillmentOrderId, clientId, eligibility>
+{"_id": "ks702whd3qtbh05x1nk31cxmrn8kvvy3", "orderNumber": "BT-F4359D0C", "fulfillmentOrderId": "jh78q3228rt53y34gfkbtywt1n8kte38", "clientId": "j97azmf36p8evq5pzk620wkpx58kqk47",
+ "eligibility": {"decidedAt": 1796879978517, "license": {"number": "CT-TX-1207", "practitioner": "Dr. Ada Tour", "review": {"at": 1796707238111, "by": "council-tour-checkout", "expiresOn": "2027-12-31", "status": "verified"}, "state": "TX"},
+  "lines": [{"class": "provider_only", "sku": "PFI 00409-7332-01", "skuId": "k575qzf4eh2tjdvq12298r3z8d8d158c"}, {"class": "otc", "sku": "EXE 26040", "skuId": "k57dz6ncjdy2sr2h9fm9v6fcvd8d1j0y"}, {"class": "otc", "sku": "05255", "skuId": "k57bhr2f39caermbjwqh81d8rn8d0g19"}],
+  "method": "invoice", "shipToState": "TX"}}
+{"_id": "ks7fnqhvwm51m5cmrkqa4pvd6d8kv3p4", "orderNumber": "SQ-UUFRXJZY", "fulfillmentOrderId": "jh7b0c6vka6pzn6wnm45ppbf4n8ktvh0", "clientId": "j97azmf36p8evq5pzk620wkpx58kqk47",
+ "eligibility": {"decidedAt": 1796879954894, "lines": [{"class": "otc", "sku": "EXE 26040", "skuId": "k57dz6ncjdy2sr2h9fm9v6fcvd8d1j0y"}], "method": "card", "shipToState": "TX"}}
+
+WMS order pages, read by Playwright as staff (media/05 and media/06):
+--- jh7b0c6vka6pzn6wnm45ppbf4n8ktvh0 (SQ-UUFRXJZY)
+Eligibility
+Payment method: Card | Ship-to state: TX | Lines: 1 OTC (EXE 26040 OTC) | License: None | Recorded: Dec 9, 2026, 11:19 PM
+--- jh78q3228rt53y34gfkbtywt1n8kte38 (BT-F4359D0C)
+Eligibility
+Payment method: Invoice | Ship-to state: TX | Lines: 2 OTC, 1 Provider only (PFI 00409-7332-01 Provider only · EXE 26040 OTC · 05255 OTC)
+License: TX CT-TX-1207, Dr. Ada Tour. Verified by Former staff on Dec 7. Expires Dec 31, 2027. | Recorded: Dec 9, 2026, 11:19 PM
+("Former staff" is how the WMS names a verifier id that is not a current staff member. The license was verified by a test fixture id, "council-tour-checkout".)
+
+------------------------------------------------------------------------
+2. Check B (05:20 UTC): staff set the TX license expiry to 2028-06-30 with "Update expiry…" on the WMS client page (media/07).
+WMS notice: "The TX license is valid through Jun 30, 2028. The practice was emailed."
+
+$ (same storefrontOrders read, BT-F4359D0C only)
+stored record license: {"number": "CT-TX-1207", "practitioner": "Dr. Ada Tour", "review": {"at": 1796707238111, "by": "council-tour-checkout", "expiresOn": "2027-12-31", "status": "verified"}, "state": "TX"}
+
+$ CONVEX_DEPLOYMENT=dev:cheerful-crow-480 bunx convex data clients --limit 400 --format jsonLines | <client j97azmf36p8evq5pzk620wkpx58kqk47, TX license without history>
+client license now: {"number": "CT-TX-1207", "practitioner": "Dr. Ada Tour", "review": {"at": 1796880025008, "by": "user_3Lv114Wwnu6gyONfZxJXgPsdH5M", "expiresOn": "2028-06-30", "status": "verified"}, "state": "TX"} history entries: 1
+
+WMS order page for BT-F4359D0C after the change (media/08) still reads "Expires Dec 31, 2027".
+media/06 (before) and media/08 (after) are byte-identical full-page captures:
+0e6a02d35a9bf67d9ca833b873a22bd8638b41e401bd0163789787d0934b9aa8  06-a-wms-invoice-order-eligibility.png
+0e6a02d35a9bf67d9ca833b873a22bd8638b41e401bd0163789787d0934b9aa8  08-b-wms-invoice-order-after-license-change.png
+
+------------------------------------------------------------------------
+3. Restore (05:20 UTC): staff set the TX license expiry back to 2027-12-31 the same way (media/09).
+WMS notice: "The TX license is valid through Dec 31, 2027. The practice was emailed."
+Each staff verification adds a history entry, so the license now holds two more history entries and names the staff user as verifier. No dev document was edited or deleted by hand.
+
+$ bash read-dev.sh   (the two reads above, run after the restore)
+{"eligibility": {"decidedAt": 1796879978517, "license": {"number": "CT-TX-1207", "practitioner": "Dr. Ada Tour", "review": {"at": 1796707238111, "by": "council-tour-checkout", "expiresOn": "2027-12-31", "status": "verified"}, "state": "TX"}, "lines": [{"class": "provider_only", "sku": "PFI 00409-7332-01", "skuId": "k575qzf4eh2tjdvq12298r3z8d8d158c"}, {"class": "otc", "sku": "EXE 26040", "skuId": "k57dz6ncjdy2sr2h9fm9v6fcvd8d1j0y"}, {"class": "otc", "sku": "05255", "skuId": "k57bhr2f39caermbjwqh81d8rn8d0g19"}], "method": "invoice", "shipToState": "TX"}, "fulfillmentOrderId": "jh78q3228rt53y34gfkbtywt1n8kte38", "orderNumber": "BT-F4359D0C"}
+{"eligibility": {"decidedAt": 1796879954894, "lines": [{"class": "otc", "sku": "EXE 26040", "skuId": "k57dz6ncjdy2sr2h9fm9v6fcvd8d1j0y"}], "method": "card", "shipToState": "TX"}, "fulfillmentOrderId": "jh7b0c6vka6pzn6wnm45ppbf4n8ktvh0", "orderNumber": "SQ-UUFRXJZY"}
+{"number": "CT-TX-1207", "practitioner": "Dr. Ada Tour", "review": {"at": 1796880045829, "by": "user_3Lv114Wwnu6gyONfZxJXgPsdH5M", "expiresOn": "2027-12-31", "status": "verified"}, "state": "TX"} history entries: 2
+
+------------------------------------------------------------------------
+4. An order placed before this change (BT-D135E12C, fulfillment jh79g8h3bs7mr9zp51jshw33t18kvar6) has no eligibility field (media/10):
+Eligibility
+No eligibility record. This order was placed before checkout began keeping one.

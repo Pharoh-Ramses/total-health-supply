@@ -11,7 +11,7 @@ import {
 import { staffQuery } from "./lib/access";
 import { refreshOrder } from "./lib/orderFlow";
 import { actorV, refuse, requireMoney } from "./lib/command";
-import { canListDistributionClass } from "./lib/domain";
+import { canListDistributionClass, distributionClass } from "./lib/domain";
 import {
   MAX_LISTING_CATEGORIES,
   categoriesForSku,
@@ -33,7 +33,6 @@ import {
   mainLocationId,
   refreshLowStock,
 } from "./lib/stock";
-import { distributionClass } from "./schema";
 
 const THS = "ths";
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;

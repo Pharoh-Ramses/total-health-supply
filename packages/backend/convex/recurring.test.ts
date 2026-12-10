@@ -187,6 +187,16 @@ test("double preparation, claims and completion produce one normal company order
   expect((await f.me.query(api.account.orders, { paginationOpts: { cursor: null, numItems: 10 } })).page).toHaveLength(1);
 });
 
+test("a prepared automatic reorder keeps an eligibility record: card, its ship-to state, and its lines' SKU classes", async () => {
+  const f = await setup(); const planId = await create(f);
+  const occ = await occurrence(f, await prepare(f, planId));
+  const order = await f.t.run(ctx => ctx.db.get(occ.storefrontOrderId));
+  expect(order?.eligibility).toEqual({
+    decidedAt: Date.parse("2026-11-13T12:00:00Z"), method: "card", shipToState: "TX",
+    lines: [{ skuId: f.sku._id, sku: f.sku.sku, class: f.sku.distributionClass }],
+  });
+});
+
 test("stock shortage across products leaves no partial reservation or order and no payment", async () => {
   const f = await setup(); const second = f.skus[1]; if (!second) throw new Error("Missing second SKU");
   await f.t.mutation(internal.inventory.setCount, { actor, skuId: second._id, onHand: 1, reason: "Low stock" });

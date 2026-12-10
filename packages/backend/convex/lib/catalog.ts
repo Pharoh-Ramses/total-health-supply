@@ -8,8 +8,7 @@ import { v } from "convex/values";
 
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
-import { advertisedRetailPrice, type DistributionClass } from "./domain";
-import { distributionClass } from "../schema";
+import { advertisedRetailPrice, distributionClass, type DistributionClass } from "./domain";
 
 export const listingCategoryValidator = v.object({
   slug: v.string(),

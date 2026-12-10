@@ -1,0 +1,25 @@
+commit: 5dc34e2910cd3923cf472b77184e4f2ed2bd23d8
+date (UTC): 2026-12-10T05:29:44Z
+command: bun run --cwd packages/backend verify:fulfillment && bunx tsc --project packages/backend/verification/tsconfig.json --noEmit
+
+$ vitest run --config verification/vitest.config.ts
+
+ RUN  v3.2.7 /home/ramses/Code/total-health-supply/.claude/worktrees/agent-ab1445b4538231f94/packages/backend
+
+stdout | verification/fulfillment.exhaustive.test.ts > fulfillment lifecycle conserves stock and retries are idempotent
+{"scope":"lifecycle","scenarios":10,"maxDepth":4,"states":332,"transitions":984,"violations":[]}
+
+stdout | verification/fulfillment.exhaustive.test.ts > fulfillment with adjustments conserves stock and retries are idempotent
+{"scope":"with-adjustments","scenarios":10,"maxDepth":4,"states":6330,"transitions":9724,"violations":[]}
+
+ ✓ verification/fulfillment.exhaustive.test.ts (2 tests) 60251ms
+   ✓ fulfillment lifecycle conserves stock and retries are idempotent  5892ms
+   ✓ fulfillment with adjustments conserves stock and retries are idempotent  54359ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  23:29:44
+   Duration  60.68s (transform 262ms, setup 0ms, collect 193ms, tests 60.25s, environment 16ms, prepare 35ms)
+
+
+exit: 0

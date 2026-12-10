@@ -50,7 +50,7 @@ async function setup({ approvedFor }: { approvedFor: string | null }) {
         : [],
     }),
   );
-  return { t, buyer };
+  return { t, buyer, clientId };
 }
 
 const order = (lineItems: Array<typeof gloves | typeof lido>, state = "TX", attemptKey = "attempt-1") => ({
@@ -153,4 +153,82 @@ test("another user cannot reuse someone else's checkout attempt key", async () =
   expect(rows).toHaveLength(1);
   expect(rows[0].order.orderNumber).toBe(placed.orderNumber);
   expect(rows[0].order.clerkUserId).toBe("buyer");
+});
+
+const cardOrder = (lineItems: Array<typeof gloves | typeof lido>, squarePaymentId = "sq-payment-1") => ({
+  clerkUserId: "buyer",
+  verifiedEmail: "buyer@practice.example",
+  email: "buyer@practice.example",
+  firstName: "Ada",
+  lastName: "Buyer",
+  billing: address("TX"),
+  shipping: address("TX"),
+  squarePaymentId,
+  paymentStatus: "COMPLETED",
+  total: lineItems.reduce((sum, line) => sum + line.lineTotal, 0),
+  environment: "sandbox" as const,
+  lineItems,
+});
+
+async function skuIdsByCode(t: Awaited<ReturnType<typeof setup>>["t"]) {
+  return await t.run(async (ctx) => {
+    const id = async (sku: string) => (await ctx.db.query("skus").withIndex("by_sku", (q) => q.eq("sku", sku)).unique())!._id;
+    return { gloves: await id(gloves.sku), lido: await id(lido.sku) };
+  });
+}
+
+async function eligibilityOf(t: Awaited<ReturnType<typeof setup>>["t"], storefrontOrderId: Id<"storefrontOrders">) {
+  const stored = await t.run((ctx) => ctx.db.get(storefrontOrderId));
+  const detail = await t.withIdentity(STAFF).query(api.fulfillment.orderDetail, { orderId: stored!.fulfillmentOrderId! });
+  return detail!.eligibility;
+}
+
+test("an invoice order keeps the license its Rx line relied on, and later license and SKU class edits leave that record as it was", async () => {
+  const { t, clientId } = await setup({ approvedFor: "TX" });
+  const ids = await skuIdsByCode(t);
+  const placed = await t.mutation(internal.fulfillment.placeInvoiceOrder, order([gloves, lido]));
+  const recorded = {
+    decidedAt: Date.parse("2026-12-05T18:00:00Z"),
+    method: "invoice",
+    shipToState: "TX",
+    lines: [
+      { skuId: ids.gloves, sku: gloves.sku, class: "otc" },
+      { skuId: ids.lido, sku: lido.sku, class: "provider_only" },
+    ],
+    license: { state: "TX", number: "D-1", practitioner: "Dr. Ada", review: { status: "verified", at: 1, by: "user_staff", expiresOn: "2027-06-30" } },
+  };
+  expect(await eligibilityOf(t, placed.storefrontOrderId)).toEqual(recorded);
+
+  vi.setSystemTime(new Date("2026-12-07T18:00:00Z"));
+  await t.mutation(internal.clients.verifyLicense, { actor, clientId, state: "TX", number: "D-2", expiresOn: "2028-01-31", reviewedAt: 1 });
+  const renewed = await t.run((ctx) => ctx.db.get(clientId));
+  expect(renewed?.licenses?.[0]).toMatchObject({ number: "D-2", review: { status: "verified", expiresOn: "2028-01-31" } });
+  await t.run((ctx) => ctx.db.patch(ids.lido, { distributionClass: "restricted" }));
+  expect(await eligibilityOf(t, placed.storefrontOrderId)).toEqual(recorded);
+});
+
+test("a general-only card order records card and its ship-to state, and no license even when the client holds one", async () => {
+  const { t } = await setup({ approvedFor: "TX" });
+  const ids = await skuIdsByCode(t);
+  const paid = await t.mutation(internal.fulfillment.acceptCheckout, cardOrder([gloves]));
+  const record = await eligibilityOf(t, paid.storefrontOrderId);
+  expect(record).toEqual({
+    decidedAt: Date.parse("2026-12-05T18:00:00Z"),
+    method: "card",
+    shipToState: "TX",
+    lines: [{ skuId: ids.gloves, sku: gloves.sku, class: "otc" }],
+  });
+  expect(record).not.toHaveProperty("license");
+});
+
+test("a paid card line that matches no SKU is recorded unclassified, and an order from before records were kept has none", async () => {
+  const { t } = await setup({ approvedFor: null });
+  const unknown = { ...gloves, sku: "NO-SUCH-SKU" };
+  const held = await t.mutation(internal.fulfillment.acceptCheckout, cardOrder([unknown], "sq-payment-held"));
+  expect(held.fulfillment).toEqual({ kind: "held", reason: "unknown_sku" });
+  expect((await t.run((ctx) => ctx.db.get(held.storefrontOrderId)))?.eligibility?.lines).toEqual([{ sku: "NO-SUCH-SKU", class: "unclassified" }]);
+
+  const paid = await t.mutation(internal.fulfillment.acceptCheckout, cardOrder([gloves]));
+  await t.run((ctx) => ctx.db.patch(paid.storefrontOrderId, { eligibility: undefined }));
+  expect(await eligibilityOf(t, paid.storefrontOrderId)).toBeNull();
 });

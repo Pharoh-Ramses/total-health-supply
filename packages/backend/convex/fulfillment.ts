@@ -10,7 +10,7 @@ import { resolveStorefrontPrice } from "./lib/clientCatalog";
 import { actorV, refuse, requireNote } from "./lib/command";
 import { packingSlipName } from "./lib/domain";
 import { businessDay } from "./lib/licenses";
-import { buyerRx, INVOICE_METHOD_TITLE, paymentPlan } from "./lib/payment";
+import { buyerRx, eligibilityLine, eligibilityRecord, INVOICE_METHOD_TITLE, paymentPlan, type EligibilityLine } from "./lib/payment";
 import { issueInvoice } from "./invoices";
 import { loadThsRetailPriceForSku } from "./lib/listings";
 import {
@@ -19,7 +19,7 @@ import {
   refreshOrder,
   setTaskStatus,
 } from "./lib/orderFlow";
-import { linesFromItems, writeOrderLines } from "./lib/orderLines";
+import { linesFromItems, matchSku, writeOrderLines } from "./lib/orderLines";
 import { lineQuantities, orderQueueV } from "./lib/orders";
 import { enqueueStockJob } from "./lib/qboJobs";
 import { moveCounted } from "./lib/queues";
@@ -269,11 +269,17 @@ export async function prepareRoutineOrder(ctx: MutationCtx, input: {
     shipTo: { shipToName: `${plan.shipping.firstName} ${plan.shipping.lastName}`, shipToAddress1: plan.shipping.address1, shipToAddress2: plan.shipping.address2, shipToCity: plan.shipping.city, shipToState: plan.shipping.state, shipToPostcode: plan.shipping.postcode, shipToCountry: plan.shipping.country },
     channel: "ths", rows: resolved.rows, actorId: plan.ownerClerkUserId,
   });
+  const at = Date.now();
+  const eligibility = eligibilityRecord(
+    resolved.rows.map((row) => eligibilityLine(row.sku)),
+    buyerRx(await ctx.db.get(plan.clientId), plan.shipping.state, businessDay(at)),
+    { method: "card", shipToState: plan.shipping.state, at },
+  );
   const storefrontOrderId = await ctx.db.insert("storefrontOrders", {
     storefrontId: found.storefront._id, customerId: plan.customerId, clientId: plan.clientId,
     clerkUserId: plan.ownerClerkUserId, orderNumber: reference.toUpperCase(), status: "pending",
     email: plan.ownerVerifiedEmail, total: quote.totalCents / 100, currency: "USD", environment: plan.target.environment,
-    billing: plan.billing, shipping: plan.shipping, fulfillmentOrderId, source: "recurring", paymentMethodTitle: "Saved card", createdAt: Date.now(),
+    billing: plan.billing, shipping: plan.shipping, fulfillmentOrderId, source: "recurring", paymentMethodTitle: "Saved card", createdAt: at, eligibility,
     lineItems: quote.lines.map(line => ({ sku: line.sku, title: line.title, slug: line.slug, quantity: line.quantity, unitPrice: line.unitPriceCents / 100, lineTotal: line.lineTotalCents / 100, purchaseType: "one_time" })),
   });
   await refreshOrder(ctx, fulfillmentOrderId);
@@ -530,6 +536,14 @@ export const acceptCheckout = internalMutation({
       .slice(-8)
       .toUpperCase();
     const completed = args.paymentStatus?.toUpperCase() === "COMPLETED";
+    const at = Date.now();
+    const lines = await Promise.all(
+      args.lineItems.map(async (item): Promise<EligibilityLine> => {
+        const sku = await matchSku(ctx, { wooIds: [], sku: item.sku });
+        return sku ? eligibilityLine(sku) : { sku: item.sku, class: "unclassified" };
+      }),
+    );
+    const client = clientId ? await ctx.db.get(clientId) : null;
     const storefrontOrderId = await ctx.db.insert("storefrontOrders", {
       storefrontId: storefront._id,
       customerId: customer._id,
@@ -546,7 +560,12 @@ export const acceptCheckout = internalMutation({
       billing: args.billing,
       shipping: args.shipping,
       lineItems: args.lineItems,
-      createdAt: Date.now(),
+      createdAt: at,
+      eligibility: eligibilityRecord(lines, buyerRx(client, args.shipping.state, businessDay(at)), {
+        method: "card",
+        shipToState: args.shipping.state,
+        at,
+      }),
     });
     await countOrder(ctx, customer, args, args.total);
     const recorded = await ctx.db.get(storefrontOrderId);
@@ -626,10 +645,10 @@ export const placeInvoiceOrder = internalMutation({
     if (!resolved.ok) refuse(resolved.reason, resolved.detail);
     const { clerkUserId, email, customer, clientId } = await checkoutBuyer(ctx, found.storefront._id, args);
     const client = clientId ? await ctx.db.get(clientId) : null;
-    const plan = paymentPlan(
-      resolved.rows.map((row) => ({ skuId: row.sku._id, class: row.sku.distributionClass })),
-      buyerRx(client, args.shipping.state, businessDay(Date.now())),
-    );
+    const at = Date.now();
+    const lines = resolved.rows.map((row) => eligibilityLine(row.sku));
+    const rx = buyerRx(client, args.shipping.state, businessDay(at));
+    const plan = paymentPlan(lines, rx);
     if (plan.kind !== "pay" || plan.method !== "invoice") refuse("not_invoice", "This cart is not paid by invoice. Review your order and try again.");
     if (plan.removed.length > 0) refuse("lines_removed", "Some products in your cart can't be ordered. Review your order and try again.");
 
@@ -670,7 +689,8 @@ export const placeInvoiceOrder = internalMutation({
       billing: args.billing,
       shipping: args.shipping,
       lineItems: args.lineItems,
-      createdAt: Date.now(),
+      createdAt: at,
+      eligibility: eligibilityRecord(lines, rx, { method: plan.method, shipToState: args.shipping.state, at }),
     });
     await moveCounted(ctx, "checkout", undefined, "accepted");
     await countOrder(ctx, customer, args, total);
@@ -1101,6 +1121,7 @@ export const orderDetail = staffQuery({
       storefrontName: storefront?.name ?? "Unknown storefront",
       storefrontOrderNumber: storefrontOrder?.orderNumber ?? null,
       paymentMethodTitle: storefrontOrder?.paymentMethodTitle ?? null,
+      eligibility: storefrontOrder?.eligibility ?? null,
       invoice: invoice?.invoiceNumber ? { number: invoice.invoiceNumber, issuedAt: invoice.issuedAt ?? null, total: invoice.total } : null,
       lines: loaded.lines.map((line, index) => ({
         ...line,

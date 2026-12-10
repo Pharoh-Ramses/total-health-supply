@@ -2,8 +2,11 @@
 import { useQuery } from "convex/react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import type { ReactNode } from "react";
 import { api } from "@ths/backend/api";
 import type { Id } from "@ths/backend/dataModel";
+import { useToday } from "@/components/rx-review";
+import { useStaffName } from "@/components/staff-directory";
 import {
   Empty,
   Field,
@@ -16,9 +19,60 @@ import {
   money,
   primaryButton,
   secondaryButton,
+  when,
 } from "@/components/ui";
 import { useCommand } from "@/components/use-command";
+import {
+  METHOD_LABELS,
+  classCounts,
+  licenseText,
+  type EligibilityRecord,
+} from "@/lib/eligibility";
 import { shipstationHandoffStatus } from "@/lib/shipstation-status";
+import { SKU_CLASS_LABELS } from "@/lib/sku-class";
+
+function Eligibility({ record }: { record: EligibilityRecord | null }) {
+  const nameOf = useStaffName();
+  const today = useToday();
+  if (!record) {
+    return (
+      <Empty>
+        No eligibility record. This order was placed before checkout began
+        keeping one.
+      </Empty>
+    );
+  }
+  return (
+    <dl className="grid gap-4 font-display text-sm sm:grid-cols-2">
+      <Fact label="Payment method">{METHOD_LABELS[record.method]}</Fact>
+      <Fact label="Ship-to state">{record.shipToState}</Fact>
+      <Fact label="Lines">
+        {classCounts(record.lines)}
+        <span className="mt-0.5 block text-xs text-muted">
+          {record.lines
+            .map((line) => `${line.sku} ${SKU_CLASS_LABELS[line.class]}`)
+            .join(" · ")}
+        </span>
+      </Fact>
+      <Fact label="License">
+        {record.license
+          ? licenseText(record.license, nameOf, today)
+          : "None"}
+      </Fact>
+      <Fact label="Recorded">{when(record.decidedAt)}</Fact>
+    </dl>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="mt-0.5 text-ink">{children}</dd>
+    </div>
+  );
+}
+
 export default function OrderDetail() {
   const { id } = useParams<{ id: Id<"fulfillmentOrders"> }>();
   const data = useQuery(api.fulfillment.orderDetail, { orderId: id });
@@ -82,6 +136,11 @@ export default function OrderDetail() {
           </tr>
         ))}
       </Table>
+      {data.storefrontOrderNumber !== null && (
+        <Section title="Eligibility">
+          <Eligibility record={data.eligibility} />
+        </Section>
+      )}
       <Section title="Shipping">
         <p className="text-sm">
           ShipStation handoff is{" "}

@@ -100,6 +100,10 @@ _Avoid_: plan, subscription
 A client's standing to order provider-only SKUs for delivery to one state. It is derived from a license that staff verified with that state's board, so it ends on the license's expiry date or when staff revoke it. A client user requests it when joining or from the shop's membership page, and staff can enter a license they collected by phone or email. A client that bought Rx in WooCommerce but has no license on file is **License needed** until staff add one.
 _Avoid_: Rx flag, prescription membership
 
+**Eligibility record**:
+What a storefront order keeps of why checkout let it through, as it stood when the order was placed: the payment method, the ship-to state, each line's SKU class, and the license behind the Rx approval when a line is provider only. It is a copy, so a later change to the license or a SKU class leaves it as it was. Card, invoice, and automatic reorder checkouts keep one. Orders placed before it was kept have none.
+_Avoid_: approval log, Rx flag
+
 **Client user**:
 A storefront customer who orders for a client. A person can order for several clients. Staff link one by invite or by approving a request from a shopper whose email domain matches the client, and staff can remove one. A client user can also invite someone to an approved client, and can remove only the people they invited. A staff decision outranks order history. Staff who place an order for a client are not its users. The person who creates a client during onboarding is linked to it at once.
 _Avoid_: contact, member

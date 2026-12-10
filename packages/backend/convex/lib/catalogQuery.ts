@@ -3,7 +3,7 @@ import { v } from "convex/values";
 
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
-import { distributionClass } from "../schema";
+import { distributionClass } from "./domain";
 import type { ProductView } from "./skuSearch";
 import { available, levelAt, mainLocationId } from "./stock";
 

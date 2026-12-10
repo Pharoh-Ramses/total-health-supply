@@ -1,0 +1,49 @@
+commit: 5dc34e2910cd3923cf472b77184e4f2ed2bd23d8
+date (UTC): 2026-12-10T05:29:42Z
+command: bun run --cwd packages/backend vitest run --reporter=verbose --environment edge-runtime convex/checkoutInvoice.test.ts convex/recurring.test.ts convex/lib/payment.test.ts
+
+
+ RUN  v3.2.7 /home/ramses/Code/total-health-supply/.claude/worktrees/agent-ab1445b4538231f94/packages/backend
+
+ ✓ convex/lib/payment.test.ts > a general-only cart pays by card 1ms
+ ✓ convex/lib/payment.test.ts > general plus Rx with approval for the ship-to state pays by invoice 0ms
+ ✓ convex/lib/payment.test.ts > Rx only with approval pays by invoice 0ms
+ ✓ convex/lib/payment.test.ts > an unclassified line is never sold 0ms
+ ✓ convex/lib/payment.test.ts > a restricted line is never sold 0ms
+ ✓ convex/lib/payment.test.ts > an Rx line without approval leaves the general lines on card 0ms
+ ✓ convex/lib/payment.test.ts > a TX approval does not cover a ship-to of OK 0ms
+ ✓ convex/lib/payment.test.ts > an Rx-only cart without approval has nothing to pay 0ms
+ ✓ convex/lib/payment.test.ts > a verified license counts only while the membership is approved 0ms
+ ✓ convex/checkoutInvoice.test.ts > checkout reads the plan for the ship-to state the shopper picks 192ms
+ ✓ convex/checkoutInvoice.test.ts > an approved Rx cart becomes one unpaid order with an issued invoice, and a repeat submit returns it 77ms
+ ✓ convex/checkoutInvoice.test.ts > an invoice order is refused for a card plan or a plan with removed lines, and creates nothing 11ms
+ ✓ convex/checkoutInvoice.test.ts > a client without Rx approval cannot place an invoice order 9ms
+ ✓ convex/checkoutInvoice.test.ts > another user cannot reuse someone else's checkout attempt key 11ms
+ ✓ convex/checkoutInvoice.test.ts > an invoice order keeps the license its Rx line relied on, and later license and SKU class edits leave that record as it was 12ms
+ ✓ convex/checkoutInvoice.test.ts > a general-only card order records card and its ship-to state, and no license even when the client holds one 8ms
+ ✓ convex/checkoutInvoice.test.ts > a paid card line that matches no SKU is recorded unclassified, and an order from before records were kept has none 9ms
+ ✓ convex/recurring.test.ts > activation requires verified approved identity and exact backend configuration 247ms
+ ✓ convex/recurring.test.ts > card ownership, enabled flag and expiry are checked at activation and execution 37ms
+ ✓ convex/recurring.test.ts > quote normalizes duplicate SKU demand and uses lower-of pricing without stacking 20ms
+ ✓ convex/recurring.test.ts > stale quotes, unaccepted consent, dates, addresses and unsafe quantities cannot activate 17ms
+ ✓ convex/recurring.test.ts > double preparation, claims and completion produce one normal company order and one reservation 24ms
+ ✓ convex/recurring.test.ts > a prepared automatic reorder keeps an eligibility record: card, its ship-to state, and its lines' SKU classes 12ms
+ ✓ convex/recurring.test.ts > stock shortage across products leaves no partial reservation or order and no payment 12ms
+ ✓ convex/recurring.test.ts > pause before claim releases once and prevents a charge 15ms
+ ✓ convex/recurring.test.ts > cancel before claim releases once and prevents a charge 16ms
+ ✓ convex/recurring.test.ts > terminal decline releases once, ambiguous responses retain reservation and cannot resend 43ms
+ ✓ convex/recurring.test.ts > pause after claim blocks future orders but completion settles current order; staff cannot release in flight 14ms
+ ✓ convex/recurring.test.ts > stale sending never grants another POST; signed webhook reconciles lost response and is replay safe 68ms
+ ✓ convex/recurring.test.ts > known pending IDs poll GET only; wrong payment binding cannot settle 14ms
+ ✓ convex/recurring.test.ts > removed member, changed price above maximum and changed merchant cannot execute 26ms
+ ✓ convex/recurring.test.ts > an automatic reorder never charges a card for an Rx product: the next run blocks and new plans are refused 10ms
+ ✓ convex/recurring.test.ts > owner-only management and resume keep the original ceiling and skip missed periods 11ms
+ ✓ convex/recurring.test.ts > monthly restores anchor after short months; weekly and biweekly skip every missed slot 0ms
+
+ Test Files  3 passed (3)
+      Tests  34 passed (34)
+   Start at  23:29:42
+   Duration  929ms (transform 408ms, setup 0ms, collect 442ms, tests 918ms, environment 53ms, prepare 112ms)
+
+
+exit: 0

@@ -1,0 +1,115 @@
+commit: 5dc34e2910cd3923cf472b77184e4f2ed2bd23d8
+
+=== Mutant 1: orderDetail reads the client's current license instead of the stored copy
+file: packages/backend/convex/fulfillment.ts
+   × an invoice order keeps the license its Rx line relied on, and later license and SKU class edits leave that record as it was 16ms
+   × a general-only card order records card and its ship-to state, and no license even when the client holds one 8ms
+ FAIL  convex/checkoutInvoice.test.ts > an invoice order keeps the license its Rx line relied on, and later license and SKU class edits leave that record as it was
+AssertionError: expected { decidedAt: 1796493600000, …(4) } to deeply equal { decidedAt: 1796493600000, …(4) }
+- Expected
++ Received
++     "history": [
++       {
++           "status": "verified",
++         },
++       },
++     ],
++     "number": "D-2",
++     "review": {
++       "at": 1796666400000,
++       "by": "user_staff",
++       "expiresOn": "2028-01-31",
+ FAIL  convex/checkoutInvoice.test.ts > a general-only card order records card and its ship-to state, and no license even when the client holds one
+AssertionError: expected { decidedAt: 1796493600000, …(4) } to deeply equal { decidedAt: 1796493600000, …(3) }
+- Expected
++ Received
++   "license": {
++     "number": "D-1",
++     "practitioner": "Dr. Ada",
++     "review": {
++       "at": 1,
++       "by": "user_staff",
++       "expiresOn": "2027-06-30",
++       "status": "verified",
++     },
+mutant exit: 1 (expected non-zero)
+restored: git diff --exit-code = 0
+restored exit: 0 (expected 0)
+
+=== Mutant 2: the record keeps the license even when no line needs Rx approval
+file: packages/backend/convex/lib/payment.ts
+   × a general-only card order records card and its ship-to state, and no license even when the client holds one 12ms
+ FAIL  convex/checkoutInvoice.test.ts > a general-only card order records card and its ship-to state, and no license even when the client holds one
+AssertionError: expected { decidedAt: 1796493600000, …(4) } to deeply equal { decidedAt: 1796493600000, …(3) }
+- Expected
++ Received
++   "license": {
++     "number": "D-1",
++     "practitioner": "Dr. Ada",
++     "review": {
++       "at": 1,
++       "by": "user_staff",
++       "expiresOn": "2027-06-30",
++       "status": "verified",
++     },
++     "state": "TX",
++   },
+mutant exit: 1 (expected non-zero)
+restored: git diff --exit-code = 0
+restored exit: 0 (expected 0)
+
+=== Mutant 3: card checkout (acceptCheckout) writes no record
+file: packages/backend/convex/fulfillment.ts
+   × a general-only card order records card and its ship-to state, and no license even when the client holds one 11ms
+   × a paid card line that matches no SKU is recorded unclassified, and an order from before records were kept has none 7ms
+ FAIL  convex/checkoutInvoice.test.ts > a general-only card order records card and its ship-to state, and no license even when the client holds one
+AssertionError: expected null to deeply equal { decidedAt: 1796493600000, …(3) }
+- Expected: 
++ Received: 
+ FAIL  convex/checkoutInvoice.test.ts > a paid card line that matches no SKU is recorded unclassified, and an order from before records were kept has none
+AssertionError: expected undefined to deeply equal [ { sku: 'NO-SUCH-SKU', …(1) } ]
+- Expected: 
++ Received: 
+mutant exit: 1 (expected non-zero)
+restored: git diff --exit-code = 0
+restored exit: 0 (expected 0)
+
+=== Mutant 4: invoice checkout (placeInvoiceOrder) writes no record
+file: packages/backend/convex/fulfillment.ts
+   × an invoice order keeps the license its Rx line relied on, and later license and SKU class edits leave that record as it was 13ms
+ FAIL  convex/checkoutInvoice.test.ts > an invoice order keeps the license its Rx line relied on, and later license and SKU class edits leave that record as it was
+AssertionError: expected null to deeply equal { decidedAt: 1796493600000, …(4) }
+- Expected: 
++ Received: 
+mutant exit: 1 (expected non-zero)
+restored: git diff --exit-code = 0
+restored exit: 0 (expected 0)
+
+=== Mutant 5: an automatic reorder (prepareRoutineOrder) writes no record
+file: packages/backend/convex/fulfillment.ts
+   × a prepared automatic reorder keeps an eligibility record: card, its ship-to state, and its lines' SKU classes 16ms
+ FAIL  convex/recurring.test.ts > a prepared automatic reorder keeps an eligibility record: card, its ship-to state, and its lines' SKU classes
+AssertionError: expected undefined to deeply equal { decidedAt: 1794571200000, …(3) }
+- Expected: 
++ Received: 
+mutant exit: 1 (expected non-zero)
+restored: git diff --exit-code = 0
+restored exit: 0 (expected 0)
+
+=== Mutant 6: the WMS panel drops the copied expiry
+file: apps/wms/lib/eligibility.ts
+   × licenseText > names the license, who verified it and when, and its expiry as copied at checkout 4ms
+   × licenseText > leaves out a practitioner the license does not name 0ms
+ FAIL  lib/eligibility.test.ts > licenseText > names the license, who verified it and when, and its expiry as copied at checkout
+AssertionError: expected 'TX 12345, Dr. Ada. Verified by Sam Le…' to be 'TX 12345, Dr. Ada. Verified by Sam Le…' // Object.is equality
+Expected: "TX 12345, Dr. Ada. Verified by Sam Lee on Dec 5. Expires Jun 30, 2027."
+Received: "TX 12345, Dr. Ada. Verified by Sam Lee on Dec 5. Expires soon."
+ FAIL  lib/eligibility.test.ts > licenseText > leaves out a practitioner the license does not name
+AssertionError: expected 'TX 12345. Verified by Sam Lee on Dec …' to be 'TX 12345. Verified by Sam Lee on Dec …' // Object.is equality
+Expected: "TX 12345. Verified by Sam Lee on Dec 5. Expires Jun 30, 2027."
+Received: "TX 12345. Verified by Sam Lee on Dec 5. Expires soon."
+mutant exit: 1 (expected non-zero)
+restored: git diff --exit-code = 0
+restored exit: 0 (expected 0)
+
+caught 6 of 6 mutants

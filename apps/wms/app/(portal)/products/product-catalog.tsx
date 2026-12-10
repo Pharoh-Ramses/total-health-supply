@@ -31,6 +31,7 @@ import {
 import { Pager, usePagedQuery, useUrlDraft } from "@/components/paging";
 import { SyncPanel } from "@/components/sync-panel";
 import { useCommand } from "@/components/use-command";
+import { SKU_CLASS_LABELS } from "@/lib/sku-class";
 
 import {
   CATALOG_MODES,
@@ -49,13 +50,6 @@ type SkuResult = FunctionReturnType<typeof api.skus.productsPage>;
 type SkuRow = SkuResult["page"][number];
 type GroupedResult = FunctionReturnType<typeof api.skus.groupedProductsPage>;
 type GroupedRow = GroupedResult["page"][number];
-
-const DISTRIBUTION: Record<SkuRow["distributionClass"], string> = {
-  otc: "OTC",
-  provider_only: "Provider only",
-  restricted: "Restricted: controlled, compounded, or peptide",
-  unclassified: "Unclassified",
-};
 
 function formatPriceRange(
   min: number | null,
@@ -485,7 +479,7 @@ function GroupedProductRow({
                   <span className="tabular-nums sm:hidden">{row.primarySku}</span>
                 )}
                 {row.brand ? <span>{row.brand}</span> : null}
-                <span>{DISTRIBUTION[row.distributionClass]}</span>
+                <span>{SKU_CLASS_LABELS[row.distributionClass]}</span>
                 {showStatus || row.status !== "active" ? (
                   <ProductStatusBadge status={row.status} />
                 ) : null}
@@ -596,7 +590,7 @@ function ProductRow({ row, showStatus }: { row: SkuRow; showStatus: boolean }) {
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
               <span className="tabular-nums sm:hidden">{row.sku}</span>
               {row.brand ? <span>{row.brand}</span> : null}
-              <span>{DISTRIBUTION[row.distributionClass]}</span>
+              <span>{SKU_CLASS_LABELS[row.distributionClass]}</span>
               {showStatus || row.status !== "active" ? (
                 <ProductStatusBadge status={row.status} />
               ) : null}
