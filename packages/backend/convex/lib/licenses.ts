@@ -26,19 +26,21 @@ export const licenseDocumentV = v.object({
 });
 export type LicenseDocument = Infer<typeof licenseDocumentV>;
 
+export const verifiedReviewV = v.object({
+  status: v.literal("verified"),
+  at: v.number(),
+  /** Staff user id. */
+  by: v.string(),
+  /** YYYY-MM-DD, the last day the license is valid. */
+  expiresOn: v.string(),
+  /** Where staff checked it. */
+  note: v.optional(v.string()),
+});
+
 export const licenseReviewV = v.union(
   /** `by` is the requesting shopper's email. */
   v.object({ status: v.literal("requested"), at: v.number(), by: v.string() }),
-  v.object({
-    status: v.literal("verified"),
-    at: v.number(),
-    /** Staff user id. */
-    by: v.string(),
-    /** YYYY-MM-DD, the last day the license is valid. */
-    expiresOn: v.string(),
-    /** Where staff checked it. */
-    note: v.optional(v.string()),
-  }),
+  verifiedReviewV,
   v.object({
     status: v.literal("declined"),
     at: v.number(),

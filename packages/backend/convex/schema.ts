@@ -9,6 +9,7 @@ import { licenseV, rxHistoryV } from "./lib/licenses";
 import { confirmationStateV, intakeEntryV, intakeWorkV } from "./lib/intakeWork";
 import { priceRequestStatusV } from "./lib/members";
 import { orderQueueV, storedExceptionV } from "./lib/orders";
+import { eligibilityRecordV } from "./lib/payment";
 import { qboAuthorizationFields, qboConnectionFields } from "./lib/qbo/model";
 import { qboEnvironmentV } from "./lib/qbo/protocol";
 import { qboSavedItemFields, qboSaveFields } from "./lib/qbo/saved";
@@ -855,6 +856,8 @@ export default defineSchema({
     clientId: v.optional(v.id("clients")),
     /** The shopper's checkout attempt key on an invoice order, so a repeated submit returns the first order. */
     checkoutAttempt: v.optional(v.string()),
+    /** What let a THS checkout through the payment gate. Absent on orders placed before it was kept, and on WooCommerce imports. */
+    eligibility: v.optional(eligibilityRecordV),
   })
     .index("by_client_created", ["clientId", "createdAt"])
     .index("by_queue", ["queue"])

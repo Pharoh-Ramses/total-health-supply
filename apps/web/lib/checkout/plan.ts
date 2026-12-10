@@ -24,7 +24,7 @@ export type PlannedLine = CheckoutLineItem & { removed: RemovedReason | null };
  */
 export type CheckoutView = {
   shipToState: string | null;
-  method: "card" | "invoice" | null;
+  method: Extract<PaymentPlan, { kind: "pay" }>["method"] | null;
   lines: PlannedLine[];
   payable: CheckoutSummary;
   approvedStates: string[];
