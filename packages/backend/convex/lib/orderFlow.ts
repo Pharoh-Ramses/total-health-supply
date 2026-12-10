@@ -8,6 +8,13 @@ import { available, mainLevel, moveStock } from "./stock";
 export type PaymentEvidence = NonNullable<Doc<"fulfillmentOrders">["paymentEvidence"]>;
 type TaskStatus = Doc<"procurementTasks">["status"];
 
+/** Paid orders and Net 30 terms orders are released to procure, receive, and ship. */
+export function isReleasedForFulfillment(
+  order: Pick<Doc<"fulfillmentOrders">, "paymentStatus" | "paymentTerms">,
+): boolean {
+  return order.paymentStatus === "paid" || order.paymentTerms !== undefined;
+}
+
 export async function loadOrderFacts(ctx: QueryCtx | MutationCtx, order: Doc<"fulfillmentOrders">) {
   const lines = await ctx.db
     .query("fulfillmentLines")
@@ -24,9 +31,11 @@ export async function loadOrderFacts(ctx: QueryCtx | MutationCtx, order: Doc<"fu
     .withIndex("by_order", (q) => q.eq("orderId", order._id))
     .collect();
   const paid = order.paymentStatus === "paid";
+  const releasedForFulfillment = isReleasedForFulfillment(order);
   const facts: OrderFacts = {
     status: order.status,
     paid,
+    releasedForFulfillment,
     stored: order.exception ?? null,
     legacySent: job === null && Boolean(order.shipstationOrderId),
     lines: lines.map((line, index) => ({
@@ -36,7 +45,7 @@ export async function loadOrderFacts(ctx: QueryCtx | MutationCtx, order: Doc<"fu
       weightOz: skus[index]?.weightOz ?? null,
     })),
     job: job?.state ?? null,
-    openTaskWhileUnpaid: !paid && tasks.some((task) => task.status === "open" || task.status === "ordered"),
+    openTaskWhileUnpaid: !releasedForFulfillment && tasks.some((task) => task.status === "open" || task.status === "ordered"),
     labelRecorded: shipments.some((row) => row.state === "label_created" || (row.state === undefined && !row.voided && Boolean(row.trackingNumber))),
   };
   return { lines, skus, job, tasks, shipments, facts, view: classifyOrder(facts) };
@@ -106,6 +115,29 @@ async function reserveToLine(
 }
 
 /**
+ * Releases a Net 30 terms order directly into fulfillment without marking it paid:
+ * any unmet procure quantity becomes a purchasing task and the order advances to
+ * awaiting_stock or ready_to_send.
+ */
+export async function releaseOrderForFulfillment(
+  ctx: MutationCtx,
+  orderId: Id<"fulfillmentOrders">,
+): Promise<OrderView> {
+  const order = await ctx.db.get(orderId);
+  if (!order) throw new Error("Order not found.");
+  const lines = await ctx.db
+    .query("fulfillmentLines")
+    .withIndex("by_order", (q) => q.eq("orderId", order._id))
+    .collect();
+  const open = order.status !== "cancelled" && order.status !== "shipped";
+  for (const line of open ? lines : []) {
+    const unmet = lineQuantities(line).unmet;
+    if (unmet > 0) await openTask(ctx, order, line, unmet);
+  }
+  return await refreshOrder(ctx, orderId);
+}
+
+/**
  * Settles payment once. Free stock covers waiting procure quantity first; only
  * what is still uncovered becomes procurement tasks. A repeat call converges.
  */
@@ -140,8 +172,8 @@ export async function applyPayment(
 export type Allocation = { orderId: Id<"fulfillmentOrders">; skuId: Id<"skus">; quantity: number };
 
 /**
- * Gives received units to the oldest paid unmet demand for the SKU. Unpaid
- * procure quantity is not demand yet, so those units stay free.
+ * Gives received units to the oldest released (paid or Net 30 terms) unmet demand
+ * for the SKU. Unreleased unpaid procure quantity is not demand yet, so those units stay free.
  */
 export async function allocateReceived(
   ctx: MutationCtx,
@@ -162,7 +194,7 @@ export async function allocateReceived(
   for (const task of demand) {
     if (remaining <= 0) break;
     const order = await ctx.db.get(task.orderId);
-    if (!order || order.paymentStatus !== "paid" || order.status === "cancelled" || order.status === "shipped") continue;
+    if (!order || !isReleasedForFulfillment(order) || order.status === "cancelled" || order.status === "shipped") continue;
     const line = await ctx.db.get(task.lineId);
     if (!line) continue;
     const take = await reserveToLine(ctx, line, remaining, { orderId: order._id, receiptId: input.receiptId, actorId: input.actorId });

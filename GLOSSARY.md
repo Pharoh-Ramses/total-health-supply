@@ -33,7 +33,7 @@ The part of actual on-hand with no claim from a fulfillment order.
 _Avoid_: available, in stock, listed
 
 **Receipt**:
-Incoming quantities recorded against actual on-hand. A receipt reserves units to a paid fulfillment order's unmet quantity, and it leaves units free when that procure quantity is still unpaid.
+Incoming quantities recorded against actual on-hand. A receipt reserves units to a paid or Net 30 fulfillment order's unmet quantity, and it leaves units free when an ordinary pay-later order's procure quantity is still unpaid.
 _Avoid_: purchase order
 
 **Manual change**:
@@ -73,7 +73,7 @@ The shopper's order on a storefront, including payment.
 _Avoid_: fulfillment order
 
 **Procurement task**:
-The procure quantity of one SKU on one paid fulfillment order.
+The procure quantity of one SKU on one paid or Net 30 fulfillment order.
 _Avoid_: purchase order, ship quantity
 
 **Purchase order**:
@@ -101,8 +101,12 @@ A client's standing to order provider-only SKUs for delivery to one state. It is
 _Avoid_: Rx flag, prescription membership
 
 **Eligibility record**:
-What a storefront order keeps of why checkout let it through, as it stood when the order was placed: the payment method, the ship-to state, each line's SKU class, and the license behind the Rx approval when a line is provider only. It is a copy, so a later change to the license or a SKU class leaves it as it was. Card, invoice, and automatic reorder checkouts keep one. Orders placed before it was kept have none.
+What a storefront order keeps of why checkout let it through, as it stood when the order was placed: the payment method, the ship-to state, each line's SKU class, and the license behind the Rx approval when a line is provider only. It is a copy, so a later change to the license or a SKU class leaves it as it was. Card, invoice, Net 30 terms, and automatic reorder checkouts keep one. Orders placed before it was kept have none.
 _Avoid_: approval log, Rx flag
+
+**Net 30**:
+Staff-approved payment terms that let an approved client place an order now, ship before payment arrives, and pay the issued invoice by bank transfer within its net days (default 30 days) up to the client's credit limit (default $5,000 for testing, configured in `packages/backend/convex/lib/terms.ts`). Any past-due unpaid Net 30 invoice or order exceeding the remaining credit limit pauses new Net 30 orders until settled or adjusted. Provider-only lines still require Rx approval for the ship-to state.
+_Avoid_: credit card, pay-on-receipt invoice
 
 **Client user**:
 A storefront customer who orders for a client. A person can order for several clients. Staff link one by invite or by approving a request from a shopper whose email domain matches the client, and staff can remove one. A client user can also invite someone to an approved client, and can remove only the people they invited. A staff decision outranks order history. Staff who place an order for a client are not its users. The person who creates a client during onboarding is linked to it at once.

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 type CheckoutOrderSummaryProps = {
   view: CheckoutView;
   updating?: boolean;
+  usingTerms?: boolean;
 };
 
 function LineItem({ item, view }: { item: PlannedLine; view: CheckoutView }) {
@@ -82,6 +83,7 @@ function LineItem({ item, view }: { item: PlannedLine; view: CheckoutView }) {
 export function CheckoutOrderSummary({
   view,
   updating = false,
+  usingTerms = false,
 }: CheckoutOrderSummaryProps) {
   const included = view.lines.filter((line) => line.removed === null);
   const removed = view.lines.filter((line) => line.removed !== null);
@@ -147,13 +149,22 @@ export function CheckoutOrderSummary({
         </div>
         <div className="flex items-center justify-between gap-3 pt-1">
           <p className="font-display text-sm font-medium text-ink">
-            {view.method === "invoice" ? "Invoice total" : "Due today"}
+            {usingTerms && view.terms
+              ? `Invoice total (Net ${view.terms.netDays})`
+              : view.method === "invoice"
+                ? "Invoice total"
+                : "Due today"}
           </p>
           <p className="font-display text-base font-semibold tabular-nums text-ink">
             {formatMoneyFromCents(payable.subtotalCents)}
           </p>
         </div>
-        {view.method === "invoice" ? (
+        {usingTerms && view.terms ? (
+          <p className="font-display text-xs text-ink-secondary">
+            Nothing is charged today. Ships now; pay the invoice by bank
+            transfer within {view.terms.netDays} days.
+          </p>
+        ) : view.method === "invoice" ? (
           <p className="font-display text-xs text-ink-secondary">
             Nothing is charged today. Pay the invoice by bank transfer, due on
             receipt.
@@ -171,8 +182,10 @@ export function CheckoutOrderSummary({
         {payable.hasSubscriptions ? (
           <p className="font-display text-xs text-ink-secondary">
             Subscribe &amp; Save on this order records the cadence you chose.
-            {view.method === "invoice" ? " Placing it" : " Paying"} does not
-            start an automatic reorder. Set a schedule on{" "}
+            {usingTerms || view.method === "invoice"
+              ? " Placing it"
+              : " Paying"}{" "}
+            does not start an automatic reorder. Set a schedule on{" "}
             <Link
               href="/account/auto-reorders"
               className="text-primary hover:text-primary-hover"

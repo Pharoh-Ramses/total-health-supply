@@ -1,0 +1,144 @@
+commit: d9d5bd97ed090f3fa51a84eff7a77beaa8f70413
+
+=== Mutant 1: credit limit check removed in checkTermsOrder
+file: packages/backend/convex/lib/terms.ts
+   × checkTermsOrder > allows an order up to the exact remaining limit and refuses 1 cent over 5ms
+   × enforces credit limit and past-due pause atomically at the server boundary 17ms
+ FAIL  convex/checkoutTerms.test.ts > enforces credit limit and past-due pause atomically at the server boundary
+AssertionError: promise resolved "{ dueDay: '2027-01-04', …(5) }" instead of rejecting
+- Expected
++ Received
+- Error {
+-   "message": "rejected promise",
++ {
++   "dueDay": "2027-01-04",
++   "invoiceNumber": "INV-PXVH4R",
++   "netDays": 30,
++   "orderNumber": "NT-D1BD9DA5",
++   "storefrontOrderId": "10080;storefrontOrders",
++   "total": 25.7,
+ FAIL  convex/lib/terms.test.ts > checkTermsOrder > allows an order up to the exact remaining limit and refuses 1 cent over
+AssertionError: expected { ok: true, netDays: 30, …(3) } to match object { ok: false, code: 'over_limit' }
+- Expected
++ Received
+-   "code": "over_limit",
+-   "ok": false,
++   "ok": true,
+mutant exit: 1 (expected non-zero)
+restored: git diff --exit-code = 0
+restored exit: 0 (expected 0)
+
+=== Mutant 2: past-due pause check removed in checkTermsOrder
+file: packages/backend/convex/lib/terms.ts
+   × checkTermsOrder > refuses past-due invoice with { membershipApproved: true, creditTerms: { status: 'active', kind: 'net_30', netDays: 30, limitCents: 500000, updatedAt: 1, updatedBy: 'user_staff' }, unpaidCents: 1000, pastDueCount: 1, orderTotalCents: 1000 } 5ms
+   × enforces credit limit and past-due pause atomically at the server boundary 18ms
+ FAIL  convex/checkoutTerms.test.ts > enforces credit limit and past-due pause atomically at the server boundary
+AssertionError: promise resolved "{ dueDay: '2027-02-04', …(5) }" instead of rejecting
+- Expected
++ Received
+- Error {
+-   "message": "rejected promise",
++ {
++   "dueDay": "2027-02-04",
++   "invoiceNumber": "INV-83EDDC",
++   "netDays": 30,
++   "orderNumber": "NT-CAB45DF1",
++   "storefrontOrderId": "10080;storefrontOrders",
++   "total": 25.7,
+ FAIL  convex/lib/terms.test.ts > checkTermsOrder > refuses past-due invoice with { membershipApproved: true, creditTerms: { status: 'active', kind: 'net_30', netDays: 30, limitCents: 500000, updatedAt: 1, updatedBy: 'user_staff' }, unpaidCents: 1000, pastDueCount: 1, orderTotalCents: 1000 }
+AssertionError: expected { ok: true, netDays: 30, …(3) } to match object { ok: false, code: 'past_due' }
+- Expected
++ Received
+-   "code": "past_due",
+-   "ok": false,
++   "ok": true,
+mutant exit: 1 (expected non-zero)
+restored: git diff --exit-code = 0
+restored exit: 0 (expected 0)
+
+=== Mutant 3: approved membership check removed in checkTermsOrder
+file: packages/backend/convex/lib/terms.ts
+   × checkTermsOrder > refuses unapproved membership with { membershipApproved: false, creditTerms: { status: 'active', kind: 'net_30', netDays: 30, limitCents: 500000, updatedAt: 1, updatedBy: 'user_staff' }, unpaidCents: +0, pastDueCount: +0, orderTotalCents: 1000 } 5ms
+   × refuses clients without active terms, paused/revoked/unapproved accounts, unapproved Rx, restricted SKUs, and cross-user key reuse 21ms
+ FAIL  convex/checkoutTerms.test.ts > refuses clients without active terms, paused/revoked/unapproved accounts, unapproved Rx, restricted SKUs, and cross-user key reuse
+AssertionError: promise resolved "{ dueDay: '2027-01-04', …(5) }" instead of rejecting
+- Expected
++ Received
+- Error {
+-   "message": "rejected promise",
++ {
++   "dueDay": "2027-01-04",
++   "invoiceNumber": "INV-B8G4QW",
++   "netDays": 30,
++   "orderNumber": "NT-F8422231",
++   "storefrontOrderId": "10072;storefrontOrders",
++   "total": 25.7,
+ FAIL  convex/lib/terms.test.ts > checkTermsOrder > refuses unapproved membership with { membershipApproved: false, creditTerms: { status: 'active', kind: 'net_30', netDays: 30, limitCents: 500000, updatedAt: 1, updatedBy: 'user_staff' }, unpaidCents: +0, pastDueCount: +0, orderTotalCents: 1000 }
+AssertionError: expected { ok: true, netDays: 30, …(3) } to match object { ok: false, code: 'not_approved' }
+- Expected
++ Received
+-   "code": "not_approved",
+-   "ok": false,
++   "ok": true,
+mutant exit: 1 (expected non-zero)
+restored: git diff --exit-code = 0
+restored exit: 0 (expected 0)
+
+=== Mutant 4: removed-lines (Rx/restricted) check bypassed in placeTermsOrder
+file: packages/backend/convex/fulfillment.ts
+   × refuses clients without active terms, paused/revoked/unapproved accounts, unapproved Rx, restricted SKUs, and cross-user key reuse 23ms
+ FAIL  convex/checkoutTerms.test.ts > refuses clients without active terms, paused/revoked/unapproved accounts, unapproved Rx, restricted SKUs, and cross-user key reuse
+AssertionError: promise resolved "{ dueDay: '2027-01-04', …(5) }" instead of rejecting
+- Expected
++ Received
+- Error {
+-   "message": "rejected promise",
++ {
++   "dueDay": "2027-01-04",
++   "invoiceNumber": "INV-93VZY3",
++   "netDays": 30,
++   "orderNumber": "NT-1911B8E7",
++   "storefrontOrderId": "10075;storefrontOrders",
++   "total": 54.7,
+mutant exit: 1 (expected non-zero)
+restored: git diff --exit-code = 0
+restored exit: 0 (expected 0)
+
+=== Mutant 5: markDispatched unpaid gate bypassed for pay-before-ship orders
+file: packages/backend/convex/fulfillment.ts
+   × an approved Rx or OTC Net 30 order ships before payment, keeps eligibility snapshot, and confirms payment after dispatch 80ms
+ FAIL  convex/checkoutTerms.test.ts > an approved Rx or OTC Net 30 order ships before payment, keeps eligibility snapshot, and confirms payment after dispatch
+AssertionError: promise resolved "{ kind: 'dispatched' }" instead of rejecting
+- Expected
++ Received
+- Error {
+-   "message": "rejected promise",
++ {
++   "kind": "dispatched",
+mutant exit: 1 (expected non-zero)
+restored: git diff --exit-code = 0
+restored exit: 0 (expected 0)
+
+=== Mutant 6: web server action Net 30 availability check bypassed
+file: apps/web/app/actions/checkout.ts
+   × refuses before calling Convex when client has no terms 5ms
+   × refuses before calling Convex when client is paused 1ms
+   × refuses before calling Convex when client has a past-due invoice 0ms
+   × refuses before calling Convex when client exceeds remaining credit 0ms
+   × refuses before calling Convex when client has unapproved membership 0ms
+ FAIL  test/terms-checkout.test.ts > refuses before calling Convex when client has no terms
+ FAIL  test/terms-checkout.test.ts > refuses before calling Convex when client is paused
+ FAIL  test/terms-checkout.test.ts > refuses before calling Convex when client has a past-due invoice
+ FAIL  test/terms-checkout.test.ts > refuses before calling Convex when client exceeds remaining credit
+ FAIL  test/terms-checkout.test.ts > refuses before calling Convex when client has unapproved membership
+AssertionError: expected { ok: true, …(5) } to match object { ok: false, outcome: 'not_placed' }
+- Expected
++ Received
+-   "ok": false,
+-   "outcome": "not_placed",
++   "ok": true,
+mutant exit: 1 (expected non-zero)
+restored: git diff --exit-code = 0
+restored exit: 0 (expected 0)
+
+caught 6 of 6 mutants

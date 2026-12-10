@@ -16,8 +16,10 @@ import {
 import { shopperClientId, shopperMemberships, thsAccount } from "./commerce";
 import { shopperMutation, shopperQuery, type Shopper } from "./lib/access";
 import { companyAddressV, shopperPrice, termsOf } from "./lib/clients";
+import { businessDay } from "./lib/licenses";
 import { orderHistoryFilterV, orderHistoryPage } from "./lib/orderHistory";
-import { bankTransferInstructions, INVOICE_METHOD_TITLE } from "./lib/payment";
+import { bankTransferInstructions, INVOICE_METHOD_TITLE, TERMS_METHOD_TITLE } from "./lib/payment";
+import { isPastDue } from "./lib/terms";
 import { refuse } from "./lib/command";
 import { requireMember } from "./members";
 import { storefrontAddress, storefrontOrderLine } from "./schema";
@@ -210,10 +212,20 @@ export const order = shopperQuery({
       source: v.optional(v.string()),
       environment: v.optional(v.union(v.literal("sandbox"), v.literal("live"))),
       paid: v.boolean(),
-      /** Set on an order paid by invoice and bank transfer. `instructions` is null until the operator sets them. */
+      /** Set on an order paid by invoice or Net 30 bank transfer. `instructions` is null until the operator sets them. */
       bankTransfer: v.union(
         v.null(),
         v.object({ instructions: v.union(v.string(), v.null()) }),
+      ),
+      /** Set on an order placed on Net 30 terms. */
+      paymentTerms: v.union(
+        v.null(),
+        v.object({
+          kind: v.literal("net_30"),
+          netDays: v.number(),
+          dueDay: v.string(),
+          pastDue: v.boolean(),
+        }),
       ),
       invoice: v.object({
         number: v.string(),
@@ -243,6 +255,9 @@ export const order = shopperQuery({
     )
       return null;
     const invoice = await invoiceOf(ctx, row);
+    const fulfillment = row.fulfillmentOrderId
+      ? await ctx.db.get(row.fulfillmentOrderId)
+      : null;
     const client = row.clientId ? await ctx.db.get(row.clientId) : null;
     const shipments = row.fulfillmentOrderId
       ? await ctx.db
@@ -252,6 +267,15 @@ export const order = shopperQuery({
           )
           .collect()
       : [];
+    const paid = fulfillment
+      ? fulfillment.paymentStatus === "paid"
+      : ["processing", "completed", "shipped"].includes(row.status);
+    const isTerms =
+      row.source === "terms" ||
+      row.paymentMethodTitle === TERMS_METHOD_TITLE ||
+      fulfillment?.paymentTerms !== undefined;
+    const terms = fulfillment?.paymentTerms ?? invoice?.paymentTerms ?? null;
+    const today = businessDay(Date.now());
     return {
       ...(await summarize(ctx, row, found.customer._id)),
       lineItems: row.lineItems,
@@ -261,13 +285,22 @@ export const order = shopperQuery({
       source: row.source,
       environment: row.environment,
       paymentMethodTitle: row.paymentMethodTitle ?? null,
-      paid: row.fulfillmentOrderId
-        ? (await ctx.db.get(row.fulfillmentOrderId))?.paymentStatus === "paid"
-        : ["processing", "completed", "shipped"].includes(row.status),
+      paid,
       bankTransfer:
-        row.paymentMethodTitle === INVOICE_METHOD_TITLE
+        row.paymentMethodTitle === INVOICE_METHOD_TITLE || isTerms
           ? { instructions: bankTransferInstructions() }
           : null,
+      paymentTerms: terms
+        ? {
+            kind: terms.kind,
+            netDays: terms.netDays,
+            dueDay: terms.dueDay,
+            pastDue:
+              !paid &&
+              fulfillment?.status !== "cancelled" &&
+              isPastDue(terms.dueDay, today),
+          }
+        : null,
       invoice: {
         number: invoice?.invoiceNumber ?? row.orderNumber,
         issuedAt: invoice?.issuedAt ?? null,

@@ -115,4 +115,25 @@ describe("shipstationHandoffStatus", () => {
       }),
     ).toBe("already dispatched");
   });
+
+  it("reports waiting for stock or ready to send for unpaid Net 30 orders released for fulfillment", () => {
+    expect(
+      shipstationHandoffStatus({
+        ...base,
+        paid: false,
+        releasedForFulfillment: true,
+        queue: "awaiting_stock",
+        hasUnmetStock: true,
+      }),
+    ).toBe("waiting for stock");
+    expect(
+      shipstationHandoffStatus({
+        ...base,
+        paid: false,
+        releasedForFulfillment: true,
+        queue: "ready_to_send",
+        hasUnmetStock: false,
+      }),
+    ).toBe("ready to send");
+  });
 });

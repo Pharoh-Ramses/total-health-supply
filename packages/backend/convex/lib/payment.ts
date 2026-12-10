@@ -4,8 +4,8 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { distributionClass, type DistributionClass } from "./domain";
 import { licensesOf, licenseV, rxAccess, verifiedReviewV, type RxAccess, type VerifiedLicense } from "./licenses";
 
-/** How an order pays, least strict first. A cart pays by the strictest method among the lines it may order. */
-export const paymentMethodV = v.union(v.literal("card"), v.literal("invoice"));
+/** How an order pays, least strict first. A cart pays by the strictest method among the lines it may order; eligible clients may choose `terms` (Net 30) instead. */
+export const paymentMethodV = v.union(v.literal("card"), v.literal("invoice"), v.literal("terms"));
 export type PaymentMethod = Infer<typeof paymentMethodV>;
 const METHODS: readonly PaymentMethod[] = paymentMethodV.members.map((member) => member.value);
 
@@ -131,6 +131,7 @@ export function eligibilityRecord(
 }
 
 export const INVOICE_METHOD_TITLE = "Invoice, bank transfer";
+export const TERMS_METHOD_TITLE = "Net 30";
 
 /** The bank transfer instructions invoices print (operator decision D2), or null until the operator sets them. */
 export function bankTransferInstructions(): string | null {

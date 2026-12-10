@@ -20,6 +20,7 @@ import {
 import {
   checkoutViewAction,
   placeInvoiceOrderAction,
+  placeTermsOrderAction,
 } from "@/app/actions/checkout";
 import { AddressFields } from "@/components/checkout/address-fields";
 import { CheckoutOrderSummary } from "@/components/checkout/checkout-order-summary";
@@ -27,6 +28,8 @@ import {
   InvoicePayment,
   NothingToPay,
   RemovedNotice,
+  TermsPayment,
+  TermsUnavailableNotice,
 } from "@/components/checkout/payment-plan-panels";
 import {
   SquareCardField,
@@ -53,8 +56,10 @@ import {
   toSquareBillingContact,
 } from "@/lib/checkout/address";
 import type { CheckoutView } from "@/lib/checkout/plan";
+import { canPayByTerms } from "@/lib/checkout/terms";
 import type { OwnedCardId, SavedCard } from "@/lib/square/cards";
 import type { SquareRuntimeEnvironment } from "@/lib/square/config";
+import { formatMoneyFromCents } from "@/lib/square/money";
 import { cn } from "@/lib/utils";
 
 type CheckoutFormProps = {
@@ -115,6 +120,9 @@ export function CheckoutForm({
   const [subscribeTermsAccepted, setSubscribeTermsAccepted] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [view, setView] = useState(initialView);
+  const [payWithTerms, setPayWithTerms] = useState(
+    () => canPayByTerms(initialView).ok,
+  );
   const [viewFailure, setViewFailure] = useState<{
     state: string | null;
     error: string;
@@ -125,6 +133,10 @@ export function CheckoutForm({
   const viewUpdating = viewStale && viewFailure?.state !== shipToState;
   const amount = view.payable.amount;
   const requireSubscribeTerms = view.payable.hasSubscriptions;
+  const termsAvailability = canPayByTerms(view);
+  const usingTerms =
+    view.method !== null && termsAvailability.ok && payWithTerms;
+  const nonCardOrder = usingTerms || view.method === "invoice";
 
   const loadView = useCallback(async (state: string | null) => {
     const request = ++latestView.current;
@@ -177,7 +189,11 @@ export function CheckoutForm({
     setBilling((current) => ({ ...current, [key]: value }));
   }
 
-  function placeInvoiceOrder(key: string, resolvedBilling: CheckoutAddress) {
+  function placeOfflineOrder(
+    mode: "invoice" | "terms",
+    key: string,
+    resolvedBilling: CheckoutAddress,
+  ) {
     startTransition(async () => {
       try {
         localStorage.setItem(
@@ -185,14 +201,18 @@ export function CheckoutForm({
           JSON.stringify({ kind: "pending", key }),
         );
         setAttempt({ kind: "pending", key });
-        const result = await placeInvoiceOrderAction({
+        const payload = {
           attemptKey: key,
           email: email.trim(),
           shipping,
           billing: resolvedBilling,
           amountCents: view.payable.subtotalCents,
           subscribeTermsAccepted,
-        });
+        };
+        const result =
+          mode === "terms"
+            ? await placeTermsOrderAction(payload)
+            : await placeInvoiceOrderAction(payload);
         if (result.ok) {
           localStorage.removeItem(storageKey);
           const params = new URLSearchParams({
@@ -223,13 +243,12 @@ export function CheckoutForm({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const invoice = view.method === "invoice";
     if (
       submitting.current ||
       !attempt ||
       viewStale ||
       view.method === null ||
-      (invoice ? attempt.kind === "received" : attempt.kind !== "ready")
+      (nonCardOrder ? attempt.kind === "received" : attempt.kind !== "ready")
     )
       return;
     setError(null);
@@ -277,7 +296,7 @@ export function CheckoutForm({
     }
 
     submitting.current = true;
-    if (invoice) {
+    if (nonCardOrder) {
       if (requireSubscribeTerms && !subscribeTermsAccepted) {
         submitting.current = false;
         setError(
@@ -285,7 +304,11 @@ export function CheckoutForm({
         );
         return;
       }
-      placeInvoiceOrder(attempt.key, resolvedBilling);
+      placeOfflineOrder(
+        usingTerms ? "terms" : "invoice",
+        attempt.key,
+        resolvedBilling,
+      );
       return;
     }
     startTransition(async () => {
@@ -414,7 +437,11 @@ export function CheckoutForm({
   return (
     <>
       <aside className="order-1 lg:order-2 lg:sticky lg:top-24">
-        <CheckoutOrderSummary view={view} updating={viewUpdating} />
+        <CheckoutOrderSummary
+          view={view}
+          updating={viewUpdating}
+          usingTerms={usingTerms}
+        />
       </aside>
       <div className="order-2 min-w-0 lg:order-1">
         <form className="space-y-8" onSubmit={handleSubmit} noValidate>
@@ -500,7 +527,7 @@ export function CheckoutForm({
                 Billing address
               </legend>
               <p className="mt-1 text-sm text-ink-secondary">
-                {view.method === "invoice"
+                {nonCardOrder
                   ? "Printed on your invoice."
                   : "Used for the card on this payment."}
               </p>
@@ -547,20 +574,18 @@ export function CheckoutForm({
             <p role="status" aria-live="polite" className="sr-only">
               {viewUpdating
                 ? "Checking how this order is paid for the new state."
-                : view.method === "invoice"
-                  ? "This order is paid by invoice."
-                  : view.method === "card"
-                    ? "This order is paid by card."
-                    : "Nothing in your cart can be ordered for this address."}
+                : usingTerms && view.terms
+                  ? `This order is billed on Net ${view.terms.netDays} terms.`
+                  : view.method === "invoice"
+                    ? "This order is paid by invoice."
+                    : view.method === "card"
+                      ? "This order is paid by card."
+                      : "Nothing in your cart can be ordered for this address."}
             </p>
             <div
               className={cn("transition-opacity", viewUpdating && "opacity-60")}
             >
-              {view.method === "invoice" ? (
-                <div className="mt-4">
-                  <InvoicePayment view={view} email={email} />
-                </div>
-              ) : view.method === null ? (
+              {view.method === null ? (
                 <div className="mt-4">
                   <NothingToPay view={view} />
                 </div>
@@ -568,58 +593,139 @@ export function CheckoutForm({
                 <>
                   {view.lines.some((line) => line.removed !== null) ? (
                     <div className="mt-4">
-                      <RemovedNotice view={view} />
+                      <RemovedNotice view={view} usingTerms={usingTerms} />
                     </div>
                   ) : null}
-                  <div className="mt-4 rounded-md border border-border bg-surface px-4 py-3 text-sm text-ink-secondary">
-                    {environment === "sandbox"
-                      ? "Sandbox mode — use Square test cards. No real charges."
-                      : "Secure card payment"}
-                  </div>
-                  {cardsUnavailable ? (
-                    <p
-                      role="status"
-                      className="mt-3 text-sm text-ink-secondary"
-                    >
-                      Your saved cards could not be loaded. Reload to try again,
-                      or use a new card below.
-                    </p>
-                  ) : null}
-                  {savedCards.length > 0 ? (
+
+                  {termsAvailability.ok ? (
                     <div
                       role="radiogroup"
-                      aria-label="Pay with"
+                      aria-label="Payment method"
                       className="mt-4 divide-y divide-border overflow-hidden rounded-md border border-border"
                     >
-                      {savedCards.map((saved) => {
-                        const expired = isExpired(saved);
-                        return (
-                          <PaymentChoice
-                            key={saved.id}
-                            checked={savedCardId === saved.id}
-                            disabled={isPending || expired}
-                            onSelect={() => setSavedCardId(saved.id)}
-                          >
-                            <SavedCardSummary card={saved} />
-                          </PaymentChoice>
-                        );
-                      })}
-                      <PaymentChoice
-                        checked={savedCardId === null}
+                      <MethodOption
+                        name="checkout-method-choice"
+                        checked={usingTerms}
                         disabled={isPending}
-                        onSelect={() => setSavedCardId(null)}
+                        onSelect={() => {
+                          setError(null);
+                          setPayWithTerms(true);
+                        }}
                       >
-                        <span className="font-display text-sm font-medium text-ink">
-                          Use a new card
-                        </span>
-                      </PaymentChoice>
+                        <div className="min-w-0">
+                          <p className="font-display text-sm font-medium text-ink">
+                            Net {termsAvailability.terms.netDays} terms
+                          </p>
+                          <p className="text-xs text-ink-secondary">
+                            Ships now · Due in{" "}
+                            {termsAvailability.terms.netDays} days ·{" "}
+                            {formatMoneyFromCents(
+                              termsAvailability.terms.availableCents,
+                            )}{" "}
+                            available
+                          </p>
+                        </div>
+                      </MethodOption>
+                      <MethodOption
+                        name="checkout-method-choice"
+                        checked={!usingTerms}
+                        disabled={isPending}
+                        onSelect={() => {
+                          setError(null);
+                          setPayWithTerms(false);
+                        }}
+                      >
+                        <div className="min-w-0">
+                          <p className="font-display text-sm font-medium text-ink">
+                            {view.method === "invoice"
+                              ? "Invoice (pay before shipping)"
+                              : "Card"}
+                          </p>
+                          <p className="text-xs text-ink-secondary">
+                            {view.method === "invoice"
+                              ? "Bank transfer due on receipt"
+                              : `Pay $${amount} today by card`}
+                          </p>
+                        </div>
+                      </MethodOption>
                     </div>
-                  ) : null}
-                  {savedCardId === null ? (
+                  ) : termsAvailability.terms ? (
                     <div className="mt-4">
-                      <SquareCardField card={card} />
+                      <TermsUnavailableNotice
+                        availability={termsAvailability}
+                        orderTotalCents={view.payable.subtotalCents}
+                        fallbackMethod={
+                          view.method === "invoice" ? "invoice" : "card"
+                        }
+                      />
                     </div>
                   ) : null}
+
+                  {usingTerms && termsAvailability.ok ? (
+                    <div className="mt-4">
+                      <TermsPayment
+                        view={view}
+                        email={email}
+                        terms={termsAvailability.terms}
+                      />
+                    </div>
+                  ) : view.method === "invoice" ? (
+                    <div className="mt-4">
+                      <InvoicePayment view={view} email={email} />
+                    </div>
+                  ) : (
+                    <>
+                      <div className="mt-4 rounded-md border border-border bg-surface px-4 py-3 text-sm text-ink-secondary">
+                        {environment === "sandbox"
+                          ? "Sandbox mode — use Square test cards. No real charges."
+                          : "Secure card payment"}
+                      </div>
+                      {cardsUnavailable ? (
+                        <p
+                          role="status"
+                          className="mt-3 text-sm text-ink-secondary"
+                        >
+                          Your saved cards could not be loaded. Reload to try
+                          again, or use a new card below.
+                        </p>
+                      ) : null}
+                      {savedCards.length > 0 ? (
+                        <div
+                          role="radiogroup"
+                          aria-label="Pay with"
+                          className="mt-4 divide-y divide-border overflow-hidden rounded-md border border-border"
+                        >
+                          {savedCards.map((saved) => {
+                            const expired = isExpired(saved);
+                            return (
+                              <PaymentChoice
+                                key={saved.id}
+                                checked={savedCardId === saved.id}
+                                disabled={isPending || expired}
+                                onSelect={() => setSavedCardId(saved.id)}
+                              >
+                                <SavedCardSummary card={saved} />
+                              </PaymentChoice>
+                            );
+                          })}
+                          <PaymentChoice
+                            checked={savedCardId === null}
+                            disabled={isPending}
+                            onSelect={() => setSavedCardId(null)}
+                          >
+                            <span className="font-display text-sm font-medium text-ink">
+                              Use a new card
+                            </span>
+                          </PaymentChoice>
+                        </div>
+                      ) : null}
+                      {savedCardId === null ? (
+                        <div className="mt-4">
+                          <SquareCardField card={card} />
+                        </div>
+                      ) : null}
+                    </>
+                  )}
                 </>
               )}
             </div>
@@ -663,7 +769,7 @@ export function CheckoutForm({
             </p>
           ) : null}
 
-          {view.method === "card" && attempt && attempt.kind !== "ready" ? (
+          {!nonCardOrder && view.method === "card" && attempt && attempt.kind !== "ready" ? (
             <div
               role="status"
               className="space-y-2 rounded-md border border-border bg-surface p-4 text-sm text-ink"
@@ -703,23 +809,26 @@ export function CheckoutForm({
                 viewStale ||
                 isPending ||
                 (requireSubscribeTerms && !subscribeTermsAccepted) ||
-                (view.method === "invoice"
+                (nonCardOrder
                   ? attempt.kind === "received"
                   : attempt.kind !== "ready" ||
                     (savedCardId === null && card.status.kind !== "ready"))
               }
             >
               {isPending
-                ? view.method === "invoice"
+                ? nonCardOrder
                   ? "Placing order…"
                   : "Processing…"
-                : view.method === "invoice"
-                  ? "Place order"
-                  : `Pay $${amount}`}
+                : usingTerms && view.terms
+                  ? `Place Net ${view.terms.netDays} order`
+                  : view.method === "invoice"
+                    ? "Place order"
+                    : `Pay $${amount}`}
             </Button>
           )}
 
-          {view.method === "card" &&
+          {!nonCardOrder &&
+          view.method === "card" &&
           environment === "sandbox" &&
           savedCardId === null ? (
             <p className="text-xs text-muted">
@@ -730,6 +839,40 @@ export function CheckoutForm({
         </form>
       </div>
     </>
+  );
+}
+
+function MethodOption({
+  name,
+  checked,
+  disabled,
+  onSelect,
+  children,
+}: {
+  name: string;
+  checked: boolean;
+  disabled: boolean;
+  onSelect: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <label
+      className={cn(
+        "flex cursor-pointer items-center gap-3.5 px-4 py-3.5 transition-colors",
+        checked ? "bg-primary-subtle/60" : "bg-bg hover:bg-surface",
+        disabled && !checked && "cursor-not-allowed opacity-60 hover:bg-bg",
+      )}
+    >
+      <input
+        type="radio"
+        name={name}
+        checked={checked}
+        disabled={disabled}
+        onChange={onSelect}
+        className="size-4 shrink-0 border-border text-primary focus:ring-2 focus:ring-primary/20"
+      />
+      {children}
+    </label>
   );
 }
 

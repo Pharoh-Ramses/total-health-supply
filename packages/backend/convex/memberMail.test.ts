@@ -378,3 +378,26 @@ test("an invoice email lists the lines and total, prints the bank transfer instr
   expect(mail.text).toContain(`${DEFAULT_SHOP_URL}/account/orders/order_1/invoice`);
   expect(buildMemberMail(event).text).toContain(BANK_TRANSFER_PENDING);
 });
+
+test("a Net 30 invoice email states the due date and says the order is being prepared now", () => {
+  const event = {
+    kind: "invoice_issued" as const,
+    to: "ada@bright.example",
+    contactName: "Ada",
+    clientName: "Bright Clinic",
+    orderId: "order_2" as Id<"storefrontOrders">,
+    orderNumber: "NT-9A8B7C6D",
+    invoiceNumber: "INV-NET301",
+    total: 54.7,
+    paymentTerms: { netDays: 30, dueDay: "2027-01-04" },
+    lines: [
+      { title: "Nitrile exam gloves", sku: "GLV-NIT-300", quantity: 2, lineTotal: 25.7 },
+    ],
+  };
+  const mail = buildMemberMail(event, { bankTransfer: "Bank: First Test Bank\nAccount: 000" });
+  expect(mail.text).toContain("billed on Net 30 terms");
+  expect(mail.text).toContain("Total due by January 4, 2027 (Net 30): $54.70");
+  expect(mail.text).toContain("Your order is being prepared for shipment now.");
+  expect(mail.text).not.toContain("due on receipt");
+  expect(mail.text).not.toContain("as soon as the transfer arrives");
+});

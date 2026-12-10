@@ -23,6 +23,7 @@ import {
 import { shipstationJobStateV } from "./lib/shipstation";
 import { cardV, cadenceV, linesV, occurrenceStateV, planStateV, quoteV, targetV } from "./lib/recurring";
 import { integrationSyncFields } from "./lib/syncState";
+import { clientCreditTermsV, invoicePaymentTermsV, orderPaymentTermsV } from "./lib/terms";
 
 export const skuStatus = v.union(
   v.literal("active"),
@@ -428,6 +429,8 @@ export default defineSchema({
     /** When the oldest open Rx request arrived. Written only with `licenses`, so the review queue can find requests by index. */
     rxRequestedAt: v.optional(v.number()),
     rxHistory: v.optional(rxHistoryV),
+    /** Staff-managed Net 30 terms and credit limit for this client. */
+    creditTerms: v.optional(clientCreditTermsV),
   })
     .index("by_slug", ["slug"])
     .index("by_salesperson", ["signup.salespersonId"])
@@ -706,6 +709,8 @@ export default defineSchema({
     shipstationSync: v.optional(shipstationSyncStatus),
     paidAt: v.optional(v.number()),
     paymentEvidence: v.optional(paymentEvidence),
+    /** Set on orders placed on Net 30 terms, which release for fulfillment before payment settles. */
+    paymentTerms: v.optional(orderPaymentTermsV),
     exception: v.optional(storedExceptionV),
     dispatchedAt: v.optional(v.number()),
     dispatchedBy: v.optional(v.string()),
@@ -778,6 +783,9 @@ export default defineSchema({
     ),
     total: v.number(),
     issuedAt: v.optional(v.number()),
+    dueDay: v.optional(v.string()),
+    dueAt: v.optional(v.number()),
+    paymentTerms: v.optional(invoicePaymentTermsV),
   })
     .index("by_order", ["orderId"])
     .index("by_invoice_number", ["invoiceNumber"]),

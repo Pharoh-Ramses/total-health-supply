@@ -138,6 +138,9 @@ export default function OrderInvoicePage() {
                 {invoice.issuedAt
                   ? ` · ${formatIssuedAt(invoice.issuedAt)}`
                   : ""}
+                {invoice.paymentTerms
+                  ? ` · Net ${invoice.paymentTerms.netDays} · Due ${invoice.dueDay ?? invoice.paymentTerms.dueDay}`
+                  : ""}
               </p>
             </div>
             {order ? (

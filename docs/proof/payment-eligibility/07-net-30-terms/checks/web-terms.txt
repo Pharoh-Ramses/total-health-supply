@@ -1,0 +1,52 @@
+
+ RUN  v3.2.7 /tmp/ths-net-30/apps/web
+
+ ✓ test/invoice-checkout.test.ts > an invoice cart places one order for the server-priced lines and clears them 3ms
+ ✓ test/invoice-checkout.test.ts > a cart whose plan pays by card is never placed as an invoice 0ms
+ ✓ test/invoice-checkout.test.ts > a cart whose plan drops a line is never placed as an invoice 0ms
+ ✓ test/invoice-checkout.test.ts > a cart whose plan has nothing to pay is never placed as an invoice 0ms
+ ✓ test/invoice-checkout.test.ts > a total the buyer did not see is refused with the current total 9ms
+ ✓ test/invoice-checkout.test.ts > a refusal places nothing, and a lost response asks for a retry with the same key 1ms
+ ✓ test/terms-checkout.test.ts > an eligible Net 30 cart places one terms order and clears payable lines 3ms
+ ✓ test/terms-checkout.test.ts > when an unapproved Rx line is removed, Net 30 orders only the payable OTC lines and keeps the Rx line in cart 1ms
+ ✓ test/terms-checkout.test.ts > refuses before calling Convex when client has no terms 0ms
+ ✓ test/terms-checkout.test.ts > refuses before calling Convex when client is paused 0ms
+ ✓ test/terms-checkout.test.ts > refuses before calling Convex when client has a past-due invoice 0ms
+ ✓ test/terms-checkout.test.ts > refuses before calling Convex when client exceeds remaining credit 8ms
+ ✓ test/terms-checkout.test.ts > refuses before calling Convex when client has unapproved membership 0ms
+ ✓ test/terms-checkout.test.ts > refuses nothing_to_pay and total mismatch without calling Convex 0ms
+ ✓ test/terms-checkout.test.ts > propagates Convex command refusals and marks lost responses unknown 0ms
+stderr | test/payment-route.test.ts > a pending payment never appears as a completed order
+[checkout] payment confirmation pending { paymentId: 'payment-1', attemptId: 'attempt-1' }
+
+ ✓ test/payment-route.test.ts > a captured payment remains identifiable when recording the order fails 13ms
+ ✓ test/payment-route.test.ts > checkout associates a practice only with a verified Clerk email 1ms
+ ✓ test/payment-route.test.ts > checkout associates a practice only with a unverified Clerk email 1ms
+ ✓ test/payment-route.test.ts > a lost processor response never tells the shopper it is safe to pay again 1ms
+ ✓ test/payment-route.test.ts > missing cart prices prevent the charge on the server 0ms
+ ✓ test/payment-route.test.ts > cart cleanup failure still returns the saved order and payment 1ms
+ ✓ test/payment-route.test.ts > repeated requests use the same provider idempotency key and server-priced amount 1ms
+ ✓ test/payment-route.test.ts > a pending payment never appears as a completed order 1ms
+ ✓ test/payment-route.test.ts > a new card token is charged as the source without a customer 0ms
+ ✓ test/payment-route.test.ts > a saved card is charged with the shopper's Square customer 1ms
+ ✓ test/payment-route.test.ts > a body with both a token and a saved card is refused without charging 0ms
+ ✓ test/payment-route.test.ts > a body with neither a token nor a saved card is refused without charging 0ms
+ ✓ test/payment-route.test.ts > a body with a blank saved card id is refused without charging 0ms
+ ✓ test/payment-route.test.ts > another customer's saved card is refused without charging 0ms
+ ✓ test/payment-route.test.ts > a shopper with no Square customer cannot charge a saved card 0ms
+ ✓ test/payment-route.test.ts > a failed saved card lookup tells the shopper nothing was charged 0ms
+ ✓ test/payment-route.test.ts > a stored card submitted as a token cannot bypass the ownership check 0ms
+ ✓ test/payment-route.test.ts > retries of a saved-card charge preserve the provider idempotency key 1ms
+ ✓ test/payment-route.test.ts > CASH cannot be submitted as an online card payment 0ms
+ ✓ test/payment-route.test.ts > EXTERNAL cannot be submitted as an online card payment 0ms
+ ✓ test/payment-route.test.ts > a prescription cart that pays by invoice is refused before any charge 0ms
+ ✓ test/payment-route.test.ts > a cart with nothing the buyer may order is refused before any charge 0ms
+ ✓ test/payment-route.test.ts > lines the plan removes are not charged and stay in the cart 1ms
+ ✓ test/payment-route.test.ts > a total the buyer did not see is refused before any charge 0ms
+ ✓ test/payment-route.test.ts > a payment plan that cannot load is refused before any charge 0ms
+
+ Test Files  3 passed (3)
+      Tests  40 passed (40)
+   Start at  00:25:15
+   Duration  521ms (transform 159ms, setup 0ms, collect 565ms, tests 53ms, environment 0ms, prepare 103ms)
+

@@ -10,13 +10,23 @@ import { resolveStorefrontPrice } from "./lib/clientCatalog";
 import { actorV, refuse, requireNote } from "./lib/command";
 import { packingSlipName } from "./lib/domain";
 import { businessDay } from "./lib/licenses";
-import { buyerRx, eligibilityLine, eligibilityRecord, INVOICE_METHOD_TITLE, paymentPlan, type EligibilityLine } from "./lib/payment";
+import {
+  buyerRx,
+  eligibilityLine,
+  eligibilityRecord,
+  INVOICE_METHOD_TITLE,
+  paymentPlan,
+  TERMS_METHOD_TITLE,
+  type EligibilityLine,
+} from "./lib/payment";
 import { issueInvoice } from "./invoices";
 import { loadThsRetailPriceForSku } from "./lib/listings";
 import {
   applyPayment,
+  isReleasedForFulfillment,
   loadOrderFacts,
   refreshOrder,
+  releaseOrderForFulfillment,
   setTaskStatus,
 } from "./lib/orderFlow";
 import { linesFromItems, matchSku, writeOrderLines } from "./lib/orderLines";
@@ -25,6 +35,8 @@ import { enqueueStockJob } from "./lib/qboJobs";
 import { moveCounted } from "./lib/queues";
 import { setJobState } from "./lib/shipstationJobs";
 import { available, mainLevel, moveStock } from "./lib/stock";
+import { checkTermsOrder, paymentTermsFor, type OrderPaymentTerms } from "./lib/terms";
+import { clientTermsLedger } from "./lib/termsLedger";
 import { storefrontAddress, storefrontOrderLine } from "./schema";
 
 const THS_STOREFRONT_SLUG = "ths";
@@ -190,6 +202,7 @@ export async function insertOrder(
     channel: NonNullable<Doc<"fulfillmentOrders">["channel"]>;
     rows: Resolved[];
     actorId?: string;
+    paymentTerms?: OrderPaymentTerms;
   },
 ): Promise<Id<"fulfillmentOrders">> {
   const slip = packingSlipName({
@@ -222,6 +235,7 @@ export async function insertOrder(
     ),
     channel: input.channel,
     paymentStatus: "unpaid",
+    ...(input.paymentTerms ? { paymentTerms: input.paymentTerms } : {}),
     packingSlipName: slip.soldBy,
   });
   let anyReserved = false;
@@ -596,9 +610,13 @@ async function invoiceOrderResult(ctx: MutationCtx, order: Doc<"storefrontOrders
   return { storefrontOrderId: order._id, orderNumber: order.orderNumber, invoiceNumber: invoice.invoiceNumber, total: order.total };
 }
 
-async function allocateInvoiceOrderNumber(ctx: MutationCtx, storefrontId: Id<"storefronts">): Promise<string> {
+async function allocateOrderNumber(
+  ctx: MutationCtx,
+  storefrontId: Id<"storefronts">,
+  prefix: "BT" | "NT",
+): Promise<string> {
   for (let attempt = 0; attempt < 5; attempt += 1) {
-    const orderNumber = `BT-${crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+    const orderNumber = `${prefix}-${crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase()}`;
     const taken = await ctx.db
       .query("fulfillmentOrders")
       .withIndex("by_storefront_external", (q) => q.eq("storefrontId", storefrontId).eq("externalOrderId", orderNumber))
@@ -606,6 +624,26 @@ async function allocateInvoiceOrderNumber(ctx: MutationCtx, storefrontId: Id<"st
     if (!taken) return orderNumber;
   }
   throw new Error("Could not allocate an order number.");
+}
+
+const termsOrderV = v.object({
+  storefrontOrderId: v.id("storefrontOrders"),
+  orderNumber: v.string(),
+  invoiceNumber: v.string(),
+  total: v.number(),
+  dueDay: v.string(),
+  netDays: v.number(),
+});
+
+async function termsOrderResult(ctx: MutationCtx, order: Doc<"storefrontOrders">) {
+  const base = await invoiceOrderResult(ctx, order);
+  const fulfillment = order.fulfillmentOrderId ? await ctx.db.get(order.fulfillmentOrderId) : null;
+  if (!fulfillment?.paymentTerms) throw new Error("Net 30 order has no payment terms.");
+  return {
+    ...base,
+    dueDay: fulfillment.paymentTerms.dueDay,
+    netDays: fulfillment.paymentTerms.netDays,
+  };
 }
 
 /**
@@ -653,7 +691,7 @@ export const placeInvoiceOrder = internalMutation({
     if (plan.removed.length > 0) refuse("lines_removed", "Some products in your cart can't be ordered. Review your order and try again.");
 
     const total = roundCents(args.lineItems.reduce((sum, line) => sum + line.lineTotal, 0));
-    const orderNumber = await allocateInvoiceOrderNumber(ctx, found.storefront._id);
+    const orderNumber = await allocateOrderNumber(ctx, found.storefront._id, "BT");
     const fulfillmentOrderId = await insertOrder(ctx, {
       storefront: found.storefront,
       client: found.client,
@@ -722,6 +760,168 @@ export const placeInvoiceOrder = internalMutation({
       },
     });
     return { storefrontOrderId, orderNumber, invoiceNumber: invoice.invoiceNumber, total };
+  },
+});
+
+/**
+ * An order placed on Net 30 terms: validates SKU/Rx eligibility and the client's
+ * live Net 30 standing (approved membership, active terms, no past-due unpaid
+ * invoice, and unpaid balance + total <= credit limit), then creates the storefront
+ * order, releases the unpaid fulfillment order straight into stock/shipping, and
+ * issues the Net 30 invoice in one transaction.
+ */
+export const placeTermsOrder = internalMutation({
+  args: {
+    ...checkoutBuyerV.fields,
+    attemptKey: v.string(),
+    lineItems: v.array(storefrontOrderLine),
+  },
+  returns: termsOrderV,
+  handler: async (ctx, args) => {
+    const attemptKey = args.attemptKey.trim();
+    if (!attemptKey || attemptKey.length > 100) refuse("invalid", "A checkout attempt key is required.");
+    const prior = await ctx.db
+      .query("storefrontOrders")
+      .withIndex("by_checkout_attempt", (q) => q.eq("checkoutAttempt", attemptKey))
+      .unique();
+    if (prior) {
+      if (prior.clerkUserId !== args.clerkUserId.trim() || prior.source !== "terms") {
+        refuse("attempt_taken", "Start checkout again.");
+      }
+      return await termsOrderResult(ctx, prior);
+    }
+
+    for (const line of args.lineItems) {
+      if (!Number.isFinite(line.unitPrice) || line.unitPrice < 0) {
+        refuse("invalid_price", "Line prices must be zero or greater.");
+      }
+    }
+
+    const found = await storefrontBySlug(ctx, THS_STOREFRONT_SLUG);
+    if (!found) refuse("no_storefront", "The THS storefront or its client is missing or paused.");
+    const resolved = await resolveItems(
+      ctx,
+      found.storefront,
+      found.client,
+      args.lineItems.map((line) => ({ sku: line.sku, quantity: line.quantity, sellUnitPrice: line.unitPrice })),
+    );
+    if (!resolved.ok) refuse(resolved.reason, resolved.detail);
+
+    const { clerkUserId, email, customer, clientId } = await checkoutBuyer(ctx, found.storefront._id, args);
+    const client = clientId ? await ctx.db.get(clientId) : null;
+    const at = Date.now();
+    const today = businessDay(at);
+    const lines = resolved.rows.map((row) => eligibilityLine(row.sku));
+    const rx = buyerRx(client, args.shipping.state, today);
+    const plan = paymentPlan(lines, rx);
+    if (plan.kind !== "pay") {
+      refuse("nothing_to_pay", "Nothing in your cart can be ordered for this address. Review your order and try again.");
+    }
+    if (plan.removed.length > 0) {
+      refuse("lines_removed", "Some products in your cart can't be ordered. Review your order and try again.");
+    }
+
+    const total = roundCents(
+      resolved.rows.reduce((sum, row) => sum + roundCents(row.sellUnitPrice * row.quantity), 0),
+    );
+    const orderTotalCents = Math.round(total * 100);
+    const ledger = client
+      ? await clientTermsLedger(ctx, client._id, today)
+      : { unpaidCents: 0, pastDueCount: 0, openOrderCount: 0, openOrders: [] };
+    const decision = checkTermsOrder({
+      membershipApproved: client?.membership?.status === "approved",
+      creditTerms: client?.creditTerms,
+      unpaidCents: ledger.unpaidCents,
+      pastDueCount: ledger.pastDueCount,
+      orderTotalCents,
+    });
+    if (!decision.ok) refuse(decision.code, decision.message);
+
+    const paymentTerms = paymentTermsFor(at, today, decision.netDays);
+    const orderNumber = await allocateOrderNumber(ctx, found.storefront._id, "NT");
+    const fulfillmentOrderId = await insertOrder(ctx, {
+      storefront: found.storefront,
+      client: found.client,
+      externalOrderId: orderNumber,
+      shipTo: {
+        shipToName: `${args.shipping.firstName} ${args.shipping.lastName}`.trim(),
+        shipToAddress1: args.shipping.address1,
+        shipToAddress2: args.shipping.address2,
+        shipToCity: args.shipping.city,
+        shipToState: args.shipping.state,
+        shipToPostcode: args.shipping.postcode,
+        shipToCountry: args.shipping.country,
+      },
+      channel: "ths",
+      rows: resolved.rows,
+      paymentTerms,
+    });
+    await releaseOrderForFulfillment(ctx, fulfillmentOrderId);
+
+    const storefrontOrderId = await ctx.db.insert("storefrontOrders", {
+      storefrontId: found.storefront._id,
+      customerId: customer._id,
+      clientId: clientId ?? undefined,
+      clerkUserId,
+      orderNumber,
+      status: "processing",
+      email,
+      total,
+      currency: "USD",
+      paymentMethodTitle: TERMS_METHOD_TITLE,
+      source: "terms",
+      checkoutAttempt: attemptKey,
+      fulfillmentOrderId,
+      queue: "accepted",
+      billing: args.billing,
+      shipping: args.shipping,
+      lineItems: args.lineItems,
+      createdAt: at,
+      eligibility: eligibilityRecord(lines, rx, { method: "terms", shipToState: args.shipping.state, at }),
+    });
+    await moveCounted(ctx, "checkout", undefined, "accepted");
+    await countOrder(ctx, customer, args, total);
+    const recorded = await ctx.db.get(storefrontOrderId);
+    if (!recorded) throw new Error("Storefront order vanished.");
+    await writeOrderLines(ctx, recorded, await linesFromItems(ctx, recorded));
+
+    const billing = args.billing;
+    const invoice = await issueInvoice(
+      ctx,
+      fulfillmentOrderId,
+      {
+        billToName: billing.company?.trim() || `${billing.firstName} ${billing.lastName}`.trim(),
+        billToAddress1: billing.address1,
+        billToAddress2: billing.address2 || undefined,
+        billToCity: billing.city,
+        billToState: billing.state,
+        billToPostcode: billing.postcode,
+        billToCountry: billing.country,
+      },
+      paymentTerms,
+    );
+    await ctx.scheduler.runAfter(0, internal.memberMail.send, {
+      event: {
+        kind: "invoice_issued",
+        to: email,
+        contactName: args.billing.firstName.trim() || undefined,
+        clientName: client?.name,
+        orderId: storefrontOrderId,
+        orderNumber,
+        invoiceNumber: invoice.invoiceNumber,
+        total,
+        paymentTerms: { netDays: paymentTerms.netDays, dueDay: paymentTerms.dueDay },
+        lines: args.lineItems.map((line) => ({ title: line.title, sku: line.sku, quantity: line.quantity, lineTotal: line.lineTotal })),
+      },
+    });
+    return {
+      storefrontOrderId,
+      orderNumber,
+      invoiceNumber: invoice.invoiceNumber,
+      total,
+      dueDay: paymentTerms.dueDay,
+      netDays: paymentTerms.netDays,
+    };
   },
 });
 
@@ -956,8 +1156,8 @@ export const markDispatched = internalMutation({
       return { kind: "already_dispatched" as const };
     if (order.status === "cancelled")
       refuse("cancelled", "A cancelled order cannot be dispatched.");
-    if (order.paymentStatus !== "paid")
-      refuse("unpaid", "Only paid orders can be dispatched.");
+    if (!isReleasedForFulfillment(order))
+      refuse("unpaid", "Only paid or Net 30 terms orders can be dispatched.");
     const { lines, job, shipments } = await loadOrderFacts(ctx, order);
     if (job?.state.kind === "sending" || job?.state.kind === "unknown") {
       refuse(
@@ -1069,6 +1269,7 @@ const orderRow = async (
     shipToState: order.shipToState,
     channel: order.channel ?? null,
     paymentStatus: order.paymentStatus ?? "unpaid",
+    paymentTerms: order.paymentTerms ?? null,
     invoiceNumber: (await issuedInvoice(ctx, order._id))?.invoiceNumber ?? null,
     status: order.status,
     wholesaleTotal: order.wholesaleTotal,
@@ -1122,7 +1323,14 @@ export const orderDetail = staffQuery({
       storefrontOrderNumber: storefrontOrder?.orderNumber ?? null,
       paymentMethodTitle: storefrontOrder?.paymentMethodTitle ?? null,
       eligibility: storefrontOrder?.eligibility ?? null,
-      invoice: invoice?.invoiceNumber ? { number: invoice.invoiceNumber, issuedAt: invoice.issuedAt ?? null, total: invoice.total } : null,
+      invoice: invoice?.invoiceNumber
+        ? {
+            number: invoice.invoiceNumber,
+            issuedAt: invoice.issuedAt ?? null,
+            total: invoice.total,
+            dueDay: invoice.dueDay ?? order.paymentTerms?.dueDay ?? null,
+          }
+        : null,
       lines: loaded.lines.map((line, index) => ({
         ...line,
         ...lineQuantities(line),

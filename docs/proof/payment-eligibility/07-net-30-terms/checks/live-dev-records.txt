@@ -1,0 +1,348 @@
+Live Net 30 verification on Convex dev (dev:cheerful-crow-480), sealed application commit d9d5bd97ed090f3fa51a84eff7a77beaa8f70413.
+Run under devlock.sh on 2026-12-10T06:25:01Z. No convex dev watcher ran; functions pushed once via convex dev --once.
+Shopper: council-tour-checkout-rx+clerk_test@example.com (client j97azmf36p8evq5pzk620wkpx58kqk47).
+Staff: convex-auth-staff+clerk_test@example.com.
+
+=== Placed Net 30 storefront order (NT-05C5D65B) ===
+{
+  "_id": "ks76gp88b07m9jj1dt908f6qtx8kvss8",
+  "clientId": "j97azmf36p8evq5pzk620wkpx58kqk47",
+  "eligibility": {
+    "decidedAt": 1796883655388,
+    "license": {
+      "number": "CT-TX-1207",
+      "practitioner": "Dr. Ada Tour",
+      "review": {
+        "at": 1796880045829,
+        "by": "user_3Lv114Wwnu6gyONfZxJXgPsdH5M",
+        "expiresOn": "2027-12-31",
+        "status": "verified"
+      },
+      "state": "TX"
+    },
+    "lines": [
+      {
+        "class": "otc",
+        "sku": "EXE 26040",
+        "skuId": "k57dz6ncjdy2sr2h9fm9v6fcvd8d1j0y"
+      },
+      {
+        "class": "provider_only",
+        "sku": "PFI 00409-7332-01",
+        "skuId": "k575qzf4eh2tjdvq12298r3z8d8d158c"
+      }
+    ],
+    "method": "terms",
+    "shipToState": "TX"
+  },
+  "fulfillmentOrderId": "jh79ejdhyz2xhw8a76fp8gmyfs8ktak2",
+  "orderNumber": "NT-05C5D65B",
+  "paymentMethodTitle": "Net 30",
+  "source": "terms",
+  "status": "processing",
+  "total": 45.05
+}
+
+=== Linked fulfillment order (jh79ejdhyz2xhw8a76fp8gmyfs8ktak2) ===
+{
+  "_id": "jh79ejdhyz2xhw8a76fp8gmyfs8ktak2",
+  "externalOrderId": "NT-05C5D65B",
+  "paymentEvidence": {
+    "actorId": "user_3Lv114Wwnu6gyONfZxJXgPsdH5M",
+    "at": 1796883805007,
+    "kind": "staff",
+    "note": "PR 07 live dev wire verification"
+  },
+  "paymentStatus": "paid",
+  "paymentTerms": {
+    "dueAt": 1799475655388,
+    "dueDay": "2027-01-08",
+    "kind": "net_30",
+    "netDays": 30
+  },
+  "queue": "awaiting_stock",
+  "status": "received"
+}
+
+=== Linked customer invoice ===
+{
+  "_id": "md729hagghah4hdgngmyqmaxss8ktn7t",
+  "dueDay": "2027-01-08",
+  "invoiceNumber": "INV-MKD8SD",
+  "orderId": "jh79ejdhyz2xhw8a76fp8gmyfs8ktak2",
+  "paymentTerms": {
+    "dueDay": "2027-01-08",
+    "kind": "net_30",
+    "netDays": 30
+  },
+  "status": "issued",
+  "total": 45.05
+}
+
+=== Test client creditTerms after restore (revoked, $5,000 default limit) ===
+{
+  "_id": "j97azmf36p8evq5pzk620wkpx58kqk47",
+  "creditTerms": {
+    "kind": "net_30",
+    "limitCents": 500000,
+    "netDays": 30,
+    "note": "Standard test defaults (PR 07 live verification)",
+    "status": "revoked",
+    "updatedAt": 1796883808922,
+    "updatedBy": "user_3Lv114Wwnu6gyONfZxJXgPsdH5M"
+  },
+  "name": "Council Tour Checkout Rx Practice"
+}
+
+=== Playwright live text summary ===
+orderNumber: NT-05C5D65B
+orderId: ks76gp88b07m9jj1dt908f6qtx8kvss8
+wmsOrderHref: /orders/jh79ejdhyz2xhw8a76fp8gmyfs8ktak2
+
+--- WMS client open balance ---
+Payment terms
+
+Approved clients with Net 30 terms ship before payment arrives and pay by bank transfer within their due window, up to their credit limit.
+
+Net 30 active
+Updated Dec 10, 2026 by Convex Staff Probe
+Edit limit
+Pause
+Revoke
+Credit limit
+$5,000.00
+Unpaid Net 30 balance
+$45.05
+Available credit
+$4,954.95
+
+Note: Standard test defaults (PR 07 live verification)
+
+OPEN NET 30 INVOICES (1)
+NT-05C5D65B
+Due Jan 8, 2027
+$45.05
+
+--- WMS order before Confirm paid ---
+NT-05C5D65B
+
+THS website · unpaid · awaiting stock · Net 30 · Due Jan 8, 2027 · Invoice INV-MKD8SD issued
+
+Ship to
+Ada Tour
+100 Congress Ave
+Austin, TX 78701
+US
+Product	Ordered	Reserved	Awaiting stock	Unit price	Weight oz
+EXE 26040
+1 mL Tuberculin Syringe with 27G x 1/2" Needle, Luer Slip, Sterile
+	1	0	1	$14.50	Missing
+PFI 00409-7332-01
+Ceftriaxone Sodium 1 Gram / 15 mL Injection 15 mL (Box of 10)
+	1	0	1	$30.55	Missing
+Eligibility
+Payment method
+Net 30
+Ship-to state
+TX
+Lines
+1 OTC, 1 Provider only
+EXE 26040 OTC · PFI 00409-7332-01 Provider only
+License
+TX CT-TX-1207, Dr. Ada Tour. Verified by Convex Staff Probe on Dec 9. Expires Dec 31, 2027.
+Recorded
+Dec 10, 2026, 12:20 AM
+Shipping
+
+ShipStation handoff is waiting for stock. Printing happens in ShipStation. Creating a label does not dispatch goods.
+
+Send or retry ShipStation
+Mark dispatched
+Confirm payment received
+
+Invoice INV-MKD8SD for $45.05 is billed on Net 30 terms (due Jan 8, 2027). This order releases for shipment before payment arrives; confirm payment here once the transfer clears to free up the client's credit limit.
+
+Payment evidence
+Confirm paid
+Cancel order
+
+An order already sent to ShipStation requires its shipment and any label to be voided there before reservations can be released.
+
+Cancel order
+
+Invoice INV-MKD8SD · Purchasing · All orders
+
+--- Over-limit fallback checkout ---
+Checkout
+
+Enter shipping details, then pay. Every order is saved to your account order history.
+
+Order summary
+
+1 mL Tuberculin Syringe with 27G x 1/2" Needle, Luer Slip, Sterile
+
+Qty 1 · SKU EXE 26040
+
+$14.50 per ordered unit · Selling unit unconfirmed
+
+$14.50
+
+Shipping
+
+Arranged after order
+
+Due today
+
+$14.50
+
+Contact
+
+Order confirmation and shipping updates go here.
+
+Email
+Shipping address
+
+Where this order should be delivered.
+
+First name
+Last name
+Company
+Optional
+Address
+Apartment, suite, or floor
+Optional
+City
+State
+Select
+Alabama
+Alaska
+Arizona
+Arkansas
+California
+Colorado
+Connecticut
+Delaware
+District of Columbia
+Florida
+Georgia
+Hawaii
+Idaho
+Illinois
+Indiana
+Iowa
+Kansas
+Kentucky
+Louisiana
+Maine
+Maryland
+Massachusetts
+Michigan
+Minnesota
+Mississippi
+Missouri
+Montana
+Nebraska
+Nevada
+New Hampshire
+New Jersey
+New Mexico
+New York
+North Carolina
+North Dakota
+Ohio
+Oklahoma
+Oregon
+Pennsylvania
+Rhode Island
+South Carolina
+South Dakota
+Tennessee
+Texas
+Utah
+Vermont
+Virginia
+Washington
+West Virginia
+Wisconsin
+Wyoming
+ZIP code
+Phone
+Country
+United States
+Billing address
+
+Used for the card on this payment.
+
+Same as shipping address
+Payment
+
+This order is paid by card.
+
+Order exceeds rema
+
+--- WMS order after Confirm paid ---
+NT-05C5D65B
+
+THS website · paid · awaiting stock · Net 30 · Due Jan 8, 2027 · Invoice INV-MKD8SD issued
+
+Payment confirmed with your audit note.
+
+Ship to
+Ada Tour
+100 Congress Ave
+Austin, TX 78701
+US
+Product	Ordered	Reserved	Awaiting stock	Unit price	Weight oz
+EXE 26040
+1 mL Tuberculin Syringe with 27G x 1/2" Needle, Luer Slip, Sterile
+	1	0	1	$14.50	Missing
+PFI 00409-7332-01
+Ceftriaxone Sodium 1 Gram / 15 mL Injection 15 mL (Box of 10)
+	1	0	1	$30.55	Missing
+Eligibility
+Payment method
+Net 30
+Ship-to state
+TX
+Lines
+1 OTC, 1 Provider only
+EXE 26040 OTC · PFI 00409-7332-01 Provider only
+License
+TX CT-TX-1207, Dr. Ada Tour. Verified by Convex Staff Probe on Dec 9. Expires Dec 31, 2027.
+Recorded
+Dec 10, 2026, 12:20 AM
+Shipping
+
+ShipStation handoff is waiting for stock. Printing happens in ShipStation. Creating a label does not dispatch goods.
+
+Send or retry ShipStation
+Mark dispatched
+Cancel order
+
+An order already sent to ShipStation requires its shipment and any label to be voided there before reservations can be released.
+
+Cancel order
+
+Invoice INV-MKD8SD · Purchasing · All orders
+
+--- WMS client balance restored ---
+Payment terms
+
+Approved clients with Net 30 terms ship before payment arrives and pay by bank transfer within their due window, up to their credit limit.
+
+Net 30 active
+Updated Dec 10, 2026 by Convex Staff Probe
+Edit limit
+Pause
+Revoke
+
+Net 30 terms active with a $5,000.00 credit limit.
+
+Credit limit
+$5,000.00
+Unpaid Net 30 balance
+$0.00
+Available credit
+$5,000.00
+
+Note: Standard test defaults (PR 07 live verification)

@@ -1,0 +1,24 @@
+
+ RUN  v3.2.7 /tmp/ths-net-30/apps/wms
+
+ ✓ lib/shipstation-status.test.ts > shipstationHandoffStatus > uses the active ShipStation job state when present 1ms
+ ✓ lib/shipstation-status.test.ts > shipstationHandoffStatus > reports legacy shipments created before this workflow 0ms
+ ✓ lib/shipstation-status.test.ts > shipstationHandoffStatus > reports waiting for payment and stock when unpaid with unmet stock 0ms
+ ✓ lib/shipstation-status.test.ts > shipstationHandoffStatus > reports waiting for payment only when unpaid with stock already reserved 0ms
+ ✓ lib/shipstation-status.test.ts > shipstationHandoffStatus > reports waiting for stock only after payment is confirmed 0ms
+ ✓ lib/shipstation-status.test.ts > shipstationHandoffStatus > reports waiting for product weights on missing_measurements exception 0ms
+ ✓ lib/shipstation-status.test.ts > shipstationHandoffStatus > reports paused for other exceptions 0ms
+ ✓ lib/shipstation-status.test.ts > shipstationHandoffStatus > reports ready to send when paid, stocked, and without job 0ms
+ ✓ lib/shipstation-status.test.ts > shipstationHandoffStatus > reports closed order states accurately 0ms
+ ✓ lib/shipstation-status.test.ts > shipstationHandoffStatus > reports waiting for stock or ready to send for unpaid Net 30 orders released for fulfillment 0ms
+ ✓ lib/eligibility.test.ts > classCounts > counts lines by SKU class, least strict first 1ms
+ ✓ lib/eligibility.test.ts > classCounts > names a class no storefront sells when checkout read one 0ms
+ ✓ lib/eligibility.test.ts > licenseText > names the license, who verified it and when, and its expiry as copied at checkout 0ms
+ ✓ lib/eligibility.test.ts > licenseText > leaves out a practitioner the license does not name 0ms
+ ✓ lib/eligibility.test.ts > METHOD_LABELS > labels card, invoice, and Net 30 methods 0ms
+
+ Test Files  2 passed (2)
+      Tests  15 passed (15)
+   Start at  00:25:16
+   Duration  253ms (transform 93ms, setup 0ms, collect 127ms, tests 4ms, environment 0ms, prepare 72ms)
+

@@ -145,6 +145,7 @@ export const memberMailEventV = v.union(
     orderNumber: v.string(),
     invoiceNumber: v.string(),
     total: v.number(),
+    paymentTerms: v.optional(v.object({ netDays: v.number(), dueDay: v.string() })),
     lines: v.array(v.object({ title: v.string(), sku: v.string(), quantity: v.number(), lineTotal: v.number() })),
   }),
 );
@@ -484,24 +485,31 @@ export function buildMemberMail(
       };
     }
 
-    case "invoice_issued":
+    case "invoice_issued": {
+      const terms = event.paymentTerms;
       return {
         to: event.to,
         subject: `Invoice ${event.invoiceNumber} for order ${event.orderNumber}`,
         text: lines([
           greeting(event.contactName),
           "",
-          `Thank you for order ${event.orderNumber}${event.clientName ? ` for ${event.clientName}` : ""}. It includes prescription products, so you pay by bank transfer instead of card.`,
+          terms
+            ? `Thank you for order ${event.orderNumber}${event.clientName ? ` for ${event.clientName}` : ""}. Your order is billed on Net ${terms.netDays} terms.`
+            : `Thank you for order ${event.orderNumber}${event.clientName ? ` for ${event.clientName}` : ""}. It includes prescription products, so you pay by bank transfer instead of card.`,
           "",
           `Invoice ${event.invoiceNumber}`,
           ...event.lines.map((line) => `${line.quantity} x ${line.title} (${line.sku}): ${usd(line.lineTotal)}`),
-          `Total due on receipt: ${usd(event.total)}`,
+          terms
+            ? `Total due by ${longDay(terms.dueDay)} (Net ${terms.netDays}): ${usd(event.total)}`
+            : `Total due on receipt: ${usd(event.total)}`,
           "",
           "How to pay",
           config.bankTransfer?.trim() || BANK_TRANSFER_PENDING,
           `Use ${event.invoiceNumber} as the payment reference.`,
           "",
-          "We ship your order as soon as the transfer arrives, and email you when it leaves.",
+          terms
+            ? "Your order is being prepared for shipment now. We email you when it leaves."
+            : "We ship your order as soon as the transfer arrives, and email you when it leaves.",
           `View or print your invoice: ${shopUrl}/account/orders/${event.orderId}/invoice`,
           "",
           `Questions? Reply to this email or contact ${staffEmail}.`,
@@ -509,5 +517,6 @@ export function buildMemberMail(
           "Total Health Supply",
         ]),
       };
+    }
   }
 }

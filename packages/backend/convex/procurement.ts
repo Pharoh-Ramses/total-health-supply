@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import { staffQuery } from "./lib/access";
 import { actorV, refuse } from "./lib/command";
-import { setTaskStatus } from "./lib/orderFlow";
+import { isReleasedForFulfillment, setTaskStatus } from "./lib/orderFlow";
 import { procurementStatus } from "./schema";
 
 /** Open demand by purchasing status. A task leaves "open" or "ordered" only when a delivery covers it or its order is cancelled. */
@@ -33,6 +33,8 @@ export const tasksPage = staffQuery({
           orderId: task.orderId,
           externalOrderId: order?.externalOrderId ?? "unknown",
           paid: order?.paymentStatus === "paid",
+          releasedForFulfillment: order ? isReleasedForFulfillment(order) : false,
+          paymentTerms: order?.paymentTerms ?? null,
         };
       }),
     );
@@ -48,7 +50,9 @@ export const markOrdered = internalMutation({
     if (task.status === "ordered") return { kind: "already_ordered" as const };
     if (task.status !== "open") refuse("not_open", "Only open purchasing tasks can be marked ordered.");
     const order = await ctx.db.get(task.orderId);
-    if (order?.paymentStatus !== "paid") refuse("unpaid", "Buy only for paid orders. This order is not paid.");
+    if (!order || !isReleasedForFulfillment(order)) {
+      refuse("unpaid", "Buy only for paid or Net 30 terms orders. This order is not paid.");
+    }
     await setTaskStatus(ctx, task, "ordered");
     return { kind: "ordered" as const };
   },
