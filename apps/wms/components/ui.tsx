@@ -1,16 +1,16 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 export const inputClass =
-  "h-10 w-full rounded-md border border-border bg-bg px-3 font-display text-sm";
+  "h-11 w-full rounded-md border border-border-input bg-bg px-3 font-display text-sm sm:h-10";
 export const textareaClass =
-  "min-h-28 w-full rounded-md border border-border bg-bg px-3 py-2 text-sm";
+  "min-h-28 w-full rounded-md border border-border-input bg-bg px-3 py-2 text-sm";
 export const primaryButton =
-  "inline-flex h-10 items-center rounded-md bg-primary px-4 font-display text-sm font-medium text-bg hover:bg-primary-hover disabled:opacity-60";
+  "inline-flex h-11 items-center rounded-md bg-primary px-4 font-display text-sm font-medium text-bg hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40 sm:h-10";
 export const secondaryButton =
-  "inline-flex h-10 items-center rounded-md border border-border bg-bg px-4 font-display text-sm font-medium hover:bg-surface disabled:opacity-60";
+  "inline-flex h-11 items-center rounded-md border border-border bg-bg px-4 font-display text-sm font-medium hover:bg-surface disabled:opacity-60 sm:h-10";
 export const dangerButton =
-  "inline-flex h-10 items-center rounded-md bg-danger px-4 font-display text-sm font-medium text-bg hover:opacity-90 disabled:opacity-60";
+  "inline-flex h-11 items-center rounded-md bg-danger px-4 font-display text-sm font-medium text-bg hover:opacity-90 disabled:opacity-60 sm:h-10";
 export const linkClass = "text-primary underline-offset-2 hover:underline";
 
 export function PageHeader({
@@ -57,17 +57,49 @@ export function Field({
   );
 }
 
-export type Notice = { tone: "ok" | "error"; text: string } | null;
+export type Notice = {
+  tone: "ok" | "error";
+  text: string;
+  link?: {
+    href: string;
+    label: string;
+    onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
+  };
+} | null;
 
 export function NoticeLine({ notice }: { notice: Notice }) {
   if (!notice) return null;
   return (
     <p
       role={notice.tone === "error" ? "alert" : "status"}
-      className={`font-display text-sm ${notice.tone === "error" ? "font-medium text-ink" : "text-ink-secondary"}`}
+      className={`font-display text-sm ${notice.tone === "error" ? "font-medium text-danger" : "text-ink-secondary"}`}
     >
-      {notice.tone === "error" ? "Not done: " : ""}
+      {notice.tone === "error" && !notice.text.startsWith("Not done:")
+        ? "Not done: "
+        : ""}
       {notice.text}
+      {notice.link ? (
+        <>
+          {" "}
+          {notice.link.href.startsWith("#") ? (
+            <a
+              href={notice.link.href}
+              onClick={notice.link.onClick}
+              className={linkClass}
+            >
+              {notice.link.label}
+            </a>
+          ) : (
+            <Link
+              href={notice.link.href}
+              onClick={notice.link.onClick}
+              className={linkClass}
+            >
+              {notice.link.label}
+            </Link>
+          )}
+        </>
+      ) : null}
     </p>
   );
 }
@@ -180,16 +212,28 @@ const BADGE_TONE = {
 
 export function Badge({
   tone,
+  title,
+  ariaLabel,
   children,
 }: {
   tone: keyof typeof BADGE_TONE;
+  title?: string;
+  ariaLabel?: string;
   children: ReactNode;
 }) {
   return (
     <span
+      title={title}
       className={`inline-flex items-center whitespace-nowrap rounded-sm px-2 py-0.5 font-display text-xs font-medium ${BADGE_TONE[tone]}`}
     >
-      {children}
+      {ariaLabel ? (
+        <>
+          <span aria-hidden="true">{children}</span>
+          <span className="sr-only">{ariaLabel}</span>
+        </>
+      ) : (
+        children
+      )}
     </span>
   );
 }

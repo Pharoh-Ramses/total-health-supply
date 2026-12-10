@@ -1,5 +1,6 @@
 import { internal } from "./_generated/api";
 import { staffQuery } from "./lib/access";
+import { businessDay, licensesOf, RX_WORKLISTS, rxStanding, waitsOnStaff, type RxWorklist } from "./lib/licenses";
 import { postingPolicy } from "./lib/qboJobs";
 import { readIntakeNewCounts, readTotals } from "./lib/queues";
 
@@ -15,7 +16,7 @@ export const totals = staffQuery({
       internal.qboConnection.connectedOrg,
       {},
     );
-    const [policy, connection, totals, intakeCounts, pendingClients, openPricing, requestedLinks] = await Promise.all([
+    const [policy, connection, totals, intakeCounts, pendingClients, openPricing, requestedLinks, rxClients] = await Promise.all([
       postingPolicy(ctx),
       connectionRead,
       readTotals(ctx),
@@ -32,6 +33,10 @@ export const totals = staffQuery({
         .query("clientUserLinks")
         .withIndex("by_status", (q) => q.eq("status.kind", "requested"))
         .collect(),
+      ctx.db
+        .query("clients")
+        .withIndex("by_rx_requested", (q) => q.gt("rxRequestedAt", 0))
+        .collect(),
     ]);
     const joinClients = await Promise.all(
       [...new Set(requestedLinks.map((row) => row.clientId))].map(async (id) => [id, await ctx.db.get(id)] as const),
@@ -42,13 +47,18 @@ export const totals = staffQuery({
     const membership = pendingClients.length;
     const pricing = openPricing.length;
     const joinRequest = requestedLinks.filter((row) => approvedClients.has(row.clientId)).length;
+    // A pending client's Rx request is answered on its membership card, so only the others count here.
+    const rxRequest = rxClients
+      .filter((client) => client.membership?.status !== "pending")
+      .reduce((sum, client) => sum + licensesOf(client).filter(waitsOnStaff).length, 0);
     return {
       totals,
       requests: {
         membership,
         pricing,
         joinRequest,
-        total: membership + pricing + joinRequest,
+        rxRequest,
+        total: membership + pricing + joinRequest + rxRequest,
       },
       intake: {
         new: intakeCounts.newTotal,
@@ -63,5 +73,21 @@ export const totals = staffQuery({
           : { kind: "unconfigured" as const },
       },
     };
+  },
+});
+
+/** How many clients sit on each staff Rx worklist, for the overview's to-do tile. Keys match `RX_WORKLISTS`. */
+export const rxCounts = staffQuery({
+  args: {},
+  handler: async (ctx): Promise<Record<RxWorklist, number>> => {
+    const today = businessDay(Date.now());
+    const lists = Object.keys(RX_WORKLISTS) as RxWorklist[];
+    const counts: Record<RxWorklist, number> = { requested: 0, license_needed: 0, expiring: 0, expired: 0 };
+    for await (const client of ctx.db.query("clients")) {
+      const rx = rxStanding(licensesOf(client), client.rxHistory, today);
+      const membershipStatus = client.membership?.status ?? null;
+      for (const list of lists) if (RX_WORKLISTS[list](rx, today, membershipStatus)) counts[list] += 1;
+    }
+    return counts;
   },
 });

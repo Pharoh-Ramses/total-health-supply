@@ -9,22 +9,32 @@ type WelcomeShellProps = {
   stepLinks?: Partial<Record<WelcomeStep, string>>;
   title: string;
   description?: ReactNode;
+  /** Sits between the step progress and the title, such as the receipt for an application just sent. */
+  notice?: ReactNode;
+  /** Sits beside the step on desktop and below it on phones. */
+  aside?: ReactNode;
   children: ReactNode;
 };
 
-export function WelcomeShell({ step, stepLinks, title, description, children }: WelcomeShellProps) {
+export function WelcomeShell({ step, stepLinks, title, description, notice, aside, children }: WelcomeShellProps) {
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 lg:py-14">
-      <WelcomeProgress current={step} stepLinks={stepLinks} />
-      <header className="mt-8 border-b border-border pb-6">
-        <h1 className="font-display text-[clamp(1.75rem,3vw,2.25rem)] font-semibold leading-tight tracking-[-0.02em] text-balance text-ink">
-          {title}
-        </h1>
-        {description ? (
-          <p className="mt-2 max-w-2xl text-pretty text-sm leading-relaxed text-ink-secondary">{description}</p>
-        ) : null}
-      </header>
-      <div className="mt-8">{children}</div>
+    <div className={cn("mx-auto w-full px-4 py-10 font-display sm:px-6 lg:py-14", aside ? "max-w-6xl" : "max-w-3xl")}>
+      <div className={aside ? "grid gap-10 lg:grid-cols-[minmax(0,48rem)_18rem] lg:justify-between" : undefined}>
+        <div className="min-w-0">
+          <WelcomeProgress current={step} stepLinks={stepLinks} />
+          {notice ? <div className="mt-8">{notice}</div> : null}
+          <header className="mt-8 border-b border-border pb-6">
+            <h1 className="font-display text-[clamp(1.75rem,3vw,2.25rem)] font-semibold leading-tight tracking-[-0.02em] text-balance text-ink">
+              {title}
+            </h1>
+            {description ? (
+              <p className="mt-2 max-w-2xl text-pretty font-display text-sm leading-relaxed text-ink-secondary">{description}</p>
+            ) : null}
+          </header>
+          <div className="mt-8">{children}</div>
+        </div>
+        {aside ? <div className="lg:sticky lg:top-24 lg:mt-14 lg:self-start">{aside}</div> : null}
+      </div>
     </div>
   );
 }

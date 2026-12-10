@@ -15,6 +15,11 @@ type Success<K extends WmsCommandName> = Extract<
   { ok: true }
 >["result"];
 
+type SuccessDescription =
+  | string
+  | { text: string; link?: NonNullable<Notice>["link"] }
+  | null;
+
 export function useCommand() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
@@ -22,7 +27,7 @@ export function useCommand() {
   async function run<K extends WmsCommandName>(
     command: K,
     args: WmsCommandArgs<K>,
-    describe?: (result: Success<K>) => string | null,
+    describe?: (result: Success<K>) => SuccessDescription,
   ): Promise<WmsCommandResult<K>> {
     setBusy(true);
     setNotice(null);
@@ -31,8 +36,12 @@ export function useCommand() {
       if (!outcome.ok) {
         setNotice({ tone: "error", text: outcome.message });
       } else {
-        const text = describe?.(outcome.result);
-        if (text) setNotice({ tone: "ok", text });
+        const described = describe?.(outcome.result);
+        if (typeof described === "string") {
+          if (described) setNotice({ tone: "ok", text: described });
+        } else if (described) {
+          setNotice({ tone: "ok", ...described });
+        }
       }
       return outcome;
     } catch {

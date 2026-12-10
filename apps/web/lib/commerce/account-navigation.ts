@@ -33,7 +33,7 @@ export const accountNavigation = [
   },
   {
     href: "/account/practice",
-    label: "Practice details",
+    label: "Membership",
     exact: false,
     group: "Company",
     icon: "practice",

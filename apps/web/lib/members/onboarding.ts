@@ -1,9 +1,13 @@
 import type { api } from "@ths/backend/api";
+import { REVIEW_TURNAROUND } from "@ths/backend/licenses";
 import type { FunctionReturnType } from "convex/server";
 
 export type MemberStatus = FunctionReturnType<typeof api.members.status>;
 export type Member = Extract<MemberStatus, { kind: "member" }>;
 export type JoinRequested = Extract<MemberStatus, { kind: "join_requested" }>;
+
+/** How soon we usually decide on an application or a license. Every screen that promises a turnaround says it this way. */
+export const TURNAROUND = REVIEW_TURNAROUND;
 
 export type WelcomeStep = "practice" | "products" | "pricing";
 

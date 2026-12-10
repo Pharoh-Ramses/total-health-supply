@@ -179,7 +179,7 @@ test("joining twice with the same answers changes nothing, and new answers updat
     salespersonId: maria,
     savedSkuIds: [],
   });
-  expect(second).toEqual({ clientId: first.clientId, saved: 0 });
+  expect(second).toEqual({ clientId: first.clientId, saved: 0, rxStates: [] });
   const after = await dump(staff);
   expect(after.clients).toHaveLength(before.clients.length);
   const client = after.clients.find((row) => row._id === first.clientId)!;
@@ -633,10 +633,17 @@ test("members.status, reviewQueue, and overview.totals surface domain join reque
   });
   await ada.mutation(api.members.requestPrices, {});
 
-  // Colleague Bob signs in on bright.example -> creates a domain join request.
+  // Colleague Bob signs in on bright.example -> sees Bright Smiles Dental as a choice, nothing sent yet.
   const bob = base.withIdentity({ subject: "user_bob", email: "bob@bright.example", emailVerified: true });
   await bob.mutation(api.commerce.ensureCustomer, { email: "bob@bright.example", firstName: "Bob", lastName: "Ng" });
+  expect(await bob.query(api.members.status, {})).toEqual({ kind: "none" });
+  expect(await bob.query(api.members.domainMatches, {})).toEqual([
+    { clientId: brightId, name: FORM.name, city: "Austin", state: "TX" },
+  ]);
+  expect((await refusal(() => bob.mutation(api.members.requestToJoin, { clientId: northId }))).code).toBe("not_found");
 
+  // Bob chooses to ask to join Bright Smiles Dental.
+  await bob.mutation(api.members.requestToJoin, { clientId: brightId });
   expect(await bob.query(api.members.status, {})).toEqual({
     kind: "join_requested",
     practices: [{ clientId: brightId, name: FORM.name, requestedAt: expect.any(Number) }],
@@ -658,6 +665,7 @@ test("members.status, reviewQueue, and overview.totals surface domain join reque
     membership: 1,
     pricing: 1,
     joinRequest: 1,
+    rxRequest: 0,
     total: 3,
   });
 
@@ -672,6 +680,7 @@ test("members.status, reviewQueue, and overview.totals surface domain join reque
     membership: 1,
     pricing: 1,
     joinRequest: 0,
+    rxRequest: 0,
     total: 2,
   });
   expect(northId).toBeDefined();
@@ -706,12 +715,12 @@ test("mergeIntoExisting transfers users, saved products, and open price requests
   // Guard checks.
   expect(
     await refusal(() =>
-      staff.mutation(internal.clients.mergeIntoExisting, { actor, pendingClientId: acme, targetClientId: acme }),
+      staff.mutation(internal.clients.mergeIntoExisting, { actor, pendingClientId: acme, targetClientId: acme, licenseChoices: [] }),
     ),
   ).toMatchObject({ code: "same_client" });
   expect(
     await refusal(() =>
-      staff.mutation(internal.clients.mergeIntoExisting, { actor, pendingClientId: acme, targetClientId: pendingId }),
+      staff.mutation(internal.clients.mergeIntoExisting, { actor, pendingClientId: acme, targetClientId: pendingId, licenseChoices: [] }),
     ),
   ).toMatchObject({ code: "already_approved" });
 
@@ -719,6 +728,7 @@ test("mergeIntoExisting transfers users, saved products, and open price requests
     actor,
     pendingClientId: pendingId,
     targetClientId: acme,
+    licenseChoices: [],
   });
   expect(merged).toEqual({ mergedInto: acme, deletedPending: true });
 
@@ -808,6 +818,7 @@ test("mergeIntoExisting transfers users, saved products, and open price requests
     actor,
     pendingClientId: withOrderPendingId,
     targetClientId: acme,
+    licenseChoices: [],
   });
   expect(keptResult).toEqual({ mergedInto: acme, deletedPending: false });
 
@@ -898,4 +909,649 @@ test("lifecycle mutations schedule member emails once per transition and stay si
     "membership_approved",
     "pricing_ready",
   ]);
+});
+
+const DOCUMENT = {
+  key: "license-documents/user_ada/0f8fad5b-d9cb-469f-a165-70867728950e",
+  name: "tx-license.pdf",
+  contentType: "application/pdf",
+  size: 120_000,
+};
+
+/** The stamp of the state's license as staff would see it, or null when it has none. */
+async function stampOf(t: Tester, clientId: Id<"clients">, state: string) {
+  return await t.run(async (ctx) => (await ctx.db.get(clientId))!.licenses?.find((license) => license.state === state)?.review.at ?? null);
+}
+
+async function mailOf(t: Tester) {
+  return await t.run(async (ctx) =>
+    (await ctx.db.system.query("_scheduled_functions").collect()).map(
+      (job) => (job.args[0] as { event: Record<string, unknown> & { kind: string } }).event,
+    ),
+  );
+}
+
+test("joining with Rx creates one requested license from the signup's license, joining without creates none, and the queue shows the type", async () => {
+  const { base, staff, ada } = await setup();
+  const bob = base.withIdentity({ subject: "user_bob", email: "bob@north.example", emailVerified: true });
+  const rx = { practitioner: "Dr. Ada Lovelace", document: DOCUMENT };
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx });
+  const { clientId: northId } = await bob.mutation(api.members.join, { signup: { ...FORM, name: "North Clinic" }, savedSkuIds: [] });
+
+  const licensesOf = async (id: Id<"clients">) => await staff.run(async (ctx) => (await ctx.db.get(id))!.licenses ?? null);
+  const written = await licensesOf(clientId);
+  expect(written).toEqual([
+    {
+      state: "TX",
+      number: "D-12345",
+      practitioner: "Dr. Ada Lovelace",
+      document: DOCUMENT,
+      review: { status: "requested", at: expect.any(Number), by: "ada@bright.example" },
+    },
+  ]);
+  expect(await licensesOf(northId)).toBeNull();
+
+  await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx: { practitioner: "Dr. Ada Lovelace" } });
+  expect(await licensesOf(clientId)).toEqual(written);
+
+  const mail = await mailOf(staff);
+  expect(mail.find((event) => event.kind === "application_received" && event.to === "ada@bright.example")).toMatchObject({ rxState: "TX" });
+  expect(mail.find((event) => event.kind === "application_staff_alert" && event.applicantEmail === "ada@bright.example")).toMatchObject({
+    rx: { state: "TX", licenseNumber: "D-12345", practitioner: "Dr. Ada Lovelace", document: true },
+  });
+  expect(mail.find((event) => event.kind === "application_staff_alert" && event.applicantEmail === "bob@north.example")).not.toHaveProperty("rx");
+
+  const queue = await staff.query(api.clients.reviewQueue, {});
+  const cards = queue.flatMap((item) =>
+    item.kind === "membership" ? [[item.clientName, item.applicationType, item.licenses.map((row) => row.state)]] : [],
+  );
+  expect(cards).toEqual([[FORM.name, "rx", ["TX"]], ["North Clinic", "general", []]]);
+  expect(queue.find((item) => item.kind === "membership" && item.clientId === clientId)).toMatchObject({ licenses: [{ document: DOCUMENT }] });
+
+  const status = await ada.query(api.members.status, {});
+  expect(status).toMatchObject({
+    kind: "member",
+    client: { membership: "pending", receivedAt: expect.any(Number) },
+    rx: {
+      standing: { approved: [], requested: ["TX"], todo: "review_request" },
+      licenses: [{ state: "TX", document: { name: "tx-license.pdf" }, review: { status: "requested" } }],
+    },
+  });
+  expect(JSON.stringify(status)).not.toContain(DOCUMENT.key);
+
+  // Deciding the license while the membership waits leaves it an Rx application, with the decision on the card.
+  await staff.mutation(internal.clients.verifyLicense, {
+    actor,
+    clientId,
+    state: "TX",
+    number: "D-12345",
+    expiresOn: "2030-06-30",
+    reviewedAt: await stampOf(staff, clientId, "TX"),
+  });
+  expect((await staff.query(api.clients.reviewQueue, {})).find((item) => item.kind === "membership" && item.clientId === clientId)).toMatchObject({
+    applicationType: "rx",
+    licenses: [{ state: "TX", review: { status: "verified", expiresOn: "2030-06-30" }, history: [{ number: "D-12345", practitioner: "Dr. Ada Lovelace", document: DOCUMENT, review: { status: "requested" } }] }],
+  });
+});
+
+test("requesting Rx approval needs a client user, refuses a state with a current verified license, and refuses a document outside the caller's prefix", async () => {
+  const { base, staff, ada } = await setup();
+  const eve = base.withIdentity({ subject: "user_eve", email: "eve@else.example", emailVerified: true });
+  const request = { state: "ok", number: "O-77", practitioner: "Dr. Ada Lovelace" };
+  expect((await refusal(() => eve.mutation(api.members.requestRxApproval, request))).code).toBe("no_client");
+
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [] });
+  await staff.mutation(internal.clients.verifyLicense, {
+    actor,
+    clientId,
+    state: "TX",
+    number: "D-12345",
+    expiresOn: "2030-06-30",
+    reviewedAt: await stampOf(staff, clientId, "TX"),
+  });
+  expect((await refusal(() => ada.mutation(api.members.requestRxApproval, { ...request, state: "TX" }))).code).toBe("already_approved");
+  const foreign = { ...DOCUMENT, key: "license-documents/user_eve/0f8fad5b-d9cb-469f-a165-70867728950e" };
+  expect((await refusal(() => ada.mutation(api.members.requestRxApproval, { ...request, document: foreign }))).code).toBe("invalid_document");
+  const staffKey = { ...DOCUMENT, key: "license-documents/staff/0f8fad5b-d9cb-469f-a165-70867728950e" };
+  expect((await refusal(() => ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx: { practitioner: "Dr. A", document: staffKey } }))).code).toBe(
+    "invalid_document",
+  );
+
+  await ada.mutation(api.members.requestRxApproval, request);
+  const licenses = await staff.run(async (ctx) => (await ctx.db.get(clientId))!.licenses!);
+  expect(licenses.map((license) => [license.state, license.review.status])).toEqual([
+    ["OK", "requested"],
+    ["TX", "verified"],
+  ]);
+  expect((await mailOf(staff)).filter((event) => event.kind === "rx_requested")).toEqual([
+    expect.objectContaining({ state: "OK", licenseNumber: "O-77", practitioner: "Dr. Ada Lovelace", document: false }),
+  ]);
+});
+
+test("an approved member's Rx request leaves the membership queue for its own item, counts in the overview, and leaves once staff answer", async () => {
+  const { staff, ada } = await setup();
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [] });
+  await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "approve" });
+  await ada.mutation(api.members.requestRxApproval, { state: "OK", number: "O-77", practitioner: "Dr. Ada Lovelace" });
+
+  const queue = await staff.query(api.clients.reviewQueue, {});
+  expect(queue).toEqual([
+    expect.objectContaining({
+      kind: "rx_request",
+      clientId,
+      membershipStatus: "approved",
+      license: expect.objectContaining({ state: "OK", number: "O-77", requestedBy: "ada@bright.example" }),
+      contact: expect.objectContaining({ email: "ada@bright.example" }),
+    }),
+  ]);
+  expect((await staff.query(api.overview.totals, {})).requests).toMatchObject({ rxRequest: 1, total: 1 });
+  expect((await staff.query(api.clients.directory, {})).find((row) => row._id === clientId)?.rx.todo).toBe("review_request");
+
+  await staff.mutation(internal.clients.declineLicense, {
+    actor,
+    clientId,
+    state: "OK",
+    reason: "License number not found on the OK board",
+    reviewedAt: (await stampOf(staff, clientId, "OK"))!,
+  });
+  expect(await staff.query(api.clients.reviewQueue, {})).toEqual([]);
+  expect((await staff.query(api.overview.totals, {})).requests).toMatchObject({ rxRequest: 0, total: 0 });
+  expect(await ada.query(api.members.status, {})).toMatchObject({
+    rx: { licenses: [{ state: "OK", review: { status: "declined", reason: "License number not found on the OK board" } }] },
+  });
+  expect((await mailOf(staff)).filter((event) => event.kind === "rx_declined")).toEqual([
+    expect.objectContaining({ to: "ada@bright.example", state: "OK" }),
+  ]);
+});
+
+test("a license verified while the membership waits says it waits, and the approval email names the Rx approval", async () => {
+  const { staff, ada } = await setup();
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx: { practitioner: "Dr. Ada Lovelace" } });
+  await staff.mutation(internal.clients.verifyLicense, {
+    actor,
+    clientId,
+    state: "TX",
+    number: "D-12345",
+    expiresOn: "2030-06-30",
+    reviewedAt: await stampOf(staff, clientId, "TX"),
+  });
+  await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "approve" });
+
+  const mail = await mailOf(staff);
+  expect(mail.filter((event) => event.kind === "rx_approved")).toEqual([
+    expect.objectContaining({ to: "ada@bright.example", state: "TX", membershipApproved: false }),
+  ]);
+  expect(mail.filter((event) => event.kind === "membership_approved")).toEqual([
+    expect.objectContaining({ to: "ada@bright.example", rxApproved: [{ state: "TX", expiresOn: "2030-06-30" }] }),
+  ]);
+});
+
+test("declining a membership declines its open Rx request in the one decline email, and reapplying with Rx asks again", async () => {
+  const { staff, ada } = await setup();
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx: { practitioner: "Dr. Ada Lovelace" } });
+  const decline = { actor, clientId, decision: "decline" as const, reason: "License not found on the TX board" };
+  expect(await staff.mutation(internal.clients.decideMembership, decline)).toEqual({ rxClosed: ["TX"], rxReopened: [] });
+
+  expect(await ada.query(api.members.status, {})).toMatchObject({
+    client: { membership: "declined" },
+    rx: {
+      standing: { requested: [], todo: null },
+      licenses: [
+        {
+          state: "TX",
+          review: {
+            status: "declined",
+            reason: "Your membership application was declined. You can ask for prescription access again when you reapply.",
+            cause: "membership",
+          },
+        },
+      ],
+    },
+  });
+  expect(await staff.query(api.clients.reviewQueue, {})).toEqual([]);
+  expect((await staff.query(api.overview.totals, {})).requests).toMatchObject({ rxRequest: 0, total: 0 });
+  const shopperMail = (await mailOf(staff)).filter((event) => event.to === "ada@bright.example");
+  expect(shopperMail).toEqual([
+    expect.objectContaining({ kind: "application_received" }),
+    expect.objectContaining({ kind: "membership_declined", reason: decline.reason, rxClosed: ["TX"] }),
+  ]);
+  expect(await staff.mutation(internal.clients.decideMembership, decline)).toEqual({ rxClosed: [], rxReopened: [] });
+
+  await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], resubmit: true, rx: { practitioner: "Dr. Ada Lovelace" } });
+  expect(await ada.query(api.members.status, {})).toMatchObject({
+    client: { membership: "pending" },
+    rx: { standing: { requested: ["TX"] }, licenses: [{ state: "TX", review: { status: "requested" } }] },
+  });
+});
+
+test.each([
+  ["approving a declined membership reopens the request its decline closed", "pending", ["decline", "approve"], "requested", undefined],
+  [
+    "ending an approved membership closes the open request with the revoke reason",
+    "approved",
+    ["decline"],
+    "declined",
+    "Your membership was revoked, so open prescription requests were closed. They resume if your membership is reinstated or you reapply.",
+  ],
+] as const)("%s", async (_name, start, decisions, status, reason) => {
+  const { staff, ada } = await setup();
+  const rx = { state: "OK", licenseNumber: "O-77", practitioner: "Dr. Ada Lovelace", document: DOCUMENT };
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], ...(start === "pending" ? { rx } : {}) });
+  if (start === "approved") {
+    await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "approve" });
+    await ada.mutation(api.members.requestRxApproval, { state: "OK", number: "O-77", practitioner: rx.practitioner, document: DOCUMENT });
+  }
+
+  const results = [];
+  for (const decision of decisions) results.push(await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision }));
+  const [license] = await staff.run(async (ctx) => (await ctx.db.get(clientId))!.licenses!);
+  expect({ number: license.number, practitioner: license.practitioner, document: license.document, status: license.review.status }).toEqual({
+    number: "O-77",
+    practitioner: "Dr. Ada Lovelace",
+    document: DOCUMENT,
+    status,
+  });
+  if (status === "declined") {
+    expect(results).toEqual([{ rxClosed: ["OK"], rxReopened: [] }]);
+    expect(license.review).toMatchObject({ reason, cause: "membership" });
+    return;
+  }
+  expect(results).toEqual([
+    { rxClosed: ["OK"], rxReopened: [] },
+    { rxClosed: [], rxReopened: ["OK"] },
+  ]);
+  expect(license.review).toMatchObject({ status: "requested", by: "ada@bright.example" });
+  expect(license.history?.map((row) => [row.number, row.review.status, "cause" in row.review ? row.review.cause : null])).toEqual([
+    ["O-77", "requested", null],
+    ["O-77", "declined", "membership"],
+  ]);
+  expect(await staff.query(api.clients.reviewQueue, {})).toEqual([
+    expect.objectContaining({ kind: "rx_request", clientId, membershipStatus: "approved", license: expect.objectContaining({ state: "OK" }) }),
+  ]);
+  expect((await mailOf(staff)).find((event) => event.kind === "membership_approved")).toMatchObject({ rxReopened: ["OK"] });
+});
+
+test("a staff decline carries no membership cause, so approving a declined membership leaves it closed", async () => {
+  const { staff, ada } = await setup();
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx: { practitioner: "Dr. Ada Lovelace" } });
+  await staff.mutation(internal.clients.declineLicense, { actor, clientId, state: "TX", reason: "Not on the board", reviewedAt: (await stampOf(staff, clientId, "TX"))! });
+  await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "decline" });
+  expect(await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "approve" })).toEqual({ rxClosed: [], rxReopened: [] });
+  expect(await ada.query(api.members.status, {})).toMatchObject({ rx: { licenses: [{ review: { status: "declined", reason: "Not on the board" } }] } });
+  const [license] = await staff.run(async (ctx) => (await ctx.db.get(clientId))!.licenses!);
+  expect(license.review).not.toHaveProperty("cause");
+});
+
+test("a member renews a current approval in the app, staff see a renewal card, and verifying or declining it mails the practice", async () => {
+  const { staff, ada } = await setup();
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [] });
+  await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "approve" });
+  await staff.mutation(internal.clients.verifyLicense, { actor, clientId, state: "TX", number: "D-12345", expiresOn: "2030-06-30", reviewedAt: null });
+  const renewal = { state: "TX", number: "D-12345", practitioner: "Dr. Ada Lovelace", document: DOCUMENT };
+
+  await ada.mutation(api.members.renewLicense, renewal);
+  const [card] = await staff.query(api.clients.reviewQueue, {});
+  expect(card).toMatchObject({
+    kind: "rx_request",
+    request: "renewal",
+    license: {
+      state: "TX",
+      review: { status: "verified", expiresOn: "2030-06-30" },
+      renewal: { number: "D-12345", practitioner: "Dr. Ada Lovelace", document: DOCUMENT, by: "ada@bright.example", declined: null },
+      requestedBy: "ada@bright.example",
+    },
+    contact: { email: "ada@bright.example" },
+  });
+  if (card.kind !== "rx_request") throw new Error("expected an Rx request card");
+  expect(card.license.revision).toBe(card.license.renewal!.at);
+  expect((await staff.query(api.overview.totals, {})).requests).toMatchObject({ rxRequest: 1 });
+  expect(await staff.query(api.overview.rxCounts, {})).toMatchObject({ requested: 1 });
+  expect(await ada.query(api.members.status, {})).toMatchObject({
+    rx: {
+      standing: { approved: [{ state: "TX", expiresOn: "2030-06-30" }], renewing: ["TX"] },
+      licenses: [{ state: "TX", renewal: { number: "D-12345", document: { name: "tx-license.pdf" }, declined: null } }],
+    },
+  });
+  const sent = await mailOf(staff);
+  expect(sent.find((event) => event.kind === "rx_requested")).toMatchObject({ renewal: true, state: "TX", document: true });
+  expect(sent.filter((event) => event.kind === "rx_renewal_received")).toEqual([
+    expect.objectContaining({ to: "ada@bright.example", state: "TX", expiresOn: "2030-06-30" }),
+  ]);
+
+  const decline = { actor, clientId, state: "TX", reason: "The scan is unreadable", reviewedAt: card.license.revision };
+  await staff.mutation(internal.clients.declineRenewal, decline);
+  expect(await staff.query(api.clients.reviewQueue, {})).toEqual([]);
+  expect(await ada.query(api.members.status, {})).toMatchObject({
+    rx: { standing: { approved: [{ state: "TX" }], renewing: [] }, licenses: [{ renewal: { declined: { reason: "The scan is unreadable" } } }] },
+  });
+  expect((await mailOf(staff)).filter((event) => event.kind === "rx_renewal_declined")).toEqual([
+    expect.objectContaining({ to: "ada@bright.example", reason: "The scan is unreadable", expiresOn: "2030-06-30" }),
+  ]);
+
+  await ada.mutation(api.members.renewLicense, renewal);
+  const [again] = await staff.query(api.clients.reviewQueue, {});
+  if (again.kind !== "rx_request") throw new Error("expected an Rx request card");
+  expect((await refusal(() => staff.mutation(internal.clients.verifyRenewal, { actor, clientId, state: "TX", expiresOn: "2032-06-30", reviewedAt: card.license.revision }))).code).toBe(
+    "license_changed",
+  );
+  await staff.mutation(internal.clients.verifyRenewal, { actor, clientId, state: "TX", expiresOn: "2032-06-30", reviewedAt: again.license.revision });
+  const [license] = (await staff.query(api.clients.detail, { clientId }))!.rx.licenses;
+  expect(license).toMatchObject({ review: { status: "verified", expiresOn: "2032-06-30" }, renewal: null, document: DOCUMENT });
+  expect(license.history.map((row) => [row.review.status, "reason" in row.review ? row.review.reason : null])).toEqual([
+    ["verified", null],
+    ["declined", "The scan is unreadable"],
+  ]);
+  expect((await mailOf(staff)).filter((event) => event.kind === "rx_renewal_verified")).toEqual([
+    expect.objectContaining({ to: "ada@bright.example", expiresOn: "2032-06-30", membershipApproved: true }),
+  ]);
+});
+
+test("approving a membership leaves its Rx request open for staff to decide", async () => {
+  const { staff, ada } = await setup();
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx: { practitioner: "Dr. Ada Lovelace" } });
+  expect(await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "approve" })).toEqual({ rxClosed: [], rxReopened: [] });
+  expect(await staff.query(api.clients.reviewQueue, {})).toEqual([
+    expect.objectContaining({ kind: "rx_request", clientId, membershipStatus: "approved", license: expect.objectContaining({ state: "TX" }) }),
+  ]);
+});
+
+test("linking a duplicate moves every license, staff choose which license stays where both hold one, and a stale choice is refused", async () => {
+  const { staff, ada } = await setup();
+  const acme = await existingClient(staff, "Acme Clinic", "acmeclinic");
+  await staff.mutation(internal.clients.verifyLicense, { actor, clientId: acme, state: "OK", number: "O-1", expiresOn: "2030-01-31", reviewedAt: null });
+  const { clientId: pendingId } = await ada.mutation(api.members.join, {
+    signup: { ...FORM, name: "ACME Clinic, LLC" },
+    savedSkuIds: [],
+    rx: { practitioner: "Dr. Ada Lovelace" },
+  });
+  await staff.mutation(internal.clients.verifyLicense, {
+    actor,
+    clientId: pendingId,
+    state: "TX",
+    number: "D-12345",
+    expiresOn: "2030-06-30",
+    reviewedAt: await stampOf(staff, pendingId, "TX"),
+  });
+  await ada.mutation(api.members.requestRxApproval, { state: "OK", number: "O-77", practitioner: "Dr. Ada Lovelace" });
+
+  const dispositions = await staff.query(api.clients.licenseDispositions, { pendingClientId: pendingId, targetClientId: acme });
+  expect(dispositions).toEqual([
+    {
+      state: "OK",
+      kind: "conflict",
+      pending: expect.objectContaining({ number: "O-77", review: expect.objectContaining({ status: "requested" }) }),
+      target: expect.objectContaining({ number: "O-1", review: expect.objectContaining({ status: "verified" }) }),
+      suggested: "target",
+    },
+    { state: "TX", kind: "moves", moving: expect.objectContaining({ number: "D-12345", review: expect.objectContaining({ status: "verified" }) }) },
+  ]);
+  const [ok] = dispositions;
+  if (ok.kind !== "conflict") throw new Error("expected a conflict");
+  const link = (keep: "pending" | "target") =>
+    staff.mutation(internal.clients.mergeIntoExisting, {
+      actor,
+      pendingClientId: pendingId,
+      targetClientId: acme,
+      licenseChoices: [{ state: "OK", keep, pendingRevision: ok.pending.revision, targetRevision: ok.target.revision }],
+    });
+
+  expect((await refusal(() => staff.mutation(internal.clients.mergeIntoExisting, { actor, pendingClientId: pendingId, targetClientId: acme, licenseChoices: [] }))).code).toBe(
+    "license_changed",
+  );
+  await ada.mutation(api.members.requestRxApproval, { state: "OK", number: "O-78", practitioner: "Dr. Ada Lovelace" });
+  expect(await refusal(() => link("pending"))).toMatchObject({
+    code: "license_changed",
+    message: "These licenses changed while you were reviewing them. Check the states again before linking.",
+  });
+  expect((await staff.run(async (ctx) => (await ctx.db.get(acme))!.licenses!)).map((license) => license.state)).toEqual(["OK"]);
+
+  const fresh = (await staff.query(api.clients.licenseDispositions, { pendingClientId: pendingId, targetClientId: acme }))[0];
+  if (fresh.kind !== "conflict") throw new Error("expected a conflict");
+  expect(
+    await staff.mutation(internal.clients.mergeIntoExisting, {
+      actor,
+      pendingClientId: pendingId,
+      targetClientId: acme,
+      licenseChoices: [{ state: "OK", keep: "pending", pendingRevision: fresh.pending.revision, targetRevision: fresh.target.revision }],
+    }),
+  ).toEqual({ mergedInto: acme, deletedPending: true });
+  const licenses = await staff.run(async (ctx) => (await ctx.db.get(acme))!.licenses!);
+  expect(licenses.map((license) => [license.state, license.number, license.review.status, (license.history ?? []).map((row) => [row.number, row.review.status])])).toEqual([
+    ["OK", "O-78", "requested", [["O-1", "verified"]]],
+    ["TX", "D-12345", "verified", [["D-12345", "requested"]]],
+  ]);
+});
+
+test("staff deciding on a request the shopper has since replaced are refused, and deciding on the latest one works", async () => {
+  const { staff, ada } = await setup();
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx: { practitioner: "Dr. Ada Lovelace" } });
+  const reviewed = (await stampOf(staff, clientId, "TX"))!;
+  await ada.mutation(api.members.requestRxApproval, { state: "TX", number: "D-99999", practitioner: "Dr. Ada Lovelace" });
+
+  const verify = { actor, clientId, state: "TX", number: "D-99999", expiresOn: "2030-06-30" };
+  expect(await refusal(() => staff.mutation(internal.clients.verifyLicense, { ...verify, reviewedAt: reviewed }))).toMatchObject({
+    code: "license_changed",
+    message: "Not done: someone changed this license while your form was open. The row now shows the latest details. Check them and decide again.",
+  });
+  expect((await refusal(() => staff.mutation(internal.clients.declineLicense, { actor, clientId, state: "TX", reason: "No", reviewedAt: reviewed }))).code).toBe(
+    "license_changed",
+  );
+  expect(await stampOf(staff, clientId, "TX")).not.toBe(reviewed);
+
+  await staff.mutation(internal.clients.verifyLicense, { ...verify, reviewedAt: await stampOf(staff, clientId, "TX") });
+  expect(await ada.query(api.members.status, {})).toMatchObject({
+    rx: { licenses: [{ state: "TX", number: "D-99999", review: { status: "verified", expiresOn: "2030-06-30" } }] },
+  });
+});
+
+test("an Rx request at signup can name a prescriber license other than the practice license, and is checked like a hub request", async () => {
+  const { base, staff, ada } = await setup();
+  const licensesOf = async (id: Id<"clients">) => await staff.run(async (ctx) => (await ctx.db.get(id))!.licenses ?? null);
+  const rx = { practitioner: "Dr. Ada Lovelace", state: "ok", licenseNumber: " OK-77 " };
+
+  expect((await refusal(() => ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx: { ...rx, state: "ZZ" } }))).code).toBe("invalid_state");
+  expect((await refusal(() => ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx: { ...rx, licenseNumber: "  " } }))).code).toBe(
+    "invalid_number",
+  );
+  expect((await refusal(() => ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx: { ...rx, practitioner: " " } }))).code).toBe(
+    "invalid_practitioner",
+  );
+  expect((await dump(staff)).clients.filter((client) => client.signup)).toEqual([]);
+
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx });
+  expect(await licensesOf(clientId)).toEqual([
+    { state: "OK", number: "OK-77", practitioner: "Dr. Ada Lovelace", review: { status: "requested", at: expect.any(Number), by: "ada@bright.example" } },
+  ]);
+  const mail = await mailOf(staff);
+  expect(mail.find((event) => event.kind === "application_received")).toMatchObject({ rxState: "OK" });
+  expect(mail.find((event) => event.kind === "application_staff_alert")).toMatchObject({
+    licenseNumber: FORM.licenseNumber,
+    licenseState: FORM.licenseState,
+    rx: { state: "OK", licenseNumber: "OK-77", practitioner: "Dr. Ada Lovelace", document: false },
+  });
+
+  // Leaving the prescriber license out uses the practice license.
+  const bob = base.withIdentity({ subject: "user_bob", email: "bob@north.example", emailVerified: true });
+  const { clientId: northId } = await bob.mutation(api.members.join, {
+    signup: { ...FORM, name: "North Clinic" },
+    savedSkuIds: [],
+    rx: { practitioner: "Dr. Bob" },
+  });
+  expect((await licensesOf(northId))?.map((license) => [license.state, license.number])).toEqual([["TX", "D-12345"]]);
+});
+
+test("the overview counts the clients on each Rx worklist", async () => {
+  const { staff } = await setup();
+  // Date.now is mocked near the epoch, so the business day is 1969-12-31.
+  const client = (name: string, fields: { licenses?: Array<Record<string, unknown>>; rxHistory?: { orderCount: number; lastOrderAt: number } }) =>
+    staff.run((ctx) =>
+      ctx.db.insert("clients", {
+        slug: name,
+        name,
+        status: "active",
+        listsOtc: true,
+        listsProviderOnly: false,
+        hideSupplierIdentity: false,
+        membership: { status: "approved", approvedAt: 1, basis: "order_history" },
+        ...(fields as object),
+      }),
+    );
+  const verified = (expiresOn: string) => ({ state: "TX", number: "N-1", review: { status: "verified", at: 1, by: "user_staff", expiresOn } });
+  expect(await staff.query(api.overview.rxCounts, {})).toEqual({ requested: 0, license_needed: 0, expiring: 0, expired: 0 });
+  await client("ordered-rx", { rxHistory: { orderCount: 3, lastOrderAt: 1 } });
+  await client("asked", { licenses: [{ state: "TX", number: "N-1", practitioner: "Dr. A", review: { status: "requested", at: 1, by: "a@x.example" } }] });
+  await client("ends-soon", { licenses: [verified("1970-01-10")] });
+  await client("lapsed", { licenses: [verified("1969-06-30")] });
+  await client("mixed-lapsed", {
+    licenses: [
+      verified("1969-06-30"),
+      { state: "OK", number: "O-1", review: { status: "verified", at: 1, by: "user_staff", expiresOn: "2030-01-01" } },
+    ],
+  });
+  await staff.run((ctx) =>
+    ctx.db.insert("clients", {
+      slug: "pending-verified",
+      name: "Pending Verified",
+      status: "active",
+      listsOtc: true,
+      listsProviderOnly: false,
+      hideSupplierIdentity: false,
+      membership: { status: "pending", requestedAt: 1 },
+      licenses: [verified("1970-01-10")],
+    }),
+  );
+  await client("current", { licenses: [verified("2030-01-01")] });
+  expect(await staff.query(api.overview.rxCounts, {})).toEqual({ requested: 1, license_needed: 1, expiring: 1, expired: 2 });
+});
+
+test("reapplying for general supplies after a declined Rx application tags the new application General", async () => {
+  const { staff, ada } = await setup();
+  const { clientId } = await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], rx: { practitioner: "Dr. Ada Lovelace" } });
+  await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "decline", reason: "Check license" });
+  // Ensure the reapply timestamp is strictly after the decline timestamp.
+  await staff.run(async (ctx) => {
+    const client = (await ctx.db.get(clientId))!;
+    const licenses = client.licenses!.map((l) => ({ ...l, review: { ...l.review, at: 1 } }));
+    await ctx.db.patch(clientId, { licenses });
+  });
+  await ada.mutation(api.members.join, { signup: FORM, savedSkuIds: [], resubmit: true });
+  const [card] = await staff.query(api.clients.reviewQueue, {});
+  expect(card).toMatchObject({ kind: "membership", clientId, applicationType: "general" });
+});
+
+test("reapplying resumes every held Rx request the applicant keeps, preserving credentials and documents", async () => {
+  const { staff, ada } = await setup();
+  const { clientId } = await ada.mutation(api.members.join, {
+    signup: FORM,
+    savedSkuIds: [],
+    rx: { state: "TX", licenseNumber: "TX-1", practitioner: "Dr. Ada", document: DOCUMENT },
+  });
+  await ada.mutation(api.members.requestRxApproval, {
+    state: "CO",
+    number: "CO-99",
+    practitioner: "Dr. Ben",
+    document: DOCUMENT,
+  });
+  expect(await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "decline", reason: "Check license" })).toEqual({
+    rxClosed: ["CO", "TX"],
+    rxReopened: [],
+  });
+
+  // Reapplying with TX edited and CO in `resume` reopens both and keeps CO's document and practitioner.
+  const reapplied = await ada.mutation(api.members.join, {
+    signup: FORM,
+    savedSkuIds: [],
+    resubmit: true,
+    rx: { state: "TX", licenseNumber: "TX-2", practitioner: "Dr. Ada" },
+    resume: ["CO"],
+  });
+  expect(reapplied.rxStates).toEqual(["CO", "TX"]);
+  const status = await ada.query(api.members.status, {});
+  expect(status).toMatchObject({
+    client: { membership: "pending" },
+    rx: {
+      standing: { requested: ["CO", "TX"] },
+      licenses: [
+        { state: "CO", number: "CO-99", practitioner: "Dr. Ben", document: { name: "tx-license.pdf" }, review: { status: "requested" } },
+        { state: "TX", number: "TX-2", practitioner: "Dr. Ada", review: { status: "requested" } },
+      ],
+    },
+  });
+  expect((await mailOf(staff)).filter((event) => event.kind === "application_staff_alert").at(-1)).toMatchObject({
+    resubmitted: true,
+    rx: { state: "TX", licenseNumber: "TX-2" },
+    rxResumed: ["CO"],
+  });
+
+  // Choosing General supplies only (no rx, no resume) resumes none.
+  await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "decline", reason: "Try again" });
+  const general = await ada.mutation(api.members.join, {
+    signup: FORM,
+    savedSkuIds: [],
+    resubmit: true,
+  });
+  expect(general.rxStates).toEqual([]);
+  expect(await ada.query(api.members.status, {})).toMatchObject({
+    client: { membership: "pending" },
+    rx: { standing: { requested: [] } },
+  });
+});
+
+test("reapplying with an ordinary rx payload for a state with a held renewal on an expired approval never overwrites the held renewal", async () => {
+  const { staff, ada } = await setup();
+  const { clientId } = await ada.mutation(api.members.join, {
+    signup: FORM,
+    savedSkuIds: [],
+    rx: { state: "TX", licenseNumber: "TX-1", practitioner: "Dr. Ada", document: DOCUMENT },
+  });
+  await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "approve" });
+  await staff.mutation(internal.clients.verifyLicense, {
+    actor,
+    clientId,
+    state: "TX",
+    number: "TX-1",
+    expiresOn: "2030-06-30",
+    reviewedAt: await stampOf(staff, clientId, "TX"),
+  });
+  await ada.mutation(api.members.renewLicense, {
+    state: "TX",
+    number: "TX-REN-2",
+    practitioner: "Dr. Ada, MD",
+    document: DOCUMENT,
+  });
+  // Expire the prior TX approval, add an ordinary CO request, and decline membership so both are held.
+  await ada.mutation(api.members.requestRxApproval, {
+    state: "CO",
+    number: "CO-99",
+    practitioner: "Dr. Ben",
+  });
+  await staff.run(async (ctx) => {
+    const doc = (await ctx.db.get(clientId))!;
+    await ctx.db.patch(clientId, {
+      licenses: doc.licenses!.map((license) =>
+        license.state === "TX" && license.review.status === "verified"
+          ? { ...license, review: { ...license.review, expiresOn: "1969-06-30" } }
+          : license,
+      ),
+    });
+  });
+  await staff.mutation(internal.clients.decideMembership, { actor, clientId, decision: "decline", reason: "Check docs" });
+
+  // Even if an ordinary rx input names TX alongside resume:["TX"], join must reopen the held TX renewal instead of replacing it.
+  await ada.mutation(api.members.join, {
+    signup: FORM,
+    savedSkuIds: [],
+    resubmit: true,
+    rx: { state: "TX", licenseNumber: "TX-1", practitioner: "Dr. Ada" },
+    resume: ["TX"],
+  });
+  const after = await staff.run(async (ctx) => (await ctx.db.get(clientId))!.licenses!);
+  const tx = after.find((license) => license.state === "TX");
+  expect(tx).toMatchObject({
+    state: "TX",
+    number: "TX-1",
+    review: { status: "verified", expiresOn: "1969-06-30" },
+    renewal: { number: "TX-REN-2", practitioner: "Dr. Ada, MD", document: DOCUMENT },
+  });
+  expect(tx?.renewal?.declined).toBeUndefined();
 });

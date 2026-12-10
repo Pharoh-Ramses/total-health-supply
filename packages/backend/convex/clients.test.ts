@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { STAFF } from "../testing";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { MEMBERSHIP_DECLINED_RX_REASON } from "./lib/licenses";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/!(*.*.*)*.*s");
@@ -560,7 +561,7 @@ test("an unverified email, or a different verified email passed the invited addr
   expect(await linkRows(t, "buyer@elsewhere.test")).toHaveLength(1);
 });
 
-test("a first sign-in on a client's domain creates one request, and a free-mail or staff email creates none", async () => {
+test("domain matching lists approved practices without auto-requesting, and requestToJoin creates one request", async () => {
   const base = convexTest(schema, modules);
   const t = await seeded(base);
   await sync(t, [[1, { company: "Acme", email: "ada@acme.example", lines: [["LIDO-2-50", 1, 20]] }]]);
@@ -591,12 +592,18 @@ test("a first sign-in on a client's domain creates one request, and a free-mail 
   ] as const) {
     const shopper = base.withIdentity({ subject, email, emailVerified: true });
     await shopper.mutation(api.commerce.ensureCustomer, { email });
+    expect(await shopper.query(api.members.domainMatches, {})).toEqual([]);
     expect(await linkRows(t, email)).toEqual([]);
   }
 
   const bob = base.withIdentity({ subject: "user_bob", email: "bob@acme.example", emailVerified: true });
   await bob.mutation(api.commerce.ensureCustomer, { email: "bob@acme.example", firstName: "Bob" });
-  await bob.mutation(api.commerce.ensureCustomer, { email: "bob@acme.example", firstName: "Bob" });
+  expect(await linkRows(t, "bob@acme.example")).toEqual([]);
+  expect(await bob.query(api.members.domainMatches, {})).toEqual([{ clientId: acme._id, name: "Acme", city: "Austin", state: "TX" }]);
+
+  // Choosing Acme creates one requested link; repeating it is idempotent.
+  expect(await bob.mutation(api.members.requestToJoin, { clientId: acme._id })).toEqual({ clientId: acme._id, name: "Acme" });
+  expect(await bob.mutation(api.members.requestToJoin, { clientId: acme._id })).toEqual({ clientId: acme._id, name: "Acme" });
 
   const detail = (await clientNamed(t, "Acme"))!;
   expect(detail.requests).toEqual([{ email: "bob@acme.example", name: "Bob", requestedAt: expect.any(Number) }]);
@@ -607,7 +614,7 @@ test("a first sign-in on a client's domain creates one request, and a free-mail 
   expect(await bob.query(api.commerce.negotiatedPrices, {})).toBeNull();
 });
 
-test("a domain shared by two clients requests both, and approving one links the shopper and leaves the other for staff to answer", async () => {
+test("a domain shared by two clients lets the shopper pick one, leaving the other untouched until chosen", async () => {
   const base = convexTest(schema, modules);
   const t = await seeded(base);
   await sync(t, [
@@ -619,9 +626,22 @@ test("a domain shared by two clients requests both, and approving one links the 
 
   const east = (await clientNamed(t, "Rume East"))!;
   const west = (await clientNamed(t, "Rume West"))!;
-  expect(east.requests).toEqual([expect.objectContaining({ email: "c@rume.example", name: "Cee" })]);
-  expect(west.requests).toEqual([expect.objectContaining({ email: "c@rume.example", name: "Cee" })]);
+  expect(east.requests).toEqual([]);
+  expect(west.requests).toEqual([]);
+  expect(await shopper.query(api.members.domainMatches, {})).toEqual([
+    { clientId: east._id, name: "Rume East", city: "Austin", state: "TX" },
+    { clientId: west._id, name: "Rume West", city: "Austin", state: "TX" },
+  ]);
+
+  // Shopper chooses Rume East only.
+  await shopper.mutation(api.members.requestToJoin, { clientId: east._id });
+  expect((await clientNamed(t, "Rume East"))!.requests).toEqual([expect.objectContaining({ email: "c@rume.example", name: "Cee" })]);
+  expect((await clientNamed(t, "Rume West"))!.requests).toEqual([]);
   expect(await shopper.query(api.commerce.negotiatedPrices, {})).toBeNull();
+
+  // Shopper can also ask to join Rume West if they want both, or leave it untouched.
+  await shopper.mutation(api.members.requestToJoin, { clientId: west._id });
+  expect((await clientNamed(t, "Rume West"))!.requests).toEqual([expect.objectContaining({ email: "c@rume.example", name: "Cee" })]);
 
   expect(await refusal(() => t.mutation(internal.clients.removeUser, { actor, clientId: east._id, email: "c@rume.example" }))).toMatchObject({
     code: "not_found",
@@ -648,6 +668,7 @@ test("declining a request leaves the shopper unlinked", async () => {
   const acme = (await clientNamed(t, "Acme"))!;
   const bob = base.withIdentity({ subject: "user_bob", email: "bob@acme.example", emailVerified: true });
   await bob.mutation(api.commerce.ensureCustomer, { email: "bob@acme.example" });
+  await bob.mutation(api.members.requestToJoin, { clientId: acme._id });
   await t.mutation(internal.clients.declineUser, { actor, clientId: acme._id, email: "bob@acme.example" });
 
   expect(await bob.query(api.commerce.negotiatedPrices, {})).toBeNull();
@@ -792,6 +813,8 @@ test("detail and directory count users and requests, and a user linked to anothe
 
   const bob = base.withIdentity({ subject: "user_bob", email: "bob@acme.example", emailVerified: true });
   await bob.mutation(api.commerce.ensureCustomer, { email: "bob@acme.example", firstName: "Bob", lastName: "Ng" });
+  const acme = (await clientNamed(t, "Acme"))!;
+  await bob.mutation(api.members.requestToJoin, { clientId: acme._id });
   expect((await clientNamed(t, "Acme"))!.requests).toEqual([
     { email: "bob@acme.example", name: "Bob Ng", requestedAt: expect.any(Number) },
   ]);
@@ -808,4 +831,140 @@ test("detail and directory count users and requests, and a user linked to anothe
   const directory = await t.query(api.clients.directory, {});
   expect(directory.find((row) => row.name === "Acme")).toMatchObject({ users: 1, requests: 1 });
   expect(directory.find((row) => row.name === "Bright")).toMatchObject({ users: 2, requests: 0 });
+});
+
+/** The stamp of the state's license as staff would see it, or null when it has none. */
+async function stampOf(t: Tester, clientId: Id<"clients">, state: string) {
+  return await t.run(async (ctx) => (await ctx.db.get(clientId))!.licenses?.find((license) => license.state === state)?.review.at ?? null);
+}
+
+async function scheduledMail(t: Tester) {
+  return await t.run(async (ctx) =>
+    (await ctx.db.system.query("_scheduled_functions").collect())
+      .filter((job) => job.name === "memberMail:send")
+      .map((job) => (job.args[0] as { event: { kind: string; to?: string } }).event),
+  );
+}
+
+test("verifying a state twice keeps one license with the second values, mails each user, and revoking ends Rx approval the same day", async () => {
+  const t = await seeded();
+  await sync(t, [[1, { company: "Acme Clinic", email: "ada@acme.example", customer: 6, lines: [["GLV-NIT-300", 1, 10]] }]]);
+  const { _id: clientId } = (await clientNamed(t, "Acme Clinic"))!;
+  const verify = { actor, clientId, state: "tx", number: "D-1", expiresOn: "2030-06-30", note: "TX board site", reviewedAt: null };
+  await t.mutation(internal.clients.verifyLicense, verify);
+  const reviewedAt = await stampOf(t, clientId, "TX");
+  await t.mutation(internal.clients.verifyLicense, { ...verify, number: "D-2", expiresOn: "2031-01-31", reviewedAt });
+
+  const detail = (await clientNamed(t, "Acme Clinic"))!;
+  expect(detail.rx.licenses).toEqual([
+    expect.objectContaining({ state: "TX", number: "D-2", review: expect.objectContaining({ status: "verified", by: "user_staff", expiresOn: "2031-01-31" }) }),
+  ]);
+  expect(detail.rx.standing).toMatchObject({ approved: [{ state: "TX", expiresOn: "2031-01-31" }], todo: null });
+  expect((await scheduledMail(t)).filter((mail) => mail.kind === "rx_approved").map((mail) => mail.to)).toEqual([
+    "ada@acme.example",
+    "ada@acme.example",
+  ]);
+
+  await t.mutation(internal.clients.revokeLicense, {
+    actor,
+    clientId,
+    state: "TX",
+    reason: "Board shows it suspended",
+    reviewedAt: (await stampOf(t, clientId, "TX"))!,
+  });
+  const after = (await clientNamed(t, "Acme Clinic"))!;
+  expect(after.rx.standing.approved).toEqual([]);
+  const { rxAccess, businessDay } = await import("./lib/licenses");
+  const licenses = await t.run(async (ctx) => (await ctx.db.get(clientId))!.licenses!);
+  expect(rxAccess(licenses, "TX", businessDay(Date.now()))).toEqual({ kind: "denied", reason: "not_approved" });
+  expect(after.rx.licenses[0].history.map((row) => [row.number, row.review.status])).toEqual([
+    ["D-1", "verified"],
+    ["D-2", "verified"],
+  ]);
+});
+
+test("decline refuses a verified license, and verify refuses an expiry in the past", async () => {
+  const t = await seeded();
+  await sync(t, [[1, { company: "Acme Clinic", email: "ada@acme.example", customer: 6, lines: [["GLV-NIT-300", 1, 10]] }]]);
+  const { _id: clientId } = (await clientNamed(t, "Acme Clinic"))!;
+  await t.mutation(internal.clients.verifyLicense, { actor, clientId, state: "TX", number: "D-1", expiresOn: "2030-06-30", reviewedAt: null });
+  const code = (error: unknown) => {
+    expect(error).toBeInstanceOf(ConvexError);
+    const data = (error as ConvexError<unknown>).data;
+    return (typeof data === "string" ? JSON.parse(data) : data).code;
+  };
+  const reviewedAt = (await stampOf(t, clientId, "TX"))!;
+  const decline = await t.mutation(internal.clients.declineLicense, { actor, clientId, state: "TX", reason: "No", reviewedAt }).catch((error) => error);
+  expect(code(decline)).toBe("not_requested");
+  const past = await t
+    .mutation(internal.clients.verifyLicense, { actor, clientId, state: "OK", number: "O-1", expiresOn: "2020-01-01", reviewedAt: null })
+    .catch((error) => error);
+  expect(code(past)).toBe("expired");
+  expect((await clientNamed(t, "Acme Clinic"))!.rx.licenses.map((license) => license.state)).toEqual(["TX"]);
+});
+
+test("Rx history appears after a refresh with a provider-only sale line, stays absent without one, and makes License needed", async () => {
+  const t = await seeded();
+  await sync(t, [
+    [1, { company: "Acme Clinic", email: "ada@acme.example", customer: 6, lines: [["GLV-NIT-300", 1, 10]] }],
+    [2, { company: "Rx Clinic", email: "rx@clinic.example", customer: 7, day: 3, lines: [["LIDO-2-50", 1, 10], ["GLV-NIT-300", 1, 10]] }],
+    [3, { company: "Rx Clinic", email: "rx@clinic.example", customer: 7, day: 9, lines: [["LIDO-2-50", 2, 10]] }],
+  ]);
+  const directory = await t.query(api.clients.directory, {});
+  const acme = directory.find((row) => row.name === "Acme Clinic")!;
+  const rx = directory.find((row) => row.name === "Rx Clinic")!;
+  expect(acme.rx).toEqual({ approved: [], requested: [], renewing: [], renewalDeclined: [], expired: [], closed: [], todo: null, history: null });
+  expect(rx.rx).toEqual({
+    approved: [],
+    requested: [],
+    renewing: [],
+    renewalDeclined: [],
+    expired: [],
+    closed: [],
+    todo: "add_license",
+    history: { orderCount: 2, lastOrderAt: Date.UTC(2026, 9, 9) },
+  });
+  expect(await t.run(async (ctx) => "rxHistory" in (await ctx.db.get(acme._id))!)).toBe(false);
+
+  await t.mutation(internal.clients.verifyLicense, { actor, clientId: rx._id, state: "TX", number: "D-9", expiresOn: "2030-06-30", reviewedAt: null });
+  const approved = (await t.query(api.clients.directory, {})).find((row) => row.name === "Rx Clinic")!;
+  expect(approved.rx).toMatchObject({ approved: [{ state: "TX" }], todo: null });
+
+  const dry = await t.mutation(internal.migrations.backfillRxHistory, { dryRun: false });
+  expect(dry.tally).toMatchObject({ withRx: 1, changed: 0 });
+});
+
+test("upgrading licenses marks pre-cause membership closures, writes nothing on a dry run, and nothing on a rerun", async () => {
+  const t = await seeded();
+  const review = { status: "declined" as const, at: 1, by: "user_staff", reason: "Not on the board" };
+  const held = { status: "declined" as const, at: 3, by: "user_staff", reason: MEMBERSHIP_DECLINED_RX_REASON };
+  const before = [
+    { state: "OK", number: "O-1", review: held, history: [{ number: "O-1", review: { ...held, at: 2 } }] },
+    { state: "TX", number: "D-2", review: { status: "requested" as const, at: 2, by: "a@x.example" }, history: [{ review }] },
+  ];
+  const clientId = await t.run((ctx) =>
+    ctx.db.insert("clients", {
+      slug: "old-shape",
+      name: "Old Shape",
+      status: "active",
+      listsOtc: true,
+      listsProviderOnly: false,
+      hideSupplierIdentity: false,
+      licenses: before,
+    }),
+  );
+  const stored = async () => (await t.run(async (ctx) => (await ctx.db.get(clientId))!.licenses))!;
+
+  expect((await t.query(api.clients.detail, { clientId }))!.rx.licenses[1].history).toEqual([
+    { number: null, practitioner: null, document: null, review },
+  ]);
+  expect((await t.mutation(internal.migrations.upgradeLicenses, {})).tally).toMatchObject({ changed: 1 });
+  expect(await stored()).toEqual(before);
+  await t.mutation(internal.migrations.upgradeLicenses, { dryRun: false });
+  const marked = { ...held, cause: "membership" };
+  expect(await stored()).toEqual([
+    { state: "OK", number: "O-1", review: marked, history: [{ number: "O-1", review: { ...marked, at: 2 } }] },
+    before[1],
+  ]);
+  expect((await t.mutation(internal.migrations.upgradeLicenses, { dryRun: false })).tally).toMatchObject({ changed: 0 });
 });

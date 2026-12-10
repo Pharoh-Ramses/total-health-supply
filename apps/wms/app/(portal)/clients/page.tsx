@@ -1,74 +1,45 @@
 "use client";
 
 import { useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useRef } from "react";
 import { api } from "@ths/backend/api";
-import { SearchBox } from "@/components/list-controls";
+import { SearchBox, Segmented } from "@/components/list-controls";
 import { Pager, usePagedRows, useUrlDraft } from "@/components/paging";
+import { formatPhone } from "@/components/membership-dialogs";
+import { RxBadges, useToday } from "@/components/rx-review";
 import {
   Badge,
   PageHeader,
   Tabs,
+  inputClass,
   money,
+  primaryButton,
   secondaryButton,
 } from "@/components/ui";
+import {
+  SHOWS,
+  clientHref,
+  clientsHref,
+  showOf,
+  type ClientRow as Row,
+  type Show,
+} from "@/lib/client-list";
 import { standing } from "@/lib/client-standing";
+import {
+  RX_FILTERS,
+  RX_FILTER_IDS,
+  rxFilterOf,
+  rxOrders,
+  type MembershipStatus,
+  type RxFilter,
+} from "@/lib/rx-approval";
 
-type Row = FunctionReturnType<typeof api.clients.directory>[number];
-
-const BASE = "/clients";
 const PAGE = 50;
 
 function day(at: number): string {
   return new Date(at).toLocaleDateString("en-US", { dateStyle: "medium" });
-}
-
-/** A practice waiting on a membership decision, negotiated prices, or a team join request. */
-function needsAttention(row: Row): boolean {
-  return (
-    row.membership?.status === "pending" ||
-    row.openPriceRequest ||
-    row.requests > 0
-  );
-}
-
-const SHOWS = {
-  all: { label: "All clients", keep: () => true },
-  attention: { label: "Needs attention", keep: needsAttention },
-  pending: {
-    label: "Pending",
-    keep: (row: Row) => row.membership?.status === "pending",
-  },
-  approved: {
-    label: "Approved",
-    keep: (row: Row) => row.membership?.status === "approved",
-  },
-  declined: {
-    label: "Declined",
-    keep: (row: Row) => row.membership?.status === "declined",
-  },
-} satisfies Record<string, { label: string; keep: (row: Row) => boolean }>;
-
-type Show = keyof typeof SHOWS;
-
-function showOf(raw: string | null): Show {
-  return raw === "attention" ||
-    raw === "pending" ||
-    raw === "approved" ||
-    raw === "declined"
-    ? raw
-    : "all";
-}
-
-function hrefFor(show: Show, q: string): string {
-  const params = new URLSearchParams();
-  if (show !== "all") params.set("show", show);
-  if (q.trim() !== "") params.set("q", q);
-  const query = params.toString();
-  return query === "" ? BASE : `${BASE}?${query}`;
 }
 
 function matches(row: Row, words: string[]): boolean {
@@ -81,19 +52,42 @@ function matches(row: Row, words: string[]): boolean {
 export default function ClientsPage() {
   const params = useSearchParams();
   const show = showOf(params.get("show"));
+  const rx = rxFilterOf(params.get("rx"));
   const query = params.get("q") ?? "";
   const [search, setSearch] = useUrlDraft("q");
+  const today = useToday();
   const clients = useQuery(api.clients.directory, {});
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = clients?.filter(SHOWS[show].keep);
+  const keepRx = (id: RxFilter) => (row: Row) =>
+    RX_FILTERS[id].keep(row.rx, today, row.membership?.status ?? null);
+  const order = RX_FILTERS[rx].order;
+  const filtered = clients?.filter(SHOWS[show].keep).filter(keepRx(rx));
+  const shown = order
+    ? filtered && [...filtered].sort((a, b) => order.compare(a.rx, b.rx))
+    : filtered;
   const rows = shown?.filter((row) => matches(row, words));
   const list = usePagedRows(rows, { size: PAGE });
   const top = useRef<HTMLDivElement>(null);
 
+  const listHref = clientsHref(show, rx, query);
+  const rxCounts = RX_FILTER_IDS.map((id) => ({
+    id,
+    label: RX_FILTERS[id].label,
+    count:
+      clients?.filter(SHOWS[show].keep).filter(keepRx(id)).length ?? null,
+  }));
+
   function onSearch(next: string) {
     setSearch(next);
-    window.history.replaceState(null, "", hrefFor(show, next));
+    window.history.replaceState(null, "", clientsHref(show, rx, next));
   }
+
+  function onRx(next: RxFilter) {
+    window.history.replaceState(null, "", clientsHref(show, next, search));
+  }
+
+  const hint = RX_FILTERS[rx].hint;
+  const scope = `${SHOWS[show].scope}${rx === "any" ? "" : ` under Rx approval “${RX_FILTERS[rx].label}”`}`;
 
   return (
     <div className="space-y-6">
@@ -105,12 +99,50 @@ export default function ClientsPage() {
       <Tabs
         label="Show"
         items={(Object.keys(SHOWS) as Show[]).map((id) => ({
-          href: hrefFor(id, query),
+          href: clientsHref(id, rx, query),
           label: SHOWS[id].label,
           active: id === show,
-          count: clients?.filter(SHOWS[id].keep).length ?? null,
+          count:
+            clients?.filter(keepRx(rx)).filter(SHOWS[id].keep).length ?? null,
         }))}
       />
+
+      <div className="grid gap-x-3 gap-y-1.5 font-display text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
+        <label className="block sm:hidden">
+          <span className="mb-1 block font-medium text-ink-secondary">
+            Rx approval
+          </span>
+          <select
+            value={rx}
+            onChange={(event) => onRx(rxFilterOf(event.target.value))}
+            aria-describedby={hint ? "rx-filter-hint" : undefined}
+            className={inputClass}
+          >
+            {rxCounts.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+                {option.count === null ? "" : ` (${option.count})`}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="hidden font-medium text-ink-secondary sm:block">
+          Rx approval
+        </span>
+        <div className="hidden min-w-0 sm:block">
+          <Segmented
+            label="Rx approval"
+            value={rx}
+            options={rxCounts}
+            onChange={onRx}
+          />
+        </div>
+        {hint ? (
+          <p id="rx-filter-hint" className="text-xs text-muted sm:col-start-2">
+            {hint}
+          </p>
+        ) : null}
+      </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p
@@ -122,6 +154,7 @@ export default function ClientsPage() {
             : words.length > 0
               ? `${rows.length.toLocaleString()} of ${shown!.length.toLocaleString()} clients`
               : `${rows.length.toLocaleString()} ${rows.length === 1 ? "client" : "clients"}`}
+          {order && rows?.length ? `, ${order.caption}` : null}
         </p>
         <SearchBox
           filter={{ search }}
@@ -139,8 +172,17 @@ export default function ClientsPage() {
                 <th scope="col" className="py-2.5 pr-4 font-medium">
                   Client
                 </th>
-                <th scope="col" className="py-2.5 pr-4 font-medium">
+                <th
+                  scope="col"
+                  className="hidden py-2.5 pr-4 font-medium sm:table-cell"
+                >
                   Standing
+                </th>
+                <th
+                  scope="col"
+                  className="hidden py-2.5 pr-4 font-medium sm:table-cell"
+                >
+                  Rx
                 </th>
                 <th
                   scope="col"
@@ -178,7 +220,14 @@ export default function ClientsPage() {
               {list.rows === undefined ? (
                 <SkeletonRows />
               ) : (
-                list.rows.map((row) => <ClientRow key={row._id} row={row} />)
+                list.rows.map((row) => (
+                  <ClientRow
+                    key={row._id}
+                    row={row}
+                    href={clientHref(row._id, listHref, rx)}
+                    today={today}
+                  />
+                ))
               )}
             </tbody>
           </table>
@@ -188,13 +237,7 @@ export default function ClientsPage() {
           {words.length > 0 ? (
             <>
               <p className="text-ink">
-                No{" "}
-                {show === "all"
-                  ? "clients"
-                  : show === "attention"
-                    ? "clients that need attention"
-                    : `${SHOWS[show].label.toLowerCase()} clients`}{" "}
-                match “{query.trim()}”.
+                No {scope} match “{query.trim()}”.
               </p>
               <p className="mt-1 text-ink-secondary">
                 Search finds a client name, a company name from its orders, or a
@@ -208,10 +251,30 @@ export default function ClientsPage() {
                 Clear search
               </button>
             </>
+          ) : rx !== "any" ? (
+            <>
+              <p className="text-ink">
+                No {SHOWS[show].scope} match this Rx filter.
+              </p>
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  className={primaryButton}
+                  onClick={() => onRx("any")}
+                >
+                  Clear Rx filter
+                </button>
+                {show !== "all" ? (
+                  <Link href={clientsHref("all", "any", "")} className={secondaryButton}>
+                    Show all clients
+                  </Link>
+                ) : null}
+              </div>
+            </>
           ) : show === "attention" ? (
             <p className="text-ink">
-              No client is waiting on a membership decision, prices, or a team
-              join request.
+              No client is waiting on a membership decision, prices, a team join
+              request, or an Rx request.
             </p>
           ) : show !== "all" ? (
             <p className="text-ink">
@@ -234,19 +297,71 @@ export default function ClientsPage() {
   );
 }
 
-function ClientRow({ row }: { row: Row }) {
+/** Rx badges, plus the Rx order count and a number to call when the client needs a license. */
+function RxCell({
+  rx,
+  membershipStatus,
+  phone,
+  today,
+}: {
+  rx: Row["rx"];
+  membershipStatus: MembershipStatus;
+  phone: string | null;
+  today: string;
+}) {
+  return (
+    <>
+      <span className="flex flex-wrap gap-1">
+        <RxBadges rx={rx} today={today} membershipStatus={membershipStatus} />
+      </span>
+      {rx.todo === "add_license" && rx.history ? (
+        <span className="mt-0.5 block text-xs tabular-nums text-muted">
+          {rxOrders(rx.history, today)}
+          {phone ? (
+            <span className="block whitespace-nowrap">{formatPhone(phone)}</span>
+          ) : null}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+function StandingBadges({ row }: { row: Row }) {
   const { label, tone } = standing(row);
+  return (
+    <span className="flex flex-wrap gap-1">
+      <Badge tone={tone}>{label}</Badge>
+      {row.openPriceRequest ? <Badge tone="info">Price request</Badge> : null}
+      {row.requests > 0 ? (
+        <Badge tone="caution">
+          {row.requests} {row.requests === 1 ? "request" : "requests"}
+        </Badge>
+      ) : null}
+    </span>
+  );
+}
+
+/** Below `sm` the row is one cell: name and place, then standing and Rx badges, then the Rx order line. */
+function ClientRow({
+  row,
+  href,
+  today,
+}: {
+  row: Row;
+  href: string;
+  today: string;
+}) {
   const others = row.companyNames.filter((name) => name !== row.name).length;
   return (
     <tr className="relative border-b border-border hover:bg-surface">
-      <td className="max-w-[55vw] py-2.5 pr-4 sm:max-w-80">
+      <td className="py-2.5 sm:max-w-80 sm:pr-4">
         <Link
-          href={`${BASE}/${row._id}`}
-          className="block truncate font-medium text-ink after:absolute after:inset-0 hover:text-primary"
+          href={href}
+          className="block font-medium text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 hover:text-primary sm:truncate"
         >
           {row.name}
         </Link>
-        <span className="block truncate text-xs text-muted">
+        <span className="block text-xs text-muted [overflow-wrap:anywhere] sm:truncate">
           {[
             row.place,
             others > 0
@@ -256,19 +371,26 @@ function ClientRow({ row }: { row: Row }) {
             .filter(Boolean)
             .join(" · ") || row.slug}
         </span>
-      </td>
-      <td className="py-2.5 pr-4">
-        <span className="flex flex-wrap gap-1">
-          <Badge tone={tone}>{label}</Badge>
-          {row.openPriceRequest ? (
-            <Badge tone="info">Price request</Badge>
-          ) : null}
-          {row.requests > 0 ? (
-            <Badge tone="caution">
-              {row.requests} {row.requests === 1 ? "request" : "requests"}
-            </Badge>
-          ) : null}
+        <span className="mt-1.5 block space-y-1 sm:hidden">
+          <StandingBadges row={row} />
+          <RxCell
+            rx={row.rx}
+            membershipStatus={row.membership?.status ?? null}
+            phone={row.phone}
+            today={today}
+          />
         </span>
+      </td>
+      <td className="hidden py-2.5 pr-4 sm:table-cell">
+        <StandingBadges row={row} />
+      </td>
+      <td className="hidden py-2.5 pr-4 sm:table-cell">
+        <RxCell
+          rx={row.rx}
+          membershipStatus={row.membership?.status ?? null}
+          phone={row.phone}
+          today={today}
+        />
       </td>
       <td className="hidden py-2.5 pr-4 text-right tabular-nums text-ink-secondary md:table-cell">
         {row.users.toLocaleString()}
@@ -298,8 +420,11 @@ function SkeletonRows() {
           <div className="h-3 w-24 rounded-sm bg-surface" />
         </div>
       </td>
-      <td className="pr-4">
+      <td className="hidden pr-4 sm:table-cell">
         <div className="h-4 w-20 animate-pulse rounded-sm bg-surface" />
+      </td>
+      <td className="hidden pr-4 sm:table-cell">
+        <div className="h-4 w-16 animate-pulse rounded-sm bg-surface" />
       </td>
       <td className="hidden pr-4 md:table-cell">
         <div className="ml-auto h-3.5 w-6 animate-pulse rounded-sm bg-surface-raised" />

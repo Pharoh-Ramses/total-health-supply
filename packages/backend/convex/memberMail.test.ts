@@ -14,6 +14,127 @@ afterEach(() => {
   delete process.env.SHOP_URL;
 });
 
+test("prescription access mail says what was asked, links every shopper to the status page, and routes requests to staff", () => {
+  const status = `${DEFAULT_SHOP_URL}/account/practice`;
+  const received = buildMemberMail({ kind: "application_received", to: "ada@bright.example", clientName: "Bright", rxState: "TX" });
+  expect(received.text).toContain("You also asked for prescription access");
+  expect(received.text).toContain(status);
+
+  const alert = buildMemberMail({
+    kind: "application_staff_alert",
+    clientName: "Bright",
+    applicantEmail: "ada@bright.example",
+    licenseNumber: "D-1",
+    licenseState: "TX",
+    city: "Austin",
+    state: "TX",
+    rx: { state: "OK", licenseNumber: "OK-77", practitioner: "Dr. Ada", document: true },
+  });
+  expect(alert.text).toContain("Rx approval: requested for license OK-77 (OK), practitioner Dr. Ada, license document attached");
+
+  const requested = buildMemberMail({
+    kind: "rx_requested",
+    clientName: "Bright",
+    applicantEmail: "ada@bright.example",
+    state: "OK",
+    licenseNumber: "O-7",
+    practitioner: "Dr. Ada",
+    document: false,
+  });
+  expect(requested.to).toBe(DEFAULT_STAFF_EMAIL);
+  expect(requested.subject).toBe("Rx approval requested: Bright (OK)");
+  expect(requested.replyTo).toEqual({ email: "ada@bright.example" });
+
+  const approved = buildMemberMail({
+    kind: "rx_approved",
+    to: "ada@bright.example",
+    clientName: "Bright",
+    state: "TX",
+    expiresOn: "2027-06-30",
+    membershipApproved: true,
+  });
+  expect(approved.subject).toBe("Prescription access approved for Bright in Texas");
+  expect(approved.text).toContain("Bright can now order prescription products for delivery to Texas.");
+  expect(approved.text).toContain("June 30, 2027");
+  expect(approved.text).toContain(status);
+  for (const kind of ["rx_declined", "rx_revoked"] as const) {
+    const closed = buildMemberMail({ kind, to: "ada@bright.example", clientName: "Bright", state: "TX", reason: "Not on the board" });
+    expect(closed.text).toContain("Reason: Not on the board");
+    expect(closed.text).toContain("in Texas");
+    expect(closed.text).toContain(status);
+  }
+});
+
+test("shopper mail never says a practice can order Rx before its membership is approved, and names states in full", () => {
+  const verified = buildMemberMail({
+    kind: "rx_approved",
+    to: "ada@bright.example",
+    clientName: "Bright",
+    state: "TX",
+    expiresOn: "2027-06-30",
+    membershipApproved: false,
+  });
+  expect(verified.subject).toBe("Your Texas license is verified for Bright");
+  expect(verified.text).toContain(
+    "Your Texas license is verified. You can order prescription products for delivery to Texas once your membership is approved.",
+  );
+  expect(verified.text).not.toContain("can now order");
+
+  const approved = buildMemberMail({
+    kind: "membership_approved",
+    to: "ada@bright.example",
+    clientName: "Bright",
+    rxApproved: [
+      { state: "OK", expiresOn: "2027-01-03" },
+      { state: "TX", expiresOn: "2027-06-30" },
+    ],
+  });
+  expect(approved.text).toContain("You can also order prescription products for delivery to Oklahoma and Texas.");
+  expect(approved.text).toContain("Your Texas license is verified until June 30, 2027.");
+  expect(buildMemberMail({ kind: "membership_approved", to: "ada@bright.example", clientName: "Bright" }).text).not.toContain("prescription");
+
+  const received = buildMemberMail({ kind: "application_received", to: "ada@bright.example", clientName: "Bright", rxState: "TX" });
+  expect(received.text).toContain("We verify your Texas license with the Texas board");
+
+  const declined = buildMemberMail({ kind: "membership_declined", to: "ada@bright.example", clientName: "Bright", rxClosed: ["TX"] });
+  expect(declined.text).toContain("Your request for prescription access in Texas is closed too. You can ask for it again when you reapply.");
+  const declinedTwo = buildMemberMail({ kind: "membership_declined", to: "ada@bright.example", clientName: "Bright", rxClosed: ["OK", "TX"] });
+  expect(declinedTwo.text).toContain("Your requests for prescription access in Oklahoma and Texas are closed too.");
+
+  const reopened = buildMemberMail({ kind: "membership_approved", to: "ada@bright.example", clientName: "Bright", rxReopened: ["CO"] });
+  expect(reopened.text).toContain(
+    "Your prescription access request for Colorado is open again. We'll verify the license and email you, usually within one business day.",
+  );
+});
+
+test("renewal mail tells the practice its approval continues, and links to that state's row", () => {
+  const row = `${DEFAULT_SHOP_URL}/account/practice#rx-TX`;
+  const base = { to: "ada@bright.example", clientName: "Bright", state: "TX" };
+  const received = buildMemberMail({ kind: "rx_renewal_received", ...base, expiresOn: "2026-12-31" });
+  expect(received.subject).toBe("We received your renewed Texas license");
+  expect(received.text).toContain("Your prescription access for Texas continues until December 31, 2026 while we check it.");
+  expect(received.text).toContain(row);
+
+  const verified = buildMemberMail({ kind: "rx_renewal_verified", ...base, expiresOn: "2028-06-30", membershipApproved: true });
+  expect(verified.text).toContain("Prescription access for Texas now lasts until June 30, 2028.");
+
+  const declined = buildMemberMail({ kind: "rx_renewal_declined", ...base, reason: "The scan is unreadable", expiresOn: "2026-12-31" });
+  expect(declined.text).toContain("Reason: The scan is unreadable");
+  expect(declined.text).toContain(`Your current approval continues until December 31, 2026. Send the renewed license again from your membership page: ${row}`);
+
+  const alert = buildMemberMail({
+    kind: "rx_requested",
+    clientName: "Bright",
+    applicantEmail: "ada@bright.example",
+    state: "TX",
+    licenseNumber: "D-1",
+    practitioner: "Dr. Ada",
+    document: true,
+    renewal: true,
+  });
+  expect(alert).toMatchObject({ to: DEFAULT_STAFF_EMAIL, subject: "Rx license renewal sent: Bright (TX)" });
+});
+
 test("buildMemberMail produces expected copy and routing for every lifecycle event", () => {
   const received = buildMemberMail({
     kind: "application_received",
@@ -179,4 +300,54 @@ test("memberMail.send no-ops when unconfigured and handles SendGrid 202, non-202
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("renewal emails reflect expired prior approval when stillCurrent is false", () => {
+  const received = buildMemberMail({
+    kind: "rx_renewal_received",
+    to: "ada@bright.example",
+    clientName: "Bright Smiles Dental",
+    state: "TX",
+    expiresOn: "2026-12-01",
+    stillCurrent: false,
+  });
+  expect(received.text).toContain("expired on December 1, 2026");
+  expect(received.text).not.toContain("continues until");
+
+  const declined = buildMemberMail({
+    kind: "rx_renewal_declined",
+    to: "ada@bright.example",
+    clientName: "Bright Smiles Dental",
+    state: "TX",
+    reason: "Could not match license number",
+    expiresOn: "2026-12-01",
+    stillCurrent: false,
+  });
+  expect(declined.text).toContain("expired on December 1, 2026");
+  expect(declined.text).not.toContain("continues until");
+
+  const pendingReceived = buildMemberMail({
+    kind: "rx_renewal_received",
+    to: "ada@bright.example",
+    clientName: "Bright Smiles Dental",
+    state: "TX",
+    expiresOn: "2027-12-31",
+    stillCurrent: true,
+    membershipApproved: false,
+  });
+  expect(pendingReceived.text).toContain("once your membership is approved");
+  expect(pendingReceived.text).not.toContain("continues until");
+
+  const pendingDeclined = buildMemberMail({
+    kind: "rx_renewal_declined",
+    to: "ada@bright.example",
+    clientName: "Bright Smiles Dental",
+    state: "TX",
+    reason: "Could not match license number",
+    expiresOn: "2027-12-31",
+    stillCurrent: true,
+    membershipApproved: false,
+  });
+  expect(pendingDeclined.text).toContain("once your membership is approved");
+  expect(pendingDeclined.text).not.toContain("current approval continues");
 });
