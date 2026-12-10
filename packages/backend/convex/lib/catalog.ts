@@ -8,7 +8,7 @@ import { v } from "convex/values";
 
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
-import { advertisedRetailPrice } from "./domain";
+import { advertisedRetailPrice, type DistributionClass } from "./domain";
 import { distributionClass } from "../schema";
 
 export const listingCategoryValidator = v.object({
@@ -90,7 +90,7 @@ export type CatalogItem = {
   packaging?: string | null;
   sellingUnit?: string;
   brand: string | null;
-  distributionClass: "otc" | "provider_only" | "unclassified";
+  distributionClass: DistributionClass;
   imageUrl: string | null;
   wholesalePrice: number | null;
   retailPrice: number;

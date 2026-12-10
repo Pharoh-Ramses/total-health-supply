@@ -1,4 +1,8 @@
-export type DistributionClass = "otc" | "provider_only" | "unclassified";
+export type DistributionClass =
+  | "otc"
+  | "provider_only"
+  | "restricted"
+  | "unclassified";
 
 export type ChannelPolicy = {
   listsOtc: boolean;
@@ -24,6 +28,14 @@ export function canListDistributionClass(
   distributionClass: DistributionClass,
   policy: ChannelPolicy,
 ): { ok: true } | { ok: false; code: string; reason: string } {
+  if (distributionClass === "restricted") {
+    return {
+      ok: false,
+      code: "restricted",
+      reason: "Controlled, compounded, and peptide products are not sold yet.",
+    };
+  }
+
   if (distributionClass === "unclassified") {
     return {
       ok: false,

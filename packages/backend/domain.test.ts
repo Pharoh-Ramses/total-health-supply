@@ -36,6 +36,25 @@ assert.equal(
   true,
 );
 
+for (const kind of [
+  "owned_storefront",
+  "client_storefront",
+  "consumer_marketplace",
+  "undecided",
+  undefined,
+] as const) {
+  for (const listsOtc of [true, false]) {
+    for (const listsProviderOnly of [true, false]) {
+      const verdict = canListDistributionClass("restricted", {
+        listsOtc,
+        listsProviderOnly,
+        kind,
+      });
+      assert.equal(verdict.ok ? "listed" : verdict.code, "restricted");
+    }
+  }
+}
+
 assert.equal(
   advertisedRetailPrice(
     20,

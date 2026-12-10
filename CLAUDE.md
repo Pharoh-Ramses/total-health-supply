@@ -14,3 +14,7 @@ Default triage roles: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-fo
 
 Single-context: one root `GLOSSARY.md` and ADRs in `docs/adr/`. See `docs/agents/domain.md`.
 
+### Proof review
+
+Review the proof packet before the diff. See `docs/agents/proof-review.md`.
+

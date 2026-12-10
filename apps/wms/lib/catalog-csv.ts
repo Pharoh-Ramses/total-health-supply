@@ -1,5 +1,9 @@
 export type SkuStatus = "active" | "draft" | "archived";
-export type DistributionClass = "otc" | "provider_only" | "unclassified";
+export type DistributionClass =
+  | "otc"
+  | "provider_only"
+  | "restricted"
+  | "unclassified";
 
 export type CatalogRow = {
   line: number;
@@ -94,7 +98,9 @@ export function parseCatalogCsv(text: string): CatalogParse {
 
     const distributionClass = parseClass(value("class"));
     if (!distributionClass)
-      problems.push("Class must be otc, provider_only, or unclassified");
+      problems.push(
+        "Class must be otc, provider_only, restricted, or unclassified",
+      );
 
     const statusText = value("status");
     const status = parseStatus(statusText);
@@ -150,6 +156,7 @@ function parseClass(value: string): DistributionClass | null {
   if (normalized === "otc") return "otc";
   if (normalized === "provider_only" || normalized === "provider")
     return "provider_only";
+  if (normalized === "restricted") return "restricted";
   return null;
 }
 

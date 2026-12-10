@@ -10,10 +10,11 @@ export type StorefrontWorkspaceData = Omit<StorefrontDetail, "client"> & {
 };
 
 export const DISTRIBUTION_LABELS: Record<
-  "otc" | "provider_only" | "unclassified",
+  "otc" | "provider_only" | "restricted" | "unclassified",
   string
 > = {
   otc: "OTC",
   provider_only: "Provider only",
+  restricted: "Restricted: controlled, compounded, or peptide",
   unclassified: "Unclassified",
 };
