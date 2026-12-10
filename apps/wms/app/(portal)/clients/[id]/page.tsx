@@ -32,6 +32,7 @@ import { useCommand } from "@/components/use-command";
 import { backTo } from "@/lib/client-list";
 import { standing } from "@/lib/client-standing";
 import { inviteClientUser } from "@/lib/invite-actions";
+import { CreditTermsPanel } from "./credit-terms-panel";
 import {
   JoinedPanel,
   PriceRequestsPanel,
@@ -122,6 +123,13 @@ export default function ClientDetail() {
               today={today}
               membershipStatus={data.membership?.status ?? null}
             />
+            {data.creditTerms.terms?.status === "active" ? (
+              <Badge tone="info">Net {data.creditTerms.terms.netDays}</Badge>
+            ) : data.creditTerms.terms?.status === "paused" ? (
+              <Badge tone="caution">
+                Net {data.creditTerms.terms.netDays} paused
+              </Badge>
+            ) : null}
             {/* On phones each fact takes its own line, so no dot starts a wrapped line. */}
             {data.membership ? (
               <span className="flex w-full items-center gap-2 tabular-nums sm:w-auto">
@@ -167,6 +175,7 @@ export default function ClientDetail() {
             <JoinedPanel data={data} signup={data.signup} />
           ) : null}
           <RxPanel data={data} />
+          <CreditTermsPanel data={data} />
           {data.priceRequests.length > 0 ? (
             <PriceRequestsPanel data={data} />
           ) : null}

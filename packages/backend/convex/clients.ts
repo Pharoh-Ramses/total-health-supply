@@ -57,6 +57,8 @@ import {
 import type { MemberMailEvent } from "./lib/memberMail";
 import { countsAsSale, describeOrderStatus } from "./lib/orderStatus";
 import { sameValue } from "./lib/sameValue";
+import { clientCreditTermsStatusV, NET_30_DEFAULTS } from "./lib/terms";
+import { clientTermsLedger } from "./lib/termsLedger";
 import { scheduleStorefrontConvergence } from "./migrations";
 import { ths } from "./skus";
 
@@ -668,6 +670,66 @@ export const decideMembership = internalMutation({
       });
     }
     return result;
+  },
+});
+
+const TERMS_NOTE_MAX = 500;
+
+/**
+ * Staff enable, edit, pause, or revoke a client's Net 30 payment terms and
+ * credit limit. Defaults come from `NET_30_DEFAULTS` in `convex/lib/terms.ts`.
+ */
+export const setCreditTerms = internalMutation({
+  args: {
+    actor: actorV,
+    clientId: v.id("clients"),
+    status: clientCreditTermsStatusV,
+    limitCents: v.optional(v.number()),
+    netDays: v.optional(v.number()),
+    note: v.optional(v.string()),
+  },
+  handler: async (ctx, { actor, clientId, status, limitCents, netDays, note }) => {
+    const client = await requireClient(ctx, clientId);
+    if (status === "active" && client.membership?.status !== "approved") {
+      refuse("no_membership", `${client.name} needs an approved membership before Net 30 terms can be enabled.`);
+    }
+    const resolvedLimit = limitCents ?? client.creditTerms?.limitCents ?? NET_30_DEFAULTS.defaultLimitCents;
+    if (
+      !Number.isSafeInteger(resolvedLimit) ||
+      resolvedLimit < NET_30_DEFAULTS.minLimitCents ||
+      resolvedLimit > NET_30_DEFAULTS.maxLimitCents
+    ) {
+      refuse(
+        "invalid_limit",
+        `Credit limit must be between $${(NET_30_DEFAULTS.minLimitCents / 100).toLocaleString()} and $${(NET_30_DEFAULTS.maxLimitCents / 100).toLocaleString()}.`,
+      );
+    }
+    const resolvedNetDays = netDays ?? client.creditTerms?.netDays ?? NET_30_DEFAULTS.netDays;
+    if (
+      !Number.isSafeInteger(resolvedNetDays) ||
+      resolvedNetDays < NET_30_DEFAULTS.minNetDays ||
+      resolvedNetDays > NET_30_DEFAULTS.maxNetDays
+    ) {
+      refuse(
+        "invalid_net_days",
+        `Net days must be a whole number from ${NET_30_DEFAULTS.minNetDays} to ${NET_30_DEFAULTS.maxNetDays}.`,
+      );
+    }
+    const trimmed = note?.trim() || undefined;
+    if (trimmed && trimmed.length > TERMS_NOTE_MAX) {
+      refuse("invalid_note", `Keep the note under ${TERMS_NOTE_MAX} characters.`);
+    }
+    const next = {
+      status,
+      kind: NET_30_DEFAULTS.kind,
+      netDays: resolvedNetDays,
+      limitCents: resolvedLimit,
+      updatedAt: Date.now(),
+      updatedBy: actor.userId,
+      ...(trimmed ? { note: trimmed } : {}),
+    };
+    await ctx.db.patch(clientId, { creditTerms: next });
+    return next;
   },
 });
 
@@ -1427,6 +1489,7 @@ export const directory = staffQuery({
           negotiatedPrices: prices.filter((row) => termsOf(row).kind !== "retail").length,
           openPriceRequest: openRequest !== null,
           rx,
+          creditTermsStatus: client.creditTerms?.status ?? null,
         };
       }),
     );
@@ -1587,6 +1650,9 @@ export const detail = staffQuery({
       else shipTo.set(where, { address: ship, orders: 1, lastUsedAt: order.createdAt });
     }
 
+    const today = businessDay(Date.now());
+    const termsLedger = await clientTermsLedger(ctx, client._id, today);
+
     return {
       _id: client._id,
       name: client.name,
@@ -1596,8 +1662,24 @@ export const detail = staffQuery({
       signup: client.signup ? { ...client.signup, salesperson: salesperson ? { _id: salesperson._id, name: salesperson.name } : null } : null,
       possibleDuplicateOf: duplicate,
       rx: {
-        standing: rxStanding(licensesOf(client), client.rxHistory, businessDay(Date.now())),
+        standing: rxStanding(licensesOf(client), client.rxHistory, today),
         licenses: licensesOf(client).map(staffLicense),
+      },
+      creditTerms: {
+        defaults: {
+          netDays: NET_30_DEFAULTS.netDays,
+          limitCents: NET_30_DEFAULTS.defaultLimitCents,
+        },
+        terms: client.creditTerms ?? null,
+        ledger: {
+          unpaidCents: termsLedger.unpaidCents,
+          pastDueCount: termsLedger.pastDueCount,
+          openOrderCount: termsLedger.openOrderCount,
+          availableCents: client.creditTerms
+            ? Math.max(0, client.creditTerms.limitCents - termsLedger.unpaidCents)
+            : 0,
+          openOrders: termsLedger.openOrders,
+        },
       },
       company: client.company ?? null,
       orderStats: client.orderStats ?? null,

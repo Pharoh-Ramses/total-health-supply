@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getAccountOrder } from "@/lib/commerce/account";
 import { PrintInvoice } from "@/components/account/print-invoice";
-import { BankTransfer } from "@/components/checkout/bank-transfer";
+import { BankTransfer, formatDueDay } from "@/components/checkout/bank-transfer";
 export default async function InvoicePage({
   params,
 }: {
@@ -56,9 +56,13 @@ export default async function InvoicePage({
           <dd>
             {order.paid
               ? "Paid"
-              : order.bankTransfer
-                ? "Awaiting bank transfer, due on receipt"
-                : `Order status: ${order.status}`}
+              : order.paymentTerms
+                ? order.paymentTerms.pastDue
+                  ? `Past due — was due ${formatDueDay(order.paymentTerms.dueDay)} (Net ${order.paymentTerms.netDays})`
+                  : `Unpaid — due ${formatDueDay(order.paymentTerms.dueDay)} (Net ${order.paymentTerms.netDays})`
+                : order.bankTransfer
+                  ? "Awaiting bank transfer, due on receipt"
+                  : `Order status: ${order.status}`}
           </dd>
         </div>
       </dl>
@@ -135,6 +139,7 @@ export default async function InvoicePage({
           <BankTransfer
             invoiceNumber={order.invoice.number}
             instructions={order.bankTransfer.instructions}
+            paymentTerms={order.paymentTerms}
           />
         </section>
       ) : null}

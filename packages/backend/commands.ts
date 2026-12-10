@@ -40,6 +40,7 @@ export const WMS_COMMANDS = {
   "client.declineUser": internal.clients.declineUser,
   "client.removeUser": internal.clients.removeUser,
   "client.decideMembership": internal.clients.decideMembership,
+  "client.setCreditTerms": internal.clients.setCreditTerms,
   "client.license.verify": internal.clients.verifyLicense,
   "client.license.decline": internal.clients.declineLicense,
   "client.license.revoke": internal.clients.revokeLicense,
@@ -78,6 +79,7 @@ export const WMS_COMMANDS = {
 export const STOREFRONT_COMMANDS = {
   "checkout.accept": internal.fulfillment.acceptCheckout,
   "checkout.placeInvoice": internal.fulfillment.placeInvoiceOrder,
+  "checkout.placeTerms": internal.fulfillment.placeTermsOrder,
   "shipstation.labels": internal.shipstation.recordLabels,
 } as const satisfies Record<string, FunctionReference<"mutation", "internal">>;
 

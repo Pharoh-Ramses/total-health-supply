@@ -11,6 +11,7 @@ export type EligibilityRecord = NonNullable<
 export const METHOD_LABELS: Record<EligibilityRecord["method"], string> = {
   card: "Card",
   invoice: "Invoice",
+  terms: "Net 30",
 };
 
 /** How many lines had each SKU class: "2 OTC, 1 Provider only". */

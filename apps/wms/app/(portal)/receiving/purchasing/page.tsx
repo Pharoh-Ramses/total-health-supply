@@ -28,7 +28,7 @@ const VIEWS = [
     id: "open",
     label: "Open",
     empty:
-      "Nothing to buy. A paid order that needs more than free stock shows up here.",
+      "Nothing to buy. A paid or Net 30 order that needs more than free stock shows up here.",
   },
   {
     id: "ordered",
@@ -98,8 +98,8 @@ export default function PurchasingPage() {
           </Link>
         }
       >
-        Buy for paid orders. Record a delivery when goods arrive to update stock
-        and waiting orders together.
+        Buy for paid and Net 30 orders. Record a delivery when goods arrive to
+        update stock and waiting orders together.
       </PageHeader>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -230,8 +230,10 @@ function TaskRow({
           >
             Order {task.externalOrderId}
           </Link>
-          {!task.paid ? (
+          {!task.releasedForFulfillment ? (
             <Badge tone="caution">Unpaid, do not purchase</Badge>
+          ) : !task.paid && task.paymentTerms ? (
+            <Badge tone="info">Net {task.paymentTerms.netDays}</Badge>
           ) : null}
         </div>
         {task.note ? (
@@ -265,7 +267,7 @@ function TaskRow({
           <button
             type="button"
             className={`${secondaryButton} whitespace-nowrap`}
-            disabled={busy || !task.paid}
+            disabled={busy || !task.releasedForFulfillment}
             onClick={onOrdered}
           >
             Mark ordered

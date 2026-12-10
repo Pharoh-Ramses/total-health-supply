@@ -7,6 +7,8 @@ import { linksFor } from "./clients";
 import { membershipsOf, shopperPrice, termsOf, type ClientMembership } from "./lib/clients";
 import { businessDay, isCurrent, licensesOf } from "./lib/licenses";
 import { buyerRx, paymentPlan, paymentPlanV } from "./lib/payment";
+import { checkoutTerms, checkoutTermsV } from "./lib/terms";
+import { clientTermsLedger } from "./lib/termsLedger";
 import { storefrontAddress, storefrontOrderLine } from "./schema";
 
 const THS_STOREFRONT_SLUG = "ths";
@@ -192,7 +194,11 @@ export const negotiatedPrices = shopperQuery({
  */
 export const checkoutPlan = shopperQuery({
   args: { skuIds: v.array(v.id("skus")), shipToState: v.union(v.string(), v.null()) },
-  returns: v.object({ plan: paymentPlanV, approvedStates: v.array(v.string()) }),
+  returns: v.object({
+    plan: paymentPlanV,
+    approvedStates: v.array(v.string()),
+    terms: v.union(v.null(), checkoutTermsV),
+  }),
   handler: async (ctx, args) => {
     const found = await thsAccount(ctx);
     const clientId = await shopperClientId(ctx, ctx.shopper, found?.customer ?? null);
@@ -207,7 +213,20 @@ export const checkoutPlan = shopperQuery({
       client?.membership?.status === "approved"
         ? licensesOf(client).flatMap((license) => (isCurrent(license, today) ? [license.state] : []))
         : [];
-    return { plan: paymentPlan(lines, buyerRx(client, args.shipToState, today)), approvedStates };
+    const ledger =
+      client?.creditTerms && client.creditTerms.status !== "revoked"
+        ? await clientTermsLedger(ctx, client._id, today)
+        : { unpaidCents: 0, pastDueCount: 0 };
+    return {
+      plan: paymentPlan(lines, buyerRx(client, args.shipToState, today)),
+      approvedStates,
+      terms: checkoutTerms({
+        membershipApproved: client?.membership?.status === "approved",
+        creditTerms: client?.creditTerms,
+        unpaidCents: ledger.unpaidCents,
+        pastDueCount: ledger.pastDueCount,
+      }),
+    };
   },
 });
 

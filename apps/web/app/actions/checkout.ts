@@ -11,7 +11,11 @@ import {
   validateCheckoutAddress,
   validateCheckoutEmail,
 } from "@/lib/checkout/address";
-import { loadCheckout, type CheckoutView } from "@/lib/checkout/plan";
+import {
+  canPayByTerms,
+  loadCheckout,
+  type CheckoutView,
+} from "@/lib/checkout/plan";
 import { orderLines } from "@/lib/commerce/record-square-order";
 import {
   StorefrontCommandError,
@@ -181,5 +185,161 @@ export async function placeInvoiceOrderAction(
     orderId: placed.storefrontOrderId,
     orderNumber: placed.orderNumber,
     invoiceNumber: placed.invoiceNumber,
+  };
+}
+
+export type PlaceTermsOrderResult =
+  | {
+      ok: true;
+      orderId: string;
+      orderNumber: string;
+      invoiceNumber: string;
+      dueDay: string;
+      netDays: number;
+    }
+  | { ok: false; outcome: "not_placed" | "unknown"; error: string };
+
+const termsNotPlaced = (error: string): PlaceTermsOrderResult => ({
+  ok: false,
+  outcome: "not_placed",
+  error,
+});
+
+/** Places an order on Net 30 terms for an eligible client. Ships before payment arrives. */
+export async function placeTermsOrderAction(
+  input: PlaceInvoiceOrderInput,
+): Promise<PlaceTermsOrderResult> {
+  const [userId, user] = await Promise.all([getAuthUserId(), getAuthUser()]);
+  if (!userId) return termsNotPlaced("Sign in to place your order.");
+  const attemptKey =
+    typeof input.attemptKey === "string" ? input.attemptKey.trim() : "";
+  if (!attemptKey || attemptKey.length > 100)
+    return termsNotPlaced("Reload checkout and try again.");
+  const email =
+    typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
+  const emailError = validateCheckoutEmail(email);
+  if (emailError) return termsNotPlaced(emailError);
+  const shipping = parseCheckoutAddress(input.shipping);
+  const billing = parseCheckoutAddress(input.billing) ?? shipping;
+  if (!shipping || !billing)
+    return termsNotPlaced("Shipping and billing addresses are required.");
+  const addressError =
+    firstCheckoutAddressError(validateCheckoutAddress(shipping)) ||
+    firstCheckoutAddressError(validateCheckoutAddress(billing));
+  if (addressError) return termsNotPlaced(addressError);
+
+  const cart = await getCart();
+  if (cart.items.length === 0) return termsNotPlaced("Your cart is empty.");
+  let view;
+  try {
+    ({ view } = await loadCheckout(cart, shipping.state));
+  } catch {
+    return termsNotPlaced(
+      "We could not price your order right now. Try again shortly.",
+    );
+  }
+  if (view.payable.missingPriceKeys.length > 0) {
+    return termsNotPlaced(
+      "Some cart items are missing prices. Remove them before placing your order.",
+    );
+  }
+  if (view.method === null || view.payable.items.length === 0) {
+    return termsNotPlaced(
+      "Nothing in your cart can be ordered for this address.",
+    );
+  }
+  const availability = canPayByTerms(view);
+  if (!availability.ok) {
+    const terms = availability.terms;
+    switch (availability.reason) {
+      case "not_approved":
+        return termsNotPlaced(
+          "An approved membership is required to order on Net 30 terms.",
+        );
+      case "paused":
+        return termsNotPlaced(
+          "Net 30 terms are currently paused on your account.",
+        );
+      case "past_due":
+        return termsNotPlaced(
+          terms && terms.pastDueCount > 1
+            ? `Net 30 terms are paused while ${terms.pastDueCount} invoices are past due.`
+            : "Net 30 terms are paused while an invoice is past due.",
+        );
+      case "over_limit":
+        return termsNotPlaced(
+          terms
+            ? `This order (${formatMoneyFromCents(view.payable.subtotalCents)}) exceeds your remaining Net ${terms.netDays} credit (${formatMoneyFromCents(terms.availableCents)} of ${formatMoneyFromCents(terms.limitCents)}).`
+            : "This order exceeds your remaining Net 30 credit limit.",
+        );
+      default:
+        return termsNotPlaced("Your practice does not have active Net 30 terms.");
+    }
+  }
+  if (view.payable.subtotalCents !== input.amountCents) {
+    return termsNotPlaced(
+      `Your order total is now ${formatMoneyFromCents(view.payable.subtotalCents)}. Review your order and place it again.`,
+    );
+  }
+  if (view.payable.hasSubscriptions && input.subscribeTermsAccepted !== true) {
+    return termsNotPlaced(
+      "Accept the Subscribe & Save terms before placing your order.",
+    );
+  }
+
+  let placed;
+  try {
+    placed = await storefrontCommand("checkout.placeTerms", {
+      clerkUserId: userId,
+      verifiedEmail:
+        user?.primaryEmailAddress?.verification?.status === "verified"
+          ? user.primaryEmailAddress.emailAddress
+          : undefined,
+      email,
+      firstName: billing.firstName || shipping.firstName,
+      lastName: billing.lastName || shipping.lastName,
+      attemptKey,
+      billing: toStorefrontAddress(billing, email),
+      shipping: toStorefrontAddress(shipping, email),
+      lineItems: orderLines(view.payable),
+    });
+  } catch (error) {
+    if (
+      error instanceof StorefrontCommandError &&
+      !error.code.startsWith("http_")
+    ) {
+      return termsNotPlaced(
+        UNPLACED_CODES.has(error.code)
+          ? "We could not place your order. Try again shortly, or contact customer care."
+          : error.message,
+      );
+    }
+    console.error("[checkout] Net 30 order outcome unknown", {
+      attemptId: attemptKey,
+    });
+    return {
+      ok: false,
+      outcome: "unknown",
+      error:
+        "We could not confirm your order. Place it again to check. It will not create a second order.",
+    };
+  }
+
+  try {
+    await removeCartItems(view.payable.items.map((item) => item.key));
+    revalidatePath("/cart");
+  } catch (error) {
+    console.error("[checkout] Net 30 cart cleanup failed", {
+      orderNumber: placed.orderNumber,
+      error,
+    });
+  }
+  return {
+    ok: true,
+    orderId: placed.storefrontOrderId,
+    orderNumber: placed.orderNumber,
+    invoiceNumber: placed.invoiceNumber,
+    dueDay: placed.dueDay,
+    netDays: placed.netDays,
   };
 }

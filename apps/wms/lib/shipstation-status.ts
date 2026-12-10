@@ -2,6 +2,7 @@ export type ShipstationHandoffInput = {
   jobKind: string | null | undefined;
   legacySent: boolean;
   paid: boolean;
+  releasedForFulfillment?: boolean;
   orderStatus: "received" | "reserved" | "packed" | "shipped" | "cancelled";
   queue: string;
   exceptionKind: string | null | undefined;
@@ -19,10 +20,11 @@ export function shipstationHandoffStatus(
     return "waiting for product weights";
   }
   if (input.queue === "exception") return "paused for an exception";
-  if (!input.paid && input.hasUnmetStock) {
+  const released = input.releasedForFulfillment ?? input.paid;
+  if (!released && input.hasUnmetStock) {
     return "waiting for payment and stock";
   }
-  if (!input.paid) return "waiting for payment";
+  if (!released) return "waiting for payment";
   if (input.hasUnmetStock) return "waiting for stock";
   return "ready to send";
 }

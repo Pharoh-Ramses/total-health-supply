@@ -9,7 +9,7 @@ import { OrderStatusBadge } from "@/components/account/order-status-badge";
 import { ReorderLineItemButton } from "@/components/account/reorder-line-item-button";
 import { ReorderButton } from "@/components/account/reorder-button";
 import { ShipmentTracking } from "@/components/account/shipment-tracking";
-import { BankTransfer } from "@/components/checkout/bank-transfer";
+import { BankTransfer, formatDueDay } from "@/components/checkout/bank-transfer";
 import { getCustomerSession } from "@/lib/commerce/customer-session";
 import { formatAddress, formatOrderDate } from "@/lib/commerce/format";
 import { formatSubscriptionFrequency } from "@/lib/cart/subscribe";
@@ -153,16 +153,24 @@ export default async function OrderDetailPage({
           {accountOrder.bankTransfer && !accountOrder.paid ? (
             <section className="rounded-lg border border-primary/20 bg-primary-subtle p-5">
               <h2 className="font-display text-sm font-semibold text-ink">
-                Awaiting bank transfer
+                {accountOrder.paymentTerms?.pastDue
+                  ? "Invoice past due"
+                  : accountOrder.paymentTerms
+                    ? `Net ${accountOrder.paymentTerms.netDays} invoice`
+                    : "Awaiting bank transfer"}
               </h2>
               <p className="mt-1 font-display text-sm text-ink-secondary">
                 Invoice {accountOrder.invoice.number} ·{" "}
                 {formatPrice(accountOrder.total)}
+                {accountOrder.paymentTerms
+                  ? ` · Due ${formatDueDay(accountOrder.paymentTerms.dueDay)}`
+                  : ""}
               </p>
               <div className="mt-3">
                 <BankTransfer
                   invoiceNumber={accountOrder.invoice.number}
                   instructions={accountOrder.bankTransfer.instructions}
+                  paymentTerms={accountOrder.paymentTerms}
                 />
               </div>
             </section>

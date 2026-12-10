@@ -5,7 +5,9 @@ import { useRef } from "react";
 import { api } from "@ths/backend/api";
 import { OrdersSwitch } from "@/components/orders-switch";
 import { Pager, usePagedQuery } from "@/components/paging";
+import { useToday } from "@/components/rx-review";
 import {
+  Badge,
   Empty,
   PageHeader,
   Table,
@@ -14,6 +16,7 @@ import {
   secondaryButton,
   when,
 } from "@/components/ui";
+import { calendarDay } from "@/lib/rx-approval";
 const queues = [
   "exception",
   "awaiting_payment",
@@ -35,6 +38,7 @@ export default function OrdersPage() {
     { ...(queue ? { queue } : {}) },
     { size: 50 },
   );
+  const today = useToday();
   const top = useRef<HTMLDivElement>(null);
   return (
     <div className="space-y-6">
@@ -108,6 +112,19 @@ export default function OrdersPage() {
                 </td>
                 <td className="pr-4">
                   {o.paymentStatus}
+                  {o.paymentTerms && (
+                    <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                      <span>
+                        Net {o.paymentTerms.netDays} · Due{" "}
+                        {calendarDay(o.paymentTerms.dueDay, today)}
+                      </span>
+                      {o.paymentStatus !== "paid" &&
+                        o.status !== "cancelled" &&
+                        o.paymentTerms.dueDay < today && (
+                          <Badge tone="caution">Past due</Badge>
+                        )}
+                    </span>
+                  )}
                   {o.invoiceNumber && (
                     <span className="block text-xs text-muted">
                       Invoice {o.invoiceNumber}

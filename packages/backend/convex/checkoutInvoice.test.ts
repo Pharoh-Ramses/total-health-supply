@@ -90,10 +90,12 @@ test("checkout reads the plan for the ship-to state the shopper picks", async ()
   expect(await buyer.query(api.commerce.checkoutPlan, { skuIds, shipToState: "TX" })).toEqual({
     plan: { kind: "pay", method: "invoice", removed: [] },
     approvedStates: ["TX"],
+    terms: null,
   });
   expect(await buyer.query(api.commerce.checkoutPlan, { skuIds, shipToState: "OK" })).toEqual({
     plan: { kind: "pay", method: "card", removed: [{ skuId: skuIds[1], reason: "other_state" }] },
     approvedStates: ["TX"],
+    terms: null,
   });
 });
 

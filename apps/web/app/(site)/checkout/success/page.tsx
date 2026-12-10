@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { BankTransfer } from "@/components/checkout/bank-transfer";
+import { BankTransfer, formatDueDay } from "@/components/checkout/bank-transfer";
 import { getCart } from "@/lib/cart/store";
 import { getAccountOrder, type AccountOrder } from "@/lib/commerce/account";
 import { buildPageMetadata } from "@/lib/seo/metadata";
@@ -32,11 +32,13 @@ export default async function CheckoutSuccessPage({
   const order = orderId
     ? await getAccountOrder(orderId).catch(() => null)
     : null;
-  if (order?.bankTransfer) return <InvoicePlaced order={order} />;
+  const leftInCart = (await getCart()).items.length;
+  if (order?.bankTransfer) {
+    return <InvoicePlaced order={order} leftInCart={leftInCart} />;
+  }
   const subscribed = order?.lineItems.some(
     (line) => line.purchaseType === "subscribe",
   );
-  const leftInCart = (await getCart()).items.length;
 
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-12">
@@ -129,8 +131,15 @@ const primaryLink =
 const secondaryLink =
   "inline-flex h-11 items-center justify-center rounded-md border border-border bg-bg px-5 font-display text-sm font-medium text-ink transition-colors hover:bg-surface";
 
-function InvoicePlaced({ order }: { order: AccountOrder }) {
+function InvoicePlaced({
+  order,
+  leftInCart,
+}: {
+  order: AccountOrder;
+  leftInCart: number;
+}) {
   const email = order.billing.email ?? order.placedBy.email;
+  const terms = order.paymentTerms;
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-12">
       <p className="font-display text-sm font-medium text-primary">Checkout</p>
@@ -140,13 +149,38 @@ function InvoicePlaced({ order }: { order: AccountOrder }) {
       <p className="mt-2 text-sm leading-6 text-ink-secondary">
         Order {order.orderNumber} is saved to your account. Nothing was charged
         to a card. We emailed invoice {order.invoice.number} to {email}.
+        {terms
+          ? " Your order is being prepared for shipment now on Net " +
+            terms.netDays +
+            " terms."
+          : ""}
       </p>
+
+      {leftInCart > 0 ? (
+        <div className="mt-6 rounded-lg border border-warning-ink/25 bg-warning-bg p-4 text-sm leading-6 text-ink">
+          {leftInCart === 1
+            ? "1 product was not part of this order and is still in your cart."
+            : `${leftInCart} products were not part of this order and are still in your cart.`}{" "}
+          <Link
+            href="/cart"
+            className="font-medium text-primary hover:text-primary-hover"
+          >
+            See why in your cart
+          </Link>
+          .
+        </div>
+      ) : null}
 
       <dl className="mt-8 grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-3">
         {[
           { label: "Invoice", value: order.invoice.number },
           { label: "Total due", value: formatPrice(order.total) },
-          { label: "Due", value: "On receipt" },
+          {
+            label: "Due",
+            value: terms
+              ? `${formatDueDay(terms.dueDay)} (Net ${terms.netDays})`
+              : "On receipt",
+          },
         ].map((item) => (
           <div key={item.label} className="bg-surface px-5 py-4">
             <dt className="font-display text-xs uppercase tracking-wide text-muted">
@@ -167,6 +201,7 @@ function InvoicePlaced({ order }: { order: AccountOrder }) {
           <BankTransfer
             invoiceNumber={order.invoice.number}
             instructions={order.bankTransfer?.instructions ?? null}
+            paymentTerms={terms}
           />
         </div>
       </section>

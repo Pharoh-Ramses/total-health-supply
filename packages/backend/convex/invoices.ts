@@ -5,6 +5,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internalMutation } from "./_generated/server";
 import { staffQuery } from "./lib/access";
 import { actorV } from "./lib/command";
+import type { OrderPaymentTerms } from "./lib/terms";
 
 const INVOICE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -60,7 +61,12 @@ type BillTo = Pick<
 >;
 
 /** A draft that snapshots the order's lines and prices. Bills the ship-to unless `billTo` is given. */
-async function draftInvoice(ctx: MutationCtx, orderId: Id<"fulfillmentOrders">, billTo?: BillTo): Promise<Id<"customerInvoices">> {
+async function draftInvoice(
+  ctx: MutationCtx,
+  orderId: Id<"fulfillmentOrders">,
+  billTo?: BillTo,
+  terms?: OrderPaymentTerms,
+): Promise<Id<"customerInvoices">> {
   const existing = await invoicesForOrder(ctx, orderId);
   const issued = existing.find((row) => row.status === "issued");
   if (issued) return issued._id;
@@ -89,6 +95,7 @@ async function draftInvoice(ctx: MutationCtx, orderId: Id<"fulfillmentOrders">, 
     });
   }
   const total = roundCents(invoiceLines.reduce((sum, line) => sum + line.lineTotal, 0));
+  const resolvedTerms = terms ?? order.paymentTerms;
 
   return await ctx.db.insert("customerInvoices", {
     orderId: order._id,
@@ -111,6 +118,17 @@ async function draftInvoice(ctx: MutationCtx, orderId: Id<"fulfillmentOrders">, 
     ...(order.shipToAddress2 ? { shipToAddress2: order.shipToAddress2 } : {}),
     lines: invoiceLines,
     total,
+    ...(resolvedTerms
+      ? {
+          dueDay: resolvedTerms.dueDay,
+          dueAt: resolvedTerms.dueAt,
+          paymentTerms: {
+            kind: resolvedTerms.kind,
+            netDays: resolvedTerms.netDays,
+            dueDay: resolvedTerms.dueDay,
+          },
+        }
+      : {}),
   });
 }
 
@@ -135,8 +153,9 @@ export async function issueInvoice(
   ctx: MutationCtx,
   orderId: Id<"fulfillmentOrders">,
   billTo: BillTo,
+  terms?: OrderPaymentTerms,
 ): Promise<Doc<"customerInvoices"> & { invoiceNumber: string }> {
-  await draftInvoice(ctx, orderId, billTo);
+  await draftInvoice(ctx, orderId, billTo, terms);
   const invoice = await ctx.db.get(await issueDraft(ctx, orderId));
   if (!invoice?.invoiceNumber) throw new Error("Invoice was not issued.");
   return { ...invoice, invoiceNumber: invoice.invoiceNumber };

@@ -9,7 +9,14 @@ import {
   type CheckoutSummary,
 } from "@/lib/cart/checkout";
 import type { Cart } from "@/lib/cart/types";
+import {
+  canPayByTerms,
+  type CheckoutTerms,
+  type TermsAvailability,
+} from "@/lib/checkout/terms";
 import { getShopperConvexClient } from "@/lib/convex/client";
+
+export { canPayByTerms, type CheckoutTerms, type TermsAvailability };
 
 type CheckoutPlanResult = FunctionReturnType<typeof api.commerce.checkoutPlan>;
 export type PaymentPlan = CheckoutPlanResult["plan"];
@@ -20,7 +27,7 @@ export type PlannedLine = CheckoutLineItem & { removed: RemovedReason | null };
 
 /**
  * What checkout shows and charges for one ship-to state. `payable` sums only
- * the lines the buyer may order, so both payment paths charge or invoice it.
+ * the lines the buyer may order, so card, invoice, and Net 30 paths all use it.
  */
 export type CheckoutView = {
   shipToState: string | null;
@@ -28,6 +35,7 @@ export type CheckoutView = {
   lines: PlannedLine[];
   payable: CheckoutSummary;
   approvedStates: string[];
+  terms: CheckoutTerms;
 };
 
 export function checkoutView(
@@ -51,6 +59,7 @@ export function checkoutView(
       summary.missingPriceKeys,
     ),
     approvedStates: result.approvedStates,
+    terms: result.terms ?? null,
   };
 }
 

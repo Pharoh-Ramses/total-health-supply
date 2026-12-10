@@ -28,6 +28,7 @@ import {
   licenseText,
   type EligibilityRecord,
 } from "@/lib/eligibility";
+import { calendarDay } from "@/lib/rx-approval";
 import { shipstationHandoffStatus } from "@/lib/shipstation-status";
 import { SKU_CLASS_LABELS } from "@/lib/sku-class";
 
@@ -76,17 +77,26 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 export default function OrderDetail() {
   const { id } = useParams<{ id: Id<"fulfillmentOrders"> }>();
   const data = useQuery(api.fulfillment.orderDetail, { orderId: id });
+  const today = useToday();
   const command = useCommand();
   if (data === undefined) return <Empty>Loading order…</Empty>;
   if (!data) return <Empty>Order not found.</Empty>;
   const o = data.order;
   const closed = o.status === "shipped" || o.status === "cancelled";
+  const terms = o.paymentTerms ?? null;
+  const pastDue =
+    terms !== null &&
+    o.paymentStatus !== "paid" &&
+    o.status !== "cancelled" &&
+    terms.dueDay < today;
   return (
     <div className="space-y-8">
       <PageHeader title={data.storefrontOrderNumber ?? o.externalOrderId}>
         {data.storefrontName} · {o.paymentStatus ?? "unpaid"} ·{" "}
         {data.view.queue.replaceAll("_", " ")}
         {data.paymentMethodTitle && ` · ${data.paymentMethodTitle}`}
+        {terms &&
+          ` · Due ${calendarDay(terms.dueDay, today)}${pastDue ? " (past due)" : ""}`}
         {data.invoice && ` · Invoice ${data.invoice.number} issued`}
       </PageHeader>
       <NoticeLine notice={command.notice} />
@@ -148,6 +158,8 @@ export default function OrderDetail() {
             jobKind: data.job?.state.kind,
             legacySent: data.legacySent,
             paid: o.paymentStatus === "paid",
+            releasedForFulfillment:
+              o.paymentStatus === "paid" || terms !== null,
             orderStatus: o.status,
             queue: data.view.queue,
             exceptionKind: data.view.exception?.kind,
@@ -218,12 +230,14 @@ export default function OrderDetail() {
           </div>
         )}
       </Section>
-      {o.paymentStatus !== "paid" && !closed && (
+      {o.paymentStatus !== "paid" && o.status !== "cancelled" && (
         <Section title="Confirm payment received">
           <p className="text-sm">
-            {data.invoice
-              ? `Invoice ${data.invoice.number} for ${money(data.invoice.total)} waits on a bank transfer. Confirm it once the transfer arrives, with its reference. Then it ships like a card order.`
-              : "Use this only after verifying payment outside the WMS. Record the transaction reference or reconciliation evidence."}
+            {terms && data.invoice
+              ? `Invoice ${data.invoice.number} for ${money(data.invoice.total)} is billed on Net ${terms.netDays} terms (due ${calendarDay(terms.dueDay, today)}${pastDue ? ", past due" : ""}). This order releases for shipment before payment arrives; confirm payment here once the transfer clears to free up the client's credit limit.`
+              : data.invoice
+                ? `Invoice ${data.invoice.number} for ${money(data.invoice.total)} waits on a bank transfer. Confirm it once the transfer arrives, with its reference. Then it ships like a card order.`
+                : "Use this only after verifying payment outside the WMS. Record the transaction reference or reconciliation evidence."}
           </p>
           <form
             className="flex flex-wrap items-end gap-3"
