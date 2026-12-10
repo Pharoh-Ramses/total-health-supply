@@ -5,7 +5,7 @@
 - **Application commit:** `5dc34e2910cd3923cf472b77184e4f2ed2bd23d8`. No application code changed after it.
 - **Live checks ran at:** `fb2915770c791a6b8add45cb10222a510c9bdf65`. The only change from there to the application commit is one added assertion in `packages/backend/convex/checkoutInvoice.test.ts` (`git diff --stat fb29157 5dc34e2`).
 - **Branch:** `t3/eligibility-record`, based on `main` at `2d92b5c`.
-- **Pull request:** PR_LINK
+- **Pull request:** [#96](https://github.com/Pharoh-Ramses/total-health-supply/pull/96)
 - **Standard:** `docs/agents/proof-review.md`, Tier 1.
 - **Date (UTC):** 2026-12-10.
 - **Runtime:** Bun with Vitest 3.2.7. Backend suites run real Convex queries and mutations in `convex-test` on the edge runtime. WMS suites run in Node. Live checks ran on `bun dev` (Next.js 16.2.9) against Convex dev `dev:cheerful-crow-480` and the Square sandbox, driven by Playwright with Chromium 159.
