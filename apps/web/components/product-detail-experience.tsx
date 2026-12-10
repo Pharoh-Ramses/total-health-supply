@@ -13,6 +13,7 @@ import {
   SUBSCRIBE_TERMS_ID,
 } from "@/components/product-detail/purchase-options";
 import { StickyAddBar } from "@/components/product-detail/sticky-add-bar";
+import { RxOnlyNotice, useRxView } from "@/components/rx-prices";
 import {
   VariantPicker,
   type VariantChoice,
@@ -56,8 +57,11 @@ const quietLinkClass =
   "text-primary underline underline-offset-2 transition-colors hover:text-primary-hover";
 
 export function ProductDetailExperience({
-  product,
+  product: listed,
 }: ProductDetailExperienceProps) {
+  const rx = useRxView(listed);
+  const product = rx.kind === "priced" ? rx.product : listed;
+  const rxOnly = rx.kind === "rx_only";
   const hasVariations =
     isVariableProduct(product) && product.variations.length > 0;
 
@@ -254,22 +258,26 @@ export function ProductDetailExperience({
           </dl>
         ) : null}
 
-        <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-display">
-          <p className="text-3xl font-semibold tabular-nums text-ink">
-            {formatPrice(displayPrice)}
-          </p>
-          {strikePrice != null ? (
-            <p className="text-base tabular-nums text-muted line-through">
-              <span className="sr-only">Regular price </span>
-              {formatPrice(strikePrice)}
+        {rxOnly ? (
+          <RxOnlyNotice className="mt-4" />
+        ) : (
+          <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-display">
+            <p className="text-3xl font-semibold tabular-nums text-ink">
+              {formatPrice(displayPrice)}
             </p>
-          ) : null}
-          {subscribing ? (
-            <p className="text-sm font-medium text-success-ink">
-              Save {SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT}%
-            </p>
-          ) : null}
-        </div>
+            {strikePrice != null ? (
+              <p className="text-base tabular-nums text-muted line-through">
+                <span className="sr-only">Regular price </span>
+                {formatPrice(strikePrice)}
+              </p>
+            ) : null}
+            {subscribing ? (
+              <p className="text-sm font-medium text-success-ink">
+                Save {SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT}%
+              </p>
+            ) : null}
+          </div>
+        )}
 
         {hasVariations ? (
           <div className="mt-5">
@@ -283,7 +291,7 @@ export function ProductDetailExperience({
           </div>
         ) : null}
 
-        {prescription ? (
+        {rxOnly ? null : prescription ? (
           <p className="mt-5 rounded-md border border-border bg-surface px-3.5 py-3 text-sm leading-6 text-ink-secondary">
             <span className="font-display font-semibold text-ink">
               Prescription product.
@@ -336,47 +344,49 @@ export function ProductDetailExperience({
           </p>
         ) : null}
 
-        <div
-          ref={ctaRef}
-          className={cn(
-            "grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5",
-            selectedChoice && choices.length > CARD_LIMIT ? "mt-3" : "mt-5",
-          )}
-        >
-          <label
-            htmlFor="product-quantity"
-            className="col-span-2 font-display text-xs text-muted"
+        {rxOnly ? null : (
+          <div
+            ref={ctaRef}
+            className={cn(
+              "grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5",
+              selectedChoice && choices.length > CARD_LIMIT ? "mt-3" : "mt-5",
+            )}
           >
-            Qty
-          </label>
-          <QuantityInput
-            stepper
-            size="md"
-            id="product-quantity"
-            label="Quantity"
-            value={quantity}
-            onChange={setQuantity}
-            onInvalidChange={setQuantityInvalid}
-            className="self-start"
-          />
-          <AddToCartButton
-            {...cartProps}
-            disabled={awaitingTerms || quantityInvalid}
-            ariaDescribedBy={
-              quantityInvalid
-                ? "product-quantity-error"
-                : awaitingTerms
-                  ? SUBSCRIBE_TERMS_HINT_ID
-                  : undefined
-            }
-            size="md"
-          >
-            {ctaLabel}
-          </AddToCartButton>
-          {quantityInvalid ? (
-            <QuantityError id="product-quantity" className="col-span-2" />
-          ) : null}
-        </div>
+            <label
+              htmlFor="product-quantity"
+              className="col-span-2 font-display text-xs text-muted"
+            >
+              Qty
+            </label>
+            <QuantityInput
+              stepper
+              size="md"
+              id="product-quantity"
+              label="Quantity"
+              value={quantity}
+              onChange={setQuantity}
+              onInvalidChange={setQuantityInvalid}
+              className="self-start"
+            />
+            <AddToCartButton
+              {...cartProps}
+              disabled={awaitingTerms || quantityInvalid}
+              ariaDescribedBy={
+                quantityInvalid
+                  ? "product-quantity-error"
+                  : awaitingTerms
+                    ? SUBSCRIBE_TERMS_HINT_ID
+                    : undefined
+              }
+              size="md"
+            >
+              {ctaLabel}
+            </AddToCartButton>
+            {quantityInvalid ? (
+              <QuantityError id="product-quantity" className="col-span-2" />
+            ) : null}
+          </div>
+        )}
 
         <p className="mt-3 font-display text-xs leading-relaxed text-muted">
           Questions about pack size or volume pricing?{" "}
@@ -432,36 +442,38 @@ export function ProductDetailExperience({
         <div ref={endRef} aria-hidden className="h-px" />
       </div>
 
-      <StickyAddBar
-        ctaRef={ctaRef}
-        endRef={endRef}
-        price={formatPrice(displayPrice)}
-        detail={stickyDetail || null}
-      >
-        {quantityInvalid || awaitingTerms ? (
-          <button
-            type="button"
-            onClick={() =>
-              focusField(quantityInvalid ? "product-quantity" : SUBSCRIBE_TERMS_ID)
-            }
-            className="inline-flex h-11 w-full items-center justify-center rounded-md border border-border-input bg-bg px-4 font-display text-sm font-medium text-ink transition-colors hover:bg-surface"
-          >
-            {quantityInvalid ? "Fix quantity" : "Review terms"}
-          </button>
-        ) : (
-          <AddToCartButton
-            {...cartProps}
-            size="md"
-            ariaLabel={
-              selectedChoice
-                ? `${ctaLabel}: ${selectedChoice.shortLabel}`
-                : undefined
-            }
-          >
-            {ctaLabel}
-          </AddToCartButton>
-        )}
-      </StickyAddBar>
+      {rxOnly ? null : (
+        <StickyAddBar
+          ctaRef={ctaRef}
+          endRef={endRef}
+          price={formatPrice(displayPrice)}
+          detail={stickyDetail || null}
+        >
+          {quantityInvalid || awaitingTerms ? (
+            <button
+              type="button"
+              onClick={() =>
+                focusField(quantityInvalid ? "product-quantity" : SUBSCRIBE_TERMS_ID)
+              }
+              className="inline-flex h-11 w-full items-center justify-center rounded-md border border-border-input bg-bg px-4 font-display text-sm font-medium text-ink transition-colors hover:bg-surface"
+            >
+              {quantityInvalid ? "Fix quantity" : "Review terms"}
+            </button>
+          ) : (
+            <AddToCartButton
+              {...cartProps}
+              size="md"
+              ariaLabel={
+                selectedChoice
+                  ? `${ctaLabel}: ${selectedChoice.shortLabel}`
+                  : undefined
+              }
+            >
+              {ctaLabel}
+            </AddToCartButton>
+          )}
+        </StickyAddBar>
+      )}
     </div>
   );
 }

@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { useRxView } from "@/components/rx-prices";
 import { Input } from "@/components/ui/input";
 import {
   formatListPrice,
   formatVariationCountLabel,
   isVariableProduct,
 } from "@/lib/catalog/product-variants";
+import { RX_ONLY_LABEL, withListPrice } from "@/lib/catalog/rx-price";
 import type { SearchResult } from "@/lib/catalog/types";
 
 type ProductSearchProps = {
@@ -199,9 +201,7 @@ export function ProductSearch({
                         </p>
                       ) : null}
                     </div>
-                    <span className="shrink-0 font-display text-sm font-semibold text-ink">
-                      {formatListPrice(result)}
-                    </span>
+                    <ResultPrice result={result} />
                   </button>
                 </li>
               ))}
@@ -222,6 +222,21 @@ export function ProductSearch({
         </div>
       )}
     </div>
+  );
+}
+
+function ResultPrice({ result }: { result: SearchResult }) {
+  const rx = useRxView(result);
+  return (
+    <span className="shrink-0 font-display text-sm font-semibold text-ink">
+      {rx.kind === "rx_only" ? (
+        <abbr title={RX_ONLY_LABEL} className="no-underline">
+          Rx only
+        </abbr>
+      ) : (
+        formatListPrice(rx.kind === "priced" ? withListPrice(result, rx.product) : result)
+      )}
+    </span>
   );
 }
 
