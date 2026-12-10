@@ -7,6 +7,7 @@ import { buyerRx, paymentPlan, type CartLine } from "./payment";
 const TODAY = "2026-12-05";
 const gauze = { skuId: "sku_gauze" as Id<"skus">, class: "otc" } as const satisfies CartLine;
 const tirzepatide = { skuId: "sku_tirz" as Id<"skus">, class: "provider_only" } as const satisfies CartLine;
+const peptide = { skuId: "sku_pep" as Id<"skus">, class: "restricted" } as const satisfies CartLine;
 const loose = { skuId: "sku_loose" as Id<"skus">, class: "unclassified" } as const satisfies CartLine;
 
 const texas: License = {
@@ -23,6 +24,7 @@ test.each([
   ["general plus Rx with approval for the ship-to state pays by invoice", [gauze, tirzepatide], rxFor("TX"), { kind: "pay", method: "invoice", removed: [] }],
   ["Rx only with approval pays by invoice", [tirzepatide], rxFor("TX"), { kind: "pay", method: "invoice", removed: [] }],
   ["an unclassified line is never sold", [gauze, loose], rxFor("TX"), { kind: "pay", method: "card", removed: [{ skuId: loose.skuId, reason: "not_sold" }] }],
+  ["a restricted line is never sold", [gauze, peptide], rxFor("TX"), { kind: "pay", method: "card", removed: [{ skuId: peptide.skuId, reason: "not_sold" }] }],
   [
     "an Rx line without approval leaves the general lines on card",
     [gauze, tirzepatide],

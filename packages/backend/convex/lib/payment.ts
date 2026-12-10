@@ -34,6 +34,7 @@ const METHODS: readonly PaymentMethod[] = ["card", "invoice"];
 const METHOD_BY_CLASS: Record<DistributionClass, PaymentMethod | null> = {
   otc: "card",
   provider_only: "invoice",
+  restricted: null,
   unclassified: null,
 };
 
