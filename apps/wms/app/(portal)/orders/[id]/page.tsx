@@ -18,6 +18,7 @@ import {
   secondaryButton,
 } from "@/components/ui";
 import { useCommand } from "@/components/use-command";
+import { shipstationHandoffStatus } from "@/lib/shipstation-status";
 export default function OrderDetail() {
   const { id } = useParams<{ id: Id<"fulfillmentOrders"> }>();
   const data = useQuery(api.fulfillment.orderDetail, { orderId: id });
@@ -84,10 +85,15 @@ export default function OrderDetail() {
       <Section title="Shipping">
         <p className="text-sm">
           ShipStation handoff is{" "}
-          {data.job?.state.kind ??
-            (data.legacySent
-              ? "created before this workflow"
-              : "waiting for payment and stock")}
+          {shipstationHandoffStatus({
+            jobKind: data.job?.state.kind,
+            legacySent: data.legacySent,
+            paid: o.paymentStatus === "paid",
+            orderStatus: o.status,
+            queue: data.view.queue,
+            exceptionKind: data.view.exception?.kind,
+            hasUnmetStock: data.lines.some((l) => l.unmet > 0),
+          })}
           . Printing happens in ShipStation. Creating a label does not dispatch
           goods.
         </p>
