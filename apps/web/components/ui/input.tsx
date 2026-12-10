@@ -26,6 +26,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           "transition-[border-color,box-shadow] duration-[var(--duration-fast)]",
           "hover:border-ink-secondary",
           "focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25",
+          // An invalid field stays red while focused. The attribute selector outranks the focus color above.
+          "aria-[invalid=true]:border-danger aria-[invalid=true]:focus:border-danger aria-[invalid=true]:focus:ring-danger/20",
           sizeClasses[inputSize],
           className,
         )}

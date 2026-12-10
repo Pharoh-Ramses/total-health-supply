@@ -23,6 +23,38 @@ import {
   type LinkVia,
 } from "./lib/clients";
 import { actorV, refuse, requireMoney, type Actor } from "./lib/command";
+import {
+  applicationTypeOf,
+  businessDay,
+  clearHeldRenewals,
+  closeLicense,
+  closeRequests,
+  licenseDispositions as licenseDispositionsOf,
+  isHeld,
+  isHeldRenewal,
+  licenseDocumentV,
+  licensesOf,
+  MEMBERSHIP_DECLINED_RX_REASON,
+  MEMBERSHIP_REVOKED_RX_REASON,
+  mergeLicenses,
+  oldestRequest,
+  parseDocument,
+  pendingRenewal,
+  reopenHeld,
+  requesterOf,
+  revisionOf,
+  rxHistoryOf,
+  rxStanding,
+  staffLicense,
+  declineRenewal as renewalDeclined,
+  verifyLicense as verifiedLicenses,
+  verifyRenewal as renewalVerified,
+  type License,
+  type LicenseDisposition,
+  type StaffLicense,
+  type RxHistory,
+} from "./lib/licenses";
+import type { MemberMailEvent } from "./lib/memberMail";
 import { countsAsSale, describeOrderStatus } from "./lib/orderStatus";
 import { sameValue } from "./lib/sameValue";
 import { scheduleStorefrontConvergence } from "./migrations";
@@ -253,6 +285,19 @@ async function saleLines(ctx: QueryCtx, orders: Doc<"storefrontOrders">[]) {
   return rows.flat();
 }
 
+/** Rx history from a client's sale lines: the orders holding a provider-only SKU. */
+async function rxHistoryFromLines(ctx: QueryCtx, lines: Doc<"storefrontOrderLines">[]): Promise<RxHistory | undefined> {
+  const rx = new Set<Id<"skus">>();
+  for (const skuId of new Set(lines.flatMap((line) => line.skuId ?? []))) {
+    if ((await ctx.db.get(skuId))?.distributionClass === "provider_only") rx.add(skuId);
+  }
+  return rxHistoryOf(lines, (skuId) => rx.has(skuId));
+}
+
+export async function clientRxHistory(ctx: QueryCtx, clientId: Id<"clients">): Promise<RxHistory | undefined> {
+  return await rxHistoryFromLines(ctx, await saleLines(ctx, await clientOrders(ctx, clientId)));
+}
+
 export type RefreshTally = { client: number; users: number; prices: number };
 
 /**
@@ -274,7 +319,6 @@ export async function refreshClient(ctx: MutationCtx, clientId: Id<"clients">, a
       billing: order.billing,
     })),
   );
-  const clientChanged = !sameValue(client.company, summary.company) || !sameValue(client.orderStats, summary.orderStats);
 
   const users = await ctx.db
     .query("storefrontCustomers")
@@ -298,6 +342,11 @@ export async function refreshClient(ctx: MutationCtx, clientId: Id<"clients">, a
   }
 
   const lines = await saleLines(ctx, orders);
+  const rxHistory = await rxHistoryFromLines(ctx, lines);
+  const clientChanged =
+    !sameValue(client.company, summary.company) ||
+    !sameValue(client.orderStats, summary.orderStats) ||
+    !sameValue(client.rxHistory, rxHistory);
   const retail = await retailPrices(ctx, (await ths(ctx))?.storefront._id, latestPaidLines(lines).keys());
   const stored = await ctx.db
     .query("clientPrices")
@@ -306,7 +355,7 @@ export async function refreshClient(ctx: MutationCtx, clientId: Id<"clients">, a
   const plan = planPrices(stored, historyPrices(lines, retail));
 
   if (apply) {
-    if (clientChanged) await ctx.db.patch(clientId, { company: summary.company, orderStats: summary.orderStats });
+    if (clientChanged) await ctx.db.patch(clientId, { company: summary.company, orderStats: summary.orderStats, rxHistory });
     for (const move of userMoves) await ctx.db.patch(move.id, { clientId: move.clientId });
     for (const price of plan.insert) await ctx.db.insert("clientPrices", { clientId, ...price });
     for (const { _id, ...price } of plan.replace) await ctx.db.patch(_id, price);
@@ -503,7 +552,12 @@ export const removeUser = internalMutation({
 const DECIDED = { approve: "approved", decline: "declined" } as const;
 const DECISION_REASON_MAX = 500;
 
-/** Staff answer a pending membership. Deciding the same way twice with the same reason/note changes nothing. */
+/**
+ * Staff answer a pending membership. Declining also closes its open Rx
+ * requests, and approving a declined membership reopens the requests that
+ * decline closed. The result names both. Deciding the same way twice with the
+ * same reason/note changes nothing.
+ */
 export const decideMembership = internalMutation({
   args: {
     actor: actorV,
@@ -520,10 +574,32 @@ export const decideMembership = internalMutation({
     if (!client) refuse("not_found", "Client not found.");
     if (!client.membership) refuse("no_membership", `${client.name} has no membership.`);
 
+    const at = Date.now();
+    const licenses = licensesOf(client);
+    const was = client.membership.status;
+    const closed =
+      decision === "decline"
+        ? closeRequests(licenses, { at, by: actor.userId }, was === "approved" ? MEMBERSHIP_REVOKED_RX_REASON : MEMBERSHIP_DECLINED_RX_REASON)
+        : null;
+    const reopened =
+      decision === "approve" && was === "declined"
+        ? reopenHeld(
+            licenses,
+            licenses.filter((license) => isHeld(license) || isHeldRenewal(license)).map((license) => license.state),
+            at,
+            (held) => requesterOf(held) ?? client.signup?.email ?? actor.userId,
+          )
+        : null;
+    const cleared = decision === "approve" && was !== "declined" ? clearHeldRenewals(licenses) : null;
+    const changed = closed ?? reopened;
+    if (changed) await saveLicenses(ctx, clientId, changed.licenses);
+    else if (cleared) await saveLicenses(ctx, clientId, cleared);
+    const result = { rxClosed: closed?.states ?? [], rxReopened: reopened?.states ?? [] };
+
     const targetStatus = DECIDED[decision];
     if (client.membership.status === targetStatus) {
       if (client.membership.status === "approved") {
-        if (client.membership.note === trimmed) return null;
+        if (client.membership.note === trimmed) return result;
         await ctx.db.patch(clientId, {
           membership: {
             status: "approved",
@@ -533,10 +609,10 @@ export const decideMembership = internalMutation({
             ...(trimmed ? { note: trimmed } : {}),
           },
         });
-        return null;
+        return result;
       }
       if (client.membership.status === "declined") {
-        if (client.membership.reason === trimmed) return null;
+        if (client.membership.reason === trimmed) return result;
         await ctx.db.patch(clientId, {
           membership: {
             status: "declined",
@@ -545,11 +621,11 @@ export const decideMembership = internalMutation({
             ...(trimmed ? { reason: trimmed } : {}),
           },
         });
-        return null;
+        return result;
       }
     }
 
-    const at = Date.now();
+    const rxApproved = rxStanding(licensesOf(client), undefined, businessDay(at)).approved;
     await ctx.db.patch(clientId, {
       membership:
         decision === "approve"
@@ -578,6 +654,8 @@ export const decideMembership = internalMutation({
                 to: recipient,
                 clientName: client.name,
                 ...(contactName ? { contactName } : {}),
+                ...(rxApproved.length > 0 ? { rxApproved } : {}),
+                ...(result.rxReopened.length > 0 ? { rxReopened: result.rxReopened } : {}),
               }
             : {
                 kind: "membership_declined",
@@ -585,10 +663,204 @@ export const decideMembership = internalMutation({
                 clientName: client.name,
                 ...(contactName ? { contactName } : {}),
                 ...(trimmed ? { reason: trimmed } : {}),
+                ...(result.rxClosed.length > 0 ? { rxClosed: result.rxClosed } : {}),
               },
       });
     }
-    return null;
+    return result;
+  },
+});
+
+/** The one writer of `licenses`, so `rxRequestedAt` always matches them. */
+export async function saveLicenses(ctx: MutationCtx, clientId: Id<"clients">, licenses: License[]) {
+  await ctx.db.patch(clientId, { licenses, rxRequestedAt: oldestRequest(licenses) });
+}
+
+/** Mails each of the client's users about its Rx approval, or the signup contact while it has none. */
+export async function mailRx(
+  ctx: MutationCtx,
+  client: Doc<"clients">,
+  event: (to: string, contactName: string | undefined) => MemberMailEvent,
+) {
+  const users = (await clientUsers(ctx, client._id)).map((user) => ({
+    email: user.email,
+    name: user.email === client.signup?.email ? client.signup.contactName : user.name !== user.email ? user.name : undefined,
+  }));
+  const fallback = client.signup?.email ?? client.contactEmail ?? client.company?.email;
+  const recipients = users.length > 0 ? users : fallback ? [{ email: fallback, name: client.signup?.contactName }] : [];
+  for (const { email, name } of recipients) {
+    if (!isStaffEmail(email)) await ctx.scheduler.runAfter(0, internal.memberMail.send, { event: event(email, name) });
+  }
+}
+
+async function requireClient(ctx: MutationCtx, clientId: Id<"clients">): Promise<Doc<"clients">> {
+  const client = await ctx.db.get(clientId);
+  if (!client) refuse("not_found", "Client not found.");
+  return client;
+}
+
+export const greeted = (contactName: string | undefined) => (contactName ? { contactName } : {});
+
+/**
+ * Staff verify a requested license, or add one they collected by phone or
+ * email, which approves the client for Rx in that state. Verifying a state
+ * that already has a license replaces it. Repeating it changes nothing.
+ */
+export const verifyLicense = internalMutation({
+  args: {
+    actor: actorV,
+    clientId: v.id("clients"),
+    state: v.string(),
+    number: v.string(),
+    practitioner: v.optional(v.string()),
+    expiresOn: v.string(),
+    note: v.optional(v.string()),
+    document: v.optional(licenseDocumentV),
+    /** The state's license `revision` that staff reviewed, or null when it had none. */
+    reviewedAt: v.union(v.number(), v.null()),
+  },
+  handler: async (ctx, { actor, clientId, document, ...input }) => {
+    const client = await requireClient(ctx, clientId);
+    const at = Date.now();
+    const existing = licensesOf(client);
+    const changed = verifiedLicenses(
+      existing,
+      { ...input, ...(document ? { document: parseDocument(document, { kind: "staff" }) } : {}) },
+      { at, by: actor.userId },
+      businessDay(at),
+    );
+    if (!changed) {
+      const current = existing.find((row) => row.state === input.state.trim().toUpperCase());
+      return current ? { revision: revisionOf(current) } : null;
+    }
+    await saveLicenses(ctx, clientId, changed.licenses);
+    const { state, review } = changed.license;
+    await mailRx(ctx, client, (to, contactName) => ({
+      kind: "rx_approved",
+      to,
+      clientName: client.name,
+      ...greeted(contactName),
+      state,
+      expiresOn: review.expiresOn,
+      membershipApproved: client.membership?.status === "approved",
+    }));
+    return { revision: revisionOf(changed.license) };
+  },
+});
+
+async function closeRx(
+  ctx: MutationCtx,
+  { actor, clientId, ...close }: { actor: Actor; clientId: Id<"clients">; state: string; reason: string; reviewedAt: number },
+  status: "declined" | "revoked",
+) {
+  const client = await requireClient(ctx, clientId);
+  const existing = licensesOf(client);
+  const changed = closeLicense(existing, { status, ...close }, { at: Date.now(), by: actor.userId });
+  if (!changed) {
+    const current = existing.find((row) => row.state === close.state.trim().toUpperCase());
+    return current ? { revision: revisionOf(current) } : null;
+  }
+  await saveLicenses(ctx, clientId, changed.licenses);
+  const closed = changed.license.review as { reason: string };
+  await mailRx(ctx, client, (to, contactName) => ({
+    kind: status === "declined" ? "rx_declined" : "rx_revoked",
+    to,
+    clientName: client.name,
+    ...greeted(contactName),
+    state: changed.license.state,
+    reason: closed.reason,
+  }));
+  return { revision: revisionOf(changed.license) };
+}
+
+const closeArgs = {
+  actor: actorV,
+  clientId: v.id("clients"),
+  state: v.string(),
+  reason: v.string(),
+  /** The state's license `revision` that staff reviewed. */
+  reviewedAt: v.number(),
+};
+
+/** Staff decline an open Rx request with a reason the client reads. */
+export const declineLicense = internalMutation({
+  args: closeArgs,
+  handler: async (ctx, args) => await closeRx(ctx, args, "declined"),
+});
+
+/** Staff end a verified license with a reason the client reads. Rx approval for that state ends at once. */
+export const revokeLicense = internalMutation({
+  args: closeArgs,
+  handler: async (ctx, args) => await closeRx(ctx, args, "revoked"),
+});
+
+/**
+ * Staff verify a pending renewal with a new expiry. The renewed credential and
+ * document become the license, and the approval it replaces goes into history.
+ * Repeating it changes nothing.
+ */
+export const verifyRenewal = internalMutation({
+  args: {
+    actor: actorV,
+    clientId: v.id("clients"),
+    state: v.string(),
+    expiresOn: v.string(),
+    note: v.optional(v.string()),
+    /** Corrects the number the shopper sent. */
+    number: v.optional(v.string()),
+    /** The state's license `revision` that staff reviewed. */
+    reviewedAt: v.number(),
+  },
+  handler: async (ctx, { actor, clientId, ...input }) => {
+    const client = await requireClient(ctx, clientId);
+    const at = Date.now();
+    const existing = licensesOf(client);
+    const changed = renewalVerified(existing, input, { at, by: actor.userId }, businessDay(at));
+    if (!changed) {
+      const current = existing.find((row) => row.state === input.state.trim().toUpperCase());
+      return current ? { revision: revisionOf(current) } : null;
+    }
+    await saveLicenses(ctx, clientId, changed.licenses);
+    const { state, review } = changed.license;
+    await mailRx(ctx, client, (to, contactName) => ({
+      kind: "rx_renewal_verified",
+      to,
+      clientName: client.name,
+      ...greeted(contactName),
+      state,
+      expiresOn: review.expiresOn,
+      membershipApproved: client.membership?.status === "approved",
+    }));
+    return { revision: revisionOf(changed.license) };
+  },
+});
+
+/** Staff decline a pending renewal with a reason the client reads. The current approval runs to its expiry. */
+export const declineRenewal = internalMutation({
+  args: closeArgs,
+  handler: async (ctx, { actor, clientId, ...input }) => {
+    const client = await requireClient(ctx, clientId);
+    const at = Date.now();
+    const existing = licensesOf(client);
+    const changed = renewalDeclined(existing, input, { at, by: actor.userId });
+    if (!changed) {
+      const current = existing.find((row) => row.state === input.state.trim().toUpperCase());
+      return current ? { revision: revisionOf(current) } : null;
+    }
+    await saveLicenses(ctx, clientId, changed.licenses);
+    const { state, review, renewal } = changed.license;
+    await mailRx(ctx, client, (to, contactName) => ({
+      kind: "rx_renewal_declined",
+      to,
+      clientName: client.name,
+      ...greeted(contactName),
+      state,
+      reason: renewal!.declined!.reason,
+      expiresOn: review.expiresOn,
+      stillCurrent: review.expiresOn >= businessDay(at),
+      membershipApproved: client.membership?.status === "approved",
+    }));
+    return { revision: revisionOf(changed.license) };
   },
 });
 
@@ -630,8 +902,17 @@ export const mergeIntoExisting = internalMutation({
     actor: actorV,
     pendingClientId: v.id("clients"),
     targetClientId: v.id("clients"),
+    /** One answer per state both clients hold a license for, from `licenseDispositions`. */
+    licenseChoices: v.array(
+      v.object({
+        state: v.string(),
+        keep: v.union(v.literal("pending"), v.literal("target")),
+        pendingRevision: v.number(),
+        targetRevision: v.number(),
+      }),
+    ),
   },
-  handler: async (ctx, { actor, pendingClientId, targetClientId }) => {
+  handler: async (ctx, { actor, pendingClientId, targetClientId, licenseChoices }) => {
     if (pendingClientId === targetClientId) {
       refuse("same_client", "Choose a different client to merge into.");
     }
@@ -644,6 +925,9 @@ export const mergeIntoExisting = internalMutation({
     if (target.membership?.status !== "approved") {
       refuse("no_membership", `${target.name} has no approved membership.`);
     }
+    // Every license moves, decided or not, so linking never drops staff's Rx work.
+    const moving = licensesOf(pending);
+    const mergedLicenses = mergeLicenses(moving, licensesOf(target), licenseChoices);
 
     const pendingLinks = await ctx.db
       .query("clientUserLinks")
@@ -729,6 +1013,8 @@ export const mergeIntoExisting = internalMutation({
     ]);
 
     const now = Date.now();
+    if (moving.length > 0) await saveLicenses(ctx, targetClientId, mergedLicenses);
+
     let deletedPending: boolean;
     if (!firstOrder && !firstStorefront) {
       for (const link of pendingLinks) await ctx.db.delete(link._id);
@@ -757,6 +1043,7 @@ export const mergeIntoExisting = internalMutation({
           await ctx.db.patch(link._id, { status: { kind: "removed", at: now, by: actor.userId } });
         }
       }
+      if (moving.length > 0) await saveLicenses(ctx, pendingClientId, []);
       const mergedReason = `Merged into ${target.name}`;
       if (pending.membership?.status !== "declined" || pending.membership.reason !== mergedReason) {
         await ctx.db.patch(pendingClientId, {
@@ -782,6 +1069,24 @@ export const mergeIntoExisting = internalMutation({
     }
 
     return { mergedInto: targetClientId, deletedPending };
+  },
+});
+
+/**
+ * What linking a pending client to `targetClientId` would do with each of its
+ * licenses. Staff answer every conflict, and `mergeIntoExisting` takes the
+ * answers with the revisions shown here.
+ */
+export const licenseDispositions = staffQuery({
+  args: { pendingClientId: v.id("clients"), targetClientId: v.id("clients") },
+  handler: async (ctx, { pendingClientId, targetClientId }): Promise<LicenseDisposition<StaffLicense>[]> => {
+    const [pending, target] = await Promise.all([ctx.db.get(pendingClientId), ctx.db.get(targetClientId)]);
+    if (!pending || !target) return [];
+    return licenseDispositionsOf(licensesOf(pending), licensesOf(target), businessDay(Date.now())).map((disposition) =>
+      disposition.kind === "moves"
+        ? { ...disposition, moving: staffLicense(disposition.moving) }
+        : { ...disposition, pending: staffLicense(disposition.pending), target: staffLicense(disposition.target) },
+    );
   },
 });
 
@@ -925,11 +1230,25 @@ async function contactFor(
   };
 }
 
+/** Each request and each renewal that waits on staff, with when it arrived and who sent it. */
+function rxRequestsOf(client: Doc<"clients">) {
+  return licensesOf(client).flatMap((license) => {
+    const renewal = pendingRenewal(license);
+    const sent =
+      license.review.status === "requested"
+        ? { request: "new" as const, at: license.review.at, by: license.review.by }
+        : renewal
+          ? { request: "renewal" as const, at: renewal.at, by: renewal.by }
+          : null;
+    return sent ? [{ request: sent.request, license: { ...staffLicense(license), requestedAt: sent.at, requestedBy: sent.by } }] : [];
+  });
+}
+
 /** Every decision waiting on staff, oldest first, with who to call about it. */
 export const reviewQueue = staffQuery({
   args: {},
   handler: async (ctx) => {
-    const [pending, open, requestedLinks] = await Promise.all([
+    const [pending, open, requestedLinks, rxClients] = await Promise.all([
       ctx.db
         .query("clients")
         .withIndex("by_membership", (q) => q.eq("membership.status", "pending"))
@@ -942,7 +1261,12 @@ export const reviewQueue = staffQuery({
         .query("clientUserLinks")
         .withIndex("by_status", (q) => q.eq("status.kind", "requested"))
         .collect(),
+      ctx.db
+        .query("clients")
+        .withIndex("by_rx_requested", (q) => q.gt("rxRequestedAt", 0))
+        .collect(),
     ]);
+    const today = businessDay(Date.now());
     const openByClient = new Set(open.map((request) => request.clientId));
     const memberships = await Promise.all(
       pending.map(async (client) => {
@@ -959,11 +1283,13 @@ export const reviewQueue = staffQuery({
               ? contactFor(ctx, client.contactEmail, null)
               : Promise.resolve(null),
         ]);
+        const at = client.membership?.status === "pending" ? client.membership.requestedAt : client._creationTime;
+        const licenses = licensesOf(client);
         return {
           kind: "membership" as const,
           clientId: client._id,
           clientName: client.name,
-          at: client.membership?.status === "pending" ? client.membership.requestedAt : client._creationTime,
+          at,
           place: place(client),
           license: client.signup ? { number: client.signup.licenseNumber, state: client.signup.licenseState } : null,
           possibleDuplicateOf: duplicate,
@@ -973,8 +1299,40 @@ export const reviewQueue = staffQuery({
           salesperson: salesperson ? { _id: salesperson._id, name: salesperson.name } : null,
           savedCount: savedRows.length,
           hasOpenPriceRequest: openByClient.has(client._id),
+          applicationType: applicationTypeOf(licenses, at, today),
+          /** Every license on the application, decided or not. */
+          licenses: licenses.map(staffLicense),
+          rxHistory: client.rxHistory ?? null,
         };
       }),
+    );
+    const rx = await Promise.all(
+      rxClients
+        .filter((client) => client.membership?.status !== "pending")
+        .flatMap((client) =>
+          rxRequestsOf(client).map(async ({ request, license }) => ({
+            kind: "rx_request" as const,
+            /** A renewal's license is the current approval, with the renewed credential on `license.renewal`. */
+            request,
+            clientId: client._id,
+            clientName: client.name,
+            at: license.requestedAt,
+            place: place(client),
+            membershipStatus: client.membership?.status ?? null,
+            license,
+            /** The practice's decided licenses in other states, so staff see a revocation next to the new request. */
+            otherLicenses: licensesOf(client)
+              .filter((other) => other.state !== license.state && other.review.status !== "requested")
+              .map(staffLicense),
+            rxHistory: client.rxHistory ?? null,
+            contact: await contactFor(
+              ctx,
+              license.requestedBy,
+              client.signup?.phone ?? null,
+              client.signup?.email === license.requestedBy ? (client.signup.contactName ?? null) : null,
+            ),
+          })),
+        ),
     );
     const pricing = await Promise.all(
       open.map(async (request) => {
@@ -1021,7 +1379,7 @@ export const reviewQueue = staffQuery({
         }),
       )
     ).filter((item): item is NonNullable<typeof item> => item !== null);
-    return [...memberships, ...pricing, ...joinRequests].sort((a, b) => a.at - b.at);
+    return [...memberships, ...pricing, ...joinRequests, ...rx].sort((a, b) => a.at - b.at);
   },
 });
 
@@ -1029,6 +1387,7 @@ export const directory = staffQuery({
   args: {},
   handler: async (ctx) => {
     const clients = await ctx.db.query("clients").collect();
+    const today = businessDay(Date.now());
     const rows = await Promise.all(
       clients.map(async (client) => {
         const [names, storefront, users, requests, prices, openRequest] = await Promise.all([
@@ -1048,11 +1407,13 @@ export const directory = staffQuery({
             .collect(),
           openPriceRequest(ctx, client._id),
         ]);
+        const rx = rxStanding(licensesOf(client), client.rxHistory, today);
         return {
           _id: client._id,
           name: client.name,
           slug: client.slug,
           place: place(client),
+          phone: rx.todo === "add_license" ? await contactPhone(ctx, client) : null,
           companyNames: names.map((row) => row.name),
           membership: client.membership ?? null,
           storefront: storefront
@@ -1065,12 +1426,25 @@ export const directory = staffQuery({
           lastOrderAt: client.orderStats?.lastOrderAt ?? null,
           negotiatedPrices: prices.filter((row) => termsOf(row).kind !== "retail").length,
           openPriceRequest: openRequest !== null,
+          rx,
         };
       }),
     );
     return rows.sort((a, b) => (b.lastOrderAt ?? 0) - (a.lastOrderAt ?? 0) || a.name.localeCompare(b.name));
   },
 });
+
+/** A number staff can call: the signup phone, else the newest order's billing phone. */
+async function contactPhone(ctx: QueryCtx, client: Doc<"clients">): Promise<string | null> {
+  const signup = client.signup?.phone?.trim();
+  if (signup) return signup;
+  const latest = await ctx.db
+    .query("storefrontOrders")
+    .withIndex("by_client_created", (q) => q.eq("clientId", client._id))
+    .order("desc")
+    .first();
+  return latest?.billing.phone?.trim() || null;
+}
 
 export const detail = staffQuery({
   args: { clientId: v.id("clients") },
@@ -1221,6 +1595,10 @@ export const detail = staffQuery({
       membership: client.membership ?? null,
       signup: client.signup ? { ...client.signup, salesperson: salesperson ? { _id: salesperson._id, name: salesperson.name } : null } : null,
       possibleDuplicateOf: duplicate,
+      rx: {
+        standing: rxStanding(licensesOf(client), client.rxHistory, businessDay(Date.now())),
+        licenses: licensesOf(client).map(staffLicense),
+      },
       company: client.company ?? null,
       orderStats: client.orderStats ?? null,
       companyNames: names.map((row) => row.name).sort((a, b) => a.localeCompare(b)),

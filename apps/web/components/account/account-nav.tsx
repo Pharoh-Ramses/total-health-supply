@@ -19,6 +19,9 @@ export function AccountNav() {
       : pathname === link.href || pathname.startsWith(`${link.href}/`);
   const group = (name: NavLink["group"]) =>
     accountNavigation.filter((link) => link.group === name);
+  const activeSetting = accountNavigation.find(
+    (link) => link.group !== "Purchasing" && isActive(link),
+  );
 
   function links(name: "Company" | "Personal settings") {
     return group(name).map((link) => {
@@ -75,14 +78,13 @@ export function AccountNav() {
           })}
         </div>
       </div>
-      <details
-        className="group lg:hidden"
-        open={accountNavigation.some(
-          (link) => link.group !== "Purchasing" && isActive(link),
-        )}
-      >
+      {/* Starts closed so the page itself leads on phones; the summary names the page it is on. */}
+      <details className="group lg:hidden">
         <summary className={`min-h-11 cursor-pointer rounded-md px-1 py-3 text-xs font-medium text-ink-secondary ${focus}`}>
           Company &amp; personal settings
+          {activeSetting ? (
+            <span className="text-primary"> · {activeSetting.label}</span>
+          ) : null}
         </summary>
         <div className="mt-1 grid gap-1 sm:grid-cols-2">
           {links("Company")}

@@ -3,8 +3,9 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
-import { assignOrderClient, refreshClient } from "./clients";
+import { assignOrderClient, clientRxHistory, refreshClient } from "./clients";
 import { INTAKE_KINDS, intakeContact, parseIntake, type IntakeKind } from "./intakePayload";
+import { licensesOf, MEMBERSHIP_DECLINED_RX_REASON, type LicenseReview } from "./lib/licenses";
 import { syncListingsForSku } from "./lib/listings";
 import { linesFromItems, writeOrderLines } from "./lib/orderLines";
 import { loadOrderFacts } from "./lib/orderFlow";
@@ -15,6 +16,7 @@ import {
   syncStorefrontProduct,
 } from "./lib/products";
 import { markInitialized, moveCounted, setIntakeNew } from "./lib/queues";
+import { sameValue } from "./lib/sameValue";
 
 const phaseV = v.union(
   v.literal("orders"),
@@ -218,6 +220,70 @@ export const backfillClients = internalMutation({
       tally[(await assignOrderClient(ctx, order, !dryRun)).choice.kind] += 1;
     }
     return { phase: args.phase, dryRun, tally, continueCursor: page.continueCursor, isDone: page.isDone };
+  },
+});
+
+/**
+ * Writes `rxHistory` on clients refreshed before Rx history existed: the sale
+ * orders holding a provider-only SKU. Touches no other field. Dry run by
+ * default. Follow `continueCursor` until `isDone`. A repeat writes nothing.
+ */
+export const backfillRxHistory = internalMutation({
+  args: {
+    dryRun: v.optional(v.boolean()),
+    cursor: v.optional(v.union(v.string(), v.null())),
+  },
+  handler: async (ctx, args) => {
+    const dryRun = args.dryRun ?? true;
+    const page = await ctx.db.query("clients").paginate({ numItems: CLIENT_PAGE, cursor: args.cursor ?? null });
+    const tally = { clients: 0, withRx: 0, changed: 0 };
+    for (const client of page.page) {
+      const rxHistory = await clientRxHistory(ctx, client._id);
+      tally.clients += 1;
+      if (rxHistory) tally.withRx += 1;
+      if (sameValue(client.rxHistory, rxHistory)) continue;
+      tally.changed += 1;
+      if (!dryRun) await ctx.db.patch(client._id, { rxHistory });
+    }
+    return { dryRun, tally, continueCursor: page.continueCursor, isDone: page.isDone };
+  },
+});
+
+/** A request a membership decline closed before closures carried their cause, marked with it. */
+function markMembershipClosure<R extends { review: LicenseReview }>(record: R): R {
+  const { review } = record;
+  return review.status === "declined" && review.reason === MEMBERSHIP_DECLINED_RX_REASON && !review.cause
+    ? { ...record, review: { ...review, cause: "membership" } }
+    : record;
+}
+
+/**
+ * Rewrites licenses stored before history kept whole records: each history
+ * entry that holds a review alone becomes `{ review }`, and each closure the
+ * membership decline wrote gets `cause: "membership"`. Writes only `licenses`
+ * and deletes nothing. Dry run by default. Follow `continueCursor` until
+ * `isDone`. A repeat writes nothing.
+ */
+export const upgradeLicenses = internalMutation({
+  args: {
+    dryRun: v.optional(v.boolean()),
+    cursor: v.optional(v.union(v.string(), v.null())),
+  },
+  handler: async (ctx, args) => {
+    const dryRun = args.dryRun ?? true;
+    const page = await ctx.db.query("clients").paginate({ numItems: CLIENT_PAGE, cursor: args.cursor ?? null });
+    const tally = { clients: 0, changed: 0 };
+    for (const client of page.page) {
+      tally.clients += 1;
+      if (!client.licenses) continue;
+      const licenses = licensesOf(client).map((license) =>
+        markMembershipClosure(license.history ? { ...license, history: license.history.map(markMembershipClosure) } : license),
+      );
+      if (sameValue(client.licenses, licenses)) continue;
+      tally.changed += 1;
+      if (!dryRun) await ctx.db.patch(client._id, { licenses });
+    }
+    return { dryRun, tally, continueCursor: page.continueCursor, isDone: page.isDone };
   },
 });
 

@@ -96,6 +96,10 @@ _Avoid_: customer, account, practice
 A client's free, staff-approved standing to buy on the THS storefront at its negotiated prices. A client found in WooCommerce order history starts approved. A client that joins on the shop starts pending until staff approve it.
 _Avoid_: plan, subscription
 
+**Rx approval**:
+A client's standing to order provider-only SKUs for delivery to one state. It is derived from a license that staff verified with that state's board, so it ends on the license's expiry date or when staff revoke it. A client user requests it when joining or from the shop's membership page, and staff can enter a license they collected by phone or email. A client that bought Rx in WooCommerce but has no license on file is **License needed** until staff add one.
+_Avoid_: Rx flag, prescription membership
+
 **Client user**:
 A storefront customer who orders for a client. A person can order for several clients. Staff link one by invite or by approving a request from a shopper whose email domain matches the client, and staff can remove one. A client user can also invite someone to an approved client, and can remove only the people they invited. A staff decision outranks order history. Staff who place an order for a client are not its users. The person who creates a client during onboarding is linked to it at once.
 _Avoid_: contact, member

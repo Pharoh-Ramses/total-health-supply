@@ -25,12 +25,19 @@ import {
   when,
 } from "@/components/ui";
 import { useCommand } from "@/components/use-command";
+import { clientsHref } from "@/lib/client-list";
+import {
+  RX_FILTERS,
+  rxQueueCounts,
+  rxRequestHref,
+} from "@/lib/rx-approval";
 
 import { missingSetup } from "./settings/setup-status";
 
 type TotalsRead = FunctionReturnType<typeof api.overview.totals>;
 type Counted = Extract<TotalsRead["totals"], { kind: "counted" }>["counts"];
 type ReviewItem = FunctionReturnType<typeof api.clients.reviewQueue>[number];
+type RxCounts = FunctionReturnType<typeof api.overview.rxCounts>;
 
 type AttentionTone = "info" | "critical" | "caution";
 
@@ -95,11 +102,14 @@ function plural(n: number, one: string, many: string): string {
 
 function requestsSubtitle(read: TotalsRead | undefined): string {
   if (!read) return "Loading…";
-  const { membership, pricing, joinRequest } = read.requests;
+  const { membership, pricing, joinRequest, rxRequest } = read.requests;
   const parts = [
     membership > 0 ? plural(membership, "membership", "memberships") : null,
     pricing > 0 ? `${pricing.toLocaleString()} pricing` : null,
     joinRequest > 0 ? plural(joinRequest, "team join", "team joins") : null,
+    rxRequest > 0
+      ? plural(rxRequest, "member Rx request", "member Rx requests")
+      : null,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(" · ") : "Nothing waiting";
 }
@@ -145,6 +155,7 @@ function qboSubtitle(
 export default function OverviewPage() {
   const read = useQuery(api.overview.totals, {});
   const queue = useQuery(api.clients.reviewQueue, {});
+  const rxCounts = useQuery(api.overview.rxCounts, {});
   const counts = read?.totals.kind === "counted" ? read.totals.counts : null;
   const setupGaps = read ? missingSetup(read.setup) : [];
 
@@ -216,7 +227,7 @@ export default function OverviewPage() {
       ) : null}
 
       <Section title="Needs attention">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <AttentionCard
             label="Approvals & pricing"
             href="/requests"
@@ -225,6 +236,7 @@ export default function OverviewPage() {
             tone="info"
             subtitle={requestsSubtitle(read)}
           />
+          <RxLicensesCard counts={rxCounts} queue={queue} />
           <AttentionCard
             label="Form submissions"
             href="/intake?view=new"
@@ -353,27 +365,113 @@ function AttentionCard({
   );
 }
 
-function requestKindBadge(kind: ReviewItem["kind"]) {
-  switch (kind) {
+/**
+ * The Rx worklists in one tile. Waiting member Rx requests and pending Rx
+ * applications link straight to their review queues; client follow-up lists
+ * link to the clients directory under the same filter.
+ */
+function RxLicensesCard({
+  counts,
+  queue,
+}: {
+  counts: RxCounts | undefined;
+  queue: ReviewItem[] | undefined;
+}) {
+  const review = queue && rxQueueCounts(queue);
+  const items = [
+    {
+      key: "rx_requests",
+      label: "Rx requests",
+      href: "/requests?show=rx_request",
+      count: review?.rxRequests,
+    },
+    {
+      key: "rx_applications",
+      label: "Rx applications",
+      href: "/requests?show=membership&type=rx",
+      count: review?.rxApplications,
+    },
+    ...(["license_needed", "expiring", "expired"] as const).map((id) => ({
+      key: id,
+      label: RX_FILTERS[id].label,
+      href: clientsHref("all", id, ""),
+      count: counts?.[id],
+    })),
+  ];
+  const active = items.some((item) => (item.count ?? 0) > 0);
+  const styles = active
+    ? ACTIVE_CARD_STYLES.caution
+    : { card: "border-border bg-bg", count: "text-muted" };
+  return (
+    <section
+      aria-labelledby="overview-rx-licenses"
+      className={`rounded-lg border p-4 font-display ${styles.card}`}
+    >
+      <h3
+        id="overview-rx-licenses"
+        className="text-sm font-semibold text-ink"
+      >
+        Rx licenses
+      </h3>
+      <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
+        {items.map((item) => (
+          <li key={item.key} className="min-w-0">
+            <Link
+              href={item.href}
+              className="-mx-1 flex min-h-11 items-baseline gap-2 rounded-sm px-1 py-1 hover:bg-bg/60 sm:min-h-0"
+            >
+              <span
+                className={`shrink-0 text-xl font-semibold tabular-nums ${item.count ? styles.count : "text-muted"}`}
+              >
+                {item.count === undefined ? "…" : item.count.toLocaleString()}
+              </span>
+              <span className="min-w-0 text-sm leading-snug text-ink-secondary underline-offset-2 hover:underline">
+                {item.label}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function requestKindBadge(item: ReviewItem) {
+  switch (item.kind) {
     case "membership":
       return <Badge tone="caution">Membership</Badge>;
     case "pricing":
       return <Badge tone="info">Price request</Badge>;
     case "join_request":
       return <Badge tone="neutral">Team join</Badge>;
+    case "rx_request":
+      return item.request === "renewal" ? (
+        <Badge tone="info">Rx renewal</Badge>
+      ) : (
+        <Badge tone="info">Rx request</Badge>
+      );
   }
 }
 
 function requestSummary(item: ReviewItem): string {
   switch (item.kind) {
     case "membership":
-      return item.place ?? "New practice application";
+      return [
+        item.place ?? "New practice application",
+        item.applicationType === "rx" ? "Rx application" : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
     case "pricing":
       return `${item.priced} of ${item.products} ${item.products === 1 ? "product" : "products"} priced`;
     case "join_request":
       return item.contact?.name
         ? `${item.contact.name} (${item.email})`
         : item.email;
+    case "rx_request":
+      return item.request === "renewal" && item.license.renewal
+        ? `${item.license.state} renewal · license ${item.license.renewal.number}`
+        : `${item.license.state} license ${item.license.number}`;
   }
 }
 
@@ -385,6 +483,8 @@ function requestKey(item: ReviewItem): string {
       return `pricing:${item.requestId}`;
     case "join_request":
       return `join:${item.clientId}:${item.email}`;
+    case "rx_request":
+      return `rx:${item.clientId}:${item.license.state}`;
   }
 }
 
@@ -403,11 +503,15 @@ function PendingRequests({ queue }: { queue: ReviewItem[] }) {
         {preview.map((item) => (
           <li key={requestKey(item)}>
             <Link
-              href={`/requests?show=${item.kind}`}
+              href={
+                item.kind === "rx_request"
+                  ? rxRequestHref(item.clientId, item.license.state)
+                  : `/requests?show=${item.kind}`
+              }
               className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-4 py-3 hover:bg-surface"
             >
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                {requestKindBadge(item.kind)}
+                {requestKindBadge(item)}
                 <span className="font-semibold text-ink">
                   {item.clientName}
                 </span>

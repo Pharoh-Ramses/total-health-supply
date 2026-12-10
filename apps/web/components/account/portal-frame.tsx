@@ -1,6 +1,10 @@
+import type { RxStanding } from "@ths/backend/licenses";
 import Link from "next/link";
 import { AccountShell } from "./account-shell";
 import { getAccountPortal, type AccountPortal } from "@/lib/commerce/account";
+import { businessToday, listStates, RX_STEP_ID, rxNotices } from "@/lib/members/prescription";
+import { TURNAROUND } from "@/lib/members/onboarding";
+import { getMemberStatus } from "@/lib/members/queries";
 
 /**
  * Practice pages show only the onboarding prompt until the shopper has a
@@ -12,16 +16,21 @@ export async function PortalFrame({
   description,
   actions,
   personal = false,
+  membershipNotice = true,
   children,
 }: {
   title: string;
   description?: string;
   actions?: React.ReactNode;
   personal?: boolean;
+  /** The membership page tracks the application itself, so it leaves the notice out. */
+  membershipNotice?: boolean;
   children: React.ReactNode;
 }) {
   const portal = await getAccountPortal();
   const compact = personal && portal.kind !== "signed_out_of_shop";
+  const status = portal.kind === "client" && membershipNotice ? await getMemberStatus() : null;
+  const rx = status?.kind === "member" ? status.rx.standing : null;
   return (
     <AccountShell
       title={title}
@@ -33,9 +42,9 @@ export async function PortalFrame({
         <JoinRequested portal={portal} compact={compact} />
       ) : portal.kind !== "client" ? (
         <StartPractice compact={compact} />
-      ) : (
-        <MembershipNotice client={portal.client} />
-      )}
+      ) : membershipNotice ? (
+        <MembershipNotice client={portal.client} rx={rx} />
+      ) : null}
       {portal.kind === "client" || compact ? children : null}
     </AccountShell>
   );
@@ -145,11 +154,16 @@ function StartPractice({ compact }: { compact: boolean }) {
   );
 }
 
+const trackLink = "font-semibold text-primary hover:underline";
+
 function MembershipNotice({
   client,
+  rx,
 }: {
   client: Extract<AccountPortal, { kind: "client" }>["client"];
+  rx: RxStanding | null;
 }) {
+  const requested = [...new Set([...(rx?.requested ?? []), ...(rx?.renewing ?? [])])];
   if (client.membership === "pending")
     return (
       <div
@@ -158,11 +172,20 @@ function MembershipNotice({
       >
         <p className="font-semibold">Your practice application is in review.</p>
         <p className="mt-1 text-ink-secondary">
-          Our team typically reviews applications within one business day and
-          emails you when approved. You can save products and request pricing
-          while you wait; negotiated prices and team invitations apply once
-          approved.
+          Our team reviews each application, {TURNAROUND}, and emails you the
+          decision.{" "}
+          {requested.length > 0
+            ? `We're also verifying your ${listStates(requested)} ${requested.length === 1 ? "license" : "licenses"} for prescription access. `
+            : null}
+          You can save products and request pricing while you wait; negotiated
+          prices and team invitations apply once approved.
         </p>
+        <Link
+          href="/account/practice"
+          className={`mt-2 inline-flex min-h-11 items-center ${trackLink}`}
+        >
+          Track your application
+        </Link>
       </div>
     );
   if (client.membership === "declined")
@@ -175,24 +198,71 @@ function MembershipNotice({
           Your practice membership was declined.
         </p>
         {client.declineReason ? (
-          <p className="mt-1 text-ink">{client.declineReason}</p>
+          <>
+            <p className="mt-2 text-xs font-semibold text-danger">Note from our team</p>
+            <p className="text-ink">{client.declineReason}</p>
+          </>
         ) : null}
-        <div className="mt-3 flex flex-wrap items-center gap-4">
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
           {client.canEditPractice ? (
             <Link
               href="/welcome?edit=1"
-              className="font-semibold text-primary hover:underline"
+              className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 font-semibold text-bg transition-colors hover:bg-primary-hover"
             >
               Update details &amp; reapply
             </Link>
           ) : null}
           <Link
             href="/contact"
-            className="font-medium text-ink-secondary hover:text-ink hover:underline"
+            className="inline-flex min-h-11 items-center font-medium text-ink-secondary hover:text-ink hover:underline"
           >
             Contact customer care
           </Link>
         </div>
+      </div>
+    );
+  const notices = rx ? rxNotices(rx, businessToday()) : [];
+  if (notices.length > 0)
+    return (
+      <div className="mb-6 space-y-3">
+        {notices.map((notice) => (
+          <div
+            key={notice.text}
+            role="status"
+            className={
+              notice.tone === "warning"
+                ? "flex flex-wrap items-center justify-between gap-x-4 rounded-lg border border-warning-ink/25 bg-warning-bg px-4 py-2 text-sm leading-6 text-ink"
+                : "flex flex-wrap items-center justify-between gap-x-4 rounded-lg border border-primary/20 bg-primary-subtle px-4 py-2 text-sm leading-6 text-ink"
+            }
+          >
+            <p className="py-1.5 font-semibold">{notice.text}</p>
+            <Link
+              href={notice.href}
+              className={`inline-flex min-h-11 items-center ${trackLink}`}
+            >
+              {notice.action}
+            </Link>
+          </div>
+        ))}
+      </div>
+    );
+  if (rx?.todo === "add_license")
+    return (
+      <div
+        role="status"
+        className="mb-6 rounded-lg border border-warning-ink/25 bg-warning-bg p-4 text-sm leading-6 text-ink"
+      >
+        <p className="font-semibold">Add your prescription license.</p>
+        <p className="mt-1 text-ink-secondary">
+          Your practice has ordered prescription products before, but we have
+          no license on file. Add it so we can verify it with the state board.
+        </p>
+        <Link
+          href={`/account/practice#${RX_STEP_ID}`}
+          className={`mt-2 inline-flex min-h-11 items-center ${trackLink}`}
+        >
+          Add your license
+        </Link>
       </div>
     );
   return null;

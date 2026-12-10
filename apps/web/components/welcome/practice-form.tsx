@@ -1,10 +1,13 @@
 "use client";
 
+import type { ShopperLicense } from "@ths/backend/licenses";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 
 import { joinAction } from "@/app/actions/members";
+import { LicenseDocumentInput, type UploadStatus } from "@/components/membership/license-document-input";
+import { RxLicenseRow } from "@/components/membership/prescription-access";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -17,6 +20,20 @@ import {
   type Refusal,
   type ReferralSource,
 } from "@/lib/members/onboarding";
+import {
+  isHeldRenewal,
+  listStates,
+  readSignupResume,
+  readSignupRx,
+  SIGNUP_RX_CHOICE,
+  SIGNUP_RX_FIELDS,
+  SIGNUP_RX_RESUME,
+  signupRxPrompt,
+  stateName,
+  UPLOAD_FAILED_REFUSAL,
+  type Membership,
+  type SignupRxPrompt,
+} from "@/lib/members/prescription";
 import {
   clearBrowserSavedProducts,
   getBrowserSavedProducts,
@@ -32,7 +49,17 @@ type PracticeFormProps = {
   defaultContactName?: string;
   declinedReason?: string | null;
   resubmit?: boolean;
+  /** The practice's licenses, so an edit shows a request already on file instead of asking again. */
+  licenses: ReadonlyArray<ShopperLicense>;
+  /** Where the practice's membership stands. A new applicant reads as pending. */
+  membership: Membership;
+  /** Today on the business calendar, which decides whether an approval has expired. */
+  today: string;
+  /** Whether license documents can be uploaded. */
+  uploadsAvailable: boolean;
 };
+
+type RxChoice = "no" | "yes";
 
 const fieldId = (field: string) => `practice-${field.replace(".", "-")}`;
 
@@ -42,11 +69,29 @@ export function PracticeForm({
   defaultContactName,
   declinedReason,
   resubmit = false,
+  licenses,
+  membership,
+  today,
+  uploadsAvailable,
 }: PracticeFormProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [source, setSource] = useState<ReferralSource | "">(editing?.referral.source ?? "");
+  const [contactName, setContactName] = useState(editing?.contactName ?? defaultContactName ?? "");
+  const [licenseState, setLicenseState] = useState(editing?.licenseState ?? "");
+  const [licenseNumber, setLicenseNumber] = useState(editing?.licenseNumber ?? "");
+  const rxPrompt = signupRxPrompt(licenses, membership, today);
+  const [rxChoice, setRxChoice] = useState<RxChoice>(rxPrompt.kind === "ask" && rxPrompt.resume ? "yes" : "no");
+  const [upload, setUpload] = useState<UploadStatus>("none");
+  /** A retried or removed file clears the hold that the failed upload put on the form. */
+  const onUploadChange = (status: UploadStatus) => {
+    setUpload(status);
+    if (status !== "failed") setRefusal((current) => (current?.code === "upload_failed" ? null : current));
+  };
+  /** Only a document the applicant still means to send holds the form. */
+  const sendingRx = rxPrompt.kind === "ask" && rxChoice === "yes";
+  const awaitingUpload = sendingRx && upload === "uploading";
   const browserSaved = useSyncExternalStore(
     subscribeBrowserSavedProducts,
     getBrowserSavedProducts,
@@ -73,9 +118,15 @@ export function PracticeForm({
       setRefusal({ code: "invalid_signup", field: "referral.source", message: "Choose where you heard about us." });
       return;
     }
+    if (sendingRx && upload === "failed") {
+      setRefusal({ code: "upload_failed", field: SIGNUP_RX_FIELDS.document, message: UPLOAD_FAILED_REFUSAL });
+      return;
+    }
     const address2 = text("address.address2");
     const detail = text("referral.detail");
     const savedSkuIds = browserSaved.map((item) => item.skuId);
+    const rx = readSignupRx(data);
+    const resume = readSignupResume(data);
 
     setRefusal(null);
     startTransition(async () => {
@@ -101,12 +152,19 @@ export function PracticeForm({
         salespersonId: text("salespersonId") || null,
         savedSkuIds,
         ...(resubmit ? { resubmit: true } : {}),
+        ...(rx ? { rx } : {}),
+        ...(resume.length > 0 ? { resume } : {}),
       });
 
       if (result.ok) {
         clearBrowserSavedProducts();
-        if (editing) router.push("/account/practice");
-        else router.push(result.value.saved > 0 ? `/welcome/products?brought=${result.value.saved}` : "/welcome/products");
+        // The receipt on the next page scrolls itself to the top and takes focus.
+        if (resubmit) router.push("/account/practice?applied=1", { scroll: false });
+        else if (editing) router.push("/account/practice");
+        else {
+          const brought = result.value.saved > 0 ? `&brought=${result.value.saved}` : "";
+          router.push(`/welcome/products?applied=1${brought}`, { scroll: false });
+        }
         return;
       }
       if (result.refusal.code === "already_member") {
@@ -126,8 +184,8 @@ export function PracticeForm({
           role="status"
           className="rounded-lg border border-danger/30 bg-danger-subtle px-4 py-3 text-sm"
         >
-          <p className="font-display font-semibold text-danger">Previous review note</p>
-          <p className="mt-1 text-ink-secondary">{declinedReason}</p>
+          <p className="font-display font-semibold text-danger">Note from our team</p>
+          <p className="mt-1 font-display text-ink">{declinedReason}</p>
         </div>
       ) : null}
 
@@ -152,6 +210,7 @@ export function PracticeForm({
             <Input
               {...inputProps("contactName", errorFor("contactName"))}
               defaultValue={editing?.contactName ?? defaultContactName ?? ""}
+              onChange={(event) => setContactName(event.target.value)}
               autoComplete="name"
               maxLength={120}
               required
@@ -168,13 +227,14 @@ export function PracticeForm({
           </Field>
           <Field
             field="licenseNumber"
-            label="License number"
+            label="Practice license number"
             error={errorFor("licenseNumber")}
             className="sm:col-span-3"
           >
             <Input
-              {...inputProps("licenseNumber", errorFor("licenseNumber"))}
+              {...inputProps("licenseNumber", errorFor("licenseNumber"), LICENSE_HINT)}
               defaultValue={editing?.licenseNumber}
+              onChange={(event) => setLicenseNumber(event.target.value)}
               autoComplete="off"
               required
             />
@@ -186,12 +246,26 @@ export function PracticeForm({
             className="sm:col-span-3"
           >
             <StateSelect
-              {...inputProps("licenseState", errorFor("licenseState"))}
+              {...inputProps("licenseState", errorFor("licenseState"), LICENSE_HINT)}
               defaultValue={editing?.licenseState}
+              onChange={(event) => setLicenseState(event.target.value)}
             />
           </Field>
+          <p id={LICENSE_HINT} className="-mt-2 font-display text-xs leading-relaxed text-muted sm:col-span-6">
+            The state license your practice operates under. We check it to approve your membership.
+          </p>
         </div>
       </Section>
+
+      <PrescriptionAccess
+        prompt={rxPrompt}
+        choice={rxChoice}
+        onChoiceChange={setRxChoice}
+        practice={{ contactName, licenseState, licenseNumber }}
+        uploadsAvailable={uploadsAvailable}
+        errorFor={errorFor}
+        onUploadChange={onUploadChange}
+      />
 
       <Section title="Address">
         <div className="grid gap-4 sm:grid-cols-6">
@@ -318,14 +392,16 @@ export function PracticeForm({
       ) : null}
 
       <div className="flex flex-wrap items-center gap-3 border-t border-border pt-6">
-        <Button type="submit" size="lg" disabled={pending}>
-          {pending
+        <Button type="submit" size="lg" disabled={pending || awaitingUpload}>
+          {awaitingUpload
+            ? "Finishing upload…"
+            : pending
             ? "Saving…"
             : resubmit
               ? "Save & reapply for review"
               : editing
                 ? "Save practice details"
-                : "Continue"}
+                : "Submit application"}
         </Button>
         {editing ? (
           <Link
@@ -336,7 +412,7 @@ export function PracticeForm({
           </Link>
         ) : (
           <p className="font-display text-xs text-muted">
-            Membership is free. Our team reviews each practice.
+            Next, save the products you buy so we can price them.
           </p>
         )}
       </div>
@@ -344,26 +420,443 @@ export function PracticeForm({
   );
 }
 
-function inputProps(field: string, error?: string) {
+/**
+ * Asks whether the practice orders prescription products, and which license
+ * to verify. That license starts as the practice license and follows it until
+ * the applicant changes it. A request or approval on file shows instead.
+ */
+function PrescriptionAccess({
+  prompt,
+  choice,
+  onChoiceChange,
+  practice,
+  uploadsAvailable,
+  errorFor,
+  onUploadChange,
+}: {
+  prompt: SignupRxPrompt;
+  choice: RxChoice;
+  onChoiceChange: (choice: RxChoice) => void;
+  practice: { contactName: string; licenseState: string; licenseNumber: string };
+  uploadsAvailable: boolean;
+  errorFor: (field: string) => string | undefined;
+  onUploadChange: (status: UploadStatus) => void;
+}) {
+  const heldByState = new Map(
+    prompt.held.filter((license) => !isHeldRenewal(license)).map((license) => [license.state, license]),
+  );
+  const heldRenewals = new Map(
+    prompt.held
+      .filter(isHeldRenewal)
+      .map((license) => [license.state, `${stateName(license.state)} (held renewal — resume below)`]),
+  );
+  const firstHeld = prompt.kind === "ask" ? prompt.held.find((license) => !isHeldRenewal(license)) : undefined;
+  const initial = prompt.kind === "ask" ? (firstHeld ?? prompt.previous?.license) : undefined;
+  /** Each null follows the practice field until the applicant types something else. */
+  const [practitioner, setPractitioner] = useState<string | null>(initial?.practitioner ?? null);
+  const [state, setState] = useState<string | null>(initial?.state ?? null);
+  const [number, setNumber] = useState<string | null>(initial?.number ?? null);
+  const [drafts, setDrafts] = useState<Record<string, { number: string; practitioner?: string }>>(() => {
+    const seed: Record<string, { number: string; practitioner?: string }> = {};
+    for (const license of prompt.held) {
+      if (!isHeldRenewal(license)) {
+        seed[license.state] = { number: license.number, practitioner: license.practitioner ?? undefined };
+      }
+    }
+    if (prompt.kind === "ask" && prompt.previous?.license && !(prompt.previous.license.state in seed)) {
+      seed[prompt.previous.license.state] = {
+        number: prompt.previous.license.number,
+        practitioner: prompt.previous.license.practitioner ?? undefined,
+      };
+    }
+    return seed;
+  });
+  const [uploadKey, setUploadKey] = useState(0);
+  const [checkedResume, setCheckedResume] = useState<ReadonlySet<string>>(
+    () => new Set(prompt.held.map((license) => license.state)),
+  );
+
+  function handleStateChange(nextState: string) {
+    const prevState = state ?? practice.licenseState;
+    const prevNumber = number ?? practice.licenseNumber;
+    const prevPractitioner = practitioner ?? practice.contactName;
+    if (prevState !== nextState) {
+      const updatedDrafts =
+        prevState !== ""
+          ? { ...drafts, [prevState]: { number: prevNumber, practitioner: prevPractitioner } }
+          : drafts;
+      if (prevState !== "") setDrafts(updatedDrafts);
+      if (nextState in updatedDrafts) {
+        setNumber(updatedDrafts[nextState].number);
+        if (updatedDrafts[nextState].practitioner !== undefined) {
+          setPractitioner(updatedDrafts[nextState].practitioner);
+        }
+      } else if (prompt.held.length === 0 && prompt.kind === "ask" && !prompt.previous && nextState === practice.licenseState) {
+        setNumber(null);
+      } else if (prevState !== "" || nextState !== "") {
+        // Switching to a different issuing state starts with a fresh number and clears any prior-state upload.
+        setNumber("");
+      }
+      if (prevState !== "") setUploadKey((k) => k + 1);
+    }
+    setState(nextState);
+  }
+
+  function toggleResume(code: string, checked: boolean) {
+    setCheckedResume((current) => {
+      const next = new Set(current);
+      if (checked) next.add(code);
+      else next.delete(code);
+      return next;
+    });
+  }
+
+  function heldMeta(license: ShopperLicense) {
+    if (isHeldRenewal(license) && license.renewal) {
+      return {
+        isRenewal: true,
+        summary: [
+          `License ${license.renewal.number}`,
+          license.renewal.practitioner,
+          license.renewal.document?.name,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      };
+    }
+    return {
+      isRenewal: false,
+      summary: [`License ${license.number}`, license.practitioner, license.document?.name]
+        .filter(Boolean)
+        .join(" · "),
+    };
+  }
+
+  if (prompt.kind === "on_file") {
+    return (
+      <section aria-labelledby="practice-rx-title">
+        <h2 id="practice-rx-title" className="font-display text-base font-semibold text-ink">
+          Prescription access
+        </h2>
+        {prompt.rows.length > 0 ? (
+          <ul className="mt-4 space-y-2 font-display">
+            {prompt.rows.map((row) => (
+              <RxLicenseRow key={row.license.state} row={row} />
+            ))}
+          </ul>
+        ) : null}
+        {prompt.held.length > 0 ? (
+          <div className="mt-4 rounded-lg border border-border bg-surface p-4 sm:p-5">
+            <p className="font-display text-sm font-semibold text-ink">Held prescription requests</p>
+            <p className="mt-1 font-display text-xs leading-relaxed text-ink-secondary">
+              {prompt.rows.length === 0
+                ? `Your earlier ${listStates(prompt.held.map((license) => license.state))} ${prompt.held.length === 1 ? "approval has" : "approvals have"} expired. Leave ${prompt.held.length === 1 ? "this box" : "these boxes"} checked to reopen your ${prompt.held.length === 1 ? "renewal" : "renewals"} when you reapply, or uncheck to leave ${prompt.held.length === 1 ? "it" : "them"} closed.`
+                : "Select the requests you want to reopen when you reapply."}
+            </p>
+            <ul className="mt-3 space-y-2">
+              {prompt.held.map((license) => {
+                const { isRenewal, summary } = heldMeta(license);
+                return (
+                  <li key={license.state}>
+                    <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border bg-bg px-3.5 py-2.5 font-display">
+                      <input
+                        type="checkbox"
+                        name={SIGNUP_RX_RESUME}
+                        value={license.state}
+                        checked={checkedResume.has(license.state)}
+                        onChange={(event) => toggleResume(license.state, event.target.checked)}
+                        className="mt-0.5 size-4 shrink-0 accent-primary"
+                      />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium text-ink">
+                          Reopen {stateName(license.state)}
+                          {isRenewal ? " renewal" : ""}
+                        </span>
+                        <span className="mt-0.5 block break-words text-xs text-muted">{summary}</span>
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
+        <p className="mt-3 font-display text-sm text-ink-secondary">
+          Track it anytime on your{" "}
+          <Link href="/account/practice" className="font-medium text-primary hover:underline">
+            Membership page
+          </Link>
+          .
+        </p>
+      </section>
+    );
+  }
+
+  const currentState = state ?? practice.licenseState;
+  const currentNumber = number ?? practice.licenseNumber;
+  const activeHeld = heldByState.get(currentState);
+  const fileRecord =
+    activeHeld ??
+    (prompt.previous?.license.state === currentState ? prompt.previous.license : undefined);
+  const heldStates = prompt.held.map((license) => license.state);
+  const resumableHeld = prompt.held.filter((license) => license !== activeHeld);
+  const resumingHeld = prompt.held
+    .filter(
+      (license) =>
+        (!isHeldRenewal(license) && currentState === license.state) ||
+        (checkedResume.has(license.state) && (isHeldRenewal(license) || currentState !== license.state)),
+    )
+    .map((license) => license.state);
+  const uncheckedHeld = heldStates.filter((code) => !resumingHeld.includes(code));
+  const showFileOnRecord =
+    Boolean(fileRecord?.document) &&
+    currentState === fileRecord?.state &&
+    currentNumber.trim() === fileRecord?.number;
+
+  return (
+    <fieldset>
+      <legend className="font-display text-base font-semibold text-ink">
+        Will your practice order prescription products?
+      </legend>
+      <p className="mt-1 max-w-2xl text-pretty font-display text-sm leading-relaxed text-ink-secondary">
+        State law requires us to verify a prescriber&apos;s license before we ship prescription products, and our
+        team checks each one with the state board.
+      </p>
+      {prompt.held.length > 0 ? (
+        <p className="mt-3 rounded-lg border border-border bg-surface px-4 py-3 font-display text-sm leading-relaxed text-ink-secondary">
+          {choice === "no"
+            ? `Choosing General supplies only closes your ${listStates(heldStates)} ${heldStates.length === 1 ? "request" : "requests"}. You can ask again anytime from your Membership page.`
+            : resumingHeld.length === 0
+              ? `Your held ${listStates(heldStates)} ${heldStates.length === 1 ? "request stays" : "requests stay"} closed while we review your new ${stateName(currentState)} request.`
+              : uncheckedHeld.length === 0
+                ? `${listStates(resumingHeld)} ${resumingHeld.length === 1 ? "goes" : "go"} back into review when you reapply.`
+                : `${listStates(resumingHeld)} ${resumingHeld.length === 1 ? "goes" : "go"} back into review when you reapply. ${listStates(uncheckedHeld)} ${uncheckedHeld.length === 1 ? "stays" : "stay"} closed.`}
+        </p>
+      ) : prompt.previous ? (
+        <div className="mt-4 font-display">
+          <ul>
+            <RxLicenseRow row={prompt.previous} />
+          </ul>
+          <p className="mt-2 text-sm text-ink-secondary">You can ask again below.</p>
+        </div>
+      ) : null}
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <ChoiceCard
+          value="no"
+          checked={choice === "no"}
+          onChange={onChoiceChange}
+          title="General supplies only"
+          body="Everything except prescription products. You can ask for prescription access later."
+        />
+        <ChoiceCard
+          value="yes"
+          checked={choice === "yes"}
+          onChange={onChoiceChange}
+          title="Yes, request prescription access"
+          body="We verify the prescriber's license with the state board."
+        />
+      </div>
+      <div hidden={choice !== "yes"} className="mt-4 rounded-lg border border-border bg-surface p-4 sm:p-5">
+        <p className="font-display text-sm font-semibold text-ink">The license we verify</p>
+        <p className="mt-1 max-w-2xl text-pretty font-display text-sm leading-relaxed text-ink-secondary">
+          {activeHeld
+            ? `This is your held ${stateName(activeHeld.state)} request. Change it if the prescriber's license has changed.`
+            : firstHeld
+              ? currentState
+                ? `Enter the prescriber's license for ${stateName(currentState)}. Your held ${listStates(heldStates)} ${heldStates.length === 1 ? "request is" : "requests are"} listed under Also resume below.`
+                : `Choose a state and enter the prescriber's license. Your held ${listStates(heldStates)} ${heldStates.length === 1 ? "request is" : "requests are"} listed under Also resume below.`
+              : prompt.previous && currentState === prompt.previous.license.state
+                ? "Your earlier request is filled in below. Update it if anything changed."
+                : prompt.previous
+                  ? "Enter the prescriber's license below."
+                  : "It starts as your practice license. Change it if the prescriber's license is different."}
+        </p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-6">
+          <Field
+            field={SIGNUP_RX_FIELDS.practitioner}
+            label="Licensed practitioner's name"
+            error={errorFor(SIGNUP_RX_FIELDS.practitioner)}
+            className="sm:col-span-6"
+          >
+            <Input
+              {...inputProps(SIGNUP_RX_FIELDS.practitioner, errorFor(SIGNUP_RX_FIELDS.practitioner))}
+              value={practitioner ?? practice.contactName}
+              onChange={(event) => setPractitioner(event.target.value)}
+              autoComplete="off"
+              maxLength={120}
+              required={choice === "yes"}
+            />
+          </Field>
+          <Field
+            field={SIGNUP_RX_FIELDS.state}
+            label="Prescriber license state"
+            error={errorFor(SIGNUP_RX_FIELDS.state)}
+            className="sm:col-span-3"
+          >
+            <StateSelect
+              {...inputProps(SIGNUP_RX_FIELDS.state, errorFor(SIGNUP_RX_FIELDS.state))}
+              value={state ?? practice.licenseState}
+              onChange={(event) => handleStateChange(event.target.value)}
+              disabledOptions={heldRenewals}
+              required={choice === "yes"}
+            />
+          </Field>
+          <Field
+            field={SIGNUP_RX_FIELDS.number}
+            label="Prescriber license number"
+            error={errorFor(SIGNUP_RX_FIELDS.number)}
+            className="sm:col-span-3"
+          >
+            <Input
+              {...inputProps(SIGNUP_RX_FIELDS.number, errorFor(SIGNUP_RX_FIELDS.number))}
+              value={number ?? practice.licenseNumber}
+              onChange={(event) => setNumber(event.target.value)}
+              autoComplete="off"
+              maxLength={64}
+              required={choice === "yes"}
+            />
+          </Field>
+          <Field
+            field={SIGNUP_RX_FIELDS.document}
+            label={showFileOnRecord ? "New copy of the license" : "Copy of the license"}
+            optional
+            className="sm:col-span-6"
+          >
+            {showFileOnRecord && fileRecord?.document ? (
+              <p className="mb-2 font-display text-xs leading-relaxed text-ink-secondary">
+                On file: <span className="font-medium text-ink">{fileRecord.document.name}</span>. We keep it unless you
+                change the license or choose a new file.
+              </p>
+            ) : null}
+            <LicenseDocumentInput
+              key={uploadKey}
+              id={fieldId(SIGNUP_RX_FIELDS.document)}
+              available={uploadsAvailable}
+              emailWhen="after you apply"
+              error={errorFor(SIGNUP_RX_FIELDS.document)}
+              onStatusChange={onUploadChange}
+            />
+          </Field>
+        </div>
+        {resumableHeld.length > 0 ? (
+          <div className="mt-5 border-t border-border pt-4">
+            <p className="font-display text-sm font-semibold text-ink">Also resume</p>
+            <p className="mt-1 font-display text-xs leading-relaxed text-ink-secondary">
+              Select the requests you want to reopen when you reapply.
+            </p>
+            <ul className="mt-3 space-y-2">
+              {resumableHeld.map((license) => {
+                const sameAsEditable = currentState === license.state;
+                const { isRenewal, summary } = heldMeta(license);
+                return (
+                  <li key={license.state}>
+                    <label
+                      className={cn(
+                        "flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border bg-bg px-3.5 py-2.5 font-display",
+                        sameAsEditable && "opacity-60",
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        name={SIGNUP_RX_RESUME}
+                        value={license.state}
+                        checked={checkedResume.has(license.state)}
+                        onChange={(event) => toggleResume(license.state, event.target.checked)}
+                        disabled={choice !== "yes" || sameAsEditable}
+                        className="mt-0.5 size-4 shrink-0 accent-primary"
+                      />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium text-ink">
+                          Also resume {stateName(license.state)}
+                          {isRenewal ? " renewal" : ""}
+                        </span>
+                        <span className="mt-0.5 block break-words text-xs text-muted">{summary}</span>
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
+      </div>
+    </fieldset>
+  );
+}
+
+function ChoiceCard({
+  value,
+  checked,
+  onChange,
+  title,
+  body,
+}: {
+  value: RxChoice;
+  checked: boolean;
+  onChange: (value: RxChoice) => void;
+  title: string;
+  body: string;
+}) {
+  return (
+    <label
+      className={cn(
+        "flex min-h-20 cursor-pointer gap-3 rounded-lg border bg-bg px-4 py-4 font-display transition-colors",
+        "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/30",
+        checked ? "border-primary bg-primary-subtle/50" : "border-border hover:border-border-strong",
+      )}
+    >
+      <input
+        type="radio"
+        name={SIGNUP_RX_CHOICE}
+        value={value}
+        checked={checked}
+        onChange={() => onChange(value)}
+        className="mt-0.5 size-4 shrink-0 accent-primary"
+      />
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold text-ink">{title}</span>
+        <span className="mt-1 block text-sm leading-relaxed text-ink-secondary">{body}</span>
+      </span>
+    </label>
+  );
+}
+
+const LICENSE_HINT = "practice-license-hint";
+
+function inputProps(field: string, error?: string, hint?: string) {
   const id = fieldId(field);
+  const describedBy = [hint, error ? `${id}-error` : undefined].filter(Boolean).join(" ");
   return {
     id,
     name: field,
     "aria-invalid": error ? true : undefined,
-    "aria-describedby": error ? `${id}-error` : undefined,
-    className: cn(error && "border-danger focus:border-danger focus:ring-danger/20"),
+    "aria-describedby": describedBy || undefined,
   };
 }
 
-function StateSelect({ defaultValue, ...props }: React.ComponentProps<typeof Select>) {
+/** A US state picker. Uncontrolled unless given a `value`. */
+function StateSelect({
+  defaultValue,
+  value,
+  required = true,
+  disabledOptions,
+  ...props
+}: React.ComponentProps<typeof Select> & { disabledOptions?: ReadonlyMap<string, string> }) {
   return (
-    <Select {...props} defaultValue={defaultValue ?? ""} required>
+    <Select
+      {...props}
+      {...(value === undefined ? { defaultValue: defaultValue ?? "" } : { value })}
+      required={required}
+    >
       <option value="">Select</option>
-      {US_STATES.map((state) => (
-        <option key={state.code} value={state.code}>
-          {state.name}
-        </option>
-      ))}
+      {US_STATES.map((state) => {
+        const disabledLabel = disabledOptions?.get(state.code);
+        return (
+          <option key={state.code} value={state.code} disabled={Boolean(disabledLabel)}>
+            {disabledLabel ?? state.name}
+          </option>
+        );
+      })}
     </Select>
   );
 }
