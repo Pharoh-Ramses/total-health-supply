@@ -30,6 +30,7 @@ import {
   type OverrideDecision,
 } from "./lib/clientCatalog";
 import { actorV, refuse, requireMoney } from "./lib/command";
+import { distributionClass } from "./lib/domain";
 import {
   brandSlug,
   categoriesForSku,
@@ -40,7 +41,6 @@ import {
 } from "./lib/listings";
 import { syncStorefrontProduct } from "./lib/products";
 import { scheduleStorefrontConvergence } from "./migrations";
-import { distributionClass } from "./schema";
 
 const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;

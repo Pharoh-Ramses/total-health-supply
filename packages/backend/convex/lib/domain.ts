@@ -1,8 +1,12 @@
-export type DistributionClass =
-  | "otc"
-  | "provider_only"
-  | "restricted"
-  | "unclassified";
+import { v, type Infer } from "convex/values";
+
+export const distributionClass = v.union(
+  v.literal("otc"),
+  v.literal("provider_only"),
+  v.literal("restricted"),
+  v.literal("unclassified"),
+);
+export type DistributionClass = Infer<typeof distributionClass>;
 
 export type ChannelPolicy = {
   listsOtc: boolean;

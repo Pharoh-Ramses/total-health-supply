@@ -4,6 +4,7 @@ import { v } from "convex/values";
 import { clientCompanyV, clientPriceV, clientSignupV, clientUserLinkStatusV, membershipV, orderStatsV } from "./lib/clients";
 import { clientApiScopeV } from "./lib/clientApi";
 import { catalogRuleV, convergenceStateV, overrideDecisionV, priceSourceV, pricingRuleV } from "./lib/clientCatalog";
+import { distributionClass } from "./lib/domain";
 import { licenseV, rxHistoryV } from "./lib/licenses";
 import { confirmationStateV, intakeEntryV, intakeWorkV } from "./lib/intakeWork";
 import { priceRequestStatusV } from "./lib/members";
@@ -21,13 +22,6 @@ import {
 import { shipstationJobStateV } from "./lib/shipstation";
 import { cardV, cadenceV, linesV, occurrenceStateV, planStateV, quoteV, targetV } from "./lib/recurring";
 import { integrationSyncFields } from "./lib/syncState";
-
-export const distributionClass = v.union(
-  v.literal("otc"),
-  v.literal("provider_only"),
-  v.literal("restricted"),
-  v.literal("unclassified"),
-);
 
 export const skuStatus = v.union(
   v.literal("active"),

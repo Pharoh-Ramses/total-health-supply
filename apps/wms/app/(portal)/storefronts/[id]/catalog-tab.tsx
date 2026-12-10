@@ -34,7 +34,8 @@ import {
   isBlockedOfferReason,
   type CatalogRule,
 } from "@/lib/storefront-format";
-import { DISTRIBUTION_LABELS, type StorefrontWorkspaceData } from "./types";
+import { SKU_CLASS_LABELS } from "@/lib/sku-class";
+import type { StorefrontWorkspaceData } from "./types";
 
 type CatalogPageRow = FunctionReturnType<
   typeof api.storefronts.catalogSelectionPage
@@ -777,7 +778,7 @@ function CatalogProductRow({
             <p className="font-medium text-ink">{row.title}</p>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
               {row.brand ? <span>{row.brand}</span> : null}
-              <span>{DISTRIBUTION_LABELS[row.distributionClass]}</span>
+              <span>{SKU_CLASS_LABELS[row.distributionClass]}</span>
               {row.status !== "active" ? (
                 <ProductStatusBadge status={row.status} />
               ) : null}
@@ -964,7 +965,7 @@ function ProductVariantsSubpanel({
                       {variant.sku}
                     </span>
                     <span className="ml-2 text-muted">
-                      · {DISTRIBUTION_LABELS[variant.distributionClass]}
+                      · {SKU_CLASS_LABELS[variant.distributionClass]}
                     </span>
                   </td>
                   <td className="whitespace-nowrap py-2 pr-3 text-right tabular-nums text-ink-secondary">
