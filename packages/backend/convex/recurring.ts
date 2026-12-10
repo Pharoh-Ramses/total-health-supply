@@ -8,6 +8,7 @@ import { shopperAction, shopperMutation, shopperQuery, type Shopper } from "./li
 import { shopperPrice, termsOf } from "./lib/clients";
 import { refuse } from "./lib/command";
 import { cardV, cadenceV, configuration, CONSENT_VERSION, firstChargeAt, linesV, nextChargeAt, paymentV, planStateV, PRICING_RULE, quoteV, requireConfiguration, sameTarget, targetV, type Quote } from "./lib/recurring";
+import { methodFor } from "./lib/payment";
 import { ownedCard, paymentRequest } from "./lib/recurringSquare";
 import { storefrontAddress } from "./schema";
 
@@ -50,6 +51,7 @@ async function buildQuote(ctx: ReadCtx, shopper: Shopper, input: QuoteInput): Pr
     const sku = await ctx.db.get(line.skuId);
     const listing = await ctx.db.query("storefrontListings").withIndex("by_storefront_sku", q => q.eq("storefrontId", storefront._id).eq("skuId", line.skuId)).unique();
     if (!sku || sku.status !== "active" || !listing?.active || !sku.weightOz || sku.weightOz <= 0) refuse("product", "A product is unavailable or missing shipping measurements.");
+    if (methodFor(sku.distributionClass) !== "card") refuse("rx_requires_invoice", "Prescription products are paid by invoice, so they cannot be on an automatic reorder.");
     const codes = await ctx.db.query("skus").withIndex("by_sku", q => q.eq("sku", sku.sku)).take(2);
     if (codes.length !== 1) refuse("product", "Product SKU is ambiguous.");
     const price = await ctx.db.query("clientPrices").withIndex("by_client_sku", q => q.eq("clientId", client._id).eq("skuId", line.skuId)).unique();

@@ -6,6 +6,7 @@ import {
   ClearCartButton,
 } from "@/components/cart/cart-line-item-row";
 import { getCheckoutSummary } from "@/lib/cart/checkout";
+import { PRESCRIPTION_ACCESS_HREF } from "@/lib/checkout/rx-reasons";
 import { formatMoneyFromCents } from "@/lib/square/money";
 import { getCart, getCartItemCount } from "@/lib/cart/store";
 import { buildPageMetadata } from "@/lib/seo/metadata";
@@ -38,6 +39,7 @@ export default async function CartPage() {
 
   const canCheckout =
     summary.missingPriceKeys.length === 0 && summary.subtotalCents > 0;
+  const hasPrescription = summary.items.some((item) => item.prescription);
 
   if (cart.items.length === 0) {
     return (
@@ -127,6 +129,19 @@ export default async function CartPage() {
               <dd className="text-ink-secondary">Arranged after ordering</dd>
             </div>
           </dl>
+          {hasPrescription ? (
+            <p className="mt-4 border-t border-border pt-4 text-sm leading-6 text-ink-secondary">
+              Prescription products are paid by invoice and bank transfer, not
+              by card. They need{" "}
+              <Link
+                href={PRESCRIPTION_ACCESS_HREF}
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                prescription access
+              </Link>{" "}
+              for the state you ship to. Checkout shows how you&apos;ll pay.
+            </p>
+          ) : null}
           {canCheckout ? (
             <Link
               href="/checkout"

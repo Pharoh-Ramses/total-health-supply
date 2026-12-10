@@ -296,6 +296,16 @@ test("removed member, changed price above maximum and changed merchant cannot ex
   }
 });
 
+test("an automatic reorder never charges a card for an Rx product: the next run blocks and new plans are refused", async () => {
+  const f = await setup(); const planId = await create(f);
+  await f.t.run(ctx => ctx.db.patch(f.sku._id, { distributionClass: "provider_only" }));
+  vi.setSystemTime(new Date("2026-11-13T12:00:00Z"));
+  expect(await f.t.mutation(internal.recurring.prepare, { planId })).toBeNull();
+  expect((await stock(f))?.reserved).toBe(0); expect(posts()).toHaveLength(0);
+  expect((await f.me.query(api.recurring.list, {})).plans[0]?.state).toEqual({ kind: "attention", reason: "rx_requires_invoice" });
+  await expect(f.me.query(api.recurring.quote, f.input)).rejects.toThrow(/rx_requires_invoice/);
+});
+
 test("owner-only management and resume keep the original ceiling and skip missed periods", async () => {
   const f = await setup(); const planId = await create(f);
   const other = f.t.withIdentity({ subject: "other", email: "other@practice.example", emailVerified: true });

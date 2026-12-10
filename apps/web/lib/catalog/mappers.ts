@@ -125,6 +125,7 @@ export function mapCatalogListItem(row: CatalogRow): ProductListItem {
     primaryAttributeName: isVariable ? "Option" : null,
     imageUrl: row.imageUrl,
     imageAlt: row.title,
+    distributionClass: row.distributionClass,
   };
 }
 

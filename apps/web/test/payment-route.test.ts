@@ -8,34 +8,40 @@ const deps = vi.hoisted(() => ({
   searchCustomers: vi.fn(),
   getCard: vi.fn(),
   user: vi.fn(),
+  cart: vi.fn(),
+  plan: vi.fn(),
 }));
 vi.mock("@/lib/auth", () => ({
   getAuthUserId: async () => "buyer-1",
   getAuthUser: deps.user,
 }));
+function cartLine(productId: string, quantity: number) {
+  return {
+    key: `${productId}:one_time`,
+    productId,
+    slug: productId,
+    title: productId,
+    sku: productId.toUpperCase(),
+    variationWooCommerceId: null,
+    quantity,
+    purchaseType: "one_time",
+    subscriptionFrequency: null,
+  };
+}
 vi.mock("@/lib/cart/store", () => ({
-  getCart: async () => ({
-    updatedAt: "2026-11-07",
-    items: [
-      {
-        key: "sku-1:one_time",
-        productId: "sku-1",
-        slug: "syringe",
-        title: "Syringe",
-        sku: "S1",
-        variationWooCommerceId: null,
-        quantity: 2,
-        purchaseType: "one_time",
-        subscriptionFrequency: null,
-      },
-    ],
-  }),
-  clearCart: deps.clear,
+  getCart: async () => deps.cart(),
+  removeCartItems: deps.clear,
 }));
 vi.mock("@/lib/catalog/queries", () => ({ getProductsByIds: deps.products }));
-vi.mock("@/lib/convex/client", () => ({
-  getShopperConvexClient: async () => null,
-}));
+vi.mock("@/lib/convex/client", async () => {
+  const { getFunctionName } = await import("convex/server");
+  return {
+    getShopperConvexClient: async () => ({
+      query: async (ref: Parameters<typeof getFunctionName>[0]) =>
+        getFunctionName(ref) === "commerce:checkoutPlan" ? deps.plan() : null,
+    }),
+  };
+});
 vi.mock("@/lib/square/client", () => ({
   getSquareClient: () => ({
     payments: { create: deps.charge },
@@ -54,11 +60,15 @@ vi.mock("@/lib/commerce/record-square-order", () => ({
 }));
 import { POST } from "../app/api/checkout/square/payment/route";
 
-function request(source: { sourceId?: string; cardId?: string } = { sourceId: "cnon:token-1" }) {
+function request(
+  source: { sourceId?: string; cardId?: string } = { sourceId: "cnon:token-1" },
+  amountCents = 2000,
+) {
   return new Request("http://localhost/api/checkout/square/payment", {
     method: "POST",
     body: JSON.stringify({
       ...source,
+      amountCents,
       idempotencyKey: "attempt-1",
       email: "buyer@example.com",
       shipping: {
@@ -78,6 +88,14 @@ function request(source: { sourceId?: string; cardId?: string } = { sourceId: "c
 beforeEach(() => {
   vi.resetAllMocks();
   deps.user.mockResolvedValue(null);
+  deps.cart.mockReturnValue({
+    updatedAt: "2026-11-07",
+    items: [cartLine("sku-1", 2)],
+  });
+  deps.plan.mockResolvedValue({
+    plan: { kind: "pay", method: "card", removed: [] },
+    approvedStates: [],
+  });
   deps.products.mockResolvedValue([
     { _id: "sku-1", sku: "S1", price: 10, variations: [] },
   ]);
@@ -240,5 +258,61 @@ test("retries of a saved-card charge preserve the provider idempotency key", asy
 test.each(["CASH", "EXTERNAL"])("%s cannot be submitted as an online card payment", async (sourceId) => {
   const response = await POST(request({ sourceId }));
   expect(response.status).toBe(400);
+  expect(deps.charge).not.toHaveBeenCalled();
+});
+
+test("a prescription cart that pays by invoice is refused before any charge", async () => {
+  deps.plan.mockResolvedValue({
+    plan: { kind: "pay", method: "invoice", removed: [] },
+    approvedStates: ["CA"],
+  });
+  const response = await POST(request());
+  expect(response.status).toBe(400);
+  expect((await response.json()).outcome).toBe("not_charged");
+  expect(deps.charge).not.toHaveBeenCalled();
+});
+
+test("a cart with nothing the buyer may order is refused before any charge", async () => {
+  deps.plan.mockResolvedValue({
+    plan: { kind: "nothing_to_pay", removed: [{ skuId: "sku-1", reason: "no_license" }] },
+    approvedStates: [],
+  });
+  const response = await POST(request());
+  expect(response.status).toBe(400);
+  expect(deps.charge).not.toHaveBeenCalled();
+});
+
+test("lines the plan removes are not charged and stay in the cart", async () => {
+  deps.cart.mockReturnValue({
+    updatedAt: "2026-11-07",
+    items: [cartLine("sku-1", 2), cartLine("sku-rx", 1)],
+  });
+  deps.products.mockResolvedValue([
+    { _id: "sku-1", sku: "SKU-1", price: 10, variations: [] },
+    { _id: "sku-rx", sku: "SKU-RX", price: 30, variations: [], distributionClass: "provider_only" },
+  ]);
+  deps.plan.mockResolvedValue({
+    plan: { kind: "pay", method: "card", removed: [{ skuId: "sku-rx", reason: "no_license" }] },
+    approvedStates: [],
+  });
+  const response = await POST(request());
+  expect(response.status).toBe(200);
+  expect(deps.charge.mock.calls[0][0].amountMoney.amount).toBe(BigInt(2000));
+  expect(deps.record.mock.calls[0][0].summary.items.map((item: { skuId: string }) => item.skuId)).toEqual(["sku-1"]);
+  expect(deps.clear).toHaveBeenCalledWith(["sku-1:one_time"]);
+});
+
+test("a total the buyer did not see is refused before any charge", async () => {
+  const response = await POST(request({ sourceId: "cnon:token-1" }, 5000));
+  expect(response.status).toBe(409);
+  expect((await response.json()).outcome).toBe("not_charged");
+  expect(deps.charge).not.toHaveBeenCalled();
+});
+
+test("a payment plan that cannot load is refused before any charge", async () => {
+  deps.plan.mockRejectedValue(new Error("convex down"));
+  const response = await POST(request());
+  expect(response.status).toBe(503);
+  expect((await response.json()).outcome).toBe("not_charged");
   expect(deps.charge).not.toHaveBeenCalled();
 });

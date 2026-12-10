@@ -1,0 +1,182 @@
+# Commit: 60f743f310428b080f8903d21f4fe9299009d6e5
+# Command: env -u SHIPSTATION_TEST_SCHEDULE python3 packages/backend/verification/prove_checker.py
+# Date (UTC): 2026-12-08T05:55:39Z
+
+$ vitest run --config verification/vitest.config.ts -t "fulfillment lifecycle"
+
+ RUN  v3.2.7 /tmp/ths-falsify-pr03/packages/backend
+
+stdout | verification/fulfillment.exhaustive.test.ts > fulfillment lifecycle conserves stock and retries are idempotent
+{"scope":"lifecycle","scenarios":10,"maxDepth":4,"states":332,"transitions":984,"violations":[]}
+
+ ✓ verification/fulfillment.exhaustive.test.ts (2 tests | 1 skipped) 5871ms
+   ✓ fulfillment lifecycle conserves stock and retries are idempotent  5870ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 1 skipped (2)
+   Start at  23:55:40
+   Duration  6.25s (transform 277ms, setup 0ms, collect 208ms, tests 5.87s, environment 20ms, prepare 42ms)
+
+
+Scratch mutation reservation increment; backup /tmp/ths-checker-goiy37eb/stock.ts
+$ vitest run --config verification/vitest.config.ts -t "fulfillment lifecycle"
+
+ RUN  v3.2.7 /tmp/ths-falsify-pr03/packages/backend
+
+stdout | verification/fulfillment.exhaustive.test.ts > fulfillment lifecycle conserves stock and retries are idempotent
+{"scope":"lifecycle","scenarios":10,"maxDepth":4,"states":10,"transitions":20,"violations":["stock-conservation"]}
+
+ ❯ verification/fulfillment.exhaustive.test.ts (2 tests | 1 failed | 1 skipped) 285ms
+   × fulfillment lifecycle conserves stock and retries are idempotent 284ms
+     → Bounded exhaustive fulfillment counterexamples: expected [ Array(1) ] to deeply equal []
+   ↓ fulfillment with adjustments conserves stock and retries are idempotent
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  verification/fulfillment.exhaustive.test.ts > fulfillment lifecycle conserves stock and retries are idempotent
+AssertionError: Bounded exhaustive fulfillment counterexamples: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "stock-conservation: Open fulfillment lines promise 1 reserved units, but inventoryLevels.reserved is 0.
++ Initial: {\"onHand\":1,\"qbOnHand\":0,\"duplicateLines\":false}
++ Shortest trace: fulfillment.submit(A)",
++ ]
+
+ ❯ explore verification/fulfillment.exhaustive.test.ts:263:55
+    261|     maxDepth: MAX_DEPTH, states, transitions, violations: [...findings…
+    262|   expect([...findings.values()].map((finding) => finding.message),
+    263|     "Bounded exhaustive fulfillment counterexamples").toEqual([]);
+       |                                                       ^
+    264| }
+    265| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 skipped (2)
+   Start at  23:55:46
+   Duration  1.00s (transform 449ms, setup 0ms, collect 427ms, tests 285ms, environment 41ms, prepare 105ms)
+
+error: script "verify:fulfillment" exited with code 1
+
+Detected and restored reservation increment
+Scratch mutation checkout replay guard; backup /tmp/ths-checker-ko9bgnv1/fulfillment.ts
+$ vitest run --config verification/vitest.config.ts -t "fulfillment lifecycle"
+
+ RUN  v3.2.7 /tmp/ths-falsify-pr03/packages/backend
+
+stdout | verification/fulfillment.exhaustive.test.ts > fulfillment lifecycle conserves stock and retries are idempotent
+{"scope":"lifecycle","scenarios":10,"maxDepth":4,"states":332,"transitions":984,"violations":["retry-terminal-safety"]}
+
+ ❯ verification/fulfillment.exhaustive.test.ts (2 tests | 1 failed | 1 skipped) 6285ms
+   × fulfillment lifecycle conserves stock and retries are idempotent 6285ms
+     → Bounded exhaustive fulfillment counterexamples: expected [ Array(1) ] to deeply equal []
+   ↓ fulfillment with adjustments conserves stock and retries are idempotent
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  verification/fulfillment.exhaustive.test.ts > fulfillment lifecycle conserves stock and retries are idempotent
+AssertionError: Bounded exhaustive fulfillment counterexamples: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "retry-terminal-safety: Repeating a completed operation changed the database, changed its order ID, or failed.
++ Initial: {\"onHand\":1,\"qbOnHand\":0,\"duplicateLines\":false}
++ Shortest trace: fulfillment.submit(A) -> fulfillment.submit(A)",
++ ]
+
+ ❯ explore verification/fulfillment.exhaustive.test.ts:263:55
+    261|     maxDepth: MAX_DEPTH, states, transitions, violations: [...findings…
+    262|   expect([...findings.values()].map((finding) => finding.message),
+    263|     "Bounded exhaustive fulfillment counterexamples").toEqual([]);
+       |                                                       ^
+    264| }
+    265| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 skipped (2)
+   Start at  23:55:47
+   Duration  6.64s (transform 258ms, setup 0ms, collect 187ms, tests 6.29s, environment 17ms, prepare 37ms)
+
+error: script "verify:fulfillment" exited with code 1
+
+Detected and restored checkout replay guard
+Scratch mutation dispatch replay guard; backup /tmp/ths-checker-d9jmg7du/fulfillment.ts
+$ vitest run --config verification/vitest.config.ts -t "fulfillment lifecycle"
+
+ RUN  v3.2.7 /tmp/ths-falsify-pr03/packages/backend
+
+stdout | verification/fulfillment.exhaustive.test.ts > fulfillment lifecycle conserves stock and retries are idempotent
+{"scope":"lifecycle","scenarios":10,"maxDepth":4,"states":332,"transitions":984,"violations":["retry-terminal-safety"]}
+
+ ❯ verification/fulfillment.exhaustive.test.ts (2 tests | 1 failed | 1 skipped) 6192ms
+   × fulfillment lifecycle conserves stock and retries are idempotent 6191ms
+     → Bounded exhaustive fulfillment counterexamples: expected [ Array(1) ] to deeply equal []
+   ↓ fulfillment with adjustments conserves stock and retries are idempotent
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  verification/fulfillment.exhaustive.test.ts > fulfillment lifecycle conserves stock and retries are idempotent
+AssertionError: Bounded exhaustive fulfillment counterexamples: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "retry-terminal-safety: Repeating a completed operation changed the database, changed its order ID, or failed.
++ Initial: {\"onHand\":1,\"qbOnHand\":0,\"duplicateLines\":false}
++ Shortest trace: fulfillment.submit(A) -> fulfillment.ship(A) -> fulfillment.ship(A)",
++ ]
+
+ ❯ explore verification/fulfillment.exhaustive.test.ts:263:55
+    261|     maxDepth: MAX_DEPTH, states, transitions, violations: [...findings…
+    262|   expect([...findings.values()].map((finding) => finding.message),
+    263|     "Bounded exhaustive fulfillment counterexamples").toEqual([]);
+       |                                                       ^
+    264| }
+    265| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 skipped (2)
+   Start at  23:55:54
+   Duration  6.55s (transform 269ms, setup 0ms, collect 200ms, tests 6.19s, environment 18ms, prepare 38ms)
+
+error: script "verify:fulfillment" exited with code 1
+
+Detected and restored dispatch replay guard
+$ vitest run --config verification/vitest.config.ts
+
+ RUN  v3.2.7 /tmp/ths-falsify-pr03/packages/backend
+
+stdout | verification/fulfillment.exhaustive.test.ts > fulfillment lifecycle conserves stock and retries are idempotent
+{"scope":"lifecycle","scenarios":10,"maxDepth":4,"states":332,"transitions":984,"violations":[]}
+
+stdout | verification/fulfillment.exhaustive.test.ts > fulfillment with adjustments conserves stock and retries are idempotent
+{"scope":"with-adjustments","scenarios":10,"maxDepth":4,"states":6330,"transitions":9724,"violations":[]}
+
+ ✓ verification/fulfillment.exhaustive.test.ts (2 tests) 65168ms
+   ✓ fulfillment lifecycle conserves stock and retries are idempotent  6609ms
+   ✓ fulfillment with adjustments conserves stock and retries are idempotent  58559ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  23:56:01
+   Duration  65.99s (transform 484ms, setup 0ms, collect 504ms, tests 65.17s, environment 23ms, prepare 44ms)
+
+
+All mutations detected. Source restored; both bounded scopes pass.

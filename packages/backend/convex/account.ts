@@ -17,6 +17,7 @@ import { shopperClientId, shopperMemberships, thsAccount } from "./commerce";
 import { shopperMutation, shopperQuery, type Shopper } from "./lib/access";
 import { companyAddressV, shopperPrice, termsOf } from "./lib/clients";
 import { orderHistoryFilterV, orderHistoryPage } from "./lib/orderHistory";
+import { bankTransferInstructions, INVOICE_METHOD_TITLE } from "./lib/payment";
 import { refuse } from "./lib/command";
 import { requireMember } from "./members";
 import { storefrontAddress, storefrontOrderLine } from "./schema";
@@ -209,6 +210,11 @@ export const order = shopperQuery({
       source: v.optional(v.string()),
       environment: v.optional(v.union(v.literal("sandbox"), v.literal("live"))),
       paid: v.boolean(),
+      /** Set on an order paid by invoice and bank transfer. `instructions` is null until the operator sets them. */
+      bankTransfer: v.union(
+        v.null(),
+        v.object({ instructions: v.union(v.string(), v.null()) }),
+      ),
       invoice: v.object({
         number: v.string(),
         issuedAt: v.union(v.number(), v.null()),
@@ -258,6 +264,10 @@ export const order = shopperQuery({
       paid: row.fulfillmentOrderId
         ? (await ctx.db.get(row.fulfillmentOrderId))?.paymentStatus === "paid"
         : ["processing", "completed", "shipped"].includes(row.status),
+      bankTransfer:
+        row.paymentMethodTitle === INVOICE_METHOD_TITLE
+          ? { instructions: bankTransferInstructions() }
+          : null,
       invoice: {
         number: invoice?.invoiceNumber ?? row.orderNumber,
         issuedAt: invoice?.issuedAt ?? null,

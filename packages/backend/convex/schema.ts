@@ -859,9 +859,13 @@ export default defineSchema({
     /** Order number, email, and customer name, for staff search. */
     searchText: v.optional(v.string()),
     clientId: v.optional(v.id("clients")),
+    /** The shopper's checkout attempt key on an invoice order, so a repeated submit returns the first order. */
+    checkoutAttempt: v.optional(v.string()),
   })
     .index("by_client_created", ["clientId", "createdAt"])
     .index("by_queue", ["queue"])
+    .index("by_checkout_attempt", ["checkoutAttempt"])
+    .index("by_fulfillment_order", ["fulfillmentOrderId"])
     .index("by_storefront", ["storefrontId"])
     .index("by_customer", ["customerId"])
     .index("by_customer_created", ["customerId", "createdAt"])

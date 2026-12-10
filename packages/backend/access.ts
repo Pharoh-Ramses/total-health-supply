@@ -38,6 +38,7 @@ export const ACCESS = {
   "account:inviteUser": "shopper",
   "account:removeUser": "shopper",
   "commerce:negotiatedPrices": "shopper",
+  "commerce:checkoutPlan": "shopper",
   "licenseDocuments:available": "shopper",
   "licenseDocuments:uploadUrl": "shopper",
   "members:domainMatches": "shopper",

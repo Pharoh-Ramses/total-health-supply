@@ -5,6 +5,7 @@ import {
   DEFAULT_STAFF_EMAIL,
   memberMailEventV,
 } from "./lib/memberMail";
+import { bankTransferInstructions } from "./lib/payment";
 import { sendSendGridMail } from "./lib/sendgrid";
 
 export const send = internalAction({
@@ -17,7 +18,7 @@ export const send = internalAction({
     const staffEmail = process.env.CONTACT_EMAIL_TO?.trim() || DEFAULT_STAFF_EMAIL;
     const from = process.env.CONTACT_EMAIL_FROM?.trim() || staffEmail;
     const shopUrl = process.env.SHOP_URL?.trim() || DEFAULT_SHOP_URL;
-    const mail = buildMemberMail(event, { staffEmail, shopUrl });
+    const mail = buildMemberMail(event, { staffEmail, shopUrl, bankTransfer: bankTransferInstructions() });
 
     const result = await sendSendGridMail({
       apiKey,

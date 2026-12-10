@@ -9,6 +9,7 @@ import { OrderStatusBadge } from "@/components/account/order-status-badge";
 import { ReorderLineItemButton } from "@/components/account/reorder-line-item-button";
 import { ReorderButton } from "@/components/account/reorder-button";
 import { ShipmentTracking } from "@/components/account/shipment-tracking";
+import { BankTransfer } from "@/components/checkout/bank-transfer";
 import { getCustomerSession } from "@/lib/commerce/customer-session";
 import { formatAddress, formatOrderDate } from "@/lib/commerce/format";
 import { formatSubscriptionFrequency } from "@/lib/cart/subscribe";
@@ -149,6 +150,23 @@ export default async function OrderDetailPage({
         </section>
 
         <aside className="min-w-0 space-y-4">
+          {accountOrder.bankTransfer && !accountOrder.paid ? (
+            <section className="rounded-lg border border-primary/20 bg-primary-subtle p-5">
+              <h2 className="font-display text-sm font-semibold text-ink">
+                Awaiting bank transfer
+              </h2>
+              <p className="mt-1 font-display text-sm text-ink-secondary">
+                Invoice {accountOrder.invoice.number} ·{" "}
+                {formatPrice(accountOrder.total)}
+              </p>
+              <div className="mt-3">
+                <BankTransfer
+                  invoiceNumber={accountOrder.invoice.number}
+                  instructions={accountOrder.bankTransfer.instructions}
+                />
+              </div>
+            </section>
+          ) : null}
           <section className="rounded-lg border border-border bg-bg p-5">
             <h2 className="font-display text-sm font-semibold text-ink">
               Summary

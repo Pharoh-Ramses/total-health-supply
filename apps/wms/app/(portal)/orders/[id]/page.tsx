@@ -31,6 +31,8 @@ export default function OrderDetail() {
       <PageHeader title={data.storefrontOrderNumber ?? o.externalOrderId}>
         {data.storefrontName} · {o.paymentStatus ?? "unpaid"} ·{" "}
         {data.view.queue.replaceAll("_", " ")}
+        {data.paymentMethodTitle && ` · ${data.paymentMethodTitle}`}
+        {data.invoice && ` · Invoice ${data.invoice.number} issued`}
       </PageHeader>
       <NoticeLine notice={command.notice} />
       {data.view.exception && (
@@ -154,8 +156,9 @@ export default function OrderDetail() {
       {o.paymentStatus !== "paid" && !closed && (
         <Section title="Confirm payment received">
           <p className="text-sm">
-            Use this only after verifying payment outside the WMS. Record the
-            transaction reference or reconciliation evidence.
+            {data.invoice
+              ? `Invoice ${data.invoice.number} for ${money(data.invoice.total)} waits on a bank transfer. Confirm it once the transfer arrives, with its reference. Then it ships like a card order.`
+              : "Use this only after verifying payment outside the WMS. Record the transaction reference or reconciliation evidence."}
           </p>
           <form
             className="flex flex-wrap items-end gap-3"
@@ -225,7 +228,7 @@ export default function OrderDetail() {
       )}
       <p>
         <Link className={linkClass} href={`/orders/${id}/invoice`}>
-          Invoice
+          {data.invoice ? `Invoice ${data.invoice.number}` : "Invoice"}
         </Link>{" "}
         ·{" "}
         <Link className={linkClass} href="/receiving/purchasing">

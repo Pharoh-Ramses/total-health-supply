@@ -106,7 +106,14 @@ export default function OrdersPage() {
                     {o.shipToCity}, {o.shipToState}
                   </span>
                 </td>
-                <td className="pr-4">{o.paymentStatus}</td>
+                <td className="pr-4">
+                  {o.paymentStatus}
+                  {o.invoiceNumber && (
+                    <span className="block text-xs text-muted">
+                      Invoice {o.invoiceNumber}
+                    </span>
+                  )}
+                </td>
                 <td className="pr-4">
                   {o.queue.replaceAll("_", " ")}
                   <span className="block text-xs">{o.exception?.message}</span>

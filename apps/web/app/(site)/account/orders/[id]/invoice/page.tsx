@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getAccountOrder } from "@/lib/commerce/account";
 import { PrintInvoice } from "@/components/account/print-invoice";
+import { BankTransfer } from "@/components/checkout/bank-transfer";
 export default async function InvoicePage({
   params,
 }: {
@@ -52,7 +53,13 @@ export default async function InvoicePage({
         </div>
         <div>
           <dt className="text-muted">Payment status</dt>
-          <dd>{order.paid ? "Paid" : `Order status: ${order.status}`}</dd>
+          <dd>
+            {order.paid
+              ? "Paid"
+              : order.bankTransfer
+                ? "Awaiting bank transfer, due on receipt"
+                : `Order status: ${order.status}`}
+          </dd>
         </div>
       </dl>
       <div className="mb-8 grid grid-cols-2 gap-6">
@@ -120,6 +127,17 @@ export default async function InvoicePage({
           ? ` Payment method: ${order.paymentMethodTitle}.`
           : ""}
       </p>
+      {order.bankTransfer && !order.paid ? (
+        <section className="mt-8 break-inside-avoid rounded-lg border border-border p-5">
+          <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide">
+            How to pay
+          </h2>
+          <BankTransfer
+            invoiceNumber={order.invoice.number}
+            instructions={order.bankTransfer.instructions}
+          />
+        </section>
+      ) : null}
       <p className="mt-12 border-t border-border pt-5 text-sm">
         Thank you for trusting Total Health Supply with your practice.
       </p>

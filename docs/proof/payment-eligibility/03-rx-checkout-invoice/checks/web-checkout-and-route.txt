@@ -1,0 +1,59 @@
+# Commit: 60f743f310428b080f8903d21f4fe9299009d6e5
+# Command: bun run --cwd apps/web vitest run --reporter=verbose test/payment-route.test.ts test/invoice-checkout.test.ts test/checkout-pricing.test.ts
+# Date (UTC): 2026-12-08T05:54:26Z
+
+
+ RUN  v3.2.7 /home/ramses/Code/total-health-supply/apps/web
+
+ ✓ test/checkout-pricing.test.ts > an approved company price replaces the catalog price for that SKU id 2ms
+ ✓ test/checkout-pricing.test.ts > no shopper token and a null company price list both stay on the catalog price 0ms
+ ✓ test/checkout-pricing.test.ts > a company price that is not below the catalog price leaves the catalog charge 0ms
+ ✓ test/checkout-pricing.test.ts > a cart line with no catalog price is omitted and not given a company price 0ms
+ ✓ test/checkout-pricing.test.ts > a SKU-string cart id uses the listing's SKU id for the company price 0ms
+ ✓ test/checkout-pricing.test.ts > a variation keeps its own price when the parent SKU has a company price 0ms
+ ✓ test/checkout-pricing.test.ts > a leaf-SKU variant item receives company negotiated pricing when variationWooCommerceId is null 1ms
+ ✓ test/checkout-pricing.test.ts > subscribe uses the lower of the company price and 5% off catalog price 0ms
+ ✓ test/checkout-pricing.test.ts > a company price is not discounted another 5% 0ms
+ ✓ test/checkout-pricing.test.ts > a failed or unusable company price read does not return a retail charge 1ms
+ ✓ test/checkout-pricing.test.ts > penny rounding keeps the lower cent and does not stack 0ms
+ ✓ test/checkout-pricing.test.ts > a prescription line is priced one time even when the cart asked for Subscribe & Save 0ms
+ ✓ test/invoice-checkout.test.ts > an invoice cart places one order for the server-priced lines and clears them 3ms
+ ✓ test/invoice-checkout.test.ts > a cart whose plan pays by card is never placed as an invoice 0ms
+ ✓ test/invoice-checkout.test.ts > a cart whose plan drops a line is never placed as an invoice 0ms
+ ✓ test/invoice-checkout.test.ts > a cart whose plan has nothing to pay is never placed as an invoice 0ms
+ ✓ test/invoice-checkout.test.ts > a total the buyer did not see is refused with the current total 9ms
+ ✓ test/invoice-checkout.test.ts > a refusal places nothing, and a lost response asks for a retry with the same key 1ms
+stderr | test/payment-route.test.ts > a pending payment never appears as a completed order
+[checkout] payment confirmation pending { paymentId: 'payment-1', attemptId: 'attempt-1' }
+
+ ✓ test/payment-route.test.ts > a captured payment remains identifiable when recording the order fails 14ms
+ ✓ test/payment-route.test.ts > checkout associates a practice only with a verified Clerk email 1ms
+ ✓ test/payment-route.test.ts > checkout associates a practice only with a unverified Clerk email 1ms
+ ✓ test/payment-route.test.ts > a lost processor response never tells the shopper it is safe to pay again 1ms
+ ✓ test/payment-route.test.ts > missing cart prices prevent the charge on the server 1ms
+ ✓ test/payment-route.test.ts > cart cleanup failure still returns the saved order and payment 1ms
+ ✓ test/payment-route.test.ts > repeated requests use the same provider idempotency key and server-priced amount 1ms
+ ✓ test/payment-route.test.ts > a pending payment never appears as a completed order 2ms
+ ✓ test/payment-route.test.ts > a new card token is charged as the source without a customer 1ms
+ ✓ test/payment-route.test.ts > a saved card is charged with the shopper's Square customer 1ms
+ ✓ test/payment-route.test.ts > a body with both a token and a saved card is refused without charging 0ms
+ ✓ test/payment-route.test.ts > a body with neither a token nor a saved card is refused without charging 0ms
+ ✓ test/payment-route.test.ts > a body with a blank saved card id is refused without charging 0ms
+ ✓ test/payment-route.test.ts > another customer's saved card is refused without charging 0ms
+ ✓ test/payment-route.test.ts > a shopper with no Square customer cannot charge a saved card 0ms
+ ✓ test/payment-route.test.ts > a failed saved card lookup tells the shopper nothing was charged 0ms
+ ✓ test/payment-route.test.ts > a stored card submitted as a token cannot bypass the ownership check 1ms
+ ✓ test/payment-route.test.ts > retries of a saved-card charge preserve the provider idempotency key 1ms
+ ✓ test/payment-route.test.ts > CASH cannot be submitted as an online card payment 0ms
+ ✓ test/payment-route.test.ts > EXTERNAL cannot be submitted as an online card payment 0ms
+ ✓ test/payment-route.test.ts > a prescription cart that pays by invoice is refused before any charge 0ms
+ ✓ test/payment-route.test.ts > a cart with nothing the buyer may order is refused before any charge 0ms
+ ✓ test/payment-route.test.ts > lines the plan removes are not charged and stay in the cart 1ms
+ ✓ test/payment-route.test.ts > a total the buyer did not see is refused before any charge 1ms
+ ✓ test/payment-route.test.ts > a payment plan that cannot load is refused before any charge 0ms
+
+ Test Files  3 passed (3)
+      Tests  43 passed (43)
+   Start at  23:54:26
+   Duration  538ms (transform 156ms, setup 0ms, collect 531ms, tests 52ms, environment 0ms, prepare 119ms)
+

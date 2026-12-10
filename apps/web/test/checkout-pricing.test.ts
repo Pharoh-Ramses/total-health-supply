@@ -39,9 +39,11 @@ function listing(fields: {
   sku: string;
   price: number | null;
   variations?: ProductVariation[];
+  distributionClass?: ProductDetail["distributionClass"];
 }): ProductDetail {
   return {
     _id: fields._id,
+    distributionClass: fields.distributionClass,
     title: "Gloves",
     slug: "gloves",
     sku: fields.sku,
@@ -421,4 +423,25 @@ test("penny rounding keeps the lower cent and does not stack", async () => {
   expect(rounded.items[0]?.unitPriceCents).toBe(802);
   expect(rounded.subtotalCents).toBe(802);
   expect(rounded.savingsCents).toBe(198);
+});
+
+test("a prescription line is priced one time even when the cart asked for Subscribe & Save", async () => {
+  deps.products.mockResolvedValue([
+    listing({ _id: "rx-1", sku: "RX-1", price: 20, distributionClass: "provider_only" }),
+  ]);
+
+  const summary = await getCheckoutSummary(
+    cartOf(cartItem({ productId: "rx-1", key: "rx-1:subscribe", purchaseType: "subscribe" })),
+  );
+
+  expect(summary.items[0]).toMatchObject({
+    skuId: "rx-1",
+    sku: "RX-1",
+    prescription: true,
+    purchaseType: "one_time",
+    subscriptionFrequency: null,
+    unitPriceCents: 2000,
+    priceKind: "retail",
+  });
+  expect(summary.hasSubscriptions).toBe(false);
 });

@@ -77,6 +77,7 @@ export const WMS_COMMANDS = {
 /** Storefront server writes, reached only through `/storefront/command` with the storefront bearer. */
 export const STOREFRONT_COMMANDS = {
   "checkout.accept": internal.fulfillment.acceptCheckout,
+  "checkout.placeInvoice": internal.fulfillment.placeInvoiceOrder,
   "shipstation.labels": internal.shipstation.recordLabels,
 } as const satisfies Record<string, FunctionReference<"mutation", "internal">>;
 
