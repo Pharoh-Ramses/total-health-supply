@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { api } from "@ths/backend/api";
 
 import { PortalFrame } from "@/components/account/portal-frame";
+import { Net30CreditCard } from "@/components/payments/net-30-credit-card";
 import { PaymentMethods } from "@/components/payments/payment-methods";
-import { getAccountPortal } from "@/lib/commerce/account";
+import { accountClient, getAccountPortal } from "@/lib/commerce/account";
 import { getSquarePublicConfig, isSquareConfigured } from "@/lib/square/config";
 import { listShopperCards, signedInShopper } from "@/lib/square/shopper-cards";
 
@@ -14,26 +16,41 @@ export default async function AccountPaymentsPage() {
     signedInShopper(),
     getAccountPortal(),
   ]);
+  const creditTerms =
+    shopper && membership.kind === "client"
+      ? await accountClient()
+          .then((client) => client.query(api.account.creditTerms, {}))
+          .catch(() => null)
+      : null;
   const config = getSquarePublicConfig();
   return (
     <PortalFrame
       title="Payment methods"
-      description="Your cards, ready when you need them. Manage the payment methods for your own orders."
+      description="Track your practice's Net 30 credit balance and open invoices, or manage saved cards for your orders."
     >
       {!shopper ? (
         <p className="text-sm text-ink-secondary">
           Sign in to manage your payment methods.
         </p>
-      ) : membership.kind !== "client" ? null : !config || !isSquareConfigured() ? (
-        <p
-          role="status"
-          className="rounded-xl border border-border bg-surface p-6 text-sm text-ink-secondary"
-        >
-          Card management is temporarily unavailable. Please try again later or
-          contact customer care.
-        </p>
-      ) : (
-        <SavedCards clerkUserId={shopper.clerkUserId} email={shopper.email} config={config} />
+      ) : membership.kind !== "client" ? null : (
+        <>
+          {creditTerms ? <Net30CreditCard data={creditTerms} /> : null}
+          {!config || !isSquareConfigured() ? (
+            <p
+              role="status"
+              className="rounded-xl border border-border bg-surface p-6 text-sm text-ink-secondary"
+            >
+              Card management is temporarily unavailable. Please try again later
+              or contact customer care.
+            </p>
+          ) : (
+            <SavedCards
+              clerkUserId={shopper.clerkUserId}
+              email={shopper.email}
+              config={config}
+            />
+          )}
+        </>
       )}
     </PortalFrame>
   );
