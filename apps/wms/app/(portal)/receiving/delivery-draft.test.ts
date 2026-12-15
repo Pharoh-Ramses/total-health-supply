@@ -66,11 +66,14 @@ describe("review", () => {
     expect(result.errors).toBe(0);
   });
 
-  it.each(["0", "-2", "1.5", "ten"])("rejects quantity %s", (quantity) => {
-    const result = review([line("GLV-100", quantity)], known);
-    expect(result.lines[0].issues).toEqual([{ kind: "bad_quantity" }]);
-    expect(result.ready).toBeNull();
-  });
+  it.each(["0", "-2", "1.5", "ten", "1,000", "1e3", "0x10"])(
+    "rejects quantity %s",
+    (quantity) => {
+      const result = review([line("GLV-100", quantity)], known);
+      expect(result.lines[0].issues).toEqual([{ kind: "bad_quantity" }]);
+      expect(result.ready).toBeNull();
+    },
+  );
 
   it("asks for a missing quantity without calling it an error", () => {
     const result = review([line("GLV-100", "")], known);
@@ -110,6 +113,28 @@ describe("review", () => {
 });
 
 describe("readPaste", () => {
+  it("keeps a product named SKU when the next column is a quantity", () => {
+    expect(readPaste("SKU,8\nMSK-200,5")).toEqual({
+      kind: "lines",
+      lines: [
+        { sku: "SKU", quantity: "8", unitCost: "" },
+        { sku: "MSK-200", quantity: "5", unitCost: "" },
+      ],
+    });
+  });
+
+  it("rejects an empty first cell instead of moving quantity and cost into the wrong columns", () => {
+    expect(readPaste("GLV-100\t2\t4\n\t123\t5").kind).toBe("error");
+  });
+
+  it("keeps a formatted quantity in its own cell for review", () => {
+    const pasted = readPaste("GLV-100\t1,000");
+    expect(pasted).toEqual({
+      kind: "lines",
+      lines: [{ sku: "GLV-100", quantity: "1,000", unitCost: "" }],
+    });
+  });
+
   it("reads comma and tab separated rows and skips a header", () => {
     expect(
       readPaste("sku,quantity,cost\nGLV-100,10,4.25\n\nMSK-200\t3\n"),

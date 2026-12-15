@@ -15,6 +15,7 @@ import {
   Panel,
   Stat,
 } from "@/components/panels";
+import { signed } from "@/components/stock";
 import {
   Empty,
   Field,
@@ -141,6 +142,35 @@ export default function ReceiptDetail() {
             </div>
           </Panel>
 
+          {data.corrections.length > 0 ? (
+            <Panel
+              title="Correction history"
+              description="Check the reference before you retry a correction."
+            >
+              <ul className="divide-y divide-border px-5 pb-5 font-display text-sm">
+                {data.corrections.map((change) => (
+                  <li key={change._id} className="py-3">
+                    <div className="flex flex-wrap justify-between gap-2 font-semibold">
+                      <span className="break-all">
+                        {change.reference ?? "Earlier correction"}
+                      </span>
+                      <span>
+                        {
+                          data.lines.find((line) => line.skuId === change.skuId)
+                            ?.sku
+                        }{" "}
+                        · {signed(change.delta)} units
+                      </span>
+                    </div>
+                    <p className="mt-1 break-words text-ink-secondary">
+                      {change.note}
+                    </p>
+                    <p className="mt-1 text-xs text-muted">{when(change.at)}</p>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          ) : null}
           <Panel
             title="Reserved for orders"
             description="Units this delivery reserved for paid orders that were waiting on stock when it was posted."
@@ -229,7 +259,7 @@ export default function ReceiptDetail() {
               </p>
             ) : null}
           </Card>
-          <CorrectionCard receiptId={id} data={data} />
+          <CorrectionCard key={id} receiptId={id} data={data} />
         </aside>
       </div>
     </div>
@@ -261,21 +291,22 @@ function CorrectionCard({
   );
   const amount = Number(delta);
   const valid =
-    delta.trim() !== "" && Number.isSafeInteger(amount) && amount !== 0;
+    /^[+-]?\d+$/.test(delta.trim()) &&
+    Number.isSafeInteger(amount) &&
+    amount !== 0;
   const chosen = products.find((line) => line.skuId === skuId);
 
   return (
     <Card title="Correct a line">
       <p className="mb-4 font-display text-sm text-ink-secondary">
         For a miscount on this delivery. The receipt stays as recorded, and
-        reserved stock is protected. Past corrections show in each
-        product&rsquo;s stock history.
+        reserved stock is protected. Enter the difference in units.
       </p>
       <form
         className="space-y-4"
         onSubmit={async (event) => {
           event.preventDefault();
-          if (!skuId || !valid) return;
+          if (command.busy || !skuId || !valid) return;
           const result = await command.run(
             "stock.correctReceipt",
             {
@@ -286,7 +317,7 @@ function CorrectionCard({
               reason,
             },
             () =>
-              "Correction recorded. See the product's movement history for the stock change.",
+              `Correction ${correctionId.trim()} recorded. Check Correction history below the received lines.`,
           );
           if (result.ok) {
             setDelta("");
@@ -299,12 +330,16 @@ function CorrectionCard({
           <select
             className={inputClass}
             value={skuId ?? ""}
-            onChange={(event) =>
+            disabled={command.busy}
+            onChange={(event) => {
+              command.setNotice(null);
+              setDelta("");
+              setReason("");
               setSkuId(
                 products.find((line) => line.skuId === event.target.value)
                   ?.skuId,
-              )
-            }
+              );
+            }}
           >
             {products.map((line) => (
               <option key={line.skuId} value={line.skuId}>
@@ -313,6 +348,18 @@ function CorrectionCard({
             ))}
           </select>
         </Field>
+        {chosen ? (
+          <p
+            className="text-sm tabular-nums text-ink-secondary"
+            aria-live="polite"
+          >
+            Net received for {chosen.sku} after corrections:{" "}
+            {chosen.netReceived.toLocaleString()} units.
+            {valid && chosen.netReceived + amount < 0
+              ? " This would remove more than this receipt contains. Check correction history."
+              : null}
+          </p>
+        ) : null}
         <Field
           label="Change to on hand"
           hint={
@@ -325,7 +372,8 @@ function CorrectionCard({
         >
           <input
             className={`${inputClass} tabular-nums aria-[invalid=true]:border-danger`}
-            inputMode="numeric"
+            type="text"
+            disabled={command.busy}
             value={delta}
             onChange={(event) => setDelta(event.target.value)}
             aria-invalid={delta.trim() !== "" && !valid}
@@ -337,8 +385,10 @@ function CorrectionCard({
           <input
             className={inputClass}
             value={reason}
+            disabled={command.busy}
             onChange={(event) => setReason(event.target.value)}
             placeholder="Two cases were short on the pallet"
+            maxLength={500}
             required
           />
         </Field>
@@ -349,6 +399,7 @@ function CorrectionCard({
           <input
             className={`${inputClass} tabular-nums`}
             value={correctionId}
+            disabled={command.busy}
             onChange={(event) => setCorrectionId(event.target.value)}
             maxLength={100}
             required
@@ -356,7 +407,9 @@ function CorrectionCard({
         </Field>
         <button
           className={`${primaryButton} w-full justify-center`}
-          disabled={command.busy || !valid}
+          disabled={
+            command.busy || !valid || !reason.trim() || !correctionId.trim()
+          }
         >
           {command.busy ? "Recording…" : "Record correction"}
         </button>

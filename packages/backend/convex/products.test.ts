@@ -97,6 +97,7 @@ test("multi-variant SKUs share one parent product, roll up prices/stock/categori
   await t.mutation(internal.inventory.setCount, {
     actor,
     skuId: cs.skuId,
+    expectedMovementId: null,
     onHand: 15,
     reason: "Initial case stock",
   });

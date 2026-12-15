@@ -11,6 +11,7 @@ import { enqueueStockJob } from "./lib/qboJobs";
 import { productViewV, searchByV, skuPage } from "./lib/skuSearch";
 import {
   available,
+  levelAt,
   mainLevel,
   mainLocationId,
   moveStock,
@@ -147,6 +148,8 @@ export const postReceipt = internalMutation({
       refuse("invalid_lines", problems.slice(0, 20).join(" "));
 
     const units = resolved.reduce((sum, line) => sum + line.quantity, 0);
+    if (!Number.isSafeInteger(units))
+      refuse("invalid_quantity", "The delivery total is too large.");
     const receiptId = await ctx.db.insert("receipts", {
       reference,
       digest,
@@ -203,6 +206,28 @@ export const postReceipt = internalMutation({
   },
 });
 
+async function receiptQuantities(ctx: QueryCtx, receiptId: Id<"receipts">) {
+  const lines = await ctx.db
+    .query("receiptLines")
+    .withIndex("by_receipt", (q) => q.eq("receiptId", receiptId))
+    .collect();
+  const adjustments = await ctx.db
+    .query("inventoryMovements")
+    .withIndex("by_receipt_type", (q) =>
+      q.eq("receiptId", receiptId).eq("type", "adjust"),
+    )
+    .collect();
+  const net = new Map<Id<"skus">, number>();
+  for (const line of lines)
+    net.set(line.skuId, (net.get(line.skuId) ?? 0) + line.quantity);
+  for (const movement of adjustments) {
+    const received = net.get(movement.skuId);
+    if (received !== undefined)
+      net.set(movement.skuId, received + (movement.delta ?? movement.quantity));
+  }
+  return { lines, adjustments, net };
+}
+
 /** A miscounted delivery line. Separate from posting so the receipt stays as recorded. */
 export const correctReceipt = internalMutation({
   args: {
@@ -248,17 +273,26 @@ export const correctReceipt = internalMutation({
         allocations: await describeAllocations(ctx, existing.allocations),
       };
     }
-    const lines = await ctx.db
-      .query("receiptLines")
-      .withIndex("by_receipt", (q) => q.eq("receiptId", receipt._id))
-      .collect();
-    if (!lines.some((line) => line.skuId === args.skuId))
+    const { net } = await receiptQuantities(ctx, receipt._id);
+    const received = net.get(args.skuId);
+    if (received === undefined)
       refuse("not_on_receipt", "That product is not on this delivery.");
+    if (args.delta < 0 && received + args.delta < 0)
+      refuse(
+        "exceeds_receipt",
+        "This change would take the product below zero on this receipt. Check prior corrections.",
+      );
+    if (!Number.isSafeInteger(received + args.delta))
+      refuse(
+        "invalid_quantity",
+        "Check the quantity. The corrected total must be a whole number within range.",
+      );
     const moved = await moveStock(ctx, {
       skuId: args.skuId,
       effect: { kind: "correct", delta: args.delta },
       cause: {
         receiptId: receipt._id,
+        correctionReference: operationId,
         actorId: args.actor.userId,
         note: `Correction to ${receipt.reference}: ${reason}`,
       },
@@ -301,11 +335,20 @@ export const setCount = internalMutation({
   args: {
     actor: actorV,
     skuId: v.id("skus"),
+    expectedMovementId: v.union(v.id("inventoryMovements"), v.null()),
     onHand: v.number(),
     reason: v.string(),
   },
   handler: async (ctx, args) => {
     const reason = requireNote(args.reason, "A count correction");
+    if (!(await ctx.db.get(args.skuId)))
+      refuse("not_found", "This product no longer exists.");
+    const level = await levelAt(ctx, args.skuId, await mainLocationId(ctx));
+    if ((level?.lastPhysicalMovementId ?? null) !== args.expectedMovementId)
+      refuse(
+        "stale_count",
+        "Stock changed. Check stock history and recount before recording a new total.",
+      );
     const moved = await moveStock(ctx, {
       skuId: args.skuId,
       effect: { kind: "count", onHand: args.onHand },
@@ -485,7 +528,12 @@ export const stockForSku = staffQuery({
   args: { skuId: v.id("skus") },
   handler: async (ctx, args) => {
     const sku = await ctx.db.get(args.skuId);
-    return sku ? await stockRow(ctx, sku) : null;
+    if (!sku) return null;
+    const level = await levelAt(ctx, sku._id, await mainLocationId(ctx));
+    return {
+      ...stockRowOf(sku, level ?? { onHand: 0, reserved: 0 }),
+      lastPhysicalMovementId: level?.lastPhysicalMovementId ?? null,
+    };
   },
 });
 
@@ -512,6 +560,7 @@ export const movementsPage = staffQuery({
           quantity: movement.quantity,
           delta: movement.delta ?? null,
           note: movement.note ?? null,
+          correctionReference: movement.correctionReference ?? null,
           actorId: movement.actorId ?? null,
           order: order
             ? { _id: order._id, externalOrderId: order.externalOrderId }
@@ -541,17 +590,26 @@ export const receiptDetail = staffQuery({
   handler: async (ctx, args) => {
     const receipt = await ctx.db.get(args.receiptId);
     if (!receipt) return null;
-    const lines = await ctx.db
-      .query("receiptLines")
-      .withIndex("by_receipt", (q) => q.eq("receiptId", receipt._id))
-      .collect();
+    const { lines, adjustments, net } = await receiptQuantities(
+      ctx,
+      receipt._id,
+    );
     return {
       receipt,
+      corrections: adjustments.reverse().map((movement) => ({
+        _id: movement._id,
+        skuId: movement.skuId,
+        reference: movement.correctionReference ?? null,
+        at: movement._creationTime,
+        delta: movement.delta ?? movement.quantity,
+        note: movement.note,
+      })),
       lines: await Promise.all(
         lines.map(async (line) => {
           const sku = await ctx.db.get(line.skuId);
           return {
             ...line,
+            netReceived: net.get(line.skuId)!,
             sku: sku?.sku ?? "unknown",
             title: sku?.title ?? "Unknown SKU",
           };

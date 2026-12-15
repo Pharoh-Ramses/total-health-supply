@@ -33,9 +33,12 @@ async function skuIdOf(t: Tester, sku: string): Promise<Id<"skus">> {
 }
 
 async function count(t: Tester, sku: string, onHand: number) {
+  const skuId = await skuIdOf(t, sku);
+  const stock = await t.query(api.inventory.stockForSku, { skuId });
   await t.mutation(internal.inventory.setCount, {
     actor,
-    skuId: await skuIdOf(t, sku),
+    skuId,
+    expectedMovementId: stock!.lastPhysicalMovementId,
     onHand,
     reason: "shelf count",
   });

@@ -65,7 +65,7 @@ export function issueText(issue: Issue, sku: string): string {
     case "unknown_sku":
       return `No product has SKU ${sku}.`;
     case "bad_quantity":
-      return "Quantity must be a whole number above zero.";
+      return "Enter a whole number above zero using digits only.";
     case "bad_cost":
       return "Unit cost must be zero or more.";
     case "duplicate":
@@ -76,6 +76,7 @@ export function issueText(issue: Issue, sku: string): string {
 function parseQuantity(raw: string): number | "empty" | "bad" {
   const text = raw.trim();
   if (text === "") return "empty";
+  if (!/^\d+$/.test(text)) return "bad";
   const value = Number(text);
   return Number.isSafeInteger(value) && value > 0 ? value : "bad";
 }
@@ -153,13 +154,22 @@ export type Pasted =
 export function readPaste(text: string): Pasted {
   const rows = text
     .split(/\r?\n/)
-    .map((row, index) => ({ row: row.trim(), number: index + 1 }))
-    .filter(({ row }) => row !== "");
+    .map((row, index) => ({ row, number: index + 1 }))
+    .filter(({ row }) => row.trim() !== "");
   const lines: Array<Omit<DraftLine, "key">> = [];
   const wrong: number[] = [];
   for (const [index, { row, number }] of rows.entries()) {
-    const fields = row.split(/\t|,/).map((field) => field.trim());
-    if (index === 0 && fields[0].toLowerCase() === "sku") continue;
+    const fields = row
+      .split(row.includes("\t") ? "\t" : ",")
+      .map((field) => field.trim());
+    if (
+      index === 0 &&
+      fields[0].toLowerCase() === "sku" &&
+      /^(qty|quantity|units|quantity received|received quantity)$/i.test(
+        fields[1] ?? "",
+      )
+    )
+      continue;
     if (fields.length > 3 || fields[0] === "") wrong.push(number);
     else
       lines.push({

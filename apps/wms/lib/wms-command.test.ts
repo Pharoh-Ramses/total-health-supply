@@ -29,7 +29,7 @@ test("a staff command sends the bearer and actor, and passes refusals back as da
     );
     expect(JSON.parse(String(init.body))).toEqual({
       command: "stock.setCount",
-      args: { skuId: "s", onHand: 1, reason: "r" },
+      args: { skuId: "s", expectedMovementId: null, onHand: 1, reason: "r" },
       actor: { userId: "user_1", orgId: "org_1" },
     });
     return Response.json(
@@ -46,7 +46,7 @@ test("a staff command sends the bearer and actor, and passes refusals back as da
   const result = await wmsCommand(
     actor,
     "stock.setCount",
-    { skuId: "s" as never, onHand: 1, reason: "r" },
+    { skuId: "s" as never, expectedMovementId: null, onHand: 1, reason: "r" },
     {
       NEXT_PUBLIC_CONVEX_SITE_URL: "https://x.convex.site/",
       WMS_COMMAND_BEARER: "secret",

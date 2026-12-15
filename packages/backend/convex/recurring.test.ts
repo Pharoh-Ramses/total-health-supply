@@ -5,6 +5,7 @@ import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { CONSENT_VERSION, nextChargeAt } from "./lib/recurring";
 import schema from "./schema";
+import { STAFF } from "../testing";
 
 const modules = import.meta.glob("./**/!(*.*.*)*.*s");
 const identity = { subject: "routine-owner", email: "owner@practice.example", emailVerified: true };
@@ -58,7 +59,10 @@ async function setup() {
     for (const row of rows) await ctx.db.patch(row._id, { weightOz: 1 });
     return rows;
   });
-  for (const sku of skus) await t.mutation(internal.inventory.setCount, { actor, skuId: sku._id, onHand: 20, reason: "Test stock" });
+  for (const sku of skus) {
+    const stock = await t.withIdentity(STAFF).query(api.inventory.stockForSku, { skuId: sku._id });
+    await t.mutation(internal.inventory.setCount, { actor, skuId: sku._id, expectedMovementId: stock!.lastPhysicalMovementId, onHand: 20, reason: "Test stock" });
+  }
   const sku = skus[0]; if (!sku) throw new Error("Missing fixture SKU");
   const input = { lines: [{ skuId: sku._id, quantity: 2 }], shipping: address, billing: address };
   const priced = await me.query(api.recurring.quote, input);
@@ -199,7 +203,8 @@ test("a prepared automatic reorder keeps an eligibility record: card, its ship-t
 
 test("stock shortage across products leaves no partial reservation or order and no payment", async () => {
   const f = await setup(); const second = f.skus[1]; if (!second) throw new Error("Missing second SKU");
-  await f.t.mutation(internal.inventory.setCount, { actor, skuId: second._id, onHand: 1, reason: "Low stock" });
+  const stock = await f.t.withIdentity(STAFF).query(api.inventory.stockForSku, { skuId: second._id });
+  await f.t.mutation(internal.inventory.setCount, { actor, skuId: second._id, expectedMovementId: stock!.lastPhysicalMovementId, onHand: 1, reason: "Low stock" });
   const input = { ...f.input, lines: [{ skuId: f.sku._id, quantity: 2 }, { skuId: second._id, quantity: 2 }] };
   const quote = await f.me.query(api.recurring.quote, input);
   f.createInput = { ...f.createInput, ...input, quoteFingerprint: quote.fingerprint, maximumCents: quote.totalCents };

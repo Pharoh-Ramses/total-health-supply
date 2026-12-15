@@ -41,7 +41,7 @@ type Summary = FunctionReturnType<typeof api.inventory.stockSummary>;
 /** Catalog and stock views page through Convex. Searching a stock view reads one bounded scan instead. */
 type Live =
   | { kind: "paged"; list: PagedList<Row> }
-  | { kind: "found"; rows: Row[] | undefined };
+  | { kind: "found"; rows: Row[] | undefined; incomplete: boolean };
 
 const PAGE = 50;
 
@@ -68,7 +68,11 @@ function useRows(filter: InventoryFilter): Live {
   );
   if (catalog) return { kind: "paged", list: all };
   if (!searching) return { kind: "paged", list: levels };
-  return { kind: "found", rows: found?.rows };
+  return {
+    kind: "found",
+    rows: found?.rows,
+    incomplete: found?.complete === false,
+  };
 }
 
 export function InventoryDesk() {
@@ -93,6 +97,7 @@ export function InventoryDesk() {
     setHeld({ view: filter.view, rows: ready });
   const rows = ready ?? (held?.view === filter.view ? held.rows : null);
   const catalog = filter.view === "all";
+  const partial = live.kind === "found" && live.incomplete;
   const top = useRef<HTMLDivElement>(null);
 
   function update(change: Partial<InventoryFilter>) {
@@ -136,7 +141,9 @@ export function InventoryDesk() {
             options={STOCK_VIEWS.map((entry) => ({
               ...entry,
               count:
-                entry.id === "all" || summary === undefined
+                entry.id === "all" ||
+                !summary ||
+                !VIEW_TALLY[entry.id](summary).complete
                   ? null
                   : VIEW_TALLY[entry.id](summary).products,
             }))}
@@ -169,6 +176,24 @@ export function InventoryDesk() {
         )}
       </div>
 
+      {partial ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-warning-bg p-4 font-display text-sm text-warning-ink"
+        >
+          Search covered only part of this stock view. A missing product may
+          still have stock.
+          <button
+            type="button"
+            className={secondaryButton}
+            onClick={() =>
+              update({ view: "all", searchBy: "sku", status: null })
+            }
+          >
+            Search all products by SKU
+          </button>
+        </div>
+      ) : null}
       {rows === null || rows.length > 0 ? (
         <div
           ref={top}
@@ -236,7 +261,7 @@ export function InventoryDesk() {
         <p className="rounded-lg border border-dashed border-border px-6 py-10 text-center font-display text-sm text-ink-secondary">
           No more products.
         </p>
-      ) : (
+      ) : partial ? null : (
         <EmptyResult filter={filter} onChange={update} />
       )}
 

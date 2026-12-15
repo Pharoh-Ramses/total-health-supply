@@ -9,27 +9,18 @@ import { api } from "@ths/backend/api";
 import type { Id } from "@ths/backend/dataModel";
 import { ORDER_STATUS } from "@ths/backend/order-status";
 import { MonthlySalesChart, StockLevelChart } from "@/components/charts";
-import {
-  BackLink,
-  Card,
-  CardNotice,
-  PageSkeleton,
-  Panel,
-} from "@/components/panels";
+import { BackLink, Card, PageSkeleton, Panel } from "@/components/panels";
 import { Pager, usePagedQuery } from "@/components/paging";
 import { MOVEMENT_TYPE, StockBadge, signed } from "@/components/stock";
 import {
   Badge,
   Empty,
-  Field,
   ProductStatusBadge,
-  inputClass,
   linkClass,
   money,
-  primaryButton,
   secondaryButton,
 } from "@/components/ui";
-import { useCommand } from "@/components/use-command";
+import { CountForm } from "../count-form";
 
 type Stock = NonNullable<FunctionReturnType<typeof api.inventory.stockForSku>>;
 type Sales = FunctionReturnType<typeof api.skuHistory.sales>;
@@ -99,7 +90,9 @@ export default function SkuHistoryPage() {
           <StockPanel skuId={id} />
         </div>
         <aside className="space-y-6" aria-label="Stock actions">
-          <CountCard skuId={id} stock={stock} />
+          <Card title="Correct a physical count">
+            <CountForm key={id} stock={stock} />
+          </Card>
         </aside>
       </div>
     </div>
@@ -475,6 +468,9 @@ function MovementDetail({
   if (!m.note && !m.receipt && !m.order) return null;
   return (
     <p className={`text-ink-secondary ${className}`}>
+      {m.correctionReference ? (
+        <span className="font-medium">{m.correctionReference} · </span>
+      ) : null}
       {m.note}
       {m.receipt ? (
         <>
@@ -493,66 +489,5 @@ function MovementDetail({
         </>
       ) : null}
     </p>
-  );
-}
-
-function CountCard({ skuId, stock }: { skuId: Id<"skus">; stock: Stock }) {
-  const command = useCommand();
-  return (
-    <Card title="Correct a physical count">
-      <p className="mb-4 font-display text-sm text-ink-secondary">
-        Set on hand to what was counted on the shelf. Reserved stays as it is,
-        so the count cannot go below {stock.reserved.toLocaleString()}.
-      </p>
-      <form
-        className="space-y-4"
-        onSubmit={async (event) => {
-          event.preventDefault();
-          const form = event.currentTarget;
-          const f = new FormData(form);
-          const result = await command.run(
-            "stock.setCount",
-            {
-              skuId,
-              onHand: Number(f.get("count")),
-              reason: String(f.get("reason")),
-            },
-            () =>
-              "Count recorded. QuickBooks follows the configured posting policy.",
-          );
-          if (result.ok) form.reset();
-        }}
-      >
-        <Field
-          label="Counted on hand"
-          hint={`Now ${stock.onHand.toLocaleString()}.`}
-        >
-          <input
-            className={`${inputClass} tabular-nums`}
-            name="count"
-            type="number"
-            inputMode="numeric"
-            min={stock.reserved}
-            step="1"
-            required
-          />
-        </Field>
-        <Field label="Reason">
-          <input
-            className={inputClass}
-            name="reason"
-            placeholder="Cycle count, damaged case"
-            required
-          />
-        </Field>
-        <button
-          className={`${primaryButton} w-full justify-center`}
-          disabled={command.busy}
-        >
-          {command.busy ? "Recording…" : "Record count"}
-        </button>
-      </form>
-      <CardNotice notice={command.notice} />
-    </Card>
   );
 }
