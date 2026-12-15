@@ -1,0 +1,40 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.833
+For a shelf count, select the product name in Inventory. Check the SKU and the unit on the shelf.
+
+00:00:06.833 --> 00:00:13.722
+Use Correct a physical count for a shelf discrepancy. Record incoming deliveries in Receiving.
+
+00:00:13.722 --> 00:00:21.500
+Select Counted on hand before you start. Count all units still in the warehouse, including those set aside for orders.
+
+00:00:21.500 --> 00:00:29.333
+Three packs would be below the four reserved. Recount and report any shortage to your lead. Never inflate the count.
+
+00:00:29.333 --> 00:00:35.889
+Here, a delivery arrived during the count. The form blocks the old total. Select Start over.
+
+00:00:35.889 --> 00:00:42.778
+Scroll to Stock history. The new receipt added one pack. Include that delivery in a fresh count.
+
+00:00:42.778 --> 00:00:48.833
+The recount finds eleven packs. Enter eleven, including the four reserved packs.
+
+00:00:48.833 --> 00:00:54.556
+Record why you changed the count. Include enough detail for the next shift to check it.
+
+00:00:54.556 --> 00:01:00.722
+The system shows thirteen. Changing it to eleven removes two packs and leaves seven free.
+
+00:01:00.722 --> 00:01:05.111
+If the preview matches your recount, select Record count once.
+
+00:01:05.111 --> 00:01:11.278
+Look for Count recorded. If the request stops, check Stock history before you try again.
+
+00:01:11.278 --> 00:01:16.778
+Check the updated figures. Eleven on hand, four reserved and seven free.
+
+00:01:16.778 --> 00:01:25.167
+Find your reason under Manual change. The units column shows the full count. The on-hand change is minus two.

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inventory training | Total Health Supply</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; color: #0a2c3c; background: #f6fafb; font: 16px/1.55 system-ui, sans-serif }
+    main { max-width: 1220px; margin: auto; padding: clamp(16px, 4vw, 54px) }
+    header { display: flex; align-items: center; gap: 12px; color: #046558; font-weight: 750 }
+    header span { font-size: 12px; letter-spacing: .12em; text-transform: uppercase }
+    header b { border-radius: 7px; background: #0a2c3c; color: #66e3ca; padding: 4px 10px; font-size: 18px }
+    h1, h2, p { margin: 0 }
+    h1 { font-size: clamp(32px, 5vw, 50px); line-height: 1.15; letter-spacing: -.04em; margin: 18px 0 8px }
+    h2 { font-size: 22px; letter-spacing: -.02em; margin-bottom: 12px }
+    p { color: #375260 }
+    a { color: #005878; text-underline-offset: .18em }
+    a:focus-visible, video:focus-visible { outline: 3px solid #007899; outline-offset: 4px }
+    section { display: grid; gap: 28px; grid-template-columns: 2fr 1fr; margin: 32px 0 }
+    video { width: 100%; display: block; aspect-ratio: 16/9; border-radius: 12px; background: #0a2c3c }
+    nav { display: grid; align-content: start; gap: 8px }
+    nav a { display: grid; grid-template-columns: 2ch 1fr auto; gap: 12px; align-items: baseline; padding: 15px; border: 1px solid #ccdce2; border-radius: 10px; text-decoration: none; font-size: 17px; font-weight: 650; background: white; color: inherit }
+    nav a:hover { border-color: #046558 }
+    nav a[aria-current] { background: #dcf4ed; border-color: #15806d }
+    nav b, time { font-size: 14px; color: #046558; font-variant-numeric: tabular-nums }
+    nav small { grid-column: 2 / -1; font-size: 14px; font-weight: 400; color: #375260 }
+    .files { font-size: 14px; margin-top: 12px; display: flex; gap: 22px; flex-wrap: wrap }
+    details { margin-top: 16px }
+    summary { font-weight: 650; cursor: pointer; color: #005878 }
+    ol { padding-left: 22px }
+    li { margin: 12px 0 }
+    button { border: 0; padding: 3px 0; font: inherit; font-weight: 650; background: transparent; color: #005878; cursor: pointer; text-decoration: underline; text-underline-offset: .2em }
+    article { border-top: 1px solid #ccdce2; padding-top: 22px }
+    dl { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 40px }
+    dt { font-weight: 700 }
+    dd { color: #375260; margin: 4px 0 0 }
+    @media(max-width: 900px) {
+      section, dl { grid-template-columns: 1fr }
+      section { gap: 18px; margin: 22px 0 }
+      nav a { padding: 12px; row-gap: 4px }
+    }
+    @media print { section { display: none } }
+  </style>
+</head>
+<body>
+  <main>
+    <header><b>THS</b> <span>Warehouse staff training</span></header>
+    <h1>Manage inventory</h1>
+    <p>Choose a lesson, then press play. The examples use sample data. Keep practice entries out of the live warehouse.</p>
+    <section aria-label="Inventory lessons">
+      <div>
+        <video src="01-find-stock.mp4" controls playsinline preload="metadata" aria-label="Find free stock"></video>
+        <div class="files">
+          <a id="video-file" href="01-find-stock.mp4" download>Save MP4</a>
+          <a id="captions" href="01-find-stock.vtt" download>Save captions (VTT)</a>
+          <span>English audio and on-screen captions</span>
+        </div>
+        <details>
+          <summary>Read the transcript or jump to a step</summary>
+          <ol aria-label="Find free stock">
+            <li><button data-start="0.0">0:00 · Open Inventory</button><br>Can you promise eight packs of gauze? Open Inventory in the warehouse app.</li>
+            <li><button data-start="5.167">0:05 · Choose a view</button><br>In stock includes units held for orders. Low means free stock has reached the product's threshold or fallen below it.</li>
+            <li><button data-start="13.444">0:13 · Find the item</button><br>Search by name or SKU. Here, we need four by four gauze in packs of one hundred.</li>
+            <li><button data-start="19.556">0:19 · Check the pack size</button><br>Match the SKU and pack size to the label. Select the product name to see its stock.</li>
+            <li><button data-start="25.278">0:25 · Read the balance</button><br>Twelve packs are on hand. Four are reserved for orders. That leaves eight free.</li>
+            <li><button data-start="30.833">0:30 · Trace a reservation</button><br>Scroll to Stock history. This order reserved four packs. The on-hand change is zero because nothing left the warehouse.</li>
+            <li><button data-start="39.167">0:39 · Check dispatch</button><br>Printing a label leaves stock unchanged. Use Mark dispatched in Orders when the goods leave.</li>
+            <li><button data-start="45.611">0:45 · Find a missing item</button><br>Back in Inventory, choose All products if you cannot find an item in a stock view.</li>
+            <li><button data-start="51.056">0:51 · Search the full catalog</button><br>Select SKU and enter the start of the code exactly as printed. Clear any status filter.</li>
+            <li><button data-start="57.167">0:57 · Check zero stock</button><br>These gloves have zero units on hand. Check Purchasing for waiting orders before arranging more stock.</li>
+          </ol>
+          <ol aria-label="Receive a delivery" hidden>
+            <li><button data-start="0.0">0:00 · Choose Receiving</button><br>Ten boxes of gloves just arrived. In Inventory, select Receive a delivery.</li>
+            <li><button data-start="6.056">0:06 · Check the slip</button><br>First, check Delivery history for the packing slip. If the delivery is already there, open that receipt.</li>
+            <li><button data-start="13.111">0:13 · Identify this arrival</button><br>Enter the unique delivery reference and supplier. Record each separate arrival under its own reference.</li>
+            <li><button data-start="20.056">0:20 · Match the SKU</button><br>Search for the SKU and select the matching product. This SKU represents one box of three hundred gloves.</li>
+            <li><button data-start="27.222">0:27 · Count boxes</button><br>Enter ten for the ten boxes that arrived. Count in the unit sold under this SKU.</li>
+            <li><button data-start="33.111">0:33 · Check the cost</button><br>Enter the cost per box if you know it. Leave it blank for an unknown cost. Zero means the boxes were free.</li>
+            <li><button data-start="40.667">0:40 · Preview the delivery</button><br>Select Review delivery. You can still go back and edit the lines.</li>
+            <li><button data-start="45.222">0:45 · Check the totals</button><br>Compare the reference, SKU and quantity with the slip. This delivery adds ten boxes to an empty shelf.</li>
+            <li><button data-start="52.444">0:52 · Post once</button><br>Select Confirm receipt once. If the request stops, check Delivery history before trying again.</li>
+            <li><button data-start="59.278">0:59 · Check the result</button><br>Look for the received quantity. If you need to retry, keep the same reference and all the same details.</li>
+            <li><button data-start="66.222">1:06 · Check reservations</button><br>Waiting paid orders get stock first. This order gets three boxes, leaving seven free.</li>
+            <li><button data-start="72.611">1:12 · Keep the receipt</button><br>Open the receipt to verify the record. If QuickBooks posting is blocked, report the reference. Never post the delivery again to fix it.</li>
+          </ol>
+          <ol aria-label="Correct a receipt" hidden>
+            <li><button data-start="0.0">0:00 · Find the delivery</button><br>A recount found eight boxes on a delivery recorded as ten. In Receiving, open the reference under Delivery history.</li>
+            <li><button data-start="8.5">0:08 · Check the original</button><br>Match the slip, supplier and SKU. The original receipt will keep showing ten boxes.</li>
+            <li><button data-start="14.556">0:14 · Check previous changes</button><br>Use Correct a line for a receiving mistake. If Correction history is present, check it before you enter a change.</li>
+            <li><button data-start="22.278">0:22 · Check the net quantity</button><br>Select the product. Net received tells you how many units this receipt accounts for after prior corrections.</li>
+            <li><button data-start="29.611">0:29 · Enter the difference</button><br>Eight minus ten is negative two. Enter minus two to remove the extra boxes. A positive number adds units.</li>
+            <li><button data-start="38.056">0:38 · Document the recount</button><br>Give the reason. Stop if the change would take the receipt below zero or leave too few units for reservations.</li>
+            <li><button data-start="45.667">0:45 · Keep the reference</button><br>Save a unique correction reference. After an interruption, check history and reuse that reference and the same details if you retry.</li>
+            <li><button data-start="54.722">0:54 · Apply the correction</button><br>Select Record correction once. A second reference would be a separate change.</li>
+            <li><button data-start="60.0">1:00 · Verify the entry</button><br>In Correction history, match the reference and the two units removed.</li>
+            <li><button data-start="64.778">1:04 · Verify the net quantity</button><br>Net received now shows eight boxes. The original ten stay on the receipt.</li>
+            <li><button data-start="70.278">1:10 · Open stock history</button><br>Follow the stock history link to check the warehouse balance.</li>
+            <li><button data-start="74.5">1:14 · Check what is free</button><br>Eight boxes remain on hand. Three are still reserved. Five are free.</li>
+            <li><button data-start="79.611">1:19 · Trace the change</button><br>In Stock history, the manual change shows minus two and links back to the receipt.</li>
+          </ol>
+          <ol aria-label="Record a physical count" hidden>
+            <li><button data-start="0.0">0:00 · Open the product</button><br>For a shelf count, select the product name in Inventory. Check the SKU and the unit on the shelf.</li>
+            <li><button data-start="6.833">0:06 · Choose the right action</button><br>Use Correct a physical count for a shelf discrepancy. Record incoming deliveries in Receiving.</li>
+            <li><button data-start="13.722">0:13 · Start the count</button><br>Select Counted on hand before you start. Count all units still in the warehouse, including those set aside for orders.</li>
+            <li><button data-start="21.5">0:21 · Stop for a shortage</button><br>Three packs would be below the four reserved. Recount and report any shortage to your lead. Never inflate the count.</li>
+            <li><button data-start="29.333">0:29 · Handle a stock change</button><br>Here, a delivery arrived during the count. The form blocks the old total. Select Start over.</li>
+            <li><button data-start="35.889">0:35 · Check what moved</button><br>Scroll to Stock history. The new receipt added one pack. Include that delivery in a fresh count.</li>
+            <li><button data-start="42.778">0:42 · Enter the full total</button><br>The recount finds eleven packs. Enter eleven, including the four reserved packs.</li>
+            <li><button data-start="48.833">0:48 · Explain the change</button><br>Record why you changed the count. Include enough detail for the next shift to check it.</li>
+            <li><button data-start="54.556">0:54 · Read the preview</button><br>The system shows thirteen. Changing it to eleven removes two packs and leaves seven free.</li>
+            <li><button data-start="60.722">1:00 · Save once</button><br>If the preview matches your recount, select Record count once.</li>
+            <li><button data-start="65.111">1:05 · Check confirmation</button><br>Look for Count recorded. If the request stops, check Stock history before you try again.</li>
+            <li><button data-start="71.278">1:11 · Verify the balance</button><br>Check the updated figures. Eleven on hand, four reserved and seven free.</li>
+            <li><button data-start="76.77799999999999">1:16 · Check stock history</button><br>Find your reason under Manual change. The units column shows the full count. The on-hand change is minus two.</li>
+          </ol>
+        </details>
+      </div>
+      <nav aria-label="Choose a lesson">
+        <a href="01-find-stock.mp4" aria-current="true"><b>01</b><span>Find free stock</span><time datetime="PT65S">1:05</time><small>Check pack size, reservations and history.</small></a>
+        <a href="02-receive-delivery.mp4"><b>02</b><span>Receive a delivery</span><time datetime="PT82S">1:22</time><small>Post one receipt and verify the allocation.</small></a>
+        <a href="03-correct-receipt.mp4"><b>03</b><span>Correct a receipt</span><time datetime="PT86S">1:26</time><small>Fix a miscount on a specific delivery.</small></a>
+        <a href="04-physical-count.mp4"><b>04</b><span>Record a physical count</span><time datetime="PT85S">1:25</time><small>Handle stock changes during a recount.</small></a>
+      </nav>
+    </section>
+    <article>
+      <h2>Which number goes in the box?</h2>
+      <dl>
+        <div><dt>New delivery · Quantity</dt><dd>Enter the units that arrived this time. If you sell gloves by the box, enter 10 for ten boxes. Give each partial arrival its own reference.</dd></div>
+        <div><dt>Wrong receipt · Change to on hand</dt><dd>Subtract the net received from the verified delivery quantity. If you received 8 and the receipt accounts for 10, enter <strong>-2</strong>. Check prior corrections first.</dd></div>
+        <div><dt>Shelf discrepancy · Counted on hand</dt><dd>Enter the full physical total. If you count 11 packs including 4 reserved, enter <strong>11</strong>. Seven packs are free. If stock changes while you count, start over.</dd></div>
+        <div><dt>Shortage · Stop and recount</dt><dd>If you find fewer units than the orders reserve, alert your lead. Give them the SKU, unit, count, reserved quantity and relevant order or receipt. Leave reservations intact.</dd></div>
+      </dl>
+      <h2>When a save is unclear</h2>
+      <p>Check <strong>Delivery history</strong>, <strong>Correction history</strong> or <strong>Stock history</strong> before retrying. Keep the original reference and contents for a receipt or correction. If the reference conflicts, open the saved receipt and resolve the difference with your lead. A blocked QuickBooks update can leave the warehouse change in place. Report it separately.</p>
+    </article>
+  </main>
+  <script>
+    const player = document.querySelector("video");
+    const links = document.querySelectorAll("nav a");
+    const transcripts = document.querySelectorAll("details ol");
+    for (const step of document.querySelectorAll("button[data-start]")) {
+      step.addEventListener("click", () => {
+        player.currentTime = Number(step.dataset.start);
+        player.focus();
+        player.play().catch(() => player.focus());
+      });
+    }
+    for (const [index, link] of links.entries()) {
+      link.addEventListener("click", (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        if (!link.hasAttribute("aria-current")) {
+          for (const item of links) item.removeAttribute("aria-current");
+          link.setAttribute("aria-current", "true");
+          transcripts.forEach((list, i) => { list.hidden = i !== index; });
+          player.src = link.href;
+          player.setAttribute("aria-label", link.querySelector("span").textContent);
+          document.getElementById("video-file").href = link.href;
+          document.getElementById("captions").href = link.href.replace(/\.mp4$/, ".vtt");
+        }
+        player.focus();
+      });
+    }
+  </script>
+</body>
+</html>

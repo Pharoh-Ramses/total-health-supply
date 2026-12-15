@@ -1,0 +1,31 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.167
+Can you promise eight packs of gauze? Open Inventory in the warehouse app.
+
+00:00:05.167 --> 00:00:13.444
+In stock includes units held for orders. Low means free stock has reached the product's threshold or fallen below it.
+
+00:00:13.444 --> 00:00:19.556
+Search by name or SKU. Here, we need four by four gauze in packs of one hundred.
+
+00:00:19.556 --> 00:00:25.278
+Match the SKU and pack size to the label. Select the product name to see its stock.
+
+00:00:25.278 --> 00:00:30.833
+Twelve packs are on hand. Four are reserved for orders. That leaves eight free.
+
+00:00:30.833 --> 00:00:39.167
+Scroll to Stock history. This order reserved four packs. The on-hand change is zero because nothing left the warehouse.
+
+00:00:39.167 --> 00:00:45.611
+Printing a label leaves stock unchanged. Use Mark dispatched in Orders when the goods leave.
+
+00:00:45.611 --> 00:00:51.056
+Back in Inventory, choose All products if you cannot find an item in a stock view.
+
+00:00:51.056 --> 00:00:57.167
+Select SKU and enter the start of the code exactly as printed. Clear any status filter.
+
+00:00:57.167 --> 00:01:04.889
+These gloves have zero units on hand. Check Purchasing for waiting orders before arranging more stock.
