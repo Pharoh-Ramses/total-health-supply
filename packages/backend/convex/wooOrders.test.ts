@@ -450,7 +450,7 @@ test("Square checkout writes its lines, and the backfill fills in older Square o
 test("the stock timeline walks back from current on-hand and stops at an unsigned movement", async () => {
   const t = await seeded();
   const gauze = await skuId(t, "GAU-4X4-100");
-  await t.mutation(internal.inventory.setCount, { actor, skuId: gauze, onHand: 150, reason: "Cycle count" });
+  await t.mutation(internal.inventory.setCount, { actor, skuId: gauze, expectedMovementId: (await t.query(api.inventory.stockForSku, { skuId: gauze }))!.lastPhysicalMovementId, onHand: 150, reason: "Cycle count" });
 
   const timeline = await t.query(api.skuHistory.stockTimeline, { skuId: gauze });
   expect(timeline.onHand).toBe(150);
@@ -465,7 +465,7 @@ test("the stock timeline walks back from current on-hand and stops at an unsigne
     const main = await ctx.db.query("locations").withIndex("by_code", (q) => q.eq("code", "MAIN")).unique();
     await ctx.db.insert("inventoryMovements", { skuId: lido, locationId: main!._id, type: "adjust", quantity: 5 });
   });
-  await t.mutation(internal.inventory.setCount, { actor, skuId: lido, onHand: 20, reason: "Cycle count" });
+  await t.mutation(internal.inventory.setCount, { actor, skuId: lido, expectedMovementId: (await t.query(api.inventory.stockForSku, { skuId: lido }))!.lastPhysicalMovementId, onHand: 20, reason: "Cycle count" });
   const legacy = await t.query(api.skuHistory.stockTimeline, { skuId: lido });
   expect(legacy.end).toBe("unsigned_movement");
   expect(legacy.points.map((point) => [point.delta, point.onHandBefore, point.onHandAfter])).toEqual([[-4, 24, 20]]);

@@ -76,7 +76,7 @@ test("a staff command runs with the WMS actor, refusals come back with their cod
   const counted = await command(
     t,
     "/wms/command",
-    { command: "stock.setCount", actor, args: { skuId: body.result.skuId, onHand: 3, reason: "first count" } },
+    { command: "stock.setCount", actor, args: { skuId: body.result.skuId, expectedMovementId: null, onHand: 3, reason: "first count" } },
     "wms-secret-value",
   );
   expect(counted.status).toBe(200);
@@ -86,7 +86,7 @@ test("a staff command runs with the WMS actor, refusals come back with their cod
   const refused = await command(
     t,
     "/wms/command",
-    { command: "stock.setCount", actor, args: { skuId: body.result.skuId, onHand: 1, reason: "" } },
+    { command: "stock.setCount", actor, args: { skuId: body.result.skuId, expectedMovementId: movement!._id, onHand: 1, reason: "" } },
     "wms-secret-value",
   );
   expect(refused.status).toBe(422);

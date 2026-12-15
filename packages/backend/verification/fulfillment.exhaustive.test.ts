@@ -173,7 +173,7 @@ async function step(t: Harness, scenario: Scenario, action: Action): Promise<Ste
         }
         break;
       case "adjust":
-        await t.mutation(internal.inventory.setCount, { actor, skuId: before.skus[0]._id, onHand: action.onHand, reason: "Counted in verification" });
+        await t.mutation(internal.inventory.setCount, { actor, skuId: before.skus[0]._id, expectedMovementId: before.inventoryLevels[0].lastPhysicalMovementId ?? null, onHand: action.onHand, reason: "Counted in verification" });
         break;
     }
   } catch (error) {

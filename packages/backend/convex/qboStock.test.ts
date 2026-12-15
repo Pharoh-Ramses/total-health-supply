@@ -309,6 +309,7 @@ test("a skipped source kind records no job, and a count change posts its signed 
   await t.mutation(internal.inventory.setCount, {
     actor,
     skuId,
+    expectedMovementId: before!.lastPhysicalMovementId,
     onHand: (before?.onHand ?? 0) - 4,
     reason: "damaged",
   });

@@ -26,6 +26,7 @@ export type Cause = {
   note?: string;
   orderId?: Id<"fulfillmentOrders">;
   receiptId?: Id<"receipts">;
+  correctionReference?: string;
   actorId?: string;
 };
 
@@ -47,6 +48,8 @@ export function fold(
     case "receive":
       if (!isUnits(effect.quantity))
         return invalid("Quantity must be a whole number above zero.");
+      if (!Number.isSafeInteger(level.onHand + effect.quantity))
+        return invalid("The resulting on-hand quantity is too large.");
       return {
         ok: true,
         level: {
@@ -135,6 +138,8 @@ export function fold(
       if (!Number.isSafeInteger(effect.delta) || effect.delta === 0)
         return invalid("A correction must be a whole number other than zero.");
       const onHand = level.onHand + effect.delta;
+      if (!Number.isSafeInteger(onHand))
+        return invalid("The resulting on-hand quantity is too large.");
       if (onHand < level.reserved) {
         return {
           ok: false,
@@ -268,24 +273,6 @@ export async function moveStock(
   }
   const sku = await ctx.db.get(input.skuId);
   const low = lowFlag(sku?.lowStockThreshold, folded.level);
-  if (existing) {
-    await moveCounted(
-      ctx,
-      "stock",
-      existing.low ? "low" : undefined,
-      low ? "low" : undefined,
-    );
-    await ctx.db.patch(existing._id, { ...folded.level, low });
-  } else {
-    await moveCounted(ctx, "stock", undefined, low ? "low" : undefined);
-    await ctx.db.insert("inventoryLevels", {
-      skuId: input.skuId,
-      locationId,
-      ...folded.level,
-      low,
-    });
-  }
-
   const effect = input.effect;
   const quantity =
     effect.kind === "count"
@@ -303,8 +290,31 @@ export async function moveStock(
     ...(cause.note ? { note: cause.note } : {}),
     ...(cause.orderId ? { fulfillmentOrderId: cause.orderId } : {}),
     ...(cause.receiptId ? { receiptId: cause.receiptId } : {}),
+    ...(cause.correctionReference
+      ? { correctionReference: cause.correctionReference }
+      : {}),
     ...(cause.actorId ? { actorId: cause.actorId } : {}),
   });
+  const lastPhysicalMovementId =
+    effect.kind === "reserve" || effect.kind === "release"
+      ? existing?.lastPhysicalMovementId
+      : movementId;
+  const level = { ...folded.level, low, lastPhysicalMovementId };
+  await moveCounted(
+    ctx,
+    "stock",
+    existing?.low ? "low" : undefined,
+    low ? "low" : undefined,
+  );
+  if (existing) {
+    await ctx.db.patch(existing._id, level);
+  } else {
+    await ctx.db.insert("inventoryLevels", {
+      skuId: input.skuId,
+      locationId,
+      ...level,
+    });
+  }
   await syncListingsForSku(ctx, input.skuId);
   return { before, after: folded.level, movementId };
 }

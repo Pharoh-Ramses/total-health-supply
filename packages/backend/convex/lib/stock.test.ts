@@ -20,6 +20,8 @@ test("reserve takes only free units, and consume moves on-hand and reserved toge
 });
 
 test("quantities must be whole numbers", () => {
+  expect(fold(level(Number.MAX_SAFE_INTEGER, 0), { kind: "receive", quantity: 1 })).toMatchObject({ ok: false, refusal: { code: "invalid_quantity" } });
+  expect(fold(level(Number.MAX_SAFE_INTEGER, 0), { kind: "correct", delta: 1 })).toMatchObject({ ok: false, refusal: { code: "invalid_quantity" } });
   for (const quantity of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
     expect(fold(level(10, 0), { kind: "receive", quantity })).toMatchObject({ ok: false, refusal: { code: "invalid_quantity" } });
   }

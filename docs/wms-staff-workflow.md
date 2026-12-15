@@ -2,6 +2,23 @@
 
 The WMS manages the THS website catalog, actual warehouse stock, incoming deliveries, and customer orders. QuickBooks receives explicitly configured quantity adjustments. Staff create and print labels in ShipStation.
 
+## Train warehouse staff
+
+Sign in to the WMS and select **Training** in the sidebar or mobile menu. Choose a lesson and press play, or select a time in the transcript to jump to that step. Select **Back to WMS** to return to the warehouse. The videos use sample data. Practice in a training warehouse only.
+
+For offline playback, keep the entire training folder together and open the [inventory lessons and quick reference](inventory-training/index.html) in a browser.
+
+| Task | What to check |
+| --- | --- |
+| [Find free stock](inventory-training/01-find-stock.mp4) | Match the SKU and pack size. Subtract reserved units from on hand. If a search covers only part of a stock view, use **All products** and search by **SKU**. |
+| [Receive a delivery](inventory-training/02-receive-delivery.mp4) | Check **Delivery history** for the supplier reference first. Enter only the units that arrived. Use plain whole numbers without thousands separators when you paste quantities. |
+| [Correct a receipt](inventory-training/03-correct-receipt.mp4) | Check **Correction history** and the net received for the SKU. Enter the signed difference. If the receipt accounts for 10 boxes and only 8 arrived, enter `-2`. |
+| [Record a physical count](inventory-training/04-physical-count.mp4) | Select **Counted on hand** before counting. Include units set aside for orders that have yet to leave. If stock changes, select **Start over**, check **Stock history**, and recount. |
+
+If the count falls below reservations, stop and recount. Report a confirmed shortage to your lead with the SKU, pack size, physical count, reserved quantity, and related order or receipt. Leave reservations intact.
+
+If a save stops before confirmation, check the history for that task. A blocked QuickBooks update can leave the warehouse change in place. Report the posting issue separately.
+
 ## Work each day
 
 1. Open Overview. Resolve held website checkouts and order exceptions before retrying integration jobs.
@@ -13,7 +30,7 @@ The WMS manages the THS website catalog, actual warehouse stock, incoming delive
 7. Work paid, fully reserved orders in Orders. Missing weights block a ShipStation send. Fixing a product weight updates affected open orders. Inspect the send status and retry when appropriate.
 8. Print the label in ShipStation. A label records tracking but does not consume stock. Select Mark dispatched when the goods leave. Dispatch consumes reserved stock once.
 
-Receipt corrections need their own unique correction reference. Reuse that reference after an interrupted request. The same reference and contents replay the original result. A conflicting reuse is refused. The original receipt remains unchanged and the correction appears in movement history.
+Receipt corrections need their own unique correction reference. Reuse that reference after an interrupted request. The same reference and contents replay the original result. A conflicting reuse is refused. The original receipt remains unchanged. A correction cannot remove more units than the receipt still accounts for on that SKU. Older entries without a saved movement reference appear as **Earlier correction**.
 
 Unpaid orders retain reservations according to the existing policy. They do not create purchasing tasks or ShipStation jobs until confirmed paid. Pending website payments require verified staff reconciliation with an evidence note; this change does not add a Square payment webhook.
 

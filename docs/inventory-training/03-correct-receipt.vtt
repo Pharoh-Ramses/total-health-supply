@@ -1,0 +1,40 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:08.500
+A recount found eight boxes on a delivery recorded as ten. In Receiving, open the reference under Delivery history.
+
+00:00:08.500 --> 00:00:14.556
+Match the slip, supplier and SKU. The original receipt will keep showing ten boxes.
+
+00:00:14.556 --> 00:00:22.278
+Use Correct a line for a receiving mistake. If Correction history is present, check it before you enter a change.
+
+00:00:22.278 --> 00:00:29.611
+Select the product. Net received tells you how many units this receipt accounts for after prior corrections.
+
+00:00:29.611 --> 00:00:38.056
+Eight minus ten is negative two. Enter minus two to remove the extra boxes. A positive number adds units.
+
+00:00:38.056 --> 00:00:45.667
+Give the reason. Stop if the change would take the receipt below zero or leave too few units for reservations.
+
+00:00:45.667 --> 00:00:54.722
+Save a unique correction reference. After an interruption, check history and reuse that reference and the same details if you retry.
+
+00:00:54.722 --> 00:01:00.000
+Select Record correction once. A second reference would be a separate change.
+
+00:01:00.000 --> 00:01:04.778
+In Correction history, match the reference and the two units removed.
+
+00:01:04.778 --> 00:01:10.278
+Net received now shows eight boxes. The original ten stay on the receipt.
+
+00:01:10.278 --> 00:01:14.500
+Follow the stock history link to check the warehouse balance.
+
+00:01:14.500 --> 00:01:19.611
+Eight boxes remain on hand. Three are still reserved. Five are free.
+
+00:01:19.611 --> 00:01:25.889
+In Stock history, the manual change shows minus two and links back to the receipt.

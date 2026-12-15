@@ -87,7 +87,7 @@ export function WmsShell({ children }: { children: ReactNode }) {
         </div>
       ) : null}
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-border bg-bg px-4 py-3 lg:hidden print:hidden">
+        <header className="sticky top-0 z-40 flex items-center gap-2 border-b border-border bg-bg p-3 sm:gap-3 sm:px-4 lg:hidden print:hidden">
           <button
             type="button"
             className="inline-flex h-10 items-center rounded-md border border-border bg-bg px-3 font-display text-sm font-medium hover:bg-surface"
@@ -98,7 +98,13 @@ export function WmsShell({ children }: { children: ReactNode }) {
             Menu
           </button>
           <WmsLogo compact />
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            <Link
+              href="/training"
+              className="inline-flex min-h-10 items-center rounded-md bg-primary-subtle px-2 font-display text-sm font-semibold text-primary hover:underline sm:px-3"
+            >
+              Training
+            </Link>
             <ThemeToggle compact />
           </div>
         </header>
@@ -154,6 +160,24 @@ function Sidebar({
         ))}
       </nav>
       <div className="border-t border-border p-3">
+        <Link
+          href="/training"
+          onClick={onNavigate}
+          className="mb-3 flex min-h-11 items-center gap-2.5 rounded-md border border-primary/20 bg-primary-subtle px-3 font-display text-sm font-semibold text-primary hover:border-primary"
+        >
+          <svg
+            className="size-5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="m2 9 10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v7" />
+          </svg>
+          Training
+        </Link>
         <div className="flex items-center px-3 pb-2">
           <UserButton />
         </div>

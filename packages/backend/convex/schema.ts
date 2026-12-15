@@ -340,6 +340,7 @@ export default defineSchema({
     locationId: v.id("locations"),
     onHand: v.number(),
     reserved: v.number(),
+    lastPhysicalMovementId: v.optional(v.id("inventoryMovements")),
     /** Free is at or under the product's low-stock threshold. Absent when no threshold is set. */
     low: v.optional(v.boolean()),
   })
@@ -358,10 +359,13 @@ export default defineSchema({
     note: v.optional(v.string()),
     fulfillmentOrderId: v.optional(v.id("fulfillmentOrders")),
     receiptId: v.optional(v.id("receipts")),
+    correctionReference: v.optional(v.string()),
     actorId: v.optional(v.string()),
     /** Signed change to on-hand. Absent on legacy rows. */
     delta: v.optional(v.number()),
-  }).index("by_sku", ["skuId"]),
+  })
+    .index("by_sku", ["skuId"])
+    .index("by_receipt_type", ["receiptId", "type"]),
 
   receipts: defineTable({
     reference: v.string(),

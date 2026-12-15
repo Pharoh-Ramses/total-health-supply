@@ -1,0 +1,37 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.056
+Ten boxes of gloves just arrived. In Inventory, select Receive a delivery.
+
+00:00:06.056 --> 00:00:13.111
+First, check Delivery history for the packing slip. If the delivery is already there, open that receipt.
+
+00:00:13.111 --> 00:00:20.056
+Enter the unique delivery reference and supplier. Record each separate arrival under its own reference.
+
+00:00:20.056 --> 00:00:27.222
+Search for the SKU and select the matching product. This SKU represents one box of three hundred gloves.
+
+00:00:27.222 --> 00:00:33.111
+Enter ten for the ten boxes that arrived. Count in the unit sold under this SKU.
+
+00:00:33.111 --> 00:00:40.667
+Enter the cost per box if you know it. Leave it blank for an unknown cost. Zero means the boxes were free.
+
+00:00:40.667 --> 00:00:45.222
+Select Review delivery. You can still go back and edit the lines.
+
+00:00:45.222 --> 00:00:52.444
+Compare the reference, SKU and quantity with the slip. This delivery adds ten boxes to an empty shelf.
+
+00:00:52.444 --> 00:00:59.278
+Select Confirm receipt once. If the request stops, check Delivery history before trying again.
+
+00:00:59.278 --> 00:01:06.222
+Look for the received quantity. If you need to retry, keep the same reference and all the same details.
+
+00:01:06.222 --> 00:01:12.611
+Waiting paid orders get stock first. This order gets three boxes, leaving seven free.
+
+00:01:12.611 --> 00:01:22.444
+Open the receipt to verify the record. If QuickBooks posting is blocked, report the reference. Never post the delivery again to fix it.

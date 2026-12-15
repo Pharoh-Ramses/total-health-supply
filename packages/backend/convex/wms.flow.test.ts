@@ -65,10 +65,16 @@ async function level(t: Tester, sku: string) {
   return { onHand: row?.onHand, reserved: row?.reserved };
 }
 
+async function countTarget(t: Tester, sku: string) {
+  const skuId = await skuIdOf(t, sku);
+  const stock = await t.query(api.inventory.stockForSku, { skuId });
+  return { skuId, expectedMovementId: stock!.lastPhysicalMovementId };
+}
+
 async function setStock(t: Tester, sku: string, onHand: number) {
   await t.mutation(internal.inventory.setCount, {
     actor,
-    skuId: await skuIdOf(t, sku),
+    ...(await countTarget(t, sku)),
     onHand,
     reason: "test setup",
   });
@@ -262,6 +268,7 @@ test("a product is on the THS shop once it has a price, with no publish step; dr
   await t.mutation(internal.inventory.setCount, {
     actor,
     skuId: created.skuId,
+    expectedMovementId: null,
     onHand: 4,
     reason: "first count",
   });
@@ -1126,7 +1133,7 @@ test("a count can reach zero or the reserved amount but never below what orders 
     await refused(
       t.mutation(internal.inventory.setCount, {
         actor,
-        skuId: await skuIdOf(t, "GAU-4X4-100"),
+        ...(await countTarget(t, "GAU-4X4-100")),
         onHand: 2,
         reason: "shelf count",
       }),
@@ -1141,7 +1148,7 @@ test("a count can reach zero or the reserved amount but never below what orders 
     await refused(
       t.mutation(internal.inventory.setCount, {
         actor,
-        skuId: await skuIdOf(t, "LIDO-2-50"),
+        ...(await countTarget(t, "LIDO-2-50")),
         onHand: 1.5,
         reason: "x",
       }),
@@ -1596,6 +1603,127 @@ test("purchasing refuses unpaid orders and dispatch refuses an order still waiti
   expect(
     await t.run(async (ctx) => ctx.db.query("procurementTasks").collect()),
   ).toHaveLength(1);
+});
+
+test("a reservation during a count changes the minimum without invalidating the shelf total", async () => {
+  const t = await seeded();
+  const sku = "GAU-4X4-100";
+  const count = { ...(await countTarget(t, sku)), actor, reason: "Aisle 2" };
+  const orderId = await manual(t, "COUNT-HOLD", [{ sku, quantity: 4 }]);
+  expect(
+    await refused(t.mutation(internal.inventory.setCount, { ...count, onHand: 3 })),
+  ).toBe("below_reserved");
+  await t.mutation(internal.inventory.setCount, { ...count, onHand: 11 });
+  expect(await level(t, sku)).toEqual({ onHand: 11, reserved: 4 });
+  const next = await countTarget(t, sku);
+  await t.mutation(internal.fulfillment.cancel, { actor, orderId });
+  await t.mutation(internal.inventory.setCount, {
+    ...next, actor, reason: "Second count", onHand: 10,
+  });
+  expect(await level(t, sku)).toEqual({ onHand: 10, reserved: 0 });
+});
+
+test("a stale physical count cannot undo a delivery or replay over a newer count", async () => {
+  const t = await seeded();
+  const sku = "GAU-4X4-100";
+  const skuId = await skuIdOf(t, sku);
+  const snapshot = () => t.query(api.inventory.stockForSku, { skuId });
+  const original = await snapshot();
+  const count = {
+    actor,
+    skuId,
+    onHand: 179,
+    reason: "Shelf count",
+    expectedMovementId: original!.lastPhysicalMovementId,
+  };
+  await t.mutation(internal.inventory.postReceipt, {
+    actor,
+    reference: "IN-TRANSIT",
+    lines: [{ sku, quantity: 5 }],
+  });
+  const writes = () =>
+    t.run(async (ctx) => ({
+      jobs: await ctx.db.query("qboStockJobs").collect(),
+      movements: await ctx.db.query("inventoryMovements").collect(),
+    }));
+  const delivered = await writes();
+  expect(await refused(t.mutation(internal.inventory.setCount, count))).toBe(
+    "stale_count",
+  );
+  expect(await level(t, sku)).toEqual({ onHand: 185, reserved: 0 });
+  expect(await writes()).toEqual(delivered);
+
+  const fresh = {
+    ...count,
+    onHand: 180,
+    expectedMovementId: (await snapshot())!.lastPhysicalMovementId,
+  };
+  await t.mutation(internal.inventory.setCount, fresh);
+  const recorded = await writes();
+  for (const stale of [count, fresh]) {
+    expect(await refused(t.mutation(internal.inventory.setCount, stale))).toBe(
+      "stale_count",
+    );
+  }
+  expect(await level(t, sku)).toEqual({ onHand: 180, reserved: 0 });
+  expect(await writes()).toEqual(recorded);
+});
+
+test("an unsafe delivery total cannot create a receipt or a posting job", async () => {
+  const t = await seeded();
+  const before = await jobs(t);
+  const post = t.mutation(internal.inventory.postReceipt, {
+    actor,
+    reference: "UNSAFE-TOTAL",
+    lines: [
+      { sku: "GAU-4X4-100", quantity: Number.MAX_SAFE_INTEGER },
+      { sku: "LIDO-2-50", quantity: 1 },
+    ],
+  });
+  expect(await refused(post)).toBe("invalid_quantity");
+  expect(await jobs(t)).toEqual(before);
+  expect(await t.run((ctx) => ctx.db.query("receipts").first())).toBeNull();
+});
+
+test("corrections can reverse only the net quantity delivered for that SKU", async () => {
+  const t = await seeded();
+  const sku = "GAU-4X4-100";
+  const skuId = await skuIdOf(t, sku);
+  const { receiptId } = await t.mutation(internal.inventory.postReceipt, {
+    actor,
+    reference: "SHORT",
+    lines: [
+      { sku, quantity: 3 },
+      { sku: "LIDO-2-50", quantity: 20 },
+    ],
+  });
+  const correct = (correctionId: string, delta: number) =>
+    t.mutation(internal.inventory.correctReceipt, {
+      actor,
+      skuId,
+      receiptId,
+      correctionId,
+      delta,
+      reason: "Checked slip",
+    });
+  await correct("SHORT-1", -2);
+  const before = await level(t, sku);
+  const postings = await jobs(t);
+  expect(await refused(correct("SHORT-2", -2))).toBe("exceeds_receipt");
+  expect(await level(t, sku)).toEqual(before);
+  expect(await jobs(t)).toEqual(postings);
+  await correct("SHORT-3", 1);
+  await correct("SHORT-4", -2);
+  await correct("SHORT-4", -2);
+  expect(await level(t, sku)).toEqual({ onHand: 180, reserved: 0 });
+  const detail = await t.query(api.inventory.receiptDetail, { receiptId });
+  expect(detail?.lines[0]).toMatchObject({ sku, quantity: 3, netReceived: 0 });
+  expect(detail?.lines[1]).toMatchObject({ quantity: 20, netReceived: 20 });
+  expect(detail?.corrections.map((row) => row.reference)).toEqual([
+    "SHORT-4",
+    "SHORT-3",
+    "SHORT-1",
+  ]);
 });
 
 test("a delivery correction is its own audited movement and cannot take on-hand under reservations", async () => {
