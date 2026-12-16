@@ -48,16 +48,22 @@ export function useExactSku(sku: string): SkuRow | null | undefined {
 export function SkuPicker({
   onPick,
   disabled = false,
+  search,
   ref,
 }: {
   onPick: (row: SkuRow) => void;
   disabled?: boolean;
+  search?: { value: string; onChange: (value: string) => void };
   ref?: Ref<HTMLInputElement>;
 }) {
   const base = useId();
-  const [query, setQuery] = useState("");
+  const [draft, setDraft] = useState("");
+  const query = search?.value ?? draft;
+  const setQuery = search?.onChange ?? setDraft;
+  const [placement, setPlacement] = useState<"above" | "below" | null>(null);
   const [active, setActive] = useState(0);
-  const needle = useDeferredValue(query.trim());
+  const input = placement ? query.trim() : "";
+  const needle = useDeferredValue(input);
   const upper = needle.toUpperCase();
   const bySku = useSkuSearch("sku", needle);
   const byUpperSku = useSkuSearch("sku", upper === needle ? "" : upper);
@@ -78,7 +84,8 @@ export function SkuPicker({
     seen.add(row.skuId);
     results.push(row);
   }
-  const open = query.trim() !== "" && results.length > 0;
+  const open =
+    input !== "" && input === needle && !loading && results.length > 0;
   const highlighted = Math.min(active, results.length - 1);
 
   function pick(row: SkuRow) {
@@ -88,15 +95,17 @@ export function SkuPicker({
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "ArrowDown" && open) {
+    if (open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
       event.preventDefault();
-      setActive((highlighted + 1) % results.length);
-    } else if (event.key === "ArrowUp" && open) {
-      event.preventDefault();
-      setActive((highlighted - 1 + results.length) % results.length);
+      const delta = event.key === "ArrowDown" ? 1 : -1;
+      const next = (highlighted + delta + results.length) % results.length;
+      setActive(next);
+      document
+        .getElementById(`${base}-option-${next}`)
+        ?.scrollIntoView?.({ block: "nearest" });
     } else if (event.key === "Enter") {
       event.preventDefault();
-      if (open && !loading) pick(results[highlighted]);
+      if (open) pick(results[highlighted]);
     } else if (event.key === "Escape") {
       setQuery("");
     }
@@ -145,7 +154,15 @@ export function SkuPicker({
           setActive(0);
         }}
         onKeyDown={onKeyDown}
-        onBlur={() => setQuery("")}
+        onFocus={(event) => {
+          const { top, bottom } = event.currentTarget.getBoundingClientRect();
+          const below = window.innerHeight - bottom;
+          setPlacement(below < 400 && top > below ? "above" : "below");
+        }}
+        onBlur={() => {
+          setPlacement(null);
+          if (!search) setDraft("");
+        }}
         className={`${inputClass} pl-9 placeholder:text-muted disabled:opacity-60`}
       />
       {open ? (
@@ -153,7 +170,7 @@ export function SkuPicker({
           id={`${base}-list`}
           role="listbox"
           aria-label="Matching products"
-          className="wms-scroll absolute left-0 top-full z-[var(--z-dropdown)] mt-1 max-h-96 w-full overflow-y-auto rounded-md border border-border bg-bg p-1 shadow-[var(--shadow-dropdown)]"
+          className={`wms-scroll absolute left-0 z-[var(--z-dropdown)] max-h-[min(24rem,40dvh)] w-full overflow-y-auto rounded-md border border-border bg-bg p-1 shadow-[var(--shadow-dropdown)] ${placement === "above" ? "bottom-full mb-1" : "top-full mt-1"}`}
         >
           {results.map((row, index) => (
             <li
@@ -172,9 +189,9 @@ export function SkuPicker({
               ].join(" ")}
             >
               <span className="min-w-0">
-                <span className="line-clamp-1 text-ink">{row.title}</span>
+                <span className="block wrap-anywhere text-ink">{row.title}</span>
                 <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted">
-                  <span className="tabular-nums">{row.sku}</span>
+                  <span className="wrap-anywhere tabular-nums">{row.sku}</span>
                   {row.status !== "active" ? (
                     <ProductStatusBadge status={row.status} />
                   ) : null}
@@ -187,12 +204,9 @@ export function SkuPicker({
           ))}
         </ul>
       ) : null}
-      {query.trim() !== "" && !open ? (
-        <p
-          className="absolute left-0 top-full mt-1 whitespace-nowrap text-xs text-muted"
-          role="status"
-        >
-          {loading
+      {input !== "" && !open ? (
+        <p className="mt-1 text-xs wrap-anywhere text-muted" role="status">
+          {input !== needle || loading
             ? "Searching…"
             : `No product has a name or SKU matching “${query.trim()}”.`}
         </p>
