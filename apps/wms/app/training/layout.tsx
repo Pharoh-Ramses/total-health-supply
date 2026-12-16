@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { WmsLogo } from "@/components/wms-logo";
 
-export const metadata = { title: "Inventory training | THS WMS" };
+export const metadata = { title: "Training | THS WMS" };
 
 export default function TrainingLayout({ children }: { children: ReactNode }) {
   return (

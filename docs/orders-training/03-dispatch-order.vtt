@@ -1,0 +1,28 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.722
+In Orders, choose ready to send. Match the order number and destination, then open the order.
+
+00:00:06.722 --> 00:00:14.778
+All three boxes are reserved. Awaiting stock is zero. If a product has a missing weight, correct it before sending.
+
+00:00:14.778 --> 00:00:21.333
+Queued means the warehouse app has scheduled the handoff. Wait for ShipStation to confirm the shipment.
+
+00:00:21.333 --> 00:00:28.611
+The handoff now says created. Match the shipment reference in ShipStation. Create and print the label there.
+
+00:00:28.611 --> 00:00:34.056
+Back in the warehouse app, match the carrier and tracking number to the label on the parcel.
+
+00:00:34.056 --> 00:00:42.222
+Label created means tracking is on file. The three boxes are still on hand and reserved until the parcel leaves.
+
+00:00:42.222 --> 00:00:50.278
+Only when the goods leave the warehouse, select Mark dispatched. If the parcel stays on the dock, leave the order open.
+
+00:00:50.278 --> 00:00:57.667
+Look for dispatched at the top. If confirmation was interrupted, check the order status before you try again.
+
+00:00:57.667 --> 00:01:05.889
+The order still shows three boxes ordered. Dispatch removed those three from stock and cleared their reservation.
