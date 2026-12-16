@@ -32,6 +32,17 @@ import { calendarDay } from "@/lib/rx-approval";
 import { shipstationHandoffStatus } from "@/lib/shipstation-status";
 import { SKU_CLASS_LABELS } from "@/lib/sku-class";
 
+const cancellationMessages = {
+  payment_in_flight:
+    "Cancellation paused. The automatic payment needs reconciliation in Square before you can cancel.",
+  shipstation_in_flight:
+    "Cancellation paused. Check the ShipStation handoff before trying again.",
+  needs_shipstation_void:
+    "Void the shipment and any label in ShipStation, then record the confirmation here.",
+  already_cancelled: "This order was already cancelled.",
+  cancelled: "Order cancelled.",
+};
+
 function Eligibility({ record }: { record: EligibilityRecord | null }) {
   const nameOf = useStaffName();
   const today = useToday();
@@ -83,6 +94,10 @@ export default function OrderDetail() {
   if (!data) return <Empty>Order not found.</Empty>;
   const o = data.order;
   const closed = o.status === "shipped" || o.status === "cancelled";
+  const sent = data.legacySent || data.job?.state.kind === "created";
+  const needsVoid =
+    (!closed && o.exception?.kind === "needs_shipstation_void") ||
+    (o.status === "cancelled" && o.exception?.kind === "created_after_cancel");
   const terms = o.paymentTerms ?? null;
   const pastDue =
     terms !== null &&
@@ -122,8 +137,7 @@ export default function OrderDetail() {
         head={[
           "Product",
           "Ordered",
-          "Reserved",
-          "Awaiting stock",
+          ...(closed ? [] : ["Reserved", "Awaiting stock"]),
           "Unit price",
           "Weight oz",
         ]}
@@ -137,8 +151,12 @@ export default function OrderDetail() {
               <span className="block text-xs text-muted">{l.title}</span>
             </td>
             <td className="pr-4">{l.quantity}</td>
-            <td className="pr-4">{l.reserved}</td>
-            <td className="pr-4">{l.unmet}</td>
+            {!closed && (
+              <>
+                <td className="pr-4">{l.reserved}</td>
+                <td className="pr-4">{l.unmet}</td>
+              </>
+            )}
             <td className="pr-4">
               {money(l.sellUnitPrice ?? l.wholesaleUnitPrice)}
             </td>
@@ -186,8 +204,8 @@ export default function OrderDetail() {
         )}
         {data.shipments.map((s) => (
           <p key={s._id} className="text-sm">
-            {s.state ?? "Legacy tracking"} · {s.carrierCode} ·{" "}
-            {s.trackingNumber ?? "No tracking number"}
+            {s.state?.replaceAll("_", " ") ?? "Legacy tracking"} ·{" "}
+            {s.carrierCode} · {s.trackingNumber ?? "No tracking number"}
           </p>
         ))}
         {!closed && (
@@ -196,6 +214,7 @@ export default function OrderDetail() {
               className={secondaryButton}
               disabled={
                 command.busy ||
+                sent ||
                 (!data.view.sendable &&
                   data.job?.state.kind !== "unknown" &&
                   data.job?.state.kind !== "rejected")
@@ -212,16 +231,15 @@ export default function OrderDetail() {
             </button>
             <button
               className={primaryButton}
-              disabled={
-                command.busy ||
-                !data.view.sendable ||
-                (!data.legacySent && data.job?.state.kind !== "created")
-              }
+              disabled={command.busy || !data.view.sendable || !sent}
               onClick={() =>
                 command.run(
                   "order.markDispatched",
                   { orderId: id },
-                  () => "Dispatched. Stock was consumed once.",
+                  ({ kind }) =>
+                    kind === "already_dispatched"
+                      ? "This order was already dispatched. Stock is unchanged."
+                      : "Dispatched. Stock was consumed once.",
                 )
               }
             >
@@ -247,7 +265,10 @@ export default function OrderDetail() {
               await command.run(
                 "order.confirmPayment",
                 { orderId: id, note: String(f.get("note")) },
-                () => "Payment confirmed with your audit note.",
+                ({ kind }) =>
+                  kind === "already_paid"
+                    ? "Payment was already confirmed. The original evidence is unchanged."
+                    : "Payment confirmed with your audit note.",
               );
             }}
           >
@@ -260,29 +281,16 @@ export default function OrderDetail() {
           </form>
         </Section>
       )}
-      {!closed && (
-        <Section title="Cancel order">
+      {(!closed || needsVoid) && (
+        <Section
+          title={needsVoid ? "Confirm ShipStation void" : "Cancel order"}
+        >
           <p className="text-sm">
-            An order already sent to ShipStation requires its shipment and any
-            label to be voided there before reservations can be released.
+            {needsVoid
+              ? "Confirm only after you have voided the shipment and any label in ShipStation."
+              : "If ShipStation has the shipment, you must void it and any label there before the WMS releases stock."}
           </p>
-          <button
-            className={secondaryButton}
-            disabled={command.busy}
-            onClick={() =>
-              command.run("order.cancel", { orderId: id }, (r) =>
-                r.kind === "needs_shipstation_void"
-                  ? "Void the shipment in ShipStation, then record that confirmation here."
-                  : r.kind === "shipstation_in_flight"
-                    ? "Not cancelled. The ShipStation send has no confirmed outcome yet. Check the handoff before cancelling again."
-                    : "Order cancelled.",
-              )
-            }
-          >
-            Cancel order
-          </button>
-          {(o.exception?.kind === "needs_shipstation_void" ||
-            o.exception?.kind === "created_after_cancel") && (
+          {needsVoid ? (
             <form
               className="flex flex-wrap gap-3 items-end"
               onSubmit={async (e) => {
@@ -291,7 +299,10 @@ export default function OrderDetail() {
                 await command.run(
                   "order.confirmVoided",
                   { orderId: id, note: String(f.get("note")) },
-                  () => "ShipStation void confirmed and order cancelled.",
+                  ({ kind }) =>
+                    kind === "cancelled"
+                      ? "ShipStation void confirmed and order cancelled."
+                      : cancellationMessages[kind],
                 );
               }}
             >
@@ -302,6 +313,20 @@ export default function OrderDetail() {
                 Confirm voided in ShipStation
               </button>
             </form>
+          ) : (
+            <button
+              className={secondaryButton}
+              disabled={command.busy}
+              onClick={() =>
+                command.run(
+                  "order.cancel",
+                  { orderId: id },
+                  ({ kind }) => cancellationMessages[kind],
+                )
+              }
+            >
+              Cancel order
+            </button>
           )}
         </Section>
       )}

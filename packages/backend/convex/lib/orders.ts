@@ -73,8 +73,11 @@ export function classifyOrder(facts: OrderFacts): OrderView {
 }
 
 function closed(queue: "cancelled" | "dispatched", stored: StoredException | null): OrderView {
-  if (stored) return { queue: "exception", exception: { kind: stored.kind, message: stored.message }, sendable: false };
-  return { queue, exception: null, sendable: false };
+  if (!stored) return { queue, exception: null, sendable: false };
+  const message = queue === "dispatched"
+    ? "This order was dispatched with a cancellation request on file. Review the shipment with your lead."
+    : stored.message;
+  return { queue: "exception", exception: { kind: stored.kind, message }, sendable: false };
 }
 
 function exceptionFor(facts: OrderFacts, released: boolean, unmet: number, remote: boolean): OrderException | null {

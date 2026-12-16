@@ -668,7 +668,7 @@ function ReviewPanel({
   return (
     <Panel
       title="Check this delivery"
-      description="Received units go to waiting paid orders first, and the rest becomes free stock. QuickBooks is updated after, and a blocked update stays visible under QuickBooks posting."
+      description="Received units go to waiting paid and Net 30 orders first. The rest becomes free stock. Check QuickBooks posting for any blocked updates."
     >
       <DeliveryFacts delivery={delivery} />
       <div className="overflow-x-auto px-5 pb-5">
@@ -771,7 +771,7 @@ function ReceivedPanel({
 }) {
   return (
     <Panel
-      title={`${result.kind === "replayed" ? "Already recorded" : "Received"}: ${result.units} units.`}
+      title={`${result.kind === "replayed" ? "Already recorded" : "Received"}: ${result.units} ${result.units === 1 ? "unit" : "units"}.`}
       description={
         result.kind === "replayed"
           ? `Delivery ${delivery.reference} was already posted with these contents. Nothing changed.`
@@ -795,14 +795,14 @@ function ReceivedPanel({
                     {allocation.externalOrderId}
                   </Link>{" "}
                   · {allocation.sku} · {allocation.quantity.toLocaleString()}{" "}
-                  units
+                  {allocation.quantity === 1 ? "unit" : "units"}
                 </li>
               ))}
             </ul>
           </div>
         ) : (
           <p className="text-ink-secondary">
-            No waiting paid order needed these units. They are all free stock.
+            No waiting paid or Net 30 order needed these units. They are all free stock.
           </p>
         )}
       </div>

@@ -137,7 +137,10 @@ export default function OrdersPage() {
                 </td>
                 <td className="pr-4">
                   {o.units}
-                  {o.unmet > 0 && ` (${o.unmet} awaiting stock)`}
+                  {o.status !== "cancelled" &&
+                    o.status !== "shipped" &&
+                    o.unmet > 0 &&
+                    ` (${o.unmet} awaiting stock)`}
                 </td>
                 <td>{when(o._creationTime)}</td>
               </tr>
