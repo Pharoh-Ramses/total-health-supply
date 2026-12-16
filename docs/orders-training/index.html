@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Order training | Total Health Supply</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; color: #0a2c3c; background: #f6fafb; font: 16px/1.55 system-ui, sans-serif }
+    main { max-width: 1220px; margin: auto; padding: clamp(16px, 4vw, 54px) }
+    header { display: flex; align-items: center; gap: 12px; color: #046558; font-weight: 750 }
+    header span { font-size: 12px; letter-spacing: .12em; text-transform: uppercase }
+    header b { border-radius: 7px; background: #0a2c3c; color: #66e3ca; padding: 4px 10px; font-size: 18px }
+    h1, h2, p { margin: 0 }
+    h1 { font-size: clamp(32px, 5vw, 50px); line-height: 1.15; letter-spacing: -.04em; margin: 18px 0 8px }
+    h2 { font-size: 22px; letter-spacing: -.02em; margin-bottom: 12px }
+    p { color: #375260 }
+    a { color: #005878; text-underline-offset: .18em }
+    a:focus-visible, video:focus-visible { outline: 3px solid #007899; outline-offset: 4px }
+    section { display: grid; gap: 28px; grid-template-columns: 2fr 1fr; margin: 32px 0 }
+    video { width: 100%; display: block; aspect-ratio: 16/9; border-radius: 12px; background: #0a2c3c }
+    nav { display: grid; align-content: start; gap: 8px }
+    nav a { display: grid; grid-template-columns: 2ch 1fr auto; gap: 12px; align-items: baseline; padding: 15px; border: 1px solid #ccdce2; border-radius: 10px; text-decoration: none; font-size: 17px; font-weight: 650; background: white; color: inherit }
+    nav a:hover { border-color: #046558 }
+    nav a[aria-current] { background: #dcf4ed; border-color: #15806d }
+    nav b, time { font-size: 14px; color: #046558; font-variant-numeric: tabular-nums }
+    nav small { grid-column: 2 / -1; font-size: 14px; font-weight: 400; color: #375260 }
+    .files { font-size: 14px; margin-top: 12px; display: flex; gap: 22px; flex-wrap: wrap }
+    details { margin-top: 16px }
+    summary { font-weight: 650; cursor: pointer; color: #005878 }
+    ol { padding-left: 22px }
+    li { margin: 12px 0 }
+    button { border: 0; padding: 3px 0; font: inherit; font-weight: 650; background: transparent; color: #005878; cursor: pointer; text-decoration: underline; text-underline-offset: .2em }
+    article { border-top: 1px solid #ccdce2; padding-top: 22px }
+    dl { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 40px }
+    dt { font-weight: 700 }
+    dd { color: #375260; margin: 4px 0 0 }
+    @media(max-width: 900px) {
+      section, dl { grid-template-columns: 1fr }
+      section { gap: 18px; margin: 22px 0 }
+      nav a { padding: 12px; row-gap: 4px }
+    }
+    @media print { section { display: none } }
+  </style>
+</head>
+<body>
+  <main>
+    <header><b>THS</b> <span>Warehouse staff training</span></header>
+    <h1>Manage orders</h1>
+    <p>Choose a lesson, then press play. The examples use sample data. Keep practice entries out of the live warehouse.</p>
+    <section aria-label="Order lessons">
+      <div>
+        <video src="01-manual-order.mp4" controls playsinline preload="metadata" aria-label="Create a manual order"></video>
+        <div class="files">
+          <a id="video-file" href="01-manual-order.mp4" download>Save MP4</a>
+          <a id="captions" href="01-manual-order.vtt" download>Save captions (VTT)</a>
+          <span>English audio and on-screen captions</span>
+        </div>
+        <details>
+          <summary>Read the transcript or jump to a step</summary>
+          <ol aria-label="Create a manual order">
+            <li><button data-start="0.0">0:00 · Start in Fulfillment</button><br>Open Orders and choose Fulfillment. WooCommerce shows sales history. Work warehouse orders here.</li>
+            <li><button data-start="6.833">0:06 · Check the source</button><br>Use Manual order for an order taken outside checkout. First check that your team hasn't entered it already.</li>
+            <li><button data-start="14.278">0:14 · Keep the original reference</button><br>Choose the customer's storefront. Copy the external order reference exactly. Here we're entering demo order two oh four.</li>
+            <li><button data-start="22.444">0:22 · Check the destination</button><br>Match the ship-to name and street address to the order. Check the city, state, postal code and country code.</li>
+            <li><button data-start="29.944">0:29 · Fix a pasted quantity</button><br>If you paste a thousands separator, the form flags the line. Use one comma between the SKU and the quantity.</li>
+            <li><button data-start="37.333">0:37 · Count the selling units</button><br>Enter one product per line. These gloves come in boxes of three hundred. For three boxes, type three after the comma.</li>
+            <li><button data-start="45.556">0:45 · Save once</button><br>Check the reference, destination and quantities. Select Create unpaid order once.</li>
+            <li><button data-start="51.611">0:51 · Open the order</button><br>When you see Order saved as unpaid, select Open created order.</li>
+            <li><button data-start="56.556">0:56 · Verify the record</button><br>Match the reference and ship-to address again before working the order. Payment still needs verification.</li>
+            <li><button data-start="63.667">1:03 · Check the reservation</button><br>We ordered three boxes. Two are reserved and one is awaiting stock. A reservation can happen before payment.</li>
+            <li><button data-start="71.333">1:11 · Handle a repeat submission</button><br>If you see an existing order, open it and compare the details. A retry keeps the original order. Stop and report any mismatch.</li>
+          </ol>
+          <ol aria-label="Check payment and stock" hidden>
+            <li><button data-start="0.0">0:00 · Find an unpaid order</button><br>In Orders, choose awaiting payment. For a missing order, check All before you enter anything new.</li>
+            <li><button data-start="6.556">0:06 · Match the payment</button><br>Match the reference, storefront and customer to the payment record. Open demo order two oh four.</li>
+            <li><button data-start="13.278">0:13 · Read the shipping hold</button><br>This order needs both payment and stock. A Net thirty order can move ahead before payment. Check the terms on each order.</li>
+            <li><button data-start="21.667">0:21 · Verify outside the WMS</button><br>Use Confirm payment received only after you verify the funds outside the warehouse app. If you're unsure, stop here.</li>
+            <li><button data-start="29.722">0:29 · Record the evidence</button><br>Enter the transaction reference so another staff member can check it. Keep card and bank account numbers out of this field.</li>
+            <li><button data-start="37.611">0:37 · Confirm once</button><br>Select Confirm paid. If the request stops, reopen the order and check its payment status before trying again.</li>
+            <li><button data-start="45.222">0:45 · Check the new queue</button><br>The heading now says paid and awaiting stock. Payment cleared, but the order still needs one box.</li>
+            <li><button data-start="52.0">0:52 · Read the shortage</button><br>Compare Ordered with Reserved on each line. Two of these three boxes are reserved. The last column shows the unit weight.</li>
+            <li><button data-start="60.222">1:00 · Follow the shortage</button><br>Open Purchasing to check what the warehouse still needs.</li>
+            <li><button data-start="64.167">1:04 · Find the task</button><br>Match the SKU and order number. Still needed shows one box. Check Ordered as well before placing a purchase.</li>
+            <li><button data-start="71.667">1:11 · Receive actual deliveries</button><br>When the delivery arrives, follow the receiving lesson. Six boxes arrived here. Check the slip before you confirm the receipt.</li>
+            <li><button data-start="80.444">1:20 · Verify the allocation</button><br>The receipt assigns one box to this order. The other five are free. Open the order to check that all three boxes are reserved.</li>
+          </ol>
+          <ol aria-label="Dispatch an order" hidden>
+            <li><button data-start="0.0">0:00 · Find the order</button><br>In Orders, choose ready to send. Match the order number and destination, then open the order.</li>
+            <li><button data-start="6.722">0:06 · Check every line</button><br>All three boxes are reserved. Awaiting stock is zero. If a product has a missing weight, correct it before sending.</li>
+            <li><button data-start="14.778">0:14 · Read the handoff</button><br>Queued means the warehouse app has scheduled the handoff. Wait for ShipStation to confirm the shipment.</li>
+            <li><button data-start="21.333">0:21 · Match the shipment</button><br>The handoff now says created. Match the shipment reference in ShipStation. Create and print the label there.</li>
+            <li><button data-start="28.611">0:28 · Check the parcel</button><br>Back in the warehouse app, match the carrier and tracking number to the label on the parcel.</li>
+            <li><button data-start="34.056">0:34 · Separate labels from dispatch</button><br>Label created means tracking is on file. The three boxes are still on hand and reserved until the parcel leaves.</li>
+            <li><button data-start="42.222">0:42 · Record the handoff</button><br>Only when the goods leave the warehouse, select Mark dispatched. If the parcel stays on the dock, leave the order open.</li>
+            <li><button data-start="50.278">0:50 · Verify dispatch</button><br>Look for dispatched at the top. If confirmation was interrupted, check the order status before you try again.</li>
+            <li><button data-start="57.667">0:57 · Check the final record</button><br>The order still shows three boxes ordered. Dispatch removed those three from stock and cleared their reservation.</li>
+          </ol>
+          <ol aria-label="Cancel an order" hidden>
+            <li><button data-start="0.0">0:00 · Check before cancelling</button><br>First check the reference and make sure the goods haven't left. This unpaid order has no shipment. Select Cancel order.</li>
+            <li><button data-start="8.056">0:08 · Verify a direct cancellation</button><br>Check for cancelled in the heading. This releases the reservation. If a payment or shipment is still processing, resolve it first.</li>
+            <li><button data-start="17.056">0:17 · Check for a shipment</button><br>Here's a different order. Demo order two oh five is paid and has a label. Stop the parcel before it leaves.</li>
+            <li><button data-start="24.611">0:24 · Match the tracking number</button><br>Check the shipment reference and tracking number. You'll need both to identify the right parcel in ShipStation.</li>
+            <li><button data-start="31.611">0:31 · Request cancellation</button><br>Select Cancel order. When ShipStation has the shipment, the warehouse keeps the reservation until you confirm the void.</li>
+            <li><button data-start="39.944">0:39 · Read the exception</button><br>The order now shows an exception. Cancellation is waiting for you. Keep the two boxes set aside.</li>
+            <li><button data-start="46.722">0:46 · Void in ShipStation</button><br>Open ShipStation. Match the shipment reference, then void the shipment and any label. Verify the result there.</li>
+            <li><button data-start="54.5">0:54 · Check the result</button><br>Here the label shows voided. You still need to confirm the shipment void in the warehouse app.</li>
+            <li><button data-start="60.556">1:00 · Record the evidence</button><br>Enter the void confirmation reference. If you cannot verify the void, stop and ask your lead.</li>
+            <li><button data-start="67.111">1:07 · Release the reservation</button><br>Select Confirm voided in ShipStation once. This releases the two boxes without reducing the quantity on hand.</li>
+            <li><button data-start="75.333">1:15 · Check both statuses</button><br>The order now says paid and cancelled. Cancelling a warehouse order does not refund a payment. Follow your team's refund process.</li>
+            <li><button data-start="84.5">1:24 · Verify the queue</button><br>In Orders, choose cancelled and match the original reference. The order stays in the list for your records.</li>
+          </ol>
+        </details>
+      </div>
+      <nav aria-label="Choose a lesson">
+        <a href="01-manual-order.mp4" aria-current="true"><b>01</b><span>Create a manual order</span><time datetime="PT81S">1:21</time><small>Enter each SKU and check the original reference.</small></a>
+        <a href="02-payment-stock.mp4"><b>02</b><span>Check payment and stock</span><time datetime="PT89S">1:29</time><small>Verify the transfer and follow the missing box.</small></a>
+        <a href="03-dispatch-order.mp4"><b>03</b><span>Dispatch an order</span><time datetime="PT65S">1:05</time><small>Match the tracking number and record dispatch.</small></a>
+        <a href="04-cancel-order.mp4"><b>04</b><span>Cancel an order</span><time datetime="PT91S">1:31</time><small>Check the shipment and record a void.</small></a>
+      </nav>
+    </section>
+    <article>
+      <h2>What should I check next?</h2>
+      <dl>
+        <div><dt>Reference already exists</dt><dd>Open the existing order and compare its storefront, recipient, and products. Stop if the details differ.</dd></div>
+        <div><dt>Awaiting payment</dt><dd>Check the funds outside the warehouse app before you confirm. Net 30 orders can ship before payment clears.</dd></div>
+        <div><dt>Awaiting stock</dt><dd>Compare the number of units ordered and reserved. Check open and ordered tasks in Purchasing before buying more.</dd></div>
+        <div><dt>Label created</dt><dd>Match the name, shipment reference, and tracking number. Select <strong>Mark dispatched</strong> when the parcel leaves.</dd></div>
+        <div><dt>Void requested</dt><dd>Hold the parcel. Verify the shipment and label voids in ShipStation before confirming in the WMS. Check the cancelled queue.</dd></div>
+        <div><dt>Unclear outcome</dt><dd>Check the original order before retrying. Ask your lead to reconcile any unresolved shipment or payment.</dd></div>
+      </dl>
+    </article>
+  </main>
+  <script>
+    const player = document.querySelector("video");
+    const links = document.querySelectorAll("nav a");
+    const transcripts = document.querySelectorAll("details ol");
+    for (const step of document.querySelectorAll("button[data-start]")) {
+      step.addEventListener("click", () => {
+        player.currentTime = Number(step.dataset.start);
+        player.focus();
+        player.play().catch(() => player.focus());
+      });
+    }
+    for (const [index, link] of links.entries()) {
+      link.addEventListener("click", (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        if (!link.hasAttribute("aria-current")) {
+          for (const item of links) item.removeAttribute("aria-current");
+          link.setAttribute("aria-current", "true");
+          transcripts.forEach((list, i) => { list.hidden = i !== index; });
+          player.src = link.href;
+          player.setAttribute("aria-label", link.querySelector("span").textContent);
+          document.getElementById("video-file").href = link.href;
+          document.getElementById("captions").href = link.href.replace(/\.mp4$/, ".vtt");
+        }
+        player.focus();
+      });
+    }
+  </script>
+</body>
+</html>

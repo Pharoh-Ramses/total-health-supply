@@ -173,13 +173,13 @@ export default function ReceiptDetail() {
           ) : null}
           <Panel
             title="Reserved for orders"
-            description="Units this delivery reserved for paid orders that were waiting on stock when it was posted."
+            description="Units this delivery reserved for paid and Net 30 orders that were waiting on stock."
           >
             <div className="px-5 pb-5">
               {data.allocations.length === 0 ? (
                 <p className="rounded-md border border-dashed border-border px-4 py-6 text-center font-display text-sm text-ink-secondary">
-                  No waiting paid order needed this delivery. Every unit became
-                  free stock.
+                  No waiting paid or Net 30 order needed this delivery. Every
+                  unit became free stock.
                 </p>
               ) : (
                 <table className="w-full text-left font-display text-sm">

@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@ths/backend"],
   outputFileTracingRoot: path.join(process.cwd(), "../.."),
   outputFileTracingIncludes: {
-    "/training/media/*": ["../../docs/inventory-training/*.{mp4,vtt}"],
+    "/training/media/*": ["../../docs/*-training/*.{mp4,vtt}"],
   },
 };
 

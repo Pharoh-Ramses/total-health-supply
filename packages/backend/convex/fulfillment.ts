@@ -1121,7 +1121,8 @@ export const confirmVoided = internalMutation({
   handler: async (ctx, args) => {
     const order = await ctx.db.get(args.orderId);
     if (!order) refuse("not_found", "Order not found.");
-    if (order.status === "cancelled")
+    const alreadyCancelled = order.status === "cancelled";
+    if (alreadyCancelled && order.exception?.kind !== "created_after_cancel")
       return { kind: "already_cancelled" as const };
     if (order.status === "shipped")
       refuse("dispatched", "A dispatched order cannot be cancelled.");
@@ -1129,7 +1130,7 @@ export const confirmVoided = internalMutation({
     if (routine && ["sending", "unknown", "payment_pending", "paid"].includes(routine.state.kind)) return { kind: "payment_in_flight" as const };
     const note = requireNote(args.note, "Confirming a ShipStation void");
     const { job, facts } = await loadOrderFacts(ctx, order);
-    if (job?.state.kind !== "created" && !facts.legacySent)
+    if (job?.state.kind !== "created" && (alreadyCancelled || !facts.legacySent))
       refuse(
         "not_remote",
         "ShipStation does not hold this shipment. Cancel it normally.",
@@ -1140,7 +1141,11 @@ export const confirmVoided = internalMutation({
         at: Date.now(),
         note: `Voided in ShipStation: ${note}`,
       });
-    await releaseAndClose(ctx, order, args.actor.userId);
+    if (alreadyCancelled) {
+      await ctx.db.patch(order._id, { exception: undefined });
+    } else {
+      await releaseAndClose(ctx, order, args.actor.userId);
+    }
     await refreshOrder(ctx, order._id);
     return { kind: "cancelled" as const };
   },
@@ -1168,6 +1173,8 @@ export const markDispatched = internalMutation({
     const short = lines.filter((line) => lineQuantities(line).unmet > 0);
     if (short.length > 0)
       refuse("not_reserved", "Some units are still waiting on stock.");
+    if (order.exception?.kind === "needs_shipstation_void")
+      refuse(order.exception.kind, order.exception.message);
     const consumed: Array<{ skuId: Id<"skus">; qtyDiff: number }> = [];
     for (const line of lines) {
       const { reserved } = lineQuantities(line);

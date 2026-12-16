@@ -1351,7 +1351,27 @@ test("a label records tracking without touching stock; dispatch consumes once", 
   expect(qbo[0]?.lines[0]?.qtyDiff).toBe(-2);
 });
 
-test("cancelling after ShipStation created the shipment asks for a void and keeps the reservation", async () => {
+test("a paid manual order can dispatch without a ShipStation job", async () => {
+  const t = await seeded();
+  const sku = "GAU-4X4-100";
+  const orderId = await manual(t, "MANUAL-SHIP", [{ sku, quantity: 1 }]);
+  await t.mutation(internal.fulfillment.confirmPayment, {
+    actor,
+    orderId,
+    note: "Wire received",
+  });
+  expect((await detail(t, orderId)).job).toBeNull();
+  const before = await level(t, sku);
+  expect(
+    await t.mutation(internal.fulfillment.markDispatched, { actor, orderId }),
+  ).toEqual({ kind: "dispatched" });
+  expect(await level(t, sku)).toEqual({
+    onHand: (before.onHand ?? 0) - 1,
+    reserved: (before.reserved ?? 0) - 1,
+  });
+});
+
+test("cancelling after ShipStation created the shipment blocks dispatch and keeps the reservation until voided", async () => {
   const t = await seeded();
   const { orderId, jobId } = await readyOrder(t);
   await t.run(async (ctx) =>
@@ -1371,6 +1391,13 @@ test("cancelling after ShipStation created the shipment asks for a void and keep
   });
   expect(waiting.order.status).not.toBe("cancelled");
   expect((await totals(t)).order.exception).toBe(1);
+
+  await expect(
+    t.mutation(internal.fulfillment.markDispatched, { actor, orderId }),
+  ).rejects.toThrow(/needs_shipstation_void/);
+  expect(await level(t, "GLV-NIT-300")).toEqual(reserved);
+  expect((await detail(t, orderId)).order).toEqual(waiting.order);
+  expect((await jobs(t)).qbo).toHaveLength(0);
 
   expect(
     await refused(
@@ -1406,6 +1433,71 @@ test("cancelling after ShipStation created the shipment asks for a void and keep
   expect(
     await t.mutation(internal.fulfillment.cancel, { actor, orderId: inflight }),
   ).toEqual({ kind: "shipstation_in_flight" });
+});
+
+test("a historical dispatch during cancellation calls for review instead of a void", async () => {
+  const t = await seeded();
+  const { orderId } = await readyOrder(t);
+  await t.run((ctx) =>
+    ctx.db.patch(orderId, {
+      status: "shipped",
+      queue: "exception",
+      exception: {
+        kind: "needs_shipstation_void",
+        message: "Void the shipment in ShipStation.",
+        at: Date.now(),
+      },
+    }),
+  );
+  const { view } = await detail(t, orderId);
+  expect(view.queue).toBe("exception");
+  expect(view.exception?.message).toMatch(/dispatched.*lead/i);
+});
+
+test("voiding a shipment created after cancellation preserves the cancellation time and other reservations", async () => {
+  const t = await seeded();
+  const { orderId, jobId } = await readyOrder(t);
+  const cancelledAt = Date.now();
+  expect(
+    await t.mutation(internal.fulfillment.cancel, { actor, orderId }),
+  ).toEqual({ kind: "cancelled" });
+  vi.setSystemTime(cancelledAt + 60_000);
+  await readyOrder(t, "pay_other");
+  const reserved = await level(t, "GLV-NIT-300");
+
+  await t.run((ctx) =>
+    ctx.db.patch(jobId, {
+      state: { kind: "unknown", attempt: 1, since: cancelledAt },
+      attempts: 1,
+    }),
+  );
+  const claim = await t.mutation(internal.shipstation.claim, { jobId });
+  if (claim.kind !== "lookup") throw new Error("expected a lookup");
+  await t.mutation(internal.shipstation.settle, {
+    jobId,
+    attempt: claim.attempt,
+    outcome: { kind: "created", shipmentId: "se-late" },
+  });
+  expect((await detail(t, orderId)).view).toMatchObject({
+    queue: "exception",
+    exception: { kind: "created_after_cancel" },
+  });
+  expect((await totals(t)).order.exception).toBe(1);
+
+  const confirm = (note: string) =>
+    t.mutation(internal.fulfillment.confirmVoided, { actor, orderId, note });
+  await expect(confirm(" ")).rejects.toThrow(/note_required/);
+  expect(await confirm("Voided se-late")).toEqual({ kind: "cancelled" });
+  expect(await confirm("Retry")).toEqual({ kind: "already_cancelled" });
+  expect(await detail(t, orderId)).toMatchObject({
+    order: { status: "cancelled", queue: "cancelled", cancelledAt },
+    view: { exception: null },
+    job: {
+      state: { kind: "withdrawn", note: "Voided in ShipStation: Voided se-late" },
+    },
+  });
+  expect((await totals(t)).order.exception).toBe(0);
+  expect(await level(t, "GLV-NIT-300")).toEqual(reserved);
 });
 
 test("a paid checkout with an unlisted line is kept as a held storefront order and recovered from Overview", async () => {

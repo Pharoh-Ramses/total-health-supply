@@ -4,7 +4,9 @@ The WMS manages the THS website catalog, actual warehouse stock, incoming delive
 
 ## Train warehouse staff
 
-Sign in to the WMS and select **Training** in the sidebar or mobile menu. Choose a lesson and press play, or select a time in the transcript to jump to that step. Select **Back to WMS** to return to the warehouse. The videos use sample data. Practice in a training warehouse only.
+Sign in to the WMS and select **Training** in the sidebar or mobile menu. Choose **Inventory management** or **Order management**, then select a lesson. Press play or select a line in the transcript to jump to that step. Select **Back to WMS** to return to the warehouse. The videos use sample data. Practice in a training warehouse only.
+
+### Inventory management
 
 For offline playback, keep the entire training folder together and open the [inventory lessons and quick reference](inventory-training/index.html) in a browser.
 
@@ -19,20 +21,35 @@ If the count falls below reservations, stop and recount. Report a confirmed shor
 
 If a save stops before confirmation, check the history for that task. A blocked QuickBooks update can leave the warehouse change in place. Report the posting issue separately.
 
+### Order management
+
+For offline playback, keep the entire training folder together and open the [order lessons and quick reference](orders-training/index.html) in a browser.
+
+Use **Orders** and select **Fulfillment**. The **WooCommerce** list shows imported sales history. Check **All** and the held orders on **Overview** before entering a missing order.
+
+| Task | What to check |
+| --- | --- |
+| [Create a manual order](orders-training/01-manual-order.mp4) | Match the storefront, original reference, and destination. Enter one product per line, such as `GLV-NIT-300,3` for three boxes. If the reference already exists, open the original and compare the details. |
+| [Check payment and stock](orders-training/02-payment-stock.mp4) | Verify the funds outside the WMS before you record payment evidence. Compare **Ordered**, **Reserved**, and **Awaiting stock**. Check **Purchasing** for the shortage. |
+| [Dispatch an order](orders-training/03-dispatch-order.mp4) | Match the ShipStation reference, label, and tracking number to the parcel. Select **Mark dispatched** when the goods leave. Check for **dispatched** before retrying. |
+| [Cancel an order](orders-training/04-cancel-order.mp4) | Stop the parcel first. If ShipStation has the shipment, void it and any label there. Record the void evidence in the WMS. Verify **cancelled**. Handle any refund separately. |
+
+If a payment or shipment has an uncertain outcome, check with your lead before retrying. A request to cancel can leave stock reserved while the order waits for a void.
+
 ## Work each day
 
 1. Open Overview. Resolve held website checkouts and order exceptions before retrying integration jobs.
 2. Open Products to create a draft or edit a product. Save details, price, categories, and a photo. Set the product to Active with a retail price above zero to list it on the website. Setting the price to zero or returning the product to Draft hides it while preserving its SKU and history. Archive also hides it from the default product list.
 3. Confirm a QuickBooks item mapping separately from product copy. Verify the item in the currently connected company's saved read. An old company's mapping cannot post into a different company.
 4. Open Receiving when a supplier delivery arrives. Enter a unique delivery reference and lines, preview the quantities, then confirm once. Reusing the same reference and contents returns the original receipt. Different contents under that reference are rejected.
-5. Receive partial deliveries as separate receipts. Received stock covers the oldest paid unmet demand first. Purchasing shows the remaining quantities. An unpaid order cannot authorize a purchase or a shipment.
+5. Receive partial deliveries as separate receipts. Received stock covers the oldest waiting paid or Net 30 order first. Purchasing shows the remaining quantities.
 6. Open Inventory to inspect on-hand, reserved, and available stock. Record physical count corrections with a reason. A count cannot fall below reservations.
-7. Work paid, fully reserved orders in Orders. Missing weights block a ShipStation send. Fixing a product weight updates affected open orders. Inspect the send status and retry when appropriate.
+7. Work fully reserved orders that are paid or on Net 30 terms in Orders. Missing weights block a ShipStation send. Fixing a product weight updates affected open orders. Inspect the send status and retry when appropriate.
 8. Print the label in ShipStation. A label records tracking but does not consume stock. Select Mark dispatched when the goods leave. Dispatch consumes reserved stock once.
 
 Receipt corrections need their own unique correction reference. Reuse that reference after an interrupted request. The same reference and contents replay the original result. A conflicting reuse is refused. The original receipt remains unchanged. A correction cannot remove more units than the receipt still accounts for on that SKU. Older entries without a saved movement reference appear as **Earlier correction**.
 
-Unpaid orders retain reservations according to the existing policy. They do not create purchasing tasks or ShipStation jobs until confirmed paid. Pending website payments require verified staff reconciliation with an evidence note; this change does not add a Square payment webhook.
+An unpaid order can reserve stock. Only Net 30 orders can start purchasing or shipping before payment. Record payment evidence once the funds clear.
 
 ## Configure server connections before deployment
 

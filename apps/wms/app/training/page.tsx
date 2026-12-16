@@ -1,9 +1,18 @@
 import Link from "next/link";
 
+import { Tabs } from "@/components/ui";
 import { requireWmsAccess } from "@/lib/require-wms-access";
 
-import { formatTime, lessons } from "./lessons";
+import { courses, formatTime } from "./lessons";
 import { Player } from "./player";
+
+function selectLesson(id: string | string[] | undefined) {
+  for (const course of courses) {
+    const selected = course.lessons.find((item) => item.id === id);
+    if (selected) return { course, selected };
+  }
+  return { course: courses[0], selected: courses[0].lessons[0] };
+}
 
 export default async function TrainingPage({
   searchParams,
@@ -12,19 +21,28 @@ export default async function TrainingPage({
 }) {
   await requireWmsAccess();
   const { lesson } = await searchParams;
-  const selected = lessons.find((item) => item.id === lesson) ?? lessons[0];
+  const { course, selected } = selectLesson(lesson);
 
   return (
     <>
       <header>
-        <h1 className="text-3xl font-semibold tracking-tight">Inventory training</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Training</h1>
         <p className="mt-1 text-sm text-ink-secondary sm:text-base">
           These videos use sample data. Practice only in a training warehouse.
         </p>
       </header>
 
-      <nav aria-label="Inventory lessons" className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        {lessons.map((item, index) => (
+      <Tabs
+        label="Training courses"
+        items={courses.map((item) => ({
+          href: `/training?lesson=${item.lessons[0].id}`,
+          label: item.title,
+          active: item === course,
+        }))}
+      />
+
+      <nav aria-label={`${course.title} lessons`} className="grid grid-cols-2 gap-2 md:grid-cols-4">
+        {course.lessons.map((item, index) => (
           <Link
             key={item.id}
             href={`/training?lesson=${item.id}`}

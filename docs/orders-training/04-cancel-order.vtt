@@ -1,0 +1,37 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:08.056
+First check the reference and make sure the goods haven't left. This unpaid order has no shipment. Select Cancel order.
+
+00:00:08.056 --> 00:00:17.056
+Check for cancelled in the heading. This releases the reservation. If a payment or shipment is still processing, resolve it first.
+
+00:00:17.056 --> 00:00:24.611
+Here's a different order. Demo order two oh five is paid and has a label. Stop the parcel before it leaves.
+
+00:00:24.611 --> 00:00:31.611
+Check the shipment reference and tracking number. You'll need both to identify the right parcel in ShipStation.
+
+00:00:31.611 --> 00:00:39.944
+Select Cancel order. When ShipStation has the shipment, the warehouse keeps the reservation until you confirm the void.
+
+00:00:39.944 --> 00:00:46.722
+The order now shows an exception. Cancellation is waiting for you. Keep the two boxes set aside.
+
+00:00:46.722 --> 00:00:54.500
+Open ShipStation. Match the shipment reference, then void the shipment and any label. Verify the result there.
+
+00:00:54.500 --> 00:01:00.556
+Here the label shows voided. You still need to confirm the shipment void in the warehouse app.
+
+00:01:00.556 --> 00:01:07.111
+Enter the void confirmation reference. If you cannot verify the void, stop and ask your lead.
+
+00:01:07.111 --> 00:01:15.333
+Select Confirm voided in ShipStation once. This releases the two boxes without reducing the quantity on hand.
+
+00:01:15.333 --> 00:01:24.500
+The order now says paid and cancelled. Cancelling a warehouse order does not refund a payment. Follow your team's refund process.
+
+00:01:24.500 --> 00:01:31.889
+In Orders, choose cancelled and match the original reference. The order stays in the list for your records.
