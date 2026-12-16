@@ -7,7 +7,13 @@
 5. Set `seconds` to the MP4 duration. Link the lesson in the [staff guide](../../../../docs/wms-staff-workflow.md).
 6. Run `bun run --cwd apps/wms test` and `bun run --cwd apps/wms build` from the repository root. Open the course as staff, play each lesson, and jump to the last step. Check that the staff-only media route serves the files after the build.
 
-## Replace narration with Grok Voice
+## Record a scenario
+
+Open with a question a customer or teammate might ask. Give the learner a moment to decide what to do, show the action in the WMS, then check the result together. For example, Maya asks for three boxes of gloves. The order takes all three, but only two are reserved. Close by telling her what the warehouse is waiting for.
+
+The Northside Clinic lessons use Grok Voice with Ara (`ara`). Record the whole lesson in one take so the narrator can carry a thought across screen changes. Send only the fictional dialogue. Use the [xAI speech timestamps](https://docs.x.ai/developers/model-capabilities/audio/text-to-speech) to time the screen actions, captions and transcript links.
+
+## Replace audio while keeping the existing video timing
 
 Install FFmpeg and FFprobe. Set `XAI_API_KEY` in your local shell for the recording session. The WMS does not need this key at runtime.
 

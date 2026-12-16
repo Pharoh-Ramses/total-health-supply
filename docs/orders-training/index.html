@@ -47,7 +47,7 @@
   <main>
     <header><b>THS</b> <span>Warehouse staff training</span></header>
     <h1>Manage orders</h1>
-    <p>Choose a lesson, then press play. The examples use sample data. Keep practice entries out of the live warehouse.</p>
+    <p>Follow a phone order for Northside Clinic. See what happens when a box is missing and a second parcel needs to be stopped. These examples use sample data. Practice only in a training warehouse.</p>
     <section aria-label="Order lessons">
       <div>
         <video src="01-manual-order.mp4" controls playsinline preload="metadata" aria-label="Create a manual order"></video>
@@ -59,69 +59,71 @@
         <details>
           <summary>Read the transcript or jump to a step</summary>
           <ol aria-label="Create a manual order">
-            <li><button data-start="0.0">0:00 · Start in Fulfillment</button><br>Open Orders and choose Fulfillment. WooCommerce shows sales history. Work warehouse orders here.</li>
-            <li><button data-start="6.833">0:06 · Check the source</button><br>Use Manual order for an order taken outside checkout. First check that your team hasn't entered it already.</li>
-            <li><button data-start="14.278">0:14 · Keep the original reference</button><br>Choose the customer's storefront. Copy the external order reference exactly. Here we're entering demo order two oh four.</li>
-            <li><button data-start="22.444">0:22 · Check the destination</button><br>Match the ship-to name and street address to the order. Check the city, state, postal code and country code.</li>
-            <li><button data-start="29.944">0:29 · Fix a pasted quantity</button><br>If you paste a thousands separator, the form flags the line. Use one comma between the SKU and the quantity.</li>
-            <li><button data-start="37.333">0:37 · Count the selling units</button><br>Enter one product per line. These gloves come in boxes of three hundred. For three boxes, type three after the comma.</li>
-            <li><button data-start="45.556">0:45 · Save once</button><br>Check the reference, destination and quantities. Select Create unpaid order once.</li>
-            <li><button data-start="51.611">0:51 · Open the order</button><br>When you see Order saved as unpaid, select Open created order.</li>
-            <li><button data-start="56.556">0:56 · Verify the record</button><br>Match the reference and ship-to address again before working the order. Payment still needs verification.</li>
-            <li><button data-start="63.667">1:03 · Check the reservation</button><br>We ordered three boxes. Two are reserved and one is awaiting stock. A reservation can happen before payment.</li>
-            <li><button data-start="71.333">1:11 · Handle a repeat submission</button><br>If you see an existing order, open it and compare the details. A retry keeps the original order. Stop and report any mismatch.</li>
+            <li><button data-start="0.0">0:00 · Maya calls in</button><br>Maya from Northside Clinic calls about a new exam room. Three boxes of gloves, eight packs of gauze. Can we promise all of it?</li>
+            <li><button data-start="9.0">0:09 · Check for duplicates</button><br>Before typing a thing, I pause. Calls and emails cross all day, and nobody wants two orders for one clinic.</li>
+            <li><button data-start="16.167">0:16 · Check All and Overview</button><br>In Orders, check All under Fulfillment, plus held orders on Overview. No sign of hers. I'll choose Manual order.</li>
+            <li><button data-start="24.167">0:24 · Match her reference</button><br>Pick the storefront, Northside Clinic shop. Then enter Maya's reference, DEMO-204, so any teammate on shift can pull it up.</li>
+            <li><button data-start="32.917">0:32 · Read back the address</button><br>While Maya's still on the line, I read the address back. “Main office on Sample Lane, right?” It’s a lot easier to fix it now.</li>
+            <li><button data-start="40.667">0:40 · Ask what the box says</button><br>She just says, “the blue gloves.” So I ask, “What does it say on the box?” Nitrile exam gloves, three hundred gloves per box.</li>
+            <li><button data-start="49.042">0:49 · Pick the exact gloves</button><br>Search gloves in the product picker, and click that three hundred count box. The product name and SKU fill in together.</li>
+            <li><button data-start="55.875">0:55 · Count whole boxes</button><br>Enter three here. We're counting whole boxes, not loose gloves, so don't multiply by three hundred.</li>
+            <li><button data-start="62.125">1:02 · Add the gauze</button><br>Next, search gauze in the picker. Match four by four sponges, a hundred to a pack, and enter eight on her row.</li>
+            <li><button data-start="69.625">1:09 · Spot the shortfall</button><br>Check both rows while she's on the line. All eight gauze packs are free, but we're one box short on gloves.</li>
+            <li><button data-start="76.083">1:16 · Keep her full request</button><br>Do we change that three to a two? Maya wants all three, so leave it at three and choose Create unpaid order.</li>
+            <li><button data-start="83.0">1:23 · Check the reference</button><br>If that reference already exists, open the original and compare lines. Here we see Order saved as unpaid, so let's open it.</li>
+            <li><button data-start="91.125">1:31 · Give an honest update</button><br>“Maya, I've got all eight packs and two boxes set aside. We're waiting on one more box and your payment.”</li>
           </ol>
           <ol aria-label="Check payment and stock" hidden>
-            <li><button data-start="0.0">0:00 · Find an unpaid order</button><br>In Orders, choose awaiting payment. For a missing order, check All before you enter anything new.</li>
-            <li><button data-start="6.556">0:06 · Match the payment</button><br>Match the reference, storefront and customer to the payment record. Open demo order two oh four.</li>
-            <li><button data-start="13.278">0:13 · Read the shipping hold</button><br>This order needs both payment and stock. A Net thirty order can move ahead before payment. Check the terms on each order.</li>
-            <li><button data-start="21.667">0:21 · Verify outside the WMS</button><br>Use Confirm payment received only after you verify the funds outside the warehouse app. If you're unsure, stop here.</li>
-            <li><button data-start="29.722">0:29 · Record the evidence</button><br>Enter the transaction reference so another staff member can check it. Keep card and bank account numbers out of this field.</li>
-            <li><button data-start="37.611">0:37 · Confirm once</button><br>Select Confirm paid. If the request stops, reopen the order and check its payment status before trying again.</li>
-            <li><button data-start="45.222">0:45 · Check the new queue</button><br>The heading now says paid and awaiting stock. Payment cleared, but the order still needs one box.</li>
-            <li><button data-start="52.0">0:52 · Read the shortage</button><br>Compare Ordered with Reserved on each line. Two of these three boxes are reserved. The last column shows the unit weight.</li>
-            <li><button data-start="60.222">1:00 · Follow the shortage</button><br>Open Purchasing to check what the warehouse still needs.</li>
-            <li><button data-start="64.167">1:04 · Find the task</button><br>Match the SKU and order number. Still needed shows one box. Check Ordered as well before placing a purchase.</li>
-            <li><button data-start="71.667">1:11 · Receive actual deliveries</button><br>When the delivery arrives, follow the receiving lesson. Six boxes arrived here. Check the slip before you confirm the receipt.</li>
-            <li><button data-start="80.444">1:20 · Verify the allocation</button><br>The receipt assigns one box to this order. The other five are free. Open the order to check that all three boxes are reserved.</li>
+            <li><button data-start="0.0">0:00 · A screenshot and a call</button><br>Maya at Northside Clinic sends a transfer screenshot, then calls a minute later. “Did it clear? Can you ship today?”</li>
+            <li><button data-start="8.0">0:08 · Split the two questions</button><br>That's really two separate questions. Under Awaiting payment, match her reference, the storefront, and the recipient before opening it.</li>
+            <li><button data-start="15.667">0:15 · Verify cleared funds</button><br>A screenshot only shows she hit send. Before I confirm paid, I check our own payment records to make sure it cleared.</li>
+            <li><button data-start="22.5">0:22 · Log only the reference</button><br>It cleared. Enter just the transfer reference in Payment evidence, never bank or card numbers, then choose Confirm paid.</li>
+            <li><button data-start="30.042">0:30 · Check the paid header</button><br>Look up top for paid. If your connection drops while saving, check that heading before trying again.</li>
+            <li><button data-start="35.792">0:35 · Check if it can ship</button><br>Now for her second question. Read across the gloves row. Three ordered, two reserved, one awaiting stock. We're a box short.</li>
+            <li><button data-start="44.083">0:44 · Check Purchasing first</button><br>Open Purchasing and find her order number. Always see what's already ordered before buying, so nobody orders the same box twice.</li>
+            <li><button data-start="51.542">0:51 · Know Net 30 terms</button><br>This order needed payment first. On Net 30 terms, purchasing and shipping can start before the money arrives.</li>
+            <li><button data-start="57.875">0:57 · Receive the six boxes</button><br>Good timing. Six boxes of gloves just came in. Check the packing slip and count them, then choose Confirm receipt in Receiving.</li>
+            <li><button data-start="65.583">1:05 · Find the waiting order</button><br>There's our missing box. Maya's order number sits beside the single box it needed, reserved automatically.</li>
+            <li><button data-start="71.833">1:11 · Call Maya back</button><br>Back on her order, both lines show zero awaiting stock. Now I can call Maya back. “Your payment cleared, and we can pack everything together.”</li>
           </ol>
           <ol aria-label="Dispatch an order" hidden>
-            <li><button data-start="0.0">0:00 · Find the order</button><br>In Orders, choose ready to send. Match the order number and destination, then open the order.</li>
-            <li><button data-start="6.722">0:06 · Check every line</button><br>All three boxes are reserved. Awaiting stock is zero. If a product has a missing weight, correct it before sending.</li>
-            <li><button data-start="14.778">0:14 · Read the handoff</button><br>Queued means the warehouse app has scheduled the handoff. Wait for ShipStation to confirm the shipment.</li>
-            <li><button data-start="21.333">0:21 · Match the shipment</button><br>The handoff now says created. Match the shipment reference in ShipStation. Create and print the label there.</li>
-            <li><button data-start="28.611">0:28 · Check the parcel</button><br>Back in the warehouse app, match the carrier and tracking number to the label on the parcel.</li>
-            <li><button data-start="34.056">0:34 · Separate labels from dispatch</button><br>Label created means tracking is on file. The three boxes are still on hand and reserved until the parcel leaves.</li>
-            <li><button data-start="42.222">0:42 · Record the handoff</button><br>Only when the goods leave the warehouse, select Mark dispatched. If the parcel stays on the dock, leave the order open.</li>
-            <li><button data-start="50.278">0:50 · Verify dispatch</button><br>Look for dispatched at the top. If confirmation was interrupted, check the order status before you try again.</li>
-            <li><button data-start="57.667">0:57 · Check the final record</button><br>The order still shows three boxes ordered. Dispatch removed those three from stock and cleared their reservation.</li>
+            <li><button data-start="0.0">0:00 · A late driver</button><br>Northside Clinic's box is taped up, and the driver's running late. A teammate asks, “Can I mark it dispatched before lunch?”</li>
+            <li><button data-start="8.083">0:08 · Match the box</button><br>Let's check at the bench. In Orders, open Ready to send and match the reference and destination to the parcel.</li>
+            <li><button data-start="14.458">0:14 · Check items and weights</button><br>Three boxes of gloves, eight packs of gauze, both fully reserved. Check the weights too, because a missing weight blocks ShipStation.</li>
+            <li><button data-start="22.75">0:22 · Wait for handoff</button><br>Under Shipping, it says queued. The warehouse just asked ShipStation for a shipment, so give it a moment.</li>
+            <li><button data-start="28.75">0:28 · Print in ShipStation</button><br>Now it says created. Open ShipStation, match that shipment reference, then create and print the label there.</li>
+            <li><button data-start="35.5">0:35 · Check the paper label</button><br>Back here, hold the box up. Match the carrier and tracking number against the label on the parcel.</li>
+            <li><button data-start="41.25">0:41 · Why we wait</button><br>So, can we mark it dispatched? Not yet. Printing a label never moves stock. While that box sits here, those supplies stay reserved.</li>
+            <li><button data-start="49.667">0:49 · Record the real pickup</button><br>There's the driver. Wait until the parcel actually leaves with the carrier, then choose Mark dispatched.</li>
+            <li><button data-start="55.417">0:55 · Check before retrying</button><br>Look up top for dispatched. If the screen stalls, reopen the order and check before clicking again.</li>
+            <li><button data-start="61.167">1:01 · Share real tracking</button><br>The warehouse has deducted those units from stock. Now we can tell Northside, “It's on the truck. Here's your tracking number.”</li>
           </ol>
           <ol aria-label="Cancel an order" hidden>
-            <li><button data-start="0.0">0:00 · Check before cancelling</button><br>First check the reference and make sure the goods haven't left. This unpaid order has no shipment. Select Cancel order.</li>
-            <li><button data-start="8.056">0:08 · Verify a direct cancellation</button><br>Check for cancelled in the heading. This releases the reservation. If a payment or shipment is still processing, resolve it first.</li>
-            <li><button data-start="17.056">0:17 · Check for a shipment</button><br>Here's a different order. Demo order two oh five is paid and has a label. Stop the parcel before it leaves.</li>
-            <li><button data-start="24.611">0:24 · Match the tracking number</button><br>Check the shipment reference and tracking number. You'll need both to identify the right parcel in ShipStation.</li>
-            <li><button data-start="31.611">0:31 · Request cancellation</button><br>Select Cancel order. When ShipStation has the shipment, the warehouse keeps the reservation until you confirm the void.</li>
-            <li><button data-start="39.944">0:39 · Read the exception</button><br>The order now shows an exception. Cancellation is waiting for you. Keep the two boxes set aside.</li>
-            <li><button data-start="46.722">0:46 · Void in ShipStation</button><br>Open ShipStation. Match the shipment reference, then void the shipment and any label. Verify the result there.</li>
-            <li><button data-start="54.5">0:54 · Check the result</button><br>Here the label shows voided. You still need to confirm the shipment void in the warehouse app.</li>
-            <li><button data-start="60.556">1:00 · Record the evidence</button><br>Enter the void confirmation reference. If you cannot verify the void, stop and ask your lead.</li>
-            <li><button data-start="67.111">1:07 · Release the reservation</button><br>Select Confirm voided in ShipStation once. This releases the two boxes without reducing the quantity on hand.</li>
-            <li><button data-start="75.333">1:15 · Check both statuses</button><br>The order now says paid and cancelled. Cancelling a warehouse order does not refund a payment. Follow your team's refund process.</li>
-            <li><button data-start="84.5">1:24 · Verify the queue</button><br>In Orders, choose cancelled and match the original reference. The order stays in the list for your records.</li>
+            <li><button data-start="0.0">0:00 · A duplicate order</button><br>Maya from Northside Clinic calls in a hurry. “My coworker ordered two extra boxes of gloves by mistake. Can you stop it?”</li>
+            <li><button data-start="8.208">0:08 · Pull the right parcel</button><br>Her earlier order already left. Open DEMO-205, match the address and tracking number, then pull that parcel aside.</li>
+            <li><button data-start="15.917">0:15 · Start the cancellation</button><br>It's already paid with a label printed. Choose Cancel order, and watch what happens to those two boxes.</li>
+            <li><button data-start="21.917">0:21 · Why stock stays held</button><br>It moves to exception, and that's on purpose. While ShipStation still holds a shipment, the warehouse keeps both boxes reserved.</li>
+            <li><button data-start="29.458">0:29 · Void both in ShipStation</button><br>Select Open ShipStation and match that shipment reference. Void the shipment and any label there, then check that both are voided.</li>
+            <li><button data-start="37.208">0:37 · Don't stop halfway</button><br>Seeing voided beside the label is only half the check. If you can't confirm the shipment void too, stop and ask your lead.</li>
+            <li><button data-start="44.25">0:44 · Log the void</button><br>Both voids check out. Enter your void confirmation reference here, then choose Confirm voided in ShipStation.</li>
+            <li><button data-start="51.042">0:51 · Separate the refund</button><br>Now it reads cancelled and those two boxes are free. Notice it still says paid, because Maya's refund happens separately.</li>
+            <li><button data-start="58.375">0:58 · No shipment yet</button><br>What if we'd caught it earlier? This one has no shipment and no payment in progress. Cancel order is enough.</li>
+            <li><button data-start="64.792">1:04 · Verify before shelving</button><br>Wait to see cancelled before shelving anything. DEMO-205 stays right here under cancelled if Northside calls to check.</li>
           </ol>
         </details>
       </div>
       <nav aria-label="Choose a lesson">
-        <a href="01-manual-order.mp4" aria-current="true"><b>01</b><span>Create a manual order</span><time datetime="PT81S">1:21</time><small>Enter each SKU and check the original reference.</small></a>
-        <a href="02-payment-stock.mp4"><b>02</b><span>Check payment and stock</span><time datetime="PT89S">1:29</time><small>Verify the transfer and follow the missing box.</small></a>
-        <a href="03-dispatch-order.mp4"><b>03</b><span>Dispatch an order</span><time datetime="PT65S">1:05</time><small>Match the tracking number and record dispatch.</small></a>
-        <a href="04-cancel-order.mp4"><b>04</b><span>Cancel an order</span><time datetime="PT91S">1:31</time><small>Check the shipment and record a void.</small></a>
+        <a href="01-manual-order.mp4" aria-current="true"><b>01</b><span>Create a manual order</span><time datetime="PT98S">1:38</time><small>Maya needs three boxes of gloves. Only two are free. Enter her full order and see what you can set aside.</small></a>
+        <a href="02-payment-stock.mp4"><b>02</b><span>Check payment and stock</span><time datetime="PT81S">1:21</time><small>Maya sends a transfer screenshot and asks if it ships today. Verify cleared funds, then trace the missing box.</small></a>
+        <a href="03-dispatch-order.mp4"><b>03</b><span>Dispatch an order</span><time datetime="PT68S">1:08</time><small>The parcel is labeled, and the driver is late. See why stock stays reserved until the box actually leaves.</small></a>
+        <a href="04-cancel-order.mp4"><b>04</b><span>Cancel an order</span><time datetime="PT73S">1:13</time><small>Maya catches a duplicate order just before pickup. Stop the right parcel and release the two boxes.</small></a>
       </nav>
     </section>
     <article>
       <h2>What should I check next?</h2>
       <dl>
+        <div><dt>Choosing a product</dt><dd>Search by product name or SKU. Match the pack size, select the product, then enter the number of boxes or packs. Use the search row again for the next product.</dd></div>
+        <div><dt>Short by one</dt><dd>Keep the full quantity the customer requested. Check the reservation after saving before you promise a ship date.</dd></div>
         <div><dt>Reference already exists</dt><dd>Open the existing order and compare its storefront, recipient, and products. Stop if the details differ.</dd></div>
         <div><dt>Awaiting payment</dt><dd>Check the funds outside the warehouse app before you confirm. Net 30 orders can ship before payment clears.</dd></div>
         <div><dt>Awaiting stock</dt><dd>Compare the number of units ordered and reserved. Check open and ordered tasks in Purchasing before buying more.</dd></div>

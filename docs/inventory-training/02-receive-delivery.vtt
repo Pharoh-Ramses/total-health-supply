@@ -1,37 +1,31 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:06.056
-Ten boxes of gloves just arrived. In Inventory, select Receive a delivery.
+00:00:00.000 --> 00:00:08.208
+Northside Clinic's paid order is waiting on one last box of gloves. Six boxes just hit the dock. Do we pull one by hand?
 
-00:00:06.056 --> 00:00:13.111
-First, check Delivery history for the packing slip. If the delivery is already there, open that receipt.
+00:00:08.208 --> 00:00:15.667
+In Inventory, choose Receive a delivery. I check Delivery history before typing anything, especially around shift change.
 
-00:00:13.111 --> 00:00:20.056
-Enter the unique delivery reference and supplier. Record each separate arrival under its own reference.
+00:00:15.667 --> 00:00:22.583
+Slip already there? Open it instead of logging it twice. Ours is new, so enter the delivery reference and supplier.
 
-00:00:20.056 --> 00:00:27.222
-Search for the SKU and select the matching product. This SKU represents one box of three hundred gloves.
+00:00:22.583 --> 00:00:30.000
+Search gloves and read the carton before clicking. Nitrile exam gloves, three hundred gloves per box. That's the match.
 
-00:00:27.222 --> 00:00:33.111
-Enter ten for the ten boxes that arrived. Count in the unit sold under this SKU.
+00:00:30.000 --> 00:00:37.417
+I counted six boxes, so enter six. No unit cost on the slip? Leave it blank, because zero records them as free.
 
-00:00:33.111 --> 00:00:40.667
-Enter the cost per box if you know it. Leave it blank for an unknown cost. Zero means the boxes were free.
+00:00:37.417 --> 00:00:44.708
+Choose Review delivery and check the math. Slip reference matches, and six new boxes plus our two on hand gives eight.
 
-00:00:40.667 --> 00:00:45.222
-Select Review delivery. You can still go back and edit the lines.
+00:00:44.708 --> 00:00:51.042
+Looks clean. Click Confirm receipt once, and check Delivery history before retrying if the connection drops.
 
-00:00:45.222 --> 00:00:52.444
-Compare the reference, SKU and quantity with the slip. This delivery adds ten boxes to an empty shelf.
+00:00:51.042 --> 00:00:58.000
+Any retry must reuse that exact reference and lines. A separate delivery always gets its own packing slip reference.
 
-00:00:52.444 --> 00:00:59.278
-Select Confirm receipt once. If the request stops, check Delivery history before trying again.
+00:00:58.000 --> 00:01:05.833
+There's our answer under Reserved for waiting orders. Paid and Net 30 orders get first claim, so one box went straight to Northside.
 
-00:00:59.278 --> 00:01:06.222
-Look for the received quantity. If you need to retry, keep the same reference and all the same details.
-
-00:01:06.222 --> 00:01:13.056
-Paid and Net thirty orders get stock first. This order gets three boxes, leaving seven free.
-
-00:01:13.056 --> 00:01:22.889
-Open the receipt to verify the record. If QuickBooks posting is blocked, report the reference. Never post the delivery again to fix it.
+00:01:05.833 --> 00:01:14.000
+Open the receipt to see the split. One box claimed for Northside, five free for the shelf. Packing can finish their order.

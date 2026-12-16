@@ -47,7 +47,7 @@
   <main>
     <header><b>THS</b> <span>Warehouse staff training</span></header>
     <h1>Manage inventory</h1>
-    <p>Choose a lesson, then press play. The examples use sample data. Keep practice entries out of the live warehouse.</p>
+    <p>Check stock for Northside Clinic, receive a delivery and help Lena reconcile a count in aisle two. These examples use sample data. Practice only in a training warehouse.</p>
     <section aria-label="Inventory lessons">
       <div>
         <video src="01-find-stock.mp4" controls playsinline preload="metadata" aria-label="Find free stock"></video>
@@ -59,74 +59,65 @@
         <details>
           <summary>Read the transcript or jump to a step</summary>
           <ol aria-label="Find free stock">
-            <li><button data-start="0.0">0:00 · Open Inventory</button><br>Can you promise eight packs of gauze? Open Inventory in the warehouse app.</li>
-            <li><button data-start="5.167">0:05 · Choose a view</button><br>In stock includes units held for orders. Low means free stock has reached the product's threshold or fallen below it.</li>
-            <li><button data-start="13.444">0:13 · Find the item</button><br>Search by name or SKU. Here, we need four by four gauze in packs of one hundred.</li>
-            <li><button data-start="19.556">0:19 · Check the pack size</button><br>Match the SKU and pack size to the label. Select the product name to see its stock.</li>
-            <li><button data-start="25.278">0:25 · Read the balance</button><br>Twelve packs are on hand. Four are reserved for orders. That leaves eight free.</li>
-            <li><button data-start="30.833">0:30 · Trace a reservation</button><br>Scroll to Stock history. This order reserved four packs. The on-hand change is zero because nothing left the warehouse.</li>
-            <li><button data-start="39.167">0:39 · Check dispatch</button><br>Printing a label leaves stock unchanged. Use Mark dispatched in Orders when the goods leave.</li>
-            <li><button data-start="45.611">0:45 · Find a missing item</button><br>Back in Inventory, choose All products if you cannot find an item in a stock view.</li>
-            <li><button data-start="51.056">0:51 · Search the full catalog</button><br>Select SKU and enter the start of the code exactly as printed. Clear any status filter.</li>
-            <li><button data-start="57.167">0:57 · Check zero stock</button><br>These gloves have zero units on hand. Check Purchasing for waiting orders before arranging more stock.</li>
+            <li><button data-start="0.0">0:00 · Twelve on the shelf</button><br>Maya at Northside Clinic needs eight packs of gauze. Twelve are sitting right on the shelf. I'm ready to say yes.</li>
+            <li><button data-start="7.417">0:07 · Why on hand misleads</button><br>Give me ten seconds in Inventory first. That In stock view counts packs already promised to another order.</li>
+            <li><button data-start="13.792">0:13 · Match the exact pack</button><br>Type gauze in the search box. Check for four by four sponges, a hundred to a pack, match the SKU, and open it.</li>
+            <li><button data-start="21.0">0:21 · Subtract reservations</button><br>Twelve on hand, four reserved. That leaves eight free, as long as we pulled up the exact pack size.</li>
+            <li><button data-start="27.208">0:27 · Trace those four packs</button><br>Scroll down to Stock history to see who's holding those four. The change to on hand is zero because they're still here.</li>
+            <li><button data-start="34.0">0:34 · Switch to SKU search</button><br>Maya asks about gloves next. Missing from a stock view? Click All products first, then switch search over to SKU.</li>
+            <li><button data-start="41.417">0:41 · Clear hidden filters</button><br>Type the start of the code printed on the box. Make sure no status filter is hiding it from the list.</li>
+            <li><button data-start="46.917">0:46 · Catch the shortfall</button><br>Only two boxes of gloves are free, and she needs three. Catching that now avoids an awkward callback twenty minutes later.</li>
+            <li><button data-start="53.833">0:53 · Give an honest answer</button><br>Here's what I tell her. “We've got all eight packs of gauze and two boxes of gloves. Let me check on that third box.”</li>
           </ol>
           <ol aria-label="Receive a delivery" hidden>
-            <li><button data-start="0.0">0:00 · Choose Receiving</button><br>Ten boxes of gloves just arrived. In Inventory, select Receive a delivery.</li>
-            <li><button data-start="6.056">0:06 · Check the slip</button><br>First, check Delivery history for the packing slip. If the delivery is already there, open that receipt.</li>
-            <li><button data-start="13.111">0:13 · Identify this arrival</button><br>Enter the unique delivery reference and supplier. Record each separate arrival under its own reference.</li>
-            <li><button data-start="20.056">0:20 · Match the SKU</button><br>Search for the SKU and select the matching product. This SKU represents one box of three hundred gloves.</li>
-            <li><button data-start="27.222">0:27 · Count boxes</button><br>Enter ten for the ten boxes that arrived. Count in the unit sold under this SKU.</li>
-            <li><button data-start="33.111">0:33 · Check the cost</button><br>Enter the cost per box if you know it. Leave it blank for an unknown cost. Zero means the boxes were free.</li>
-            <li><button data-start="40.667">0:40 · Preview the delivery</button><br>Select Review delivery. You can still go back and edit the lines.</li>
-            <li><button data-start="45.222">0:45 · Check the totals</button><br>Compare the reference, SKU and quantity with the slip. This delivery adds ten boxes to an empty shelf.</li>
-            <li><button data-start="52.444">0:52 · Post once</button><br>Select Confirm receipt once. If the request stops, check Delivery history before trying again.</li>
-            <li><button data-start="59.278">0:59 · Check the result</button><br>Look for the received quantity. If you need to retry, keep the same reference and all the same details.</li>
-            <li><button data-start="66.222">1:06 · Check reservations</button><br>Paid and Net thirty orders get stock first. This order gets three boxes, leaving seven free.</li>
-            <li><button data-start="73.056">1:13 · Keep the receipt</button><br>Open the receipt to verify the record. If QuickBooks posting is blocked, report the reference. Never post the delivery again to fix it.</li>
+            <li><button data-start="0.0">0:00 · Six boxes arrive</button><br>Northside Clinic's paid order is waiting on one last box of gloves. Six boxes just hit the dock. Do we pull one by hand?</li>
+            <li><button data-start="8.208">0:08 · Check shift handoffs</button><br>In Inventory, choose Receive a delivery. I check Delivery history before typing anything, especially around shift change.</li>
+            <li><button data-start="15.667">0:15 · Enter the packing slip</button><br>Slip already there? Open it instead of logging it twice. Ours is new, so enter the delivery reference and supplier.</li>
+            <li><button data-start="22.583">0:22 · Match the carton</button><br>Search gloves and read the carton before clicking. Nitrile exam gloves, three hundred gloves per box. That's the match.</li>
+            <li><button data-start="30.0">0:30 · Skip unknown cost</button><br>I counted six boxes, so enter six. No unit cost on the slip? Leave it blank, because zero records them as free.</li>
+            <li><button data-start="37.417">0:37 · Sanity-check the total</button><br>Choose Review delivery and check the math. Slip reference matches, and six new boxes plus our two on hand gives eight.</li>
+            <li><button data-start="44.708">0:44 · Confirm once</button><br>Looks clean. Click Confirm receipt once, and check Delivery history before retrying if the connection drops.</li>
+            <li><button data-start="51.042">0:51 · Protect the reference</button><br>Any retry must reuse that exact reference and lines. A separate delivery always gets its own packing slip reference.</li>
+            <li><button data-start="58.0">0:58 · Automatic first claim</button><br>There's our answer under Reserved for waiting orders. Paid and Net 30 orders get first claim, so one box went straight to Northside.</li>
+            <li><button data-start="65.833">1:05 · Tell packing it's ready</button><br>Open the receipt to see the split. One box claimed for Northside, five free for the shelf. Packing can finish their order.</li>
           </ol>
           <ol aria-label="Correct a receipt" hidden>
-            <li><button data-start="0.0">0:00 · Find the delivery</button><br>A recount found eight boxes on a delivery recorded as ten. In Receiving, open the reference under Delivery history.</li>
-            <li><button data-start="8.5">0:08 · Check the original</button><br>Match the slip, supplier and SKU. The original receipt will keep showing ten boxes.</li>
-            <li><button data-start="14.556">0:14 · Check previous changes</button><br>Use Correct a line for a receiving mistake. If Correction history is present, check it before you enter a change.</li>
-            <li><button data-start="22.278">0:22 · Check the net quantity</button><br>Select the product. Net received tells you how many units this receipt accounts for after prior corrections.</li>
-            <li><button data-start="29.611">0:29 · Enter the difference</button><br>Eight minus ten is negative two. Enter minus two to remove the extra boxes. A positive number adds units.</li>
-            <li><button data-start="38.056">0:38 · Document the recount</button><br>Give the reason. Stop if the change would take the receipt below zero or leave too few units for reservations.</li>
-            <li><button data-start="45.667">0:45 · Keep the reference</button><br>Save a unique correction reference. After an interruption, check history and reuse that reference and the same details if you retry.</li>
-            <li><button data-start="54.722">0:54 · Apply the correction</button><br>Select Record correction once. A second reference would be a separate change.</li>
-            <li><button data-start="60.0">1:00 · Verify the entry</button><br>In Correction history, match the reference and the two units removed.</li>
-            <li><button data-start="64.778">1:04 · Verify the net quantity</button><br>Net received now shows eight boxes. The original ten stay on the receipt.</li>
-            <li><button data-start="70.278">1:10 · Open stock history</button><br>Follow the stock history link to check the warehouse balance.</li>
-            <li><button data-start="74.5">1:14 · Check what is free</button><br>Eight boxes remain on hand. Three are still reserved. Five are free.</li>
-            <li><button data-start="79.611">1:19 · Trace the change</button><br>In Stock history, the manual change shows minus two and links back to the receipt.</li>
+            <li><button data-start="0.0">0:00 · Eight in the carton</button><br>Lena catches me after lunch, holding the gauze carton. “I counted twice. Eight packs in here. Why does the receipt say ten?”</li>
+            <li><button data-start="8.458">0:08 · Open today's receipt</button><br>We check the packing slip and open today's entry in Delivery history. Someone logged all ten, even though two packs ship tomorrow.</li>
+            <li><button data-start="16.167">0:16 · Check net received</button><br>Under Correct a line, pick gauze and check Correction history if it's there. Net received already reflects what earlier shifts fixed.</li>
+            <li><button data-start="23.875">0:23 · Pause on the number</button><br>Eight packs landed on the shelf, and the record says ten. What number would you put in this box?</li>
+            <li><button data-start="30.542">0:30 · Enter minus two</button><br>Minus two. This field asks how much the count needs to change. Typing eight by habit would add eight extra packs to stock.</li>
+            <li><button data-start="38.25">0:38 · Write for tomorrow</button><br>Leave a plain note about the split delivery. That way, tomorrow's crew knows why two packs were missing.</li>
+            <li><button data-start="44.042">0:44 · Keep the reference</button><br>Note down that correction reference, then choose Record correction once. If interrupted, check history before retrying with the same reference and details.</li>
+            <li><button data-start="52.875">0:52 · Verify the new net</button><br>Correction history shows minus two, leaving the original receipt untouched at ten. Meanwhile, Net received drops to eight, matching Lena's count.</li>
+            <li><button data-start="61.875">1:01 · Trace Stock history</button><br>Open the stock history link to check the trail. That minus two ties straight back here, without touching the four reserved packs.</li>
+            <li><button data-start="68.958">1:08 · Plan for tomorrow</button><br>When those last two packs show up tomorrow, receive them under their own packing slip. Today, Lena's count and our record agree.</li>
           </ol>
           <ol aria-label="Record a physical count" hidden>
-            <li><button data-start="0.0">0:00 · Open the product</button><br>For a shelf count, select the product name in Inventory. Check the SKU and the unit on the shelf.</li>
-            <li><button data-start="6.833">0:06 · Choose the right action</button><br>Use Correct a physical count for a shelf discrepancy. Record incoming deliveries in Receiving.</li>
-            <li><button data-start="13.722">0:13 · Start the count</button><br>Select Counted on hand before you start. Count all units still in the warehouse, including those set aside for orders.</li>
-            <li><button data-start="21.5">0:21 · Stop for a shortage</button><br>Three packs would be below the four reserved. Recount and report any shortage to your lead. Never inflate the count.</li>
-            <li><button data-start="29.333">0:29 · Handle a stock change</button><br>Here, a delivery arrived during the count. The form blocks the old total. Select Start over.</li>
-            <li><button data-start="35.889">0:35 · Check what moved</button><br>Scroll to Stock history. The new receipt added one pack. Include that delivery in a fresh count.</li>
-            <li><button data-start="42.778">0:42 · Enter the full total</button><br>The recount finds eleven packs. Enter eleven, including the four reserved packs.</li>
-            <li><button data-start="48.833">0:48 · Explain the change</button><br>Record why you changed the count. Include enough detail for the next shift to check it.</li>
-            <li><button data-start="54.556">0:54 · Read the preview</button><br>The system shows thirteen. Changing it to eleven removes two packs and leaves seven free.</li>
-            <li><button data-start="60.722">1:00 · Save once</button><br>If the preview matches your recount, select Record count once.</li>
-            <li><button data-start="65.111">1:05 · Check confirmation</button><br>Look for Count recorded. If the request stops, check Stock history before you try again.</li>
-            <li><button data-start="71.278">1:11 · Verify the balance</button><br>Check the updated figures. Eleven on hand, four reserved and seven free.</li>
-            <li><button data-start="76.778">1:16 · Check stock history</button><br>Find your reason under Manual change. The units column shows the full count. The on-hand change is minus two.</li>
+            <li><button data-start="0.0">0:00 · Four packs in the bin</button><br>Lena's counting gauze in aisle two. She points at four packs in the pickup bin. “Do I count these, or skip them?”</li>
+            <li><button data-start="7.833">0:07 · Count everything inside</button><br>Count them. Anything still under our roof counts, reserved or not. Open the product in Inventory and select Counted on hand first.</li>
+            <li><button data-start="15.958">0:15 · Use the right screen</button><br>Today we're counting the whole shelf. If you already know a delivery was entered wrong, fix that receipt in Receiving instead.</li>
+            <li><button data-start="22.75">0:22 · Never round up a shortage</button><br>Only find three when four are reserved? Never round up. Recount, leave reservations untouched, and flag your lead.</li>
+            <li><button data-start="29.833">0:29 · Restart after a delivery</button><br>Hold on. Another pack arrived while we counted, so the system won't accept our old count. Click Start over.</li>
+            <li><button data-start="36.25">0:36 · See what moved</button><br>Check Stock history to see what moved. There's that fresh pack. Walk back to aisle two and recount with it included.</li>
+            <li><button data-start="42.958">0:42 · Log the recount</button><br>Seven on the shelf, plus four in the bin, makes eleven. Enter eleven, then add a clear note naming both spots.</li>
+            <li><button data-start="49.75">0:49 · Check the preview</button><br>The system had thirteen, so eleven takes two off the balance and leaves seven free. Does that match what we found?</li>
+            <li><button data-start="56.792">0:56 · Save and verify</button><br>Everything matches, so click Record count and wait for Count recorded. If the page lags, check Stock history before trying again.</li>
+            <li><button data-start="64.583">1:04 · Leave clean numbers</button><br>There's our note waiting for the next shift. Eleven on hand, four held in the bin, and seven we can offer the next caller.</li>
           </ol>
         </details>
       </div>
       <nav aria-label="Choose a lesson">
-        <a href="01-find-stock.mp4" aria-current="true"><b>01</b><span>Find free stock</span><time datetime="PT64S">1:04</time><small>Check pack size, reservations and history.</small></a>
-        <a href="02-receive-delivery.mp4"><b>02</b><span>Receive a delivery</span><time datetime="PT82S">1:22</time><small>Post one receipt and verify the allocation.</small></a>
-        <a href="03-correct-receipt.mp4"><b>03</b><span>Correct a receipt</span><time datetime="PT85S">1:25</time><small>Fix a miscount on a specific delivery.</small></a>
-        <a href="04-physical-count.mp4"><b>04</b><span>Record a physical count</span><time datetime="PT85S">1:25</time><small>Handle stock changes during a recount.</small></a>
+        <a href="01-find-stock.mp4" aria-current="true"><b>01</b><span>Find free stock</span><time datetime="PT61S">1:01</time><small>Twelve packs of gauze sit on the shelf, and a clinic wants eight. Check what is truly free before you say yes.</small></a>
+        <a href="02-receive-delivery.mp4"><b>02</b><span>Receive a delivery</span><time datetime="PT74S">1:14</time><small>Six boxes arrive while Northside waits for one. Check the packing slip and see who gets the first box.</small></a>
+        <a href="03-correct-receipt.mp4"><b>03</b><span>Correct a receipt</span><time datetime="PT77S">1:17</time><small>Lena counted eight packs. The receipt says ten. Work out which number to enter and leave a note for tomorrow.</small></a>
+        <a href="04-physical-count.mp4"><b>04</b><span>Record a physical count</span><time datetime="PT72S">1:12</time><small>A delivery lands mid-count in aisle two. Start over, include the pickup bin, and leave a clear note behind.</small></a>
       </nav>
     </section>
     <article>
       <h2>Which number goes in the box?</h2>
       <dl>
-        <div><dt>New delivery · Quantity</dt><dd>Enter the units that arrived this time. If you sell gloves by the box, enter 10 for ten boxes. Give each partial arrival its own reference.</dd></div>
+        <div><dt>New delivery · Quantity</dt><dd>Enter the units that arrived this time. For six boxes of gloves, enter <strong>6</strong>. Give each partial arrival its own reference.</dd></div>
         <div><dt>Wrong receipt · Change to on hand</dt><dd>Subtract the net received from the verified delivery quantity. If you received 8 and the receipt accounts for 10, enter <strong>-2</strong>. Check prior corrections first.</dd></div>
         <div><dt>Shelf discrepancy · Counted on hand</dt><dd>Enter the full physical total. If you count 11 packs including 4 reserved, enter <strong>11</strong>. Seven packs are free. If stock changes while you count, start over.</dd></div>
         <div><dt>Shortage · Stop and recount</dt><dd>If you find fewer units than the orders reserve, alert your lead. Give them the SKU, unit, count, reserved quantity and relevant order or receipt. Leave reservations intact.</dd></div>

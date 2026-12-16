@@ -17,9 +17,10 @@ for (const course of courses) {
     const lists = page.querySelectorAll("details ol");
     expect(links).toHaveLength(course.lessons.length);
     expect(lists).toHaveLength(course.lessons.length);
-    for (const [i, { id, title, seconds }] of course.lessons.entries()) {
+    for (const [i, { id, title, summary, seconds }] of course.lessons.entries()) {
       expect(links[i].getAttribute("href")).toBe(`${id}.mp4`);
       expect(links[i].querySelector("span")?.textContent).toBe(title);
+      expect(links[i].querySelector("small")?.textContent).toBe(summary);
       expect(links[i].querySelector("time")?.textContent).toBe(formatTime(seconds));
       const cues = parseTrainingCues(readFileSync(`${directory}/${id}.vtt`, "utf8"));
       const steps = lists[i].querySelectorAll("li");

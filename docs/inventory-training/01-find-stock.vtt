@@ -1,31 +1,28 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:05.167
-Can you promise eight packs of gauze? Open Inventory in the warehouse app.
+00:00:00.000 --> 00:00:07.417
+Maya at Northside Clinic needs eight packs of gauze. Twelve are sitting right on the shelf. I'm ready to say yes.
 
-00:00:05.167 --> 00:00:13.444
-In stock includes units held for orders. Low means free stock has reached the product's threshold or fallen below it.
+00:00:07.417 --> 00:00:13.792
+Give me ten seconds in Inventory first. That In stock view counts packs already promised to another order.
 
-00:00:13.444 --> 00:00:19.556
-Search by name or SKU. Here, we need four by four gauze in packs of one hundred.
+00:00:13.792 --> 00:00:21.000
+Type gauze in the search box. Check for four by four sponges, a hundred to a pack, match the SKU, and open it.
 
-00:00:19.556 --> 00:00:25.278
-Match the SKU and pack size to the label. Select the product name to see its stock.
+00:00:21.000 --> 00:00:27.208
+Twelve on hand, four reserved. That leaves eight free, as long as we pulled up the exact pack size.
 
-00:00:25.278 --> 00:00:30.833
-Twelve packs are on hand. Four are reserved for orders. That leaves eight free.
+00:00:27.208 --> 00:00:34.000
+Scroll down to Stock history to see who's holding those four. The change to on hand is zero because they're still here.
 
-00:00:30.833 --> 00:00:39.167
-Scroll to Stock history. This order reserved four packs. The on-hand change is zero because nothing left the warehouse.
+00:00:34.000 --> 00:00:41.417
+Maya asks about gloves next. Missing from a stock view? Click All products first, then switch search over to SKU.
 
-00:00:39.167 --> 00:00:45.611
-Printing a label leaves stock unchanged. Use Mark dispatched in Orders when the goods leave.
+00:00:41.417 --> 00:00:46.917
+Type the start of the code printed on the box. Make sure no status filter is hiding it from the list.
 
-00:00:45.611 --> 00:00:51.056
-Back in Inventory, choose All products if you cannot find an item in a stock view.
+00:00:46.917 --> 00:00:53.833
+Only two boxes of gloves are free, and she needs three. Catching that now avoids an awkward callback twenty minutes later.
 
-00:00:51.056 --> 00:00:57.167
-Select SKU and enter the start of the code exactly as printed. Clear any status filter.
-
-00:00:57.167 --> 00:01:04.889
-These gloves have zero units on hand. Check Purchasing for waiting orders before arranging more stock.
+00:00:53.833 --> 00:01:01.542
+Here's what I tell her. “We've got all eight packs of gauze and two boxes of gloves. Let me check on that third box.”
