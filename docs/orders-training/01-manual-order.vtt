@@ -1,34 +1,40 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:06.833
-Open Orders and choose Fulfillment. WooCommerce shows sales history. Work warehouse orders here.
+00:00:00.000 --> 00:00:09.000
+Maya from Northside Clinic calls about a new exam room. Three boxes of gloves, eight packs of gauze. Can we promise all of it?
 
-00:00:06.833 --> 00:00:14.278
-Use Manual order for an order taken outside checkout. First check that your team hasn't entered it already.
+00:00:09.000 --> 00:00:16.167
+Before typing a thing, I pause. Calls and emails cross all day, and nobody wants two orders for one clinic.
 
-00:00:14.278 --> 00:00:22.444
-Choose the customer's storefront. Copy the external order reference exactly. Here we're entering demo order two oh four.
+00:00:16.167 --> 00:00:24.167
+In Orders, check All under Fulfillment, plus held orders on Overview. No sign of hers. I'll choose Manual order.
 
-00:00:22.444 --> 00:00:29.944
-Match the ship-to name and street address to the order. Check the city, state, postal code and country code.
+00:00:24.167 --> 00:00:32.917
+Pick the storefront, Northside Clinic shop. Then enter Maya's reference, DEMO-204, so any teammate on shift can pull it up.
 
-00:00:29.944 --> 00:00:37.333
-If you paste a thousands separator, the form flags the line. Use one comma between the SKU and the quantity.
+00:00:32.917 --> 00:00:40.667
+While Maya's still on the line, I read the address back. “Main office on Sample Lane, right?” It’s a lot easier to fix it now.
 
-00:00:37.333 --> 00:00:45.556
-Enter one product per line. These gloves come in boxes of three hundred. For three boxes, type three after the comma.
+00:00:40.667 --> 00:00:49.042
+She just says, “the blue gloves.” So I ask, “What does it say on the box?” Nitrile exam gloves, three hundred gloves per box.
 
-00:00:45.556 --> 00:00:51.611
-Check the reference, destination and quantities. Select Create unpaid order once.
+00:00:49.042 --> 00:00:55.875
+Search gloves in the product picker, and click that three hundred count box. The product name and SKU fill in together.
 
-00:00:51.611 --> 00:00:56.556
-When you see Order saved as unpaid, select Open created order.
+00:00:55.875 --> 00:01:02.125
+Enter three here. We're counting whole boxes, not loose gloves, so don't multiply by three hundred.
 
-00:00:56.556 --> 00:01:03.667
-Match the reference and ship-to address again before working the order. Payment still needs verification.
+00:01:02.125 --> 00:01:09.625
+Next, search gauze in the picker. Match four by four sponges, a hundred to a pack, and enter eight on her row.
 
-00:01:03.667 --> 00:01:11.333
-We ordered three boxes. Two are reserved and one is awaiting stock. A reservation can happen before payment.
+00:01:09.625 --> 00:01:16.083
+Check both rows while she's on the line. All eight gauze packs are free, but we're one box short on gloves.
 
-00:01:11.333 --> 00:01:21.111
-If you see an existing order, open it and compare the details. A retry keeps the original order. Stop and report any mismatch.
+00:01:16.083 --> 00:01:23.000
+Do we change that three to a two? Maya wants all three, so leave it at three and choose Create unpaid order.
+
+00:01:23.000 --> 00:01:31.125
+If that reference already exists, open the original and compare lines. Here we see Order saved as unpaid, so let's open it.
+
+00:01:31.125 --> 00:01:38.583
+“Maya, I've got all eight packs and two boxes set aside. We're waiting on one more box and your payment.”

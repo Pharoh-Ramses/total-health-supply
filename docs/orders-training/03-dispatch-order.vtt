@@ -1,28 +1,31 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:06.722
-In Orders, choose ready to send. Match the order number and destination, then open the order.
+00:00:00.000 --> 00:00:08.083
+Northside Clinic's box is taped up, and the driver's running late. A teammate asks, “Can I mark it dispatched before lunch?”
 
-00:00:06.722 --> 00:00:14.778
-All three boxes are reserved. Awaiting stock is zero. If a product has a missing weight, correct it before sending.
+00:00:08.083 --> 00:00:14.458
+Let's check at the bench. In Orders, open Ready to send and match the reference and destination to the parcel.
 
-00:00:14.778 --> 00:00:21.333
-Queued means the warehouse app has scheduled the handoff. Wait for ShipStation to confirm the shipment.
+00:00:14.458 --> 00:00:22.750
+Three boxes of gloves, eight packs of gauze, both fully reserved. Check the weights too, because a missing weight blocks ShipStation.
 
-00:00:21.333 --> 00:00:28.611
-The handoff now says created. Match the shipment reference in ShipStation. Create and print the label there.
+00:00:22.750 --> 00:00:28.750
+Under Shipping, it says queued. The warehouse just asked ShipStation for a shipment, so give it a moment.
 
-00:00:28.611 --> 00:00:34.056
-Back in the warehouse app, match the carrier and tracking number to the label on the parcel.
+00:00:28.750 --> 00:00:35.500
+Now it says created. Open ShipStation, match that shipment reference, then create and print the label there.
 
-00:00:34.056 --> 00:00:42.222
-Label created means tracking is on file. The three boxes are still on hand and reserved until the parcel leaves.
+00:00:35.500 --> 00:00:41.250
+Back here, hold the box up. Match the carrier and tracking number against the label on the parcel.
 
-00:00:42.222 --> 00:00:50.278
-Only when the goods leave the warehouse, select Mark dispatched. If the parcel stays on the dock, leave the order open.
+00:00:41.250 --> 00:00:49.667
+So, can we mark it dispatched? Not yet. Printing a label never moves stock. While that box sits here, those supplies stay reserved.
 
-00:00:50.278 --> 00:00:57.667
-Look for dispatched at the top. If confirmation was interrupted, check the order status before you try again.
+00:00:49.667 --> 00:00:55.417
+There's the driver. Wait until the parcel actually leaves with the carrier, then choose Mark dispatched.
 
-00:00:57.667 --> 00:01:05.889
-The order still shows three boxes ordered. Dispatch removed those three from stock and cleared their reservation.
+00:00:55.417 --> 00:01:01.167
+Look up top for dispatched. If the screen stalls, reopen the order and check before clicking again.
+
+00:01:01.167 --> 00:01:08.958
+The warehouse has deducted those units from stock. Now we can tell Northside, “It's on the truck. Here's your tracking number.”

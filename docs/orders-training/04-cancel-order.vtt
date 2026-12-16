@@ -1,37 +1,31 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:08.056
-First check the reference and make sure the goods haven't left. This unpaid order has no shipment. Select Cancel order.
+00:00:00.000 --> 00:00:08.208
+Maya from Northside Clinic calls in a hurry. “My coworker ordered two extra boxes of gloves by mistake. Can you stop it?”
 
-00:00:08.056 --> 00:00:17.056
-Check for cancelled in the heading. This releases the reservation. If a payment or shipment is still processing, resolve it first.
+00:00:08.208 --> 00:00:15.917
+Her earlier order already left. Open DEMO-205, match the address and tracking number, then pull that parcel aside.
 
-00:00:17.056 --> 00:00:24.611
-Here's a different order. Demo order two oh five is paid and has a label. Stop the parcel before it leaves.
+00:00:15.917 --> 00:00:21.917
+It's already paid with a label printed. Choose Cancel order, and watch what happens to those two boxes.
 
-00:00:24.611 --> 00:00:31.611
-Check the shipment reference and tracking number. You'll need both to identify the right parcel in ShipStation.
+00:00:21.917 --> 00:00:29.458
+It moves to exception, and that's on purpose. While ShipStation still holds a shipment, the warehouse keeps both boxes reserved.
 
-00:00:31.611 --> 00:00:39.944
-Select Cancel order. When ShipStation has the shipment, the warehouse keeps the reservation until you confirm the void.
+00:00:29.458 --> 00:00:37.208
+Select Open ShipStation and match that shipment reference. Void the shipment and any label there, then check that both are voided.
 
-00:00:39.944 --> 00:00:46.722
-The order now shows an exception. Cancellation is waiting for you. Keep the two boxes set aside.
+00:00:37.208 --> 00:00:44.250
+Seeing voided beside the label is only half the check. If you can't confirm the shipment void too, stop and ask your lead.
 
-00:00:46.722 --> 00:00:54.500
-Open ShipStation. Match the shipment reference, then void the shipment and any label. Verify the result there.
+00:00:44.250 --> 00:00:51.042
+Both voids check out. Enter your void confirmation reference here, then choose Confirm voided in ShipStation.
 
-00:00:54.500 --> 00:01:00.556
-Here the label shows voided. You still need to confirm the shipment void in the warehouse app.
+00:00:51.042 --> 00:00:58.375
+Now it reads cancelled and those two boxes are free. Notice it still says paid, because Maya's refund happens separately.
 
-00:01:00.556 --> 00:01:07.111
-Enter the void confirmation reference. If you cannot verify the void, stop and ask your lead.
+00:00:58.375 --> 00:01:04.792
+What if we'd caught it earlier? This one has no shipment and no payment in progress. Cancel order is enough.
 
-00:01:07.111 --> 00:01:15.333
-Select Confirm voided in ShipStation once. This releases the two boxes without reducing the quantity on hand.
-
-00:01:15.333 --> 00:01:24.500
-The order now says paid and cancelled. Cancelling a warehouse order does not refund a payment. Follow your team's refund process.
-
-00:01:24.500 --> 00:01:31.889
-In Orders, choose cancelled and match the original reference. The order stays in the list for your records.
+00:01:04.792 --> 00:01:13.333
+Wait to see cancelled before shelving anything. DEMO-205 stays right here under cancelled if Northside calls to check.
