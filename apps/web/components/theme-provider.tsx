@@ -17,7 +17,7 @@ export const THEME_STORAGE_KEY = "theme";
 export const THEME_SCRIPT_ID = "ths-theme-init";
 const COLOR_SCHEME_QUERY = "(prefers-color-scheme: dark)";
 
-export const THEME_INIT_SCRIPT = `(()=>{try{var r=document.documentElement,t=localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)})||"system",d=window.matchMedia(${JSON.stringify(COLOR_SCHEME_QUERY)}).matches,v=t==="system"?(d?"dark":"light"):t;if(v==="light"||v==="dark"){r.classList.remove("light","dark");r.classList.add(v);r.style.colorScheme=v;}}catch(e){}})();`;
+export const THEME_INIT_SCRIPT = `(()=>{try{var r=document.documentElement,t=document.cookie.match(/(?:^|; *)ths-theme=(dark|light|system)(?:;|$)/)?.[1]||localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)})||"system",d=window.matchMedia(${JSON.stringify(COLOR_SCHEME_QUERY)}).matches,v=t==="system"?(d?"dark":"light"):t;if(v==="light"||v==="dark"){r.classList.remove("light","dark");r.classList.add(v);r.style.colorScheme=v;}}catch(e){}})();`;
 
 export function parseStoredTheme(value: string | null | undefined): Theme {
   if (value === "light" || value === "dark" || value === "system") {
@@ -79,7 +79,8 @@ function subscribeStoredTheme(onChange: () => void): () => void {
 
 function readStoredTheme(): Theme {
   try {
-    return parseStoredTheme(window.localStorage.getItem(THEME_STORAGE_KEY));
+    const shared = document.cookie.match(/(?:^|; *)ths-theme=(dark|light|system)(?:;|$)/)?.[1];
+    return parseStoredTheme(shared ?? window.localStorage.getItem(THEME_STORAGE_KEY));
   } catch {
     return "system";
   }
@@ -125,6 +126,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const setTheme = useCallback((next: Theme) => {
     try {
+      document.cookie = `ths-theme=${next}; Path=/; SameSite=Lax; Max-Age=31536000`;
       window.localStorage.setItem(THEME_STORAGE_KEY, next);
     } catch {
       // Ignore storage errors in restricted browsing contexts.

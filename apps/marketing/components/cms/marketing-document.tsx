@@ -8,6 +8,7 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { ContactForm } from "@/components/contact/contact-form";
 import { CreditApplicationForm } from "@/components/intake/credit-application-form";
 import { IndividualInterestForm } from "@/components/intake/individual-interest-form";
+import { IntakeAvailability } from "@/components/intake/intake-availability";
 import { QuoteForm } from "@/components/intake/quote-form";
 import { JsonLdScript } from "@/components/json-ld";
 import { PublicHighlightCard } from "@/components/public-highlight-card";
@@ -522,6 +523,7 @@ function BenefitsSection({
     }
     return [{ item, value }];
   });
+  if (items.length === 0) return null;
 
   return (
     <div className={sectionPad}>
@@ -742,6 +744,7 @@ function PromotionSection({
   const cards = (section.promotionIds ?? [])
     .map((id) => context.promotions.get(stegaClean(id)))
     .filter((card): card is PublicPromotionCard => Boolean(card));
+  if (cards.length === 0) return null;
   return (
     <div className={sectionPad}>
       <SectionHeading page={context.page} sectionKey={section._key} text={section.heading} />
@@ -1170,7 +1173,9 @@ function IntakeFormSection({
 
   const formCard = (
     <div className="rounded-lg border border-border bg-bg p-6 sm:p-8">
-      <EmbeddedIntakeForm resolved={resolved} />
+      <IntakeAvailability>
+        <EmbeddedIntakeForm resolved={resolved} />
+      </IntakeAvailability>
     </div>
   );
 
@@ -1305,17 +1310,17 @@ function statValue(
   context: RenderContext,
 ): string | null {
   if (item.countSource === "products") {
-    return context.productCount == null ? null : formatCount(context.productCount);
+    return formatCount(context.productCount);
   }
   if (item.countSource === "brands") {
-    return context.brandCount == null ? null : formatCount(context.brandCount);
+    return formatCount(context.brandCount);
   }
   const value = item.value ? stegaClean(item.value).trim() : "";
   return value || null;
 }
 
-function formatCount(count: number): string {
-  return new Intl.NumberFormat("en-US").format(count);
+function formatCount(count: number | null): string | null {
+  return count && count > 0 ? new Intl.NumberFormat("en-US").format(count) : null;
 }
 
 function headingId(page: MarketingPage, sectionKey: string): string {

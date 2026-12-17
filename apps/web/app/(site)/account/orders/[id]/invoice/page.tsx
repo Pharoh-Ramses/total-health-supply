@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getAccountOrder } from "@/lib/commerce/account";
+import { getCustomerSession } from "@/lib/commerce/customer-session";
 import { PrintInvoice } from "@/components/account/print-invoice";
 import { BankTransfer, formatDueDay } from "@/components/checkout/bank-transfer";
 export default async function InvoicePage({
@@ -9,6 +10,7 @@ export default async function InvoicePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  await getCustomerSession();
   const order = await getAccountOrder(id);
   if (!order) notFound();
   const money = (amount: number) =>
@@ -17,7 +19,7 @@ export default async function InvoicePage({
       currency: order.currency,
     }).format(amount);
   return (
-    <div className="invoice-page mx-auto max-w-4xl px-6 py-10 text-ink">
+    <div className="invoice-page mx-auto w-full min-w-0 max-w-4xl px-4 py-10 text-ink [overflow-wrap:anywhere] sm:px-6">
       <style>{`@page { size: letter; margin: 0.65in; } @media print { body { background: white !important; color: black !important; } body:has(.invoice-page) header, body:has(.invoice-page) footer, body:has(.invoice-page) [data-site-chrome] { display: none !important; } .invoice-page { max-width: none; padding: 0; color: black; } .invoice-page tr { break-inside: avoid; } }`}</style>
       <div className="mb-8 flex items-center justify-between gap-4 print:hidden">
         <Link className="text-primary" href={`/account/orders/${id}`}>
@@ -66,7 +68,7 @@ export default async function InvoicePage({
           </dd>
         </div>
       </dl>
-      <div className="mb-8 grid grid-cols-2 gap-6">
+      <div className="mb-8 grid gap-6 sm:grid-cols-2 print:grid-cols-2">
         {[
           { label: "Bill to", address: order.billing },
           { label: "Ship to", address: order.shipping },
@@ -144,7 +146,7 @@ export default async function InvoicePage({
         </section>
       ) : null}
       <p className="mt-12 border-t border-border pt-5 text-sm">
-        Thank you for trusting Total Health Supply with your practice.
+        Thank you for ordering from Total Health Supply.
       </p>
     </div>
   );

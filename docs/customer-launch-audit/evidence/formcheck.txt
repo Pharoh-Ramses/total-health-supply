@@ -1,0 +1,35 @@
+quote from product http://localhost:3002/request-a-quote
+pricing-503 503
+self-pay-503 503
+ordering link http://localhost:3000/products
+menu Total Health
+Supply
+Search products by name or SKU
+Cart
+Shop supplies
+Become a member
+Care settings
+How ordering works
+Account
+Sign up / Log in
+Account overview
+Order history
+Buy again
+Addresses
+Profile & security
+Contact
+member login http://localhost:3000/sign-in
+sale after dismiss false
+short query http://localhost:3000/search?q=x Enter at least two characters.
+
+Search products by name or SKU
+
+Start typing a product name or SKU to see matching items from the catalog.
+first page http://localhost:3000/products high
+Price: high to low
+
+No products to show yet
+
+Search by product name or SKU, or start from the first page.
+
+Go to the first page

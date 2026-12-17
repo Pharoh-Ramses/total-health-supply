@@ -10,7 +10,7 @@ import { SiteFooterFrame } from "@/components/site-footer-frame";
 import { SiteHeader } from "@/components/site-header";
 import { SkipToContent } from "@/components/skip-to-content";
 import { ThemeProvider } from "@/components/theme-provider";
-import { getCart, getCartItemCount } from "@/lib/cart/store";
+import { cartBadgeCount } from "@/lib/cart/store";
 import { clerkAppearance } from "@/lib/clerk-appearance";
 import { organizationJsonLd } from "@/lib/seo/json-ld";
 import {
@@ -101,8 +101,7 @@ export default async function SiteLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const cart = await getCart();
-  const cartItemCount = getCartItemCount(cart);
+  const cartItemCount = await cartBadgeCount();
 
   return (
     <html

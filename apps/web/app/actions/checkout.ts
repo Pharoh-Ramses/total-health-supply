@@ -97,10 +97,10 @@ export async function placeInvoiceOrderAction(
     firstCheckoutAddressError(validateCheckoutAddress(billing));
   if (addressError) return notPlaced(addressError);
 
-  const cart = await getCart();
-  if (cart.items.length === 0) return notPlaced("Your cart is empty.");
   let view;
   try {
+    const cart = await getCart();
+    if (cart.items.length === 0) return notPlaced("Your cart is empty.");
     ({ view } = await loadCheckout(cart, shipping.state));
   } catch {
     return notPlaced(
@@ -228,10 +228,10 @@ export async function placeTermsOrderAction(
     firstCheckoutAddressError(validateCheckoutAddress(billing));
   if (addressError) return termsNotPlaced(addressError);
 
-  const cart = await getCart();
-  if (cart.items.length === 0) return termsNotPlaced("Your cart is empty.");
   let view;
   try {
+    const cart = await getCart();
+    if (cart.items.length === 0) return termsNotPlaced("Your cart is empty.");
     ({ view } = await loadCheckout(cart, shipping.state));
   } catch {
     return termsNotPlaced(

@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageHeader } from "@/components/page-header";
 import { CatalogProductResults } from "@/components/catalog/catalog-product-results";
 import { ProductSearch } from "@/components/product-search";
+import { ZoneLink } from "@/components/zone-link";
 import { searchProductsPage } from "@/lib/catalog/queries";
 import type { SearchResult } from "@/lib/catalog/types";
 import { shopFrame } from "@/lib/shop-frame";
@@ -21,26 +23,31 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 type PageProps = {
-  searchParams: Promise<{ q?: string; cursor?: string }>;
+  searchParams: Promise<{ q?: string | string[]; cursor?: string | string[] }>;
 };
 
 export default async function SearchPage({ searchParams }: PageProps) {
-  const { q, cursor } = await searchParams;
-  const query = q?.trim() ?? "";
+  const { q, cursor: rawCursor } = await searchParams;
+  const query = (Array.isArray(q) ? q[0] : q)?.trim() ?? "";
+  const cursor = typeof rawCursor === "string" && rawCursor ? rawCursor : null;
+  const quoteHref = `/request-a-quote?${new URLSearchParams({ product: query })}`;
 
   let results: SearchResult[] = [];
 
   let nextCursor: string | null = null;
+  let exactHref: string | null = null;
   let unavailable = false;
   if (query.length >= 2) {
     try {
-      const page = await searchProductsPage(query, cursor ?? null);
+      const page = await searchProductsPage(query, cursor);
+      exactHref = page.exactHref;
       results = page.products;
       nextCursor = page.isDone ? null : page.continueCursor;
     } catch {
       unavailable = true;
     }
   }
+  if (exactHref) redirect(exactHref);
 
   return (
     <div className={cn(shopFrame, "py-10 lg:py-12")}>
@@ -51,16 +58,16 @@ export default async function SearchPage({ searchParams }: PageProps) {
         title="Search"
         description="Look up medical supplies by product name or SKU. Enter at least two characters."
       >
-        <ProductSearch variant="hero" autoFocus />
+        <ProductSearch key={query} variant="hero" initialQuery={query} autoFocus={!query} />
       </PageHeader>
 
       <div className="mt-8">
         {unavailable ? (
           <p role="alert" className="text-ink-secondary">
             Search is temporarily unavailable. Please try again shortly, or{" "}
-            <Link href="/search" className="text-primary underline">
-              start a new search
-            </Link>
+            <ZoneLink href={quoteHref} className="text-primary underline">
+              request a quote
+            </ZoneLink>
             .
           </p>
         ) : query.length < 2 ? (
@@ -78,10 +85,6 @@ export default async function SearchPage({ searchParams }: PageProps) {
               </span>
             </p>
 
-            <p className="mb-4 text-sm text-muted">
-              Refine your search with a product name, size, or exact SKU.
-              Results are ordered by relevance.
-            </p>
             {results.length > 0 ? (
               <CatalogProductResults products={results} view="grid" />
             ) : (
@@ -90,14 +93,17 @@ export default async function SearchPage({ searchParams }: PageProps) {
                   No products matched your search
                 </p>
                 <p className="mt-2 text-sm text-ink-secondary">
-                  Try a different SKU or product name, or{" "}
+                  Check the product name or SKU,{" "}
                   <Link
                     href="/products"
                     className="text-primary hover:underline"
                   >
                     browse the full catalog
                   </Link>
-                  .
+                  , or{" "}
+                  <ZoneLink href={quoteHref} className="text-primary hover:underline">
+                    request a quote
+                  </ZoneLink>.
                 </p>
               </div>
             )}

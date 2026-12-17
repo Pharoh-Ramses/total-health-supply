@@ -22,7 +22,6 @@ type PurchaseOptionsProps = {
   subscribePrice: number | null;
   frequency: SubscriptionFrequency;
   onFrequencyChange: (frequency: SubscriptionFrequency) => void;
-  nextDeliveryLabel: string;
   termsAccepted: boolean;
   onTermsAcceptedChange: (accepted: boolean) => void;
 };
@@ -34,7 +33,6 @@ export function PurchaseOptions({
   subscribePrice,
   frequency,
   onFrequencyChange,
-  nextDeliveryLabel,
   termsAccepted,
   onTermsAcceptedChange,
 }: PurchaseOptionsProps) {
@@ -86,7 +84,7 @@ export function PurchaseOptions({
               htmlFor="subscription-frequency"
               className="font-display text-sm font-medium text-ink"
             >
-              Deliver
+              Preferred frequency
             </label>
             <span className="relative flex min-w-0 flex-1 sm:max-w-[14rem]">
               <select
@@ -120,7 +118,7 @@ export function PurchaseOptions({
           </div>
 
           <p className="font-display text-xs text-ink-secondary">
-            Ships on our grouped delivery day. Cancel or pause anytime.
+            This order saves your preferred frequency. Automatic deliveries require a separate setup in your account.
           </p>
 
           <details className="group font-display text-xs">
@@ -142,8 +140,7 @@ export function PurchaseOptions({
             <div className="mt-2 space-y-2 leading-relaxed text-ink-secondary">
               <p>{SUBSCRIBE_AND_SAVE_TERMS_SUMMARY}</p>
               <p>
-                First recurring delivery estimated {nextDeliveryLabel}. Cancel
-                or pause anytime from your account.
+                Check Automatic reorders in your account for scheduling options.
               </p>
             </div>
           </details>
@@ -174,7 +171,7 @@ export function PurchaseOptions({
                 id={SUBSCRIBE_TERMS_HINT_ID}
                 className="mt-2 pl-7 font-display text-xs font-medium text-warning-ink"
               >
-                Accept the terms to add this subscription to your cart.
+                Accept the terms to add this item to your cart.
               </p>
             )}
           </div>

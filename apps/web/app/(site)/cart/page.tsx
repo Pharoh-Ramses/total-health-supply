@@ -1,7 +1,10 @@
+import { ShippingNote } from "@/components/checkout/shipping-note";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import {
+  CartEditor,
+  CheckoutLink,
   CartLineItemRow,
   ClearCartButton,
 } from "@/components/cart/cart-line-item-row";
@@ -19,16 +22,17 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export default async function CartPage() {
-  const cart = await getCart();
+  let cart;
   let summary;
   try {
+    cart = await getCart();
     summary = await getCheckoutSummary(cart);
   } catch {
     return (
       <div className="mx-auto w-full max-w-xl px-4 py-16 sm:px-6">
         <h1 className="font-display text-3xl font-semibold text-ink">Cart</h1>
         <p className="mt-3 text-ink-secondary">
-          We could not price your cart. Please try again shortly or contact
+          We couldn’t load your cart or its prices. Please try again shortly or contact
           customer care.
         </p>
       </div>
@@ -58,7 +62,7 @@ export default async function CartPage() {
             Browse products
           </Link>
           <Link
-            href="/account/products"
+            href="/account/orders"
             className="inline-flex h-11 items-center justify-center rounded-md border border-border bg-bg px-5 font-display text-sm font-medium text-ink transition-colors hover:bg-surface"
           >
             Buy again
@@ -77,6 +81,7 @@ export default async function CartPage() {
         </span>
       </h1>
 
+      <CartEditor revision={cart.revision ?? 0}>
       <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-12">
         <div className="min-w-0">
           <ul className="divide-y divide-border border-y border-border">
@@ -114,21 +119,27 @@ export default async function CartPage() {
             </div>
             {summary.companySavingsCents > 0 ? (
               <div className="flex justify-between text-accent">
-                <dt>Company price</dt>
-                <dd>−{formatMoneyFromCents(summary.companySavingsCents)}</dd>
+                <dt>Company savings included</dt>
+                <dd>{formatMoneyFromCents(summary.companySavingsCents)}</dd>
               </div>
             ) : null}
             {summary.subscribeSavingsCents > 0 ? (
               <div className="flex justify-between text-accent">
-                <dt>Subscribe &amp; Save</dt>
-                <dd>−{formatMoneyFromCents(summary.subscribeSavingsCents)}</dd>
+                <dt>Subscribe &amp; Save savings included</dt>
+                <dd>{formatMoneyFromCents(summary.subscribeSavingsCents)}</dd>
               </div>
             ) : null}
             <div className="flex justify-between">
               <dt className="text-ink-secondary">Shipping</dt>
-              <dd className="text-ink-secondary">Arranged after ordering</dd>
+              <dd className="text-ink-secondary">Quoted separately</dd>
             </div>
           </dl>
+          <ShippingNote />
+          {summary.hasSubscriptions && (
+            <p className="mt-3 text-sm text-ink-secondary">
+              Your discount is included. This order won’t start automatic deliveries.
+            </p>
+          )}
           {hasPrescription ? (
             <p className="mt-4 border-t border-border pt-4 text-sm leading-6 text-ink-secondary">
               Prescription products are paid by invoice and bank transfer, not
@@ -143,19 +154,17 @@ export default async function CartPage() {
             </p>
           ) : null}
           {canCheckout ? (
-            <Link
-              href="/checkout"
-              className="mt-5 inline-flex h-12 w-full items-center justify-center rounded-md bg-primary px-5 font-display text-base font-medium text-bg transition-colors hover:bg-primary-hover"
-            >
-              Check out
-            </Link>
+            <CheckoutLink />
           ) : (
             <p className="mt-5 text-sm text-danger">
-              Remove items without a price before checking out.
+              {cart.items.some(item => item.needsQuantity)
+                ? "Check the highlighted quantities before checking out."
+                : "Remove items without a price before checking out."}
             </p>
           )}
         </aside>
       </div>
+      </CartEditor>
     </div>
   );
 }

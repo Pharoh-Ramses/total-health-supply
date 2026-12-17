@@ -217,3 +217,17 @@ test("mapCatalogDetail collapses a single-variant row into a simple product pres
   });
   expect(detail.descriptionHtml).toContain("<table>");
 });
+
+test("the explicit pack on a leaf title survives the catalog and cart reads", () => {
+  const item = {
+    ...baseRow,
+    sku: "DUK 6412",
+    title: 'Dukal™ Gauze Sponge 4" x 4", 12-Ply Sterile (Box of 50)',
+    packaging: null,
+    description: "<li>25 Packs Per Box</li><li>2 Sponges Pack</li>",
+  };
+  expect(mapCatalogListItem(item).sellingUnit).toBe("Box of 50");
+  expect(mapCatalogDetail(item).sellingUnit).toBe("Box of 50");
+  expect(mapCatalogDetail({ ...item, sku: "DUK 6412-EA" }).sellingUnit).toBe("Each");
+  expect(mapCatalogDetail({ ...item, title: "Sponges (Box of 50 / Case of 200)" }).sellingUnit).toBeNull();
+});

@@ -35,7 +35,7 @@ export async function getCustomerSession(): Promise<CustomerSession> {
 
   let customer = await getStorefrontCustomer();
 
-  if (!customer && email) {
+  if (email && (!customer || customer.canClaimHistory)) {
     customer = await ensureStorefrontCustomer({
       email,
       firstName,

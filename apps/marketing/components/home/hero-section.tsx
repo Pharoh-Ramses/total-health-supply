@@ -1,3 +1,4 @@
+import { PRACTICE_SIGNUP } from "@/lib/nav-config";
 import Image from "next/image";
 import { AppAnchor } from "@/components/app-anchor";
 
@@ -48,7 +49,7 @@ export function HeroSection({ content }: HeroSectionProps) {
           </div>
           <div className="mt-5 flex flex-wrap gap-3">
             <AppAnchor
-              href="/sign-up"
+              href={PRACTICE_SIGNUP}
               className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 font-display text-sm font-medium text-bg transition-[background-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:bg-primary-hover active:scale-[0.98] motion-reduce:transform-none"
             >
               Become a member

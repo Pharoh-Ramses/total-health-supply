@@ -1,0 +1,8 @@
+Local demo source comparison with git revision de973a1
+apps/web/app 64 tracked files match byte for byte
+apps/web/components 93 tracked files match byte for byte
+apps/web/lib 67 tracked files match byte for byte
+apps/marketing/app 29 tracked files match byte for byte
+apps/marketing/components 52 tracked files match byte for byte
+apps/marketing/lib 49 tracked files match byte for byte
+This compares the public demo apps only. The separate account rehearsal used simulated identity and data adapters.

@@ -1,0 +1,8 @@
+0 0 [ 'Cart1 item' ] Order summarySubtotal$4.05ShippingArranged after orderingCheck out
+refresh 1
+2.5 2.5 [ 'Cart2.5 items' ] Order summarySubtotal$10.13ShippingArranged after orderingCheck out
+refresh 2.5
+1000 1000 [ 'Cart1000 items' ] Order summarySubtotal$4,050.00ShippingArranged after orderingCheck out
+refresh 1000
+2 2 [ 'Cart2 items' ] Order summarySubtotal$8.10ShippingArranged after orderingCheck out
+refresh 2

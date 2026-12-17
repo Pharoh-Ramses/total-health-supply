@@ -25,10 +25,24 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export default async function CheckoutPage() {
-  const cart = await getCart();
+  const cart = await getCart().catch(() => null);
+  if (!cart) {
+    return (
+      <div role="alert" className="mx-auto max-w-xl px-4 py-12">
+        We couldn’t load your cart. <ZoneLink href="/cart" className="text-primary underline">Return to your cart</ZoneLink> and try again.
+      </div>
+    );
+  }
   const squareConfig = getSquarePublicConfig();
   const squareReady = isSquareConfigured() && squareConfig !== null;
 
+  if (cart.items.some(item => item.needsQuantity)) {
+    return (
+      <p role="alert" className="mx-auto max-w-xl px-6 py-12">
+        Check the highlighted quantities in <ZoneLink href="/cart" className="text-primary underline">your cart</ZoneLink> before checking out.
+      </p>
+    );
+  }
   if (cart.items.length === 0) {
     return (
       <div className="mx-auto w-full max-w-3xl px-6 py-12">
@@ -114,8 +128,7 @@ export default async function CheckoutPage() {
           Checkout
         </h1>
         <p className="mt-2 text-sm text-ink-secondary">
-          Enter shipping details, then pay. Every order is saved to your account
-          order history.
+          Review the items, shipping details and available payment options.
         </p>
       </header>
 

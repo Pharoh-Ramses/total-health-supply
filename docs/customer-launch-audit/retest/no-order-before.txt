@@ -1,0 +1,8 @@
+- main:
+  - paragraph: Checkout
+  - heading "Payment received" [level=1]
+  - paragraph: Your payment completed and the order was saved to your account.
+  - link "View orders":
+    - /url: /account/orders
+  - link "Continue shopping":
+    - /url: /products

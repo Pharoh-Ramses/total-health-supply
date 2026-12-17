@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { ZoneLink } from "@/components/zone-link";
 import { api } from "@ths/backend/api";
 
 import { PortalFrame } from "@/components/account/portal-frame";
@@ -41,7 +41,10 @@ export default async function AccountPaymentsPage() {
               className="rounded-xl border border-border bg-surface p-6 text-sm text-ink-secondary"
             >
               Card management is temporarily unavailable. Please try again later
-              or contact customer care.
+              or{" "}
+              <ZoneLink href="/contact" className="font-medium text-primary hover:underline">
+                contact customer care
+              </ZoneLink>.
             </p>
           ) : (
             <SavedCards
@@ -74,9 +77,9 @@ async function SavedCards({
       >
         We couldn&apos;t reach our card processor just now. Reload the page in a
         minute, or{" "}
-        <Link href="/contact" className="font-medium text-primary hover:underline">
+        <ZoneLink href="/contact" className="font-medium text-primary hover:underline">
           contact customer care
-        </Link>
+        </ZoneLink>
         .
       </p>
     );

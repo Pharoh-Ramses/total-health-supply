@@ -1,0 +1,16 @@
+ ✓ convex/clients.test.ts > a Woo buyer's first sign-in with a verified email claims their Woo customer and reads their client's prices 7ms
+ ✓ convex/clients.test.ts > a sign-in whose email Clerk has not verified never claims a Woo customer 6ms
+ ✓ convex/clients.test.ts > a Woo customer claimed by one Clerk user is never taken over by another with the same verified email 6ms
+ ✓ convex/clients.test.ts > a verified login recovers Woo customer 0 after an unverified visit 34ms
+ ✓ convex/clients.test.ts > a verified login recovers Woo customer 844 after an unverified visit 6ms
+ ✓ convex/clients.test.ts > an import after the first visit waits for a verified identity, including on resync 7ms
+ ✓ convex/clients.test.ts > a different verified email cannot recover an order by submitting its billing email 5ms
+ ✓ convex/clients.test.ts > two Woo customer IDs sharing a mailbox stay separate until customer care reviews them 6ms
+ ✓ convex/clients.test.ts > two practices sharing an imported mailbox do not grant practice or order access on login 8ms
+ ✓ convex/clients.test.ts > verification keeps an existing profile with saved addresses, even with a matching Woo receipt 6ms
+ ✓ convex/clients.test.ts > a cancelled order still belongs to the original profile even when its sales count is zero 6ms
+ ✓ convex/clients.test.ts > a guest import for a different practice does not extend an earlier buyer's access 7ms
+ ✓ convex/clients.test.ts > an unverified email, or a different verified email passed the invited address, reads no client prices 7ms
+ ✓ convex/clients.test.ts > an imported receipt at a staff mailbox cannot be claimed by a shopper 5ms
+ ✓ convex/carts.test.ts > large carts persist, stay separate and reject a stale write 18ms
+ ✓ convex/carts.test.ts > carts expire after 30 days and are removed 6ms

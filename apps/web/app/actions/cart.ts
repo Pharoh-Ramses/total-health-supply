@@ -3,13 +3,13 @@
 import { revalidatePath } from "next/cache";
 
 import { getCustomerSession } from "@/lib/commerce/customer-session";
+import { QUANTITY_ERROR, validQuantity } from "@/lib/cart/quantity";
 import { getCart, saveCart } from "@/lib/cart/store";
-import { getProductsByIds } from "@/lib/catalog/queries";
+import { currentCartProducts, resolveUnitListPrice } from "@/lib/cart/products";
 import { shopperHasRxApproval } from "@/lib/catalog/rx-access";
 import { isRxProduct, RX_ONLY_LABEL } from "@/lib/catalog/rx-price";
 import {
   createCartItem,
-  emptyCart,
   mergeCartItems,
   type CartItem,
 } from "@/lib/cart/types";
@@ -20,7 +20,7 @@ import {
 import type { PortalOrderLineItem, PortalPurchase } from "@/lib/commerce/types";
 
 export type CartActionResult =
-  | { ok: true; itemCount: number; added: number }
+  | { ok: true; itemCount: number; added: number; skipped?: number }
   | { ok: false; error: string };
 
 function lineItemToCartItem(line: PortalOrderLineItem): CartItem | null {
@@ -53,36 +53,91 @@ function purchaseToCartItem(purchase: PortalPurchase): CartItem | null {
   });
 }
 
-/** Whether `items` hold an Rx line the shopper may not order, which checkout would remove. */
-async function refusesRx(items: CartItem[]): Promise<boolean> {
-  const products = await getProductsByIds(items.map((item) => item.productId));
-  return products.some(isRxProduct) && !(await shopperHasRxApproval());
+async function changeCart(
+  edit: (items: CartItem[]) => CartItem[] | string,
+  added = 0,
+  expectedRevision?: number,
+): Promise<CartActionResult> {
+  try {
+    const cart = await getCart();
+    if (
+      expectedRevision !== undefined &&
+      (cart.revision ?? 0) !== expectedRevision
+    ) {
+      return {
+        ok: false,
+        error:
+          "Your cart changed in another tab. Refresh to see the latest items before editing.",
+      };
+    }
+    const items = edit(cart.items);
+    if (typeof items === "string") return { ok: false, error: items };
+    if (items.some((item) => !validQuantity(item.quantity))) {
+      return {
+        ok: false,
+        error:
+          "Your cart can hold up to 999 units of each item. Check the quantity already in your cart.",
+      };
+    }
+    const itemCount = await saveCart({ ...cart, items });
+    revalidatePath("/cart");
+    if (added) revalidatePath("/account");
+    return { ok: true, itemCount, added };
+  } catch {
+    return {
+      ok: false,
+      error:
+        "We couldn’t confirm this change. Refresh your cart and check the quantities before trying again.",
+    };
+  }
 }
 
 async function addItemsToCart(items: CartItem[]): Promise<CartActionResult> {
   if (items.length === 0) {
     return { ok: false, error: "No items could be added to your cart." };
   }
-  if (await refusesRx(items)) {
+  if (items.some((item) => !validQuantity(item.quantity))) {
+    return { ok: false, error: QUANTITY_ERROR };
+  }
+  const products = await currentCartProducts(items);
+  if (
+    Array.from(products.values()).some(isRxProduct) &&
+    !(await shopperHasRxApproval())
+  ) {
     return {
       ok: false,
       error: `${RX_ONLY_LABEL}. Your practice needs prescription access to order prescription products.`,
     };
   }
 
-  const cart = await getCart();
-  const nextItems = mergeCartItems(cart.items, items);
-  await saveCart({ ...cart, items: nextItems });
-  revalidatePath("/cart");
-  revalidatePath("/account");
-
-  const itemCount = nextItems.reduce((sum, item) => sum + item.quantity, 0);
-
-  return {
-    ok: true,
-    itemCount,
-    added: items.reduce((sum, item) => sum + item.quantity, 0),
-  };
+  const confirmed: CartItem[] = [];
+  for (const item of items) {
+    const product = products.get(item.productId);
+    const price = resolveUnitListPrice(item, product);
+    if (!product || price == null || !Number.isFinite(price) || price <= 0) {
+      return {
+        ok: false,
+        error:
+          "We couldn’t confirm the current price for this selection. Refresh the page or contact customer care. Your cart hasn’t changed.",
+      };
+    }
+    const variation =
+      item.variationWooCommerceId === null
+        ? null
+        : product.variations.find(
+            (entry) => entry.wooCommerceId === item.variationWooCommerceId,
+          );
+    confirmed.push({
+      ...item,
+      title: product.title,
+      slug: product.slug,
+      sku: variation?.sku ?? product.sku,
+    });
+  }
+  return changeCart(
+    (current) => mergeCartItems(current, confirmed),
+    items.reduce((sum, item) => sum + item.quantity, 0),
+  );
 }
 
 export async function addToCartAction(input: {
@@ -96,8 +151,8 @@ export async function addToCartAction(input: {
   subscriptionFrequency?: "weekly" | "biweekly" | "monthly" | null;
 }): Promise<CartActionResult> {
   const quantity = input.quantity ?? 1;
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999) {
-    return { ok: false, error: "Enter a whole-number quantity from 1 to 999." };
+  if (!validQuantity(quantity)) {
+    return { ok: false, error: QUANTITY_ERROR };
   }
   const item = createCartItem({
     productId: input.productId,
@@ -118,7 +173,10 @@ export async function reorderPurchaseAction(
 ): Promise<CartActionResult> {
   const session = await getCustomerSession();
   if (!session.matched) {
-    return { ok: false, error: "We could not match your account to order history." };
+    return {
+      ok: false,
+      error: "We could not match your account to order history.",
+    };
   }
 
   const purchase = await getPurchaseForCustomer(purchaseId);
@@ -131,7 +189,8 @@ export async function reorderPurchaseAction(
   if (!item) {
     return {
       ok: false,
-      error: "This item can no longer be reordered automatically. Open the product page to choose options.",
+      error:
+        "This item can no longer be reordered automatically. Open the product page to choose options.",
     };
   }
 
@@ -143,7 +202,10 @@ export async function reorderOrderAction(
 ): Promise<CartActionResult> {
   const session = await getCustomerSession();
   if (!session.matched) {
-    return { ok: false, error: "We could not match your account to order history." };
+    return {
+      ok: false,
+      error: "We could not match your account to order history.",
+    };
   }
 
   const order = await getOrderDetailForReorder(orderId);
@@ -163,40 +225,43 @@ export async function reorderOrderAction(
     };
   }
 
-  return addItemsToCart(items);
+  const result = await addItemsToCart(items);
+  const skipped = order.lineItems.length - items.length;
+  return result.ok && skipped ? { ...result, skipped } : result;
 }
 
 export async function updateCartItemQuantityAction(
   key: string,
   quantity: number,
+  revision?: number,
 ): Promise<CartActionResult> {
-  const cart = await getCart();
-  const nextQuantity = Math.max(0, quantity);
-
-  const items =
-    nextQuantity === 0
-      ? cart.items.filter((item) => item.key !== key)
-      : cart.items.map((item) =>
-          item.key === key ? { ...item, quantity: nextQuantity } : item,
-        );
-
-  await saveCart(items.length === 0 ? emptyCart() : { ...cart, items });
-  revalidatePath("/cart");
-
-  return {
-    ok: true,
-    itemCount: items.reduce((sum, item) => sum + item.quantity, 0),
-    added: 0,
-  };
+  if (!validQuantity(quantity)) return { ok: false, error: QUANTITY_ERROR };
+  return changeCart(
+    (items) => {
+      if (!items.some((item) => item.key === key))
+        return "This item is no longer in your cart. Refresh to see the latest items.";
+      return items.map((item) =>
+        item.key === key ? { ...item, quantity, needsQuantity: false } : item,
+      );
+    },
+    0,
+    revision,
+  );
 }
 
-export async function removeCartItemAction(key: string): Promise<CartActionResult> {
-  return updateCartItemQuantityAction(key, 0);
+export async function removeCartItemAction(
+  key: string,
+  revision?: number,
+): Promise<CartActionResult> {
+  return changeCart(
+    (items) => items.filter((item) => item.key !== key),
+    0,
+    revision,
+  );
 }
 
-export async function clearCartAction(): Promise<CartActionResult> {
-  await saveCart(emptyCart());
-  revalidatePath("/cart");
-
-  return { ok: true, itemCount: 0, added: 0 };
+export async function clearCartAction(
+  revision?: number,
+): Promise<CartActionResult> {
+  return changeCart(() => [], 0, revision);
 }

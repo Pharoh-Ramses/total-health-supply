@@ -16,7 +16,11 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
-      onClick={() => setTheme(isDark ? "light" : "dark")}
+      onClick={() => {
+        const next = isDark ? "light" : "dark";
+        document.cookie = `ths-theme=${next}; Path=/; SameSite=Lax; Max-Age=31536000`;
+        setTheme(next);
+      }}
       disabled={!mounted}
       aria-label={
         mounted

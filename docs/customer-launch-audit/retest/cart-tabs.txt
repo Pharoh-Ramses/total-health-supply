@@ -1,0 +1,5 @@
+PASS Two simultaneous first adds in separate tabs survived reload
+PASS An older tab could not replace a saved quantity and displayed a refresh instruction
+PASS A legacy JSON cart kept both lines, required a corrected quantity, then preserved three and two after reload
+"Expired one isolated test cart"
+PASS Forced server expiry in the isolated store. Reload showed the empty cart. A new add survived reload without reviving expired items.

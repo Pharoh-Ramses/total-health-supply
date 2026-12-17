@@ -1,0 +1,9 @@
+PASS quote 390 product and two boxes prefilled, second line added and removed, request recorded locally
+PASS individual 390 insurance toggled, self-pay inquiry recorded locally
+FAIL contact 390 intake status 429  false !== true
+    - checkbox "For a practice" [checked]
+  - textbox "Message" [required]: Please confirm the selling unit for gauze in this local test.
+    - paragraph: Request not confirmed
+    - paragraph: We could not record another request right now. Your details are still in the form.
+    - link "Call (657) 495-3625":
+      - /url: mailto:customercare@totalhealth.supply

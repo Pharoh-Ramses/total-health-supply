@@ -16,15 +16,17 @@ import type { SearchResult } from "@/lib/catalog/types";
 type ProductSearchProps = {
   variant?: "header" | "hero";
   autoFocus?: boolean;
+  initialQuery?: string;
 };
 
 export function ProductSearch({
   variant = "header",
   autoFocus = false,
+  initialQuery = "",
 }: ProductSearchProps) {
   const router = useRouter();
   const inputId = useId();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -51,6 +53,7 @@ export function ProductSearch({
       );
       if (!response.ok) throw new Error("Search failed");
       const data = (await response.json()) as { results: SearchResult[] };
+      if (controller.signal.aborted) return;
       setResults(data.results);
       setActiveIndex(-1);
     } catch (error) {
@@ -58,17 +61,21 @@ export function ProductSearch({
         setResults([]);
       }
     } finally {
-      setIsLoading(false);
+      if (!controller.signal.aborted) setIsLoading(false);
     }
   }, []);
 
   useEffect(() => {
+    if (!isOpen) return;
     const timer = window.setTimeout(() => {
       void search(query);
     }, 120);
 
-    return () => window.clearTimeout(timer);
-  }, [query, search]);
+    return () => {
+      window.clearTimeout(timer);
+      abortRef.current?.abort();
+    };
+  }, [isOpen, query, search]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -87,16 +94,20 @@ export function ProductSearch({
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     const trimmed = query.trim();
-    if (!trimmed) return;
+    if (trimmed.length < 2) {
+      setIsOpen(true);
+      return;
+    }
     setIsOpen(false);
     router.push(`/search?q=${encodeURIComponent(trimmed)}`);
   }
 
   function handleKeyDown(event: React.KeyboardEvent) {
-    if (!isOpen || results.length === 0) {
-      if (event.key === "Enter") handleSubmit(event);
+    if (event.key === "Escape") {
+      setIsOpen(false);
       return;
     }
+    if (!isOpen || results.length === 0) return;
 
     switch (event.key) {
       case "ArrowDown":
@@ -111,13 +122,11 @@ export function ProductSearch({
         event.preventDefault();
         if (activeIndex >= 0 && results[activeIndex]) {
           setIsOpen(false);
-          router.push(`/products/${results[activeIndex].slug}`);
+          const result = results[activeIndex];
+          router.push(result.exactHref ?? `/products/${result.slug}`);
         } else {
           handleSubmit(event);
         }
-        break;
-      case "Escape":
-        setIsOpen(false);
         break;
     }
   }
@@ -127,18 +136,22 @@ export function ProductSearch({
 
   return (
     <div ref={containerRef} className="relative w-full">
-      <form onSubmit={handleSubmit} role="search">
+      <form action="/search" method="get" onSubmit={handleSubmit} role="search">
         <label htmlFor={inputId} className="sr-only">
           Search products by name or SKU
         </label>
         <div className="relative">
-          <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" />
           <Input
             id={inputId}
             type="search"
+            name="q"
+            required
+            minLength={2}
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
+              setResults([]);
+              setActiveIndex(-1);
               setIsOpen(true);
             }}
             onFocus={() => setIsOpen(true)}
@@ -148,19 +161,25 @@ export function ProductSearch({
             inputSize={variant === "hero" ? "lg" : "md"}
             placeholder="Search by product name or SKU"
             className={[
-              "pl-10",
+              "pr-14",
               variant === "hero" ? "shadow-[var(--shadow-dropdown)]" : "",
             ].join(" ")}
           />
-          {isLoading && (
-            <span
-              className="absolute right-3.5 top-1/2 size-4 -translate-y-1/2 animate-spin rounded-full border-2 border-border border-t-primary"
-              aria-hidden
-            />
-          )}
+          <button
+            type="submit"
+            className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-r-md bg-primary text-bg hover:bg-primary-hover"
+            aria-label="Search products"
+          >
+            <SearchIcon className="size-5" />
+          </button>
         </div>
       </form>
 
+      {isOpen && query.length > 0 && query.trim().length < 2 && (
+        <p role="status" className="absolute top-[calc(100%+6px)] z-[var(--z-dropdown)] w-full rounded-lg border border-border bg-bg px-4 py-3 text-sm text-ink-secondary">
+          Enter at least two characters.
+        </p>
+      )}
       {showDropdown && (
         <div
           className="absolute top-[calc(100%+6px)] z-[var(--z-dropdown)] w-full overflow-hidden rounded-lg border border-border bg-bg shadow-[var(--shadow-dropdown)]"
@@ -184,7 +203,7 @@ export function ProductSearch({
                     onMouseEnter={() => setActiveIndex(index)}
                     onClick={() => {
                       setIsOpen(false);
-                      router.push(`/products/${result.slug}`);
+                      router.push(result.exactHref ?? `/products/${result.slug}`);
                     }}
                   >
                     <div className="min-w-0 flex-1">
@@ -207,7 +226,7 @@ export function ProductSearch({
               ))}
             </ul>
           )}
-          <div className="border-t border-border px-4 py-2">
+          {!results[0]?.exactHref && <div className="border-t border-border px-4 py-2">
             <button
               type="button"
               className="font-display text-xs font-medium text-primary hover:underline"
@@ -218,7 +237,7 @@ export function ProductSearch({
             >
               View all results for &ldquo;{query.trim()}&rdquo;
             </button>
-          </div>
+          </div>}
         </div>
       )}
     </div>

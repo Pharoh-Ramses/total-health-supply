@@ -1,6 +1,5 @@
 import type {
   HomepageContent,
-  PromoCard,
   TrustStat,
 } from "@/lib/content/homepage-types";
 
@@ -13,19 +12,6 @@ type HomepageDefaults = Omit<
   practiceNavLinks: HomepageContent["practiceNavLinks"];
 };
 
-const glovePromo: PromoCard = {
-  enabled: true,
-  eyebrow: "Limited time",
-  headline: "Nitrile exam glove sale",
-  description: "$12.85 per 300/bx while the promotion lasts. A listing is not immediate dispatch.",
-  ctaLabel: "Shop gloves",
-  ctaHref: "/search?q=nitrile+gloves",
-  emphasis: "featured",
-  imageUrl: null,
-  imageAlt: "Nitrile exam gloves",
-  product: null,
-};
-
 export const defaultHomepageContent: HomepageDefaults = {
   seo: {
     metaTitle:
@@ -35,16 +21,23 @@ export const defaultHomepageContent: HomepageDefaults = {
     focusKeyword: "medical supplies",
   },
   announcement: {
-    enabled: true,
-    text: "Nitrile exam gloves on sale — $12.85 per 300/bx while supplies last.",
-    ctaLabel: "Shop the sale",
-    ctaHref: "/search?q=nitrile+gloves",
+    enabled: false,
+    text: "",
+    ctaLabel: "Shop now",
     dismissible: true,
   },
   heroHeadline: "Medical supplies for clinics & care facilities",
   heroDescription:
     "Search our full catalog by product name or SKU. Built for clinics, ASCs, and care teams that need speed and accuracy.",
-  heroPromo: glovePromo,
+  heroPromo: {
+    enabled: true,
+    eyebrow: "Practice pricing",
+    headline: "Need a quote?",
+    description: "Tell us which products and quantities you need for your practice.",
+    ctaLabel: "Request pricing",
+    ctaHref: "/request-a-quote",
+    emphasis: "featured",
+  },
   practiceNavHeadline: "Shop by practice",
   practiceNavLinks: [
     { title: "Peptides & IV", href: "/peptides-iv-solutions", iconKey: "medical-group" },
@@ -65,7 +58,7 @@ export const defaultHomepageContent: HomepageDefaults = {
     { title: "Nursing homes", iconKey: "nursing", href: "/assisted-living-solutions" },
     { title: "Hospice", iconKey: "hospice", href: "/categories" },
   ],
-  promotionsHeadline: "Current promotions",
+  promotionsHeadline: "Browse supplies",
   promotions: [
     {
       enabled: true,

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { PersonalShoppingLinks } from "@/components/account/returning-customer";
 import { WhatHappensNext } from "@/components/membership/what-happens-next";
 import { DomainMatchChoice } from "@/components/welcome/domain-match-choice";
 import { PracticeForm } from "@/components/welcome/practice-form";
@@ -35,6 +36,7 @@ export default async function WelcomePracticePage({ searchParams }: PageProps) {
     return (
       <WelcomeShell
         step="practice"
+        notice={<PersonalShoppingLinks />}
         title="Access request sent"
         description="We sent your request to join an existing practice on Total Health Supply."
       >
@@ -81,6 +83,7 @@ export default async function WelcomePracticePage({ searchParams }: PageProps) {
       return (
         <WelcomeShell
           step="practice"
+          notice={<PersonalShoppingLinks />}
           title="Your email matches a practice we work with"
           description="Choose a practice to ask to join, or apply for a new practice. Nothing is sent until you choose."
         >
@@ -105,6 +108,7 @@ export default async function WelcomePracticePage({ searchParams }: PageProps) {
     <WelcomeShell
       step="practice"
       stepLinks={stepLinks}
+      notice={editing ? undefined : <PersonalShoppingLinks />}
       title={
         reapply
           ? "Update and reapply"

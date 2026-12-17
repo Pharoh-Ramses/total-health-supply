@@ -1,5 +1,5 @@
 import { loadCompanyPrices } from "@/lib/cart/account-prices";
-import type { Cart, CartItem } from "@/lib/cart/types";
+import type { Cart } from "@/lib/cart/types";
 import {
   applySubscribeAndSaveDiscount,
   formatSubscriptionFrequency,
@@ -7,8 +7,7 @@ import {
   type PurchaseType,
   type SubscriptionFrequency,
 } from "@/lib/cart/subscribe";
-import { getProductsByIds } from "@/lib/catalog/queries";
-import type { ProductDetail } from "@/lib/catalog/types";
+import { currentCartProducts, resolveUnitListPrice } from "@/lib/cart/products";
 import { centsToDollarString, dollarsToCents } from "@/lib/square/money";
 
 export type CheckoutPriceKind = "retail" | "company" | "subscribe";
@@ -52,24 +51,6 @@ export type CheckoutSummary = {
   missingPriceKeys: string[];
   hasSubscriptions: boolean;
 };
-
-function resolveUnitListPrice(
-  item: CartItem,
-  product: ProductDetail | undefined,
-): number | null {
-  if (!product) {
-    return null;
-  }
-
-  if (item.variationWooCommerceId != null) {
-    const variation = product.variations.find(
-      (entry) => entry.wooCommerceId === item.variationWooCommerceId,
-    );
-    return variation?.price ?? null;
-  }
-
-  return product.price;
-}
 
 function chooseUnitPrice(
   unitListPrice: number,
@@ -161,20 +142,10 @@ export function summarize(
 export async function getCheckoutSummary(cart: Cart): Promise<CheckoutSummary> {
   if (cart.items.length === 0) return summarize([]);
 
-  const productIds = Array.from(
-    new Set(cart.items.map((item) => item.productId)),
-  );
-  const [products, companyPrices] = await Promise.all([
-    getProductsByIds(productIds),
+  const [productsById, companyPrices] = await Promise.all([
+    currentCartProducts(cart.items),
     loadCompanyPrices(),
   ]);
-  const productsById = new Map<string, ProductDetail>();
-  for (const product of products) {
-    productsById.set(product._id, product);
-    if (product.sku) {
-      productsById.set(product.sku, product);
-    }
-  }
 
   const items: CheckoutLineItem[] = [];
   const missingPriceKeys: string[] = [];
@@ -225,8 +196,10 @@ export async function getCheckoutSummary(cart: Cart): Promise<CheckoutSummary> {
       quantity: item.quantity,
       purchaseType,
       subscriptionFrequency: purchaseType === "subscribe" ? item.subscriptionFrequency : null,
-      packaging: product.packaging ?? null,
-      imageUrl: product.imageUrl ?? null,
+      packaging: variation
+        ? variation.sellingUnit ?? variation.packaging ?? null
+        : product.sellingUnit ?? product.packaging ?? null,
+      imageUrl: variation?.imageUrl ?? product.imageUrl ?? null,
       unitListPrice,
       unitListPriceCents,
       unitPrice: priced.unitPrice,

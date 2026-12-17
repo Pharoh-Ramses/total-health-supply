@@ -1,3 +1,4 @@
+import { PRACTICE_SIGNUP } from "@/lib/nav-config";
 import { policyHtmlToPortableText } from "@/lib/cms/html-policy";
 import {
   contentId,
@@ -257,7 +258,7 @@ export function planContentImport(input: {
           eyebrow: SITE_NAME,
           heading: input.homepage.heroHeadline,
           summary: input.homepage.heroDescription,
-          primary: linkFromHref("Become a member", "/sign-up", homeIssues, "home.hero.primary", targets),
+          primary: linkFromHref("Become a member", PRACTICE_SIGNUP, homeIssues, "home.hero.primary", targets),
           secondary: linkFromHref("Browse catalog", "/products", homeIssues, "home.hero.secondary", targets),
         }),
         {
@@ -483,7 +484,6 @@ export function planContentImport(input: {
           hero({
             key: `${policy.slug}-hero`,
             heading: policy.title,
-            summary: "Imported from the existing policy page for editorial review.",
           }),
           {
             _type: "richText",
@@ -827,7 +827,7 @@ function linkFromHref(
   if (href === "/credit-application") {
     return { _type: "link", _key: key, label, destination: "creditApplication" };
   }
-  if (href.startsWith("/products") || href.startsWith("/categories") || href.startsWith("/search") || href.startsWith("/cart") || href === "/sign-up") {
+  if (href.startsWith("/products") || href.startsWith("/categories") || href.startsWith("/search") || href.startsWith("/cart") || href === "/sign-up" || href === PRACTICE_SIGNUP) {
     return { _type: "link", _key: key, label, destination: "shop", shopPath: href };
   }
   if (href.startsWith("https://")) {

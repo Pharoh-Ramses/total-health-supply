@@ -82,4 +82,5 @@ export type BrandItem = {
 
 export type SearchResult = ProductListItem & {
   _score?: number;
+  exactHref?: string;
 };

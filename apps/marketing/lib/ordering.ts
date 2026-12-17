@@ -1,7 +1,10 @@
 export const ORDERING_TITLE = "How ordering works";
 
+export const PAYMENT_TIMING =
+  "Payment clears before we purchase or ship unless you place the order on approved Net 30 terms.";
+
 export const ORDERING_SUMMARY =
-  "Payment clears before we purchase or ship. A listed product is available to order, and that listing is not a promise of immediate dispatch.";
+  `${PAYMENT_TIMING} A listing is not a promise of immediate dispatch.`;
 
 export const ORDERING_STEPS = [
   {
@@ -9,15 +12,15 @@ export const ORDERING_STEPS = [
     text: "Search the shop or tell us what a care setting needs. A pricing request can name products and quantities. It does not create an order or reserve stock.",
   },
   {
-    title: "Payment clears first",
-    text: "We purchase from a vendor and ship only after payment clears. We do not ship an order before it is paid.",
+    title: "Payment clears first for card and standard invoice orders",
+    text: "If you select approved Net 30 terms at checkout, we can order supplies and ship before you pay. Pay by the due date on your invoice. Applying for credit alone does not change when payment is due.",
   },
   {
-    title: "Missing goods come to our warehouse",
-    text: "When the goods are not already here, they come from the vendor to our warehouse. They are not sent unpaid from a supplier as a catalog promise.",
+    title: "Allow time for items we need to order",
+    text: "If we need to order supplies from a vendor, they come to our warehouse before we ship them to you.",
   },
   {
-    title: "A listing is not immediate dispatch",
-    text: "The catalog can keep a product listed so it can be ordered. That listing does not mean the item is on the shelf or that it will dispatch today.",
+    title: "Check delivery timing",
+    text: "A listing is not a promise of immediate dispatch. Contact customer care before ordering if you need supplies by a specific date.",
   },
 ] as const;

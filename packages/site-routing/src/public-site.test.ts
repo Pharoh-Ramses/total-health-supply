@@ -363,3 +363,28 @@ assert.equal(
   valid.NEXT_PUBLIC_SITE_URL,
 );
 console.log("site routing checks ok");
+
+import { legacyProductAlias, legacyShopPath } from "./legacy.ts";
+
+for (const [old, target] of [
+  ["/", null],
+  ["/?s=gauze+4%22&post_type=product", "/search?q=gauze+4%22"],
+  ["/shop/wound-care/gauze/sponges/dukal-woven-cotton-gauze-spongescs-4/", "/products/dukal-woven-cotton-gauze-spongescs-4"],
+  ["/shop/bandages/3m-ace-brand-elastic-bandagescs/", "/products/3m-ace-brand-elastic-bandagescs-17990"],
+  ["/shop/bandages/3m-ace-brand-elastic-bandages-cs/", "/search?q=3m+ace+brand+elastic+bandages+cs"],
+  ["/product-category/supplies/exam-gloves/", "/categories/exam-gloves"],
+  ["/my-account/lost-password/?key=old&login=customer", "/sign-in"],
+  ["/my-account/orders/", "/account/orders"],
+  ["/my-account/view-order/74001/", "/account/orders?q=74001"],
+  ["/my-account/edit-address/shipping/", "/account/addresses"],
+  ["/checkout/order-received/123/?key=old", "/account/orders"],
+  ["/account/orders", null],
+  ["/checkout", null],
+  ["/cart", null],
+] as const) {
+  assert.equal(legacyShopPath(new URL(old, defaultShopOrigin)), target, old);
+}
+
+assert.equal(legacyProductAlias("dynarex-nitrile-exam-glovescs"), "/products/dynarex-nitrile-exam-glovescs-43162");
+assert.equal(legacyProductAlias("unknown-product-123456"), null);
+assert.equal(legacyProductAlias("constructor"), null);

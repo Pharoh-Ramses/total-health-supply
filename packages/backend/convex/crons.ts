@@ -4,6 +4,8 @@ import { internal } from "./_generated/api";
 
 const crons = cronJobs();
 
+crons.interval("expire shopping carts", { minutes: 5 }, internal.carts.expire, {});
+
 crons.interval("process automatic purchases", { minutes: 5 }, internal.recurring.sweep, {});
 
 crons.interval("retry ShipStation sends", { minutes: 10 }, internal.shipstation.sweep, {});

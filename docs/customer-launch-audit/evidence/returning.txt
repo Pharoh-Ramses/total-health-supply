@@ -1,0 +1,24 @@
+
+ RUN  v3.2.7 /home/ramses/Code/total-health-supply/.scratch/customer-journeys/demo
+
+stdout | convex/returning.test.ts > same verified email
+same verified email {"first":["74001"],"afterVerification":["74001"]}
+
+stdout | convex/returning.test.ts > case difference
+case difference {"first":["74001"],"afterVerification":["74001"]}
+
+stdout | convex/returning.test.ts > guest receipt
+guest receipt {"first":["74001"],"afterVerification":["74001"]}
+
+stdout | convex/returning.test.ts > different address
+different address {"first":[],"afterVerification":[]}
+
+stdout | convex/returning.test.ts > unverified at first sign-in
+unverified at first sign-in {"first":[],"afterVerification":[]}
+
+ ✓ convex/returning.test.ts (5 tests) 264ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  00:06:33
+   Duration  648ms (transform 282ms, setup 0ms, collect 196ms, tests 264ms, environment 16ms, prepare 42ms)

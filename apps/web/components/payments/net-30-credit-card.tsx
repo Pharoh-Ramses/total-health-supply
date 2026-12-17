@@ -36,9 +36,9 @@ export function Net30CreditCard({ data }: { data: ShopperCreditTerms }) {
               <Badge variant="neutral">Not active</Badge>
             </div>
             <p className="mt-2 text-sm leading-6 text-ink-secondary">
-              Approved practices with Net 30 terms ship orders right away and
-              pay invoices by bank transfer within 30 days, up to their credit
-              limit.
+              Orders usually require payment before shipping. If your practice
+              has approved Net 30 credit, eligible orders within your available
+              limit can ship before payment. Pay by bank transfer within 30 days.
             </p>
           </div>
           <ZoneLink

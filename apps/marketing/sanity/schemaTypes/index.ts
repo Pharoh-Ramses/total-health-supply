@@ -336,7 +336,7 @@ export const schemaTypes = [
         name: "productIds",
         type: "array",
         of: [defineArrayMember({ type: "string" })],
-        description: "Stable Convex SKU ids.",
+        description: "Use product SKU codes, which stay the same when the shop catalog moves.",
       }),
       defineField({ name: "categorySlug", type: "string" }),
     ],
@@ -359,7 +359,7 @@ export const schemaTypes = [
                 name: "productIds",
                 type: "array",
                 of: [defineArrayMember({ type: "string" })],
-                description: "Stable Convex SKU ids. Each one is named on the page and links to its product.",
+                description: "Use product SKU codes, which stay the same when the shop catalog moves. Each one is named on the page and links to its product.",
                 validation: (rule) => rule.max(6),
               }),
               defineField({
@@ -576,7 +576,12 @@ export const schemaTypes = [
       defineField({ name: "announcementEnabled", type: "boolean", initialValue: false }),
       defineField({ name: "announcementText", type: "string" }),
       defineField({ name: "announcementLabel", type: "string" }),
-      defineField({ name: "announcementHref", type: "string" }),
+      defineField({
+        name: "announcementHref",
+        type: "string",
+        description:
+          "For sales, use /products/product-slug?sku=SKU. The shop supplies the product name and current sale price. Expired or missing offers stay hidden.",
+      }),
       defineField({ name: "contactEmail", type: "string" }),
       defineField({ name: "contactPhone", type: "string" }),
       defineField({ name: "addressLine1", type: "string" }),

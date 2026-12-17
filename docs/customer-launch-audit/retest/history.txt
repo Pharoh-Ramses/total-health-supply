@@ -1,0 +1,5 @@
+same verified email {"first":["74001"],"afterVerification":["74001"]}
+case difference {"first":["74001"],"afterVerification":["74001"]}
+guest receipt {"first":["74001"],"afterVerification":["74001"]}
+different address {"first":[],"afterVerification":[]}
+unverified at first sign-in {"first":[],"afterVerification":["74001"]}

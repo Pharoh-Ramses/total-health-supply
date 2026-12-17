@@ -1,0 +1,5 @@
+PASS phone 320 dark mode, Escape, validation, direct SKU, shared badge, pack, Enter, reload, cancel and clear
+PASS search 390 empty result retained in search and quote, restricted item blocks guest add
+PASS subscription 390 terms, one discounted subtotal and included savings, remove final item
+PASS browse 1320 list, sort, category, brand, second page and back, saved after reload, quick add
+PASS handoff 1366 practice to shop and quote, WooCommerce search, original product, order number preserved at sign-in

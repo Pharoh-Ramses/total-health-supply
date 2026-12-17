@@ -1,6 +1,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+import { cartLine } from "./lib/cartLine";
 import { clientCompanyV, clientPriceV, clientSignupV, clientUserLinkStatusV, membershipV, orderStatsV } from "./lib/clients";
 import { clientApiScopeV } from "./lib/clientApi";
 import { catalogRuleV, convergenceStateV, overrideDecisionV, priceSourceV, pricingRuleV } from "./lib/clientCatalog";
@@ -162,6 +163,13 @@ export const wooOrderFacts = v.object({
 });
 
 export default defineSchema({
+  carts: defineTable({
+    idHash: v.string(),
+    revision: v.number(),
+    expiresAt: v.number(),
+    items: v.array(cartLine),
+  }).index("by_id_hash", ["idHash"]).index("by_expiry", ["expiresAt"]),
+
   routinePurchases: defineTable({
     ownerClerkUserId: v.string(), ownerVerifiedEmail: v.string(),
     customerId: v.id("storefrontCustomers"), clientId: v.id("clients"),
@@ -170,7 +178,7 @@ export default defineSchema({
     shipping: storefrontAddress, billing: storefrontAddress, card: cardV, target: targetV,
     maximumCents: v.number(), consentVersion: v.string(), consentAt: v.number(),
     state: planStateV, currentOccurrenceId: v.optional(v.id("routineOccurrences")), createdAt: v.number(),
-  }).index("by_owner", ["ownerClerkUserId"]).index("by_due", ["state.kind", "nextAt"]),
+  }).index("by_owner", ["ownerClerkUserId"]).index("by_customer", ["customerId"]).index("by_due", ["state.kind", "nextAt"]),
   routineOccurrences: defineTable({
     planId: v.id("routinePurchases"), revision: v.number(), dueAt: v.number(),
     quote: quoteV, target: targetV, card: cardV, request: v.string(), reference: v.string(),

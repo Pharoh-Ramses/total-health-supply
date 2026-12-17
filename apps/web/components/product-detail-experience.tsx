@@ -25,8 +25,6 @@ import { QuantityError, QuantityInput } from "@/components/ui/quantity-input";
 import { ZoneLink } from "@/components/zone-link";
 import {
   applySubscribeAndSaveDiscount,
-  formatNextDeliveryDate,
-  getNextDeliveryDate,
   SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT,
   type PurchaseType,
   type SubscriptionFrequency,
@@ -118,10 +116,7 @@ export function ProductDetailExperience({
     ? (selectedVariation?.packaging ?? null)
     : (product.packaging ?? null);
 
-  const details = useMemo(
-    () => resolveProductDetails(product, selectedVariation),
-    [product, selectedVariation],
-  );
+  const details = resolveProductDetails(product, selectedVariation);
   const departments = product.categories.filter(isListedCategory);
 
   const saveableProduct = selectedVariation?.skuId
@@ -160,16 +155,20 @@ export function ProductDetailExperience({
           activeRegularPrice > activePrice
         ? activeRegularPrice
         : null;
-  const nextDeliveryLabel = formatNextDeliveryDate(
-    getNextDeliveryDate(subscriptionFrequency),
-  );
+  const quote = new URLSearchParams({
+    name: selectedVariation?.name ? `${product.title} · ${selectedVariation.name}` : product.title,
+    quantity: String(quantity),
+  });
+  if (activeSku) quote.set("sku", activeSku);
+  const unit = sellingUnit ?? packagingText;
+  if (unit) quote.set("unit", unit);
 
   const variantPrices = new Set(
     product.variations.map((variation) => variation.price),
   );
   const showVariantPrices = variantPrices.size > 1;
   const awaitingTerms = subscribing && !termsAccepted;
-  const ctaLabel = subscribing ? "Subscribe & Save" : "Add to cart";
+  const ctaLabel = "Add to cart";
 
   const cartProps = {
     productId: cartProductId,
@@ -200,7 +199,12 @@ export function ProductDetailExperience({
   return (
     <div className="grid gap-6 md:grid-cols-2 md:gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(22rem,1fr)] lg:gap-12 xl:gap-16">
       <div className="md:sticky md:top-24 md:self-start">
-        <ProductMedia src={activeImageUrl} alt={activeImageAlt} />
+        <ProductMedia
+          src={activeImageUrl}
+          alt={activeImageAlt}
+          sku={activeSku}
+          unit={sellingUnit ?? packagingText}
+        />
       </div>
 
       <div className="min-w-0">
@@ -318,7 +322,6 @@ export function ProductDetailExperience({
               subscribePrice={subscribePrice}
               frequency={subscriptionFrequency}
               onFrequencyChange={setSubscriptionFrequency}
-              nextDeliveryLabel={nextDeliveryLabel}
               termsAccepted={termsAccepted}
               onTermsAcceptedChange={setTermsAccepted}
             />
@@ -356,7 +359,7 @@ export function ProductDetailExperience({
               htmlFor="product-quantity"
               className="col-span-2 font-display text-xs text-muted"
             >
-              Qty
+              Qty{unit ? ` · ${unit}` : ""}
             </label>
             <QuantityInput
               stepper
@@ -394,7 +397,7 @@ export function ProductDetailExperience({
             Contact customer care
           </ZoneLink>{" "}
           or{" "}
-          <ZoneLink href="/request-a-quote" className={quietLinkClass}>
+          <ZoneLink href={`/request-a-quote?${quote}`} className={quietLinkClass}>
             request a quote
           </ZoneLink>
           .

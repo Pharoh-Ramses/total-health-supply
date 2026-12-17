@@ -1,3 +1,4 @@
+import { PRACTICE_SIGNUP } from "@/lib/nav-config";
 import { stegaClean } from "next-sanity";
 import { INTAKE_FORM_META } from "@ths/backend/intake";
 
@@ -40,7 +41,7 @@ export function hrefForLink(link: MarketingLink | null | undefined): string | nu
     case "shop": {
       const shopPath = stegaClean(link.shopPath)?.trim();
       if (!shopPath || !shopPath.startsWith("/") || shopPath.startsWith("//")) return null;
-      return `${getShopOrigin()}${shopPath}`;
+      return `${getShopOrigin()}${shopPath === "/sign-up" ? PRACTICE_SIGNUP : shopPath}`;
     }
 
     case "external": {

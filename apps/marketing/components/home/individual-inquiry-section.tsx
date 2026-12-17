@@ -1,5 +1,6 @@
 import { AppAnchor } from "@/components/app-anchor";
 import { IndividualInterestForm } from "@/components/intake/individual-interest-form";
+import { IntakeAvailability } from "@/components/intake/intake-availability";
 
 const HIGHLIGHTS = [
   "Self-pay options for home and personal medical supplies",
@@ -54,7 +55,9 @@ export function IndividualInquirySection() {
           </div>
 
           <div className="rounded-lg border border-border bg-bg p-6 sm:p-8">
-            <IndividualInterestForm sourcePath="/" campaign="homepage-individual" />
+            <IntakeAvailability>
+              <IndividualInterestForm sourcePath="/" campaign="homepage-individual" />
+            </IntakeAvailability>
           </div>
         </div>
       </div>

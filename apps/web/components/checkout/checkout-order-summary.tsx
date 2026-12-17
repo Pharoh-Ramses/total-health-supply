@@ -1,3 +1,4 @@
+import { ShippingNote } from "@/components/checkout/shipping-note";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
@@ -37,9 +38,7 @@ function LineItem({ item, view }: { item: PlannedLine; view: CheckoutView }) {
         {removed ? null : (
           <p className="mt-1 text-xs text-muted">
             {formatMoneyFromCents(item.unitPriceCents)} per ordered unit ·{" "}
-            {item.packaging
-              ? `Packaging: ${item.packaging}`
-              : "Selling unit unconfirmed"}
+            {item.packaging ?? "Check pack size with customer care"}
           </p>
         )}
         <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -50,7 +49,7 @@ function LineItem({ item, view }: { item: PlannedLine; view: CheckoutView }) {
           ) : null}
           {!removed && item.priceKind === "company" ? (
             <span className="font-display text-xs text-accent">
-              Company price
+              Company savings included
             </span>
           ) : null}
           {!removed && item.priceKind === "subscribe" ? (
@@ -126,26 +125,26 @@ export function CheckoutOrderSummary({
         {payable.companySavingsCents > 0 ? (
           <div className="flex items-center justify-between gap-3">
             <p className="font-display text-sm text-ink-secondary">
-              Company price
+              Company savings included
             </p>
             <p className="font-display text-sm font-medium text-accent">
-              −{formatMoneyFromCents(payable.companySavingsCents)}
+              {formatMoneyFromCents(payable.companySavingsCents)}
             </p>
           </div>
         ) : null}
         {payable.subscribeSavingsCents > 0 ? (
           <div className="flex items-center justify-between gap-3">
             <p className="font-display text-sm text-ink-secondary">
-              Subscribe &amp; Save
+              Subscribe &amp; Save savings included
             </p>
             <p className="font-display text-sm font-medium text-accent">
-              −{formatMoneyFromCents(payable.subscribeSavingsCents)}
+              {formatMoneyFromCents(payable.subscribeSavingsCents)}
             </p>
           </div>
         ) : null}
         <div className="flex items-center justify-between gap-3">
           <p className="font-display text-sm text-ink-secondary">Shipping</p>
-          <p className="font-display text-sm text-ink">Arranged after order</p>
+          <p className="font-display text-sm text-ink">Quoted separately</p>
         </div>
         <div className="flex items-center justify-between gap-3 pt-1">
           <p className="font-display text-sm font-medium text-ink">
@@ -153,15 +152,16 @@ export function CheckoutOrderSummary({
               ? `Invoice total (Net ${view.terms.netDays})`
               : view.method === "invoice"
                 ? "Invoice total"
-                : "Due today"}
+                : "Total before shipping"}
           </p>
           <p className="font-display text-base font-semibold tabular-nums text-ink">
             {formatMoneyFromCents(payable.subtotalCents)}
           </p>
         </div>
+        <ShippingNote />
         {usingTerms && view.terms ? (
           <p className="font-display text-xs text-ink-secondary">
-            Nothing is charged today. Ships now; pay the invoice by bank
+            Nothing is charged today. Pay the invoice by bank
             transfer within {view.terms.netDays} days.
           </p>
         ) : view.method === "invoice" ? (
@@ -185,7 +185,7 @@ export function CheckoutOrderSummary({
             {usingTerms || view.method === "invoice"
               ? " Placing it"
               : " Paying"}{" "}
-            does not start an automatic reorder. Set a schedule on{" "}
+            does not start an automatic reorder. Check your scheduling options under{" "}
             <Link
               href="/account/auto-reorders"
               className="text-primary hover:text-primary-hover"

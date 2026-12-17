@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { AppAnchor } from "@/components/app-anchor";
 import { HeaderNav } from "@/components/header-nav";
 import { ShopSearchForm } from "@/components/shop-search-form";
-import type { NavItem } from "@/lib/nav-config";
+import { PRACTICE_SIGNUP, type NavItem } from "@/lib/nav-config";
 
 export function MobileNav({ items }: { items: NavItem[] }) {
   const [open, setOpen] = useState(false);
@@ -64,12 +64,12 @@ export function MobileNav({ items }: { items: NavItem[] }) {
       {open ? (
         <div
           id="mobile-nav-panel"
-          className="absolute right-0 top-[calc(100%+8px)] z-[var(--z-dropdown)] w-[min(100vw-3rem,22rem)] overflow-hidden rounded-lg border border-border bg-bg shadow-[var(--shadow-dropdown)]"
+          className="absolute right-0 top-[calc(100%+8px)] z-[var(--z-dropdown)] w-[min(100vw-3rem,22rem)] max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-lg border border-border bg-bg shadow-[var(--shadow-dropdown)]"
         >
           <div className="border-b border-border p-4">
             <ShopSearchForm variant="menu" />
           </div>
-          <div className="max-h-[min(70dvh,32rem)] overflow-y-auto p-3">
+          <div className="p-3">
             <HeaderNav
               items={items}
               orientation="vertical"
@@ -85,7 +85,7 @@ export function MobileNav({ items }: { items: NavItem[] }) {
               Sign in
             </AppAnchor>
             <AppAnchor
-              href="/sign-up"
+              href={PRACTICE_SIGNUP}
               onClick={() => closeMenu(false)}
               className="inline-flex min-h-11 items-center justify-center rounded-md border border-transparent bg-primary px-3.5 font-display text-sm font-medium text-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >

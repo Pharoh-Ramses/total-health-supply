@@ -194,12 +194,17 @@ export function verifiedSellingUnit(input: {
   optionLabel?: string | null;
   siblingSuffixes?: readonly string[];
 }): string | null {
-  return (
+  const unit =
     sellingUnitFromSku(
       input.sku,
       input.packaging,
       [input.title, input.slug, input.optionLabel],
       input.siblingSuffixes,
-    ) ?? sellingUnitFromCodeLine(input.description ?? null)
-  );
+    ) ?? sellingUnitFromCodeLine(input.description ?? null);
+  if (unit || input.packaging || splitUnitSuffix(input.sku)) return unit;
+  const pack = input.title?.match(/\((Box|Pack|Case|Bag|Carton|Tray) of (\d{1,3}(?:,\d{3})+|\d+)\)\s*$/i);
+  if (!pack) return null;
+  const count = wholeCount(pack[2]!);
+  const name = pack[1]!;
+  return count ? `${name[0]!.toUpperCase()}${name.slice(1).toLowerCase()} of ${count}` : null;
 }

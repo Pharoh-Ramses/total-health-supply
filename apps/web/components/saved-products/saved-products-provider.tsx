@@ -210,7 +210,7 @@ function SavedHint({
       <p className="flex-1 font-display text-sm text-ink">
         Saved on this device.{" "}
         <Link
-          href={signedIn ? "/welcome" : "/sign-up"}
+          href={signedIn ? "/welcome" : "/sign-up?redirect_url=/welcome"}
           className="font-medium text-primary hover:underline"
         >
           Become a member

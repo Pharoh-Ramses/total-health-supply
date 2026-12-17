@@ -169,3 +169,9 @@ test("a refusal places nothing, and a lost response asks for a retry with the sa
   expect(lost).toMatchObject({ ok: false, outcome: "unknown" });
   expect(deps.remove).not.toHaveBeenCalled();
 });
+
+test("a cart read failure stops before placing an order", async () => {
+  deps.cart.mockRejectedValueOnce(new Error("cart unavailable"));
+  await expect(placeInvoiceOrderAction(input())).resolves.toMatchObject({ ok: false, outcome: "not_placed" });
+  expect(deps.command).not.toHaveBeenCalled();
+});

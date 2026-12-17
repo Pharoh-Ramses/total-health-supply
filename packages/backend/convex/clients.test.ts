@@ -389,6 +389,115 @@ test("a Woo customer claimed by one Clerk user is never taken over by another wi
   expect(await shopperPrices(ada)).toEqual(acmePrices);
 });
 
+const buyerEmail = "buyer@example.com";
+const sale: Sale = { email: buyerEmail, lines: [["GAU-4X4-100", 2, 6.5]] };
+const buyerIdentity = { subject: "returning_buyer", email: "BUYER@Example.com", emailVerified: true };
+
+async function orderNumbers(buyer: Tester) {
+  const orders = await buyer.query(api.account.orders, { paginationOpts: { numItems: 10, cursor: null } });
+  return orders.page.map((order) => order.orderNumber);
+}
+
+test.each([0, 844])("a verified login recovers Woo customer %i after an unverified visit", async (customer) => {
+  const base = convexTest(schema, modules);
+  await sync(await seeded(base), [[74001, { ...sale, customer }]]);
+  const unverified = base.withIdentity({ ...buyerIdentity, emailVerified: false });
+  const placeholder = await unverified.mutation(api.commerce.ensureCustomer, { email: buyerEmail });
+  expect(await orderNumbers(unverified)).toEqual([]);
+  const buyer = base.withIdentity(buyerIdentity);
+  expect(await buyer.query(api.commerce.getCustomer, {})).toMatchObject({ _id: placeholder._id, canClaimHistory: true });
+  const claimed = await buyer.mutation(api.commerce.ensureCustomer, { email: buyerIdentity.email });
+  expect(await orderNumbers(buyer)).toEqual(["74001"]);
+  expect(claimed).toMatchObject({ ordersCount: 1, totalSpent: 13, billing: { email: buyerEmail } });
+  expect(await buyer.mutation(api.commerce.ensureCustomer, { email: buyerIdentity.email })).toMatchObject({
+    _id: claimed._id, firstName: "buyer", lastName: "Buyer",
+  });
+  expect(await base.run((ctx) => ctx.db.query("storefrontCustomers").withIndex("by_email", q => q.eq("email", buyerEmail)).collect())).toHaveLength(1);
+});
+
+test("an import after the first visit waits for a verified identity, including on resync", async () => {
+  const base = convexTest(schema, modules);
+  const staff = await seeded(base);
+  const unverified = base.withIdentity({ ...buyerIdentity, emailVerified: false });
+  await unverified.mutation(api.commerce.ensureCustomer, { email: buyerEmail });
+  await sync(staff, [[74001, sale]]);
+  expect(await orderNumbers(unverified)).toEqual([]);
+  const buyer = base.withIdentity(buyerIdentity);
+  await buyer.mutation(api.commerce.ensureCustomer, { email: buyerEmail });
+  await sync(staff, [[74001, sale], [74002, { ...sale, day: 2 }]]);
+  expect(await orderNumbers(buyer)).toEqual(["74002", "74001"]);
+});
+
+test("a different verified email cannot recover an order by submitting its billing email", async () => {
+  const base = convexTest(schema, modules);
+  await sync(await seeded(base), [[74001, sale]]);
+  const buyer = base.withIdentity({ ...buyerIdentity, email: "other@example.com" });
+  await buyer.mutation(api.commerce.ensureCustomer, { email: buyerEmail });
+  expect(await orderNumbers(buyer)).toEqual([]);
+});
+
+test("two Woo customer IDs sharing a mailbox stay separate until customer care reviews them", async () => {
+  const base = convexTest(schema, modules);
+  await sync(await seeded(base), [[74001, { ...sale, customer: 844 }], [74002, { ...sale, customer: 845 }]]);
+  const buyer = base.withIdentity(buyerIdentity);
+  await buyer.mutation(api.commerce.ensureCustomer, { email: buyerEmail });
+  expect(await orderNumbers(buyer)).toEqual([]);
+  const orders = await base.run(ctx => ctx.db.query("storefrontOrders").collect());
+  expect(new Set(orders.map(order => order.customerId)).size).toBe(2);
+  for (const order of orders) expect(await buyer.query(api.account.order, { orderId: order._id })).toBeNull();
+});
+
+test("two practices sharing an imported mailbox do not grant practice or order access on login", async () => {
+  const base = convexTest(schema, modules);
+  await sync(await seeded(base), [[74001, { ...sale, company: "Acme" }], [74002, { ...sale, company: "Bright" }]]);
+  const buyer = base.withIdentity(buyerIdentity);
+  await buyer.mutation(api.commerce.ensureCustomer, { email: buyerEmail });
+  expect(await orderNumbers(buyer)).toEqual([]);
+  expect(await buyer.query(api.account.portal, {})).toMatchObject({ kind: "no_client" });
+});
+
+test("verification keeps an existing profile with saved addresses, even with a matching Woo receipt", async () => {
+  const base = convexTest(schema, modules);
+  await sync(await seeded(base), [[74001, sale]]);
+  const unverified = base.withIdentity({ ...buyerIdentity, emailVerified: false });
+  const current = await unverified.mutation(api.commerce.ensureCustomer, { email: buyerEmail });
+  const shipping = { ...wooOrder(1, sale).shipping, address1: "Saved address" };
+  await unverified.mutation(api.commerce.saveAddresses, { shipping });
+  const buyer = base.withIdentity(buyerIdentity);
+  expect(await buyer.mutation(api.commerce.ensureCustomer, { email: buyerEmail })).toMatchObject({ _id: current._id, shipping });
+  expect(await orderNumbers(buyer)).toEqual([]);
+});
+
+test("a cancelled order still belongs to the original profile even when its sales count is zero", async () => {
+  const base = convexTest(schema, modules);
+  await sync(await seeded(base), [[74001, sale]]);
+  const unverified = base.withIdentity({ ...buyerIdentity, emailVerified: false });
+  const current = await unverified.mutation(api.commerce.ensureCustomer, { email: buyerEmail });
+  await base.run(async ctx => {
+    const address = wooOrder(1, sale).shipping;
+    await ctx.db.insert("storefrontOrders", {
+      storefrontId: current.storefrontId, customerId: current._id, clerkUserId: buyerIdentity.subject,
+      orderNumber: "SHOP-42", status: "cancelled", email: buyerEmail, total: 0, currency: "USD",
+      billing: address, shipping: address, lineItems: [], createdAt: 1,
+    });
+  });
+  const buyer = base.withIdentity(buyerIdentity);
+  expect((await buyer.mutation(api.commerce.ensureCustomer, { email: buyerEmail }))._id).toBe(current._id);
+  expect(await orderNumbers(buyer)).toEqual(["SHOP-42"]);
+});
+
+test("a guest import for a different practice does not extend an earlier buyer's access", async () => {
+  const base = convexTest(schema, modules);
+  const staff = await seeded(base);
+  await sync(staff, [[74001, { ...sale, company: "Bright" }]]);
+  const buyer = base.withIdentity(buyerIdentity);
+  await buyer.mutation(api.commerce.ensureCustomer, { email: buyerEmail });
+  expect(await orderNumbers(buyer)).toEqual(["74001"]);
+  await sync(staff, [[74002, { ...sale, company: "Acme" }]]);
+  expect(await orderNumbers(buyer)).toEqual(["74001"]);
+  expect(await buyer.query(api.account.portal, {})).toMatchObject({ kind: "client", client: { name: "Bright" } });
+});
+
 test("a refresh converges, and a second refresh writes nothing", async () => {
   const t = await seeded();
   await sync(t, [
@@ -967,4 +1076,13 @@ test("upgrading licenses marks pre-cause membership closures, writes nothing on 
     before[1],
   ]);
   expect((await t.mutation(internal.migrations.upgradeLicenses, { dryRun: false })).tally).toMatchObject({ changed: 0 });
+});
+
+test("an imported receipt at a staff mailbox cannot be claimed by a shopper", async () => {
+  const base = convexTest(schema, modules);
+  const email = "training@totalhealth.supply";
+  await sync(await seeded(base), [[74001, { ...sale, email }]]);
+  const buyer = base.withIdentity({ ...buyerIdentity, email });
+  await buyer.mutation(api.commerce.ensureCustomer, { email });
+  expect(await orderNumbers(buyer)).toEqual([]);
 });

@@ -1,42 +1,69 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ZoneLink } from "@/components/zone-link";
 
-import { BankTransfer, formatDueDay } from "@/components/checkout/bank-transfer";
+import {
+  BankTransfer,
+  formatDueDay,
+} from "@/components/checkout/bank-transfer";
 import { getCart } from "@/lib/cart/store";
 import { getAccountOrder, type AccountOrder } from "@/lib/commerce/account";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { formatPrice } from "@/lib/utils";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "Order received",
-  description: "Your Total Health Supply order was received.",
+  title: "Order status",
+  description: "Review your Total Health Supply order status.",
   path: "/checkout/success",
   noIndex: true,
 });
 
 type CheckoutSuccessPageProps = {
-  searchParams: Promise<{
-    paymentId?: string;
-    orderId?: string;
-    orderNumber?: string;
-  }>;
+  searchParams: Promise<{ orderId?: string | string[] }>;
 };
 
 export default async function CheckoutSuccessPage({
   searchParams,
 }: CheckoutSuccessPageProps) {
-  const params = await searchParams;
-  const paymentId = params.paymentId?.trim();
-  const orderId = params.orderId?.trim();
-  const orderNumber = params.orderNumber?.trim();
-  const order = orderId
-    ? await getAccountOrder(orderId).catch(() => null)
-    : null;
-  const leftInCart = (await getCart()).items.length;
-  if (order?.bankTransfer) {
+  const { orderId } = await searchParams;
+  const order =
+    typeof orderId === "string"
+      ? await getAccountOrder(orderId.trim()).catch(() => null)
+      : null;
+  if (
+    !order ||
+    ["cancelled", "refunded", "failed"].includes(order.status) ||
+    (!order.paid && !order.bankTransfer)
+  ) {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-6 py-12">
+        <h1 className="font-display text-3xl font-semibold">
+          Check your order status
+        </h1>
+        <p className="mt-3 text-sm leading-6">
+          We couldn’t confirm a payment here. Check your orders before trying
+          again. If you submitted payment and don’t see the order, contact
+          customer care before paying again.
+        </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link href="/account/orders" className={primaryLink}>
+            View orders
+          </Link>
+          <ZoneLink href="/contact" className={secondaryLink}>
+            Contact customer care
+          </ZoneLink>
+        </div>
+      </div>
+    );
+  }
+  const leftInCart = await getCart().then(
+    (cart) => cart.items.length,
+    () => 0,
+  );
+  if (!order.paid && order.bankTransfer) {
     return <InvoicePlaced order={order} leftInCart={leftInCart} />;
   }
-  const subscribed = order?.lineItems.some(
+  const subscribed = order.lineItems.some(
     (line) => line.purchaseType === "subscribe",
   );
 
@@ -47,15 +74,17 @@ export default async function CheckoutSuccessPage({
         Payment received
       </h1>
       <p className="mt-2 text-sm text-ink-secondary">
-        {orderNumber
-          ? `Order ${orderNumber} is saved to your account.`
-          : "Your payment completed and the order was saved to your account."}
+        Order {order.orderNumber} is saved to your account.
         {subscribed ? (
           <>
             {" "}
             A Subscribe &amp; Save line on the order records that choice. It
-            does not start an automatic reorder. Set a schedule on{" "}
-            <Link href="/account/auto-reorders" className="text-primary hover:text-primary-hover">
+            does not start an automatic reorder. Check your scheduling options
+            under{" "}
+            <Link
+              href="/account/auto-reorders"
+              className="text-primary hover:text-primary-hover"
+            >
               automatic reorders
             </Link>
             .
@@ -68,53 +97,20 @@ export default async function CheckoutSuccessPage({
           {leftInCart === 1
             ? "1 product was not part of this order and is still in your cart."
             : `${leftInCart} products were not part of this order and are still in your cart.`}{" "}
-          <Link href="/cart" className="font-medium text-primary hover:text-primary-hover">
+          <Link
+            href="/cart"
+            className="font-medium text-primary hover:text-primary-hover"
+          >
             See why in your cart
           </Link>
           .
         </div>
       ) : null}
 
-      <div className="mt-8 space-y-3">
-        {orderNumber ? (
-          <div className="rounded-lg border border-border bg-surface px-5 py-4">
-            <p className="font-display text-xs uppercase tracking-wide text-muted">
-              Order number
-            </p>
-            <p className="mt-2 font-display text-sm font-medium text-ink">
-              {orderNumber}
-            </p>
-          </div>
-        ) : null}
-
-        {paymentId ? (
-          <div className="rounded-lg border border-border bg-surface px-5 py-4">
-            <p className="font-display text-xs uppercase tracking-wide text-muted">
-              Square payment id
-            </p>
-            <p className="mt-2 break-all font-mono text-sm text-ink">
-              {paymentId}
-            </p>
-          </div>
-        ) : null}
-      </div>
-
       <div className="mt-8 flex flex-wrap gap-3">
-        {orderId ? (
-          <Link
-            href={`/account/orders/${orderId}`}
-            className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 font-display text-sm font-medium text-bg transition-colors hover:bg-primary-hover"
-          >
-            View order
-          </Link>
-        ) : (
-          <Link
-            href="/account/orders"
-            className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 font-display text-sm font-medium text-bg transition-colors hover:bg-primary-hover"
-          >
-            View orders
-          </Link>
-        )}
+        <Link href={`/account/orders/${order._id}`} className={primaryLink}>
+          View order
+        </Link>
         <Link
           href="/products"
           className="inline-flex h-11 items-center justify-center rounded-md border border-border bg-bg px-5 font-display text-sm font-medium text-ink transition-colors hover:bg-surface"
@@ -138,7 +134,6 @@ function InvoicePlaced({
   order: AccountOrder;
   leftInCart: number;
 }) {
-  const email = order.billing.email ?? order.placedBy.email;
   const terms = order.paymentTerms;
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-12">
@@ -148,7 +143,7 @@ function InvoicePlaced({
       </h1>
       <p className="mt-2 text-sm leading-6 text-ink-secondary">
         Order {order.orderNumber} is saved to your account. Nothing was charged
-        to a card. We emailed invoice {order.invoice.number} to {email}.
+        to a card. You can view invoice {order.invoice.number} below.
         {terms
           ? " Your order is being prepared for shipment now on Net " +
             terms.netDays +

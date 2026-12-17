@@ -1,0 +1,37 @@
+1 DUK 6412 1 [
+  'Dukal™ Gauze Sponge 4" x 4", 12-Ply Sterile (Box of 50) added to cart.',
+  ''
+] Add to cart
+2 55095 2 [ 'HALYARD STERLING NITRILE™ EXAM GLOVE(cs) added to cart.', '' ] Add to cart
+3 P751018 3 [ 'PRO ADVANTAGE® EXAM TABLE PAPER(cs) added to cart.', '' ] Add to cart
+4 MCK 58-204 4 [
+  'McKesson Alcohol Prep Pads, Sterile, Medium, 70% Isopropyl Alcohol added to cart.',
+  ''
+] Add to cart
+5 99982 5 [ 'DUKAL ECONOMY ADHESIVE BANDAGES(cs) added to cart.', '' ] Add to cart
+6 DUK 9006 6 [ 'DUKAL COTTON TIPPED APPLICATORS(BX) added to cart.', '' ] Add to cart
+7 368650 7 [
+  'BD VACUTAINER® ECLIPSE™ BLOOD COLLECTION NEEDLES(cs) added to cart.',
+  ''
+] Add to cart
+8 BD 367283 8 [
+  'BD VACUTAINER® SAFETY-LOK™ BLOOD COLLECTION SETS(BX) added to cart.',
+  ''
+] Add to cart
+Storage refusal [ 'NameValuePairExceedsMaxSize' ]
+9 366704 8 [
+  'BD VACUTAINER® PLUS PLASTIC BLOOD COLLECTION TUBES (NO ADDITIVE)(cs) added to cart.',
+  ''
+] Add to cart
+after waiting Total Health
+Supply
+Products
+Departments
+Search products by name or SKU
+Sign in
+Become a member
+Cart
+8
+Reloaded Cart8 items 8 [
+  'Order summarySubtotal$463.67ShippingArranged after orderingCheck out'
+]

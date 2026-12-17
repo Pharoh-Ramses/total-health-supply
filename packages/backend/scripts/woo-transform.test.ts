@@ -127,6 +127,7 @@ const result = transformWooCatalog({
   ],
 });
 
+assert.equal(result.brands.find(row => row.slug === "wondfo-usa")?.productCount, 0);
 assert.equal(result.stats.skippedHiddenOrDraft, 1);
 assert.equal(result.stats.skippedNoPrice, 1);
 assert.equal(result.skus.some((row) => row.sku === "WON WETG-300" && row.wooRetailPrice === 23.31), true);

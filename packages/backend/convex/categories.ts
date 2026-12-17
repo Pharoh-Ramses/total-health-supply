@@ -36,10 +36,7 @@ export const getBySlug = publicQuery({
       getStorefrontBySlug(ctx, "ths"),
     ]);
 
-    const useGrouped =
-      category.groupedProductCount !== undefined ||
-      children.some((child) => child.groupedProductCount !== undefined) ||
-      Boolean(ths && hasGroupedProducts(ths));
+    const useGrouped = ths && hasGroupedProducts(ths);
     const countOf = (item: {
       productCount: number;
       groupedProductCount?: number;
@@ -69,9 +66,8 @@ export const listRoots = publicQuery({
       .query("categories")
       .withIndex("by_is_root", (q) => q.eq("isRoot", true))
       .take(128);
-    const useGrouped = roots.some(
-      (category) => category.groupedProductCount !== undefined,
-    );
+    const ths = await getStorefrontBySlug(ctx, "ths");
+    const useGrouped = ths && hasGroupedProducts(ths);
     return roots
       .map((category) => ({
         slug: category.slug,

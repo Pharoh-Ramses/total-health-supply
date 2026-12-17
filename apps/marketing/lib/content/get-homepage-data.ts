@@ -17,22 +17,12 @@ function resolveTrustStats(
   stats: TrustStat[],
   { productCount, brandCount }: HomepageStats,
 ): Array<{ value: string; label: string }> {
-  return stats.map((stat) => {
-    if (stat.useLiveProductCount && productCount > 0) {
-      return {
-        value: `${productCount.toLocaleString()}+`,
-        label: stat.label,
-      };
+  return stats.flatMap((stat) => {
+    if (!stat.useLiveProductCount && !stat.useLiveBrandCount) {
+      return [{ value: stat.value, label: stat.label }];
     }
-
-    if (stat.useLiveBrandCount && brandCount > 0) {
-      return {
-        value: `${brandCount.toLocaleString()}+`,
-        label: stat.label,
-      };
-    }
-
-    return { value: stat.value, label: stat.label };
+    const count = stat.useLiveProductCount ? productCount : brandCount;
+    return count > 0 ? [{ value: count.toLocaleString("en-US"), label: stat.label }] : [];
   });
 }
 

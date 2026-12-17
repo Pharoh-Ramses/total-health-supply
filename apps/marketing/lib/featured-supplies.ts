@@ -1,3 +1,4 @@
+import legacyProductRefs from "@/lib/cms/legacy-product-refs.json";
 import type { PublicHighlight } from "@/lib/highlights";
 
 export const FEATURED_SUPPLIES_LABEL = "Featured supplies";
@@ -21,19 +22,27 @@ export type CuratedSupplies = {
   heldForReview: string[];
 };
 
+const legacySkus = new Map<string, string>(Object.entries(legacyProductRefs));
+
+export function productReference(id: string) {
+  return legacySkus.get(id) ?? id;
+}
+
 export function orderCuratedHighlights(
   ids: readonly string[],
   highlights: readonly PublicHighlight[],
 ): CuratedSupplies {
   const byId = new Map(highlights.map((item) => [item.id, item]));
+  const bySku = new Map(highlights.map((item) => [item.sku, item]));
   const products: PublicHighlight[] = [];
   const missing: string[] = [];
   const heldForReview: string[] = [];
   const seen = new Set<string>();
   for (const id of ids) {
-    if (!id || seen.has(id)) continue;
-    seen.add(id);
-    const item = byId.get(id);
+    const key = productReference(id);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const item = byId.get(key) ?? bySku.get(key);
     if (!item) {
       missing.push(id);
       continue;

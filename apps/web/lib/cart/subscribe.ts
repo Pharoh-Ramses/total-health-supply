@@ -71,26 +71,3 @@ export function applySubscribeAndSaveDiscount(unitPrice: number): number {
     unitPrice * (1 - SUBSCRIBE_AND_SAVE_DISCOUNT_PERCENT / 100);
   return Math.round(discounted * 100) / 100;
 }
-
-export function getNextDeliveryDate(
-  frequency: SubscriptionFrequency,
-  from: Date = new Date(),
-): Date {
-  const days = getSubscriptionFrequencyOption(frequency).days;
-  const next = new Date(from);
-  next.setUTCHours(12, 0, 0, 0);
-  next.setUTCDate(next.getUTCDate() + days);
-  return next;
-}
-
-export function formatNextDeliveryDate(value: Date | string): string {
-  const date = typeof value === "string" ? new Date(value) : value;
-  if (Number.isNaN(date.getTime())) {
-    return "—";
-  }
-
-  return new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeZone: "UTC",
-  }).format(date);
-}

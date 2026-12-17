@@ -14,12 +14,12 @@ export const autoReorderCadences = {
 
 /** Why a shopper cannot create a schedule, and what they can still do. */
 export function unavailableIntro({ enabled, approved, hasPlans }: { enabled: boolean; approved: boolean; hasPlans: boolean }) {
-  const existing = hasPlans ? " Your existing schedules are listed below; you can pause or cancel them." : "";
+  const existing = hasPlans ? " Review your existing schedules below to pause or cancel future orders." : "";
   if (!enabled) {
-    return { title: "Auto-reorders are unavailable right now", body: `New schedules can’t be set up at the moment. You can still order supplies anytime from your saved products.${existing}` };
+    return { title: "New auto-reorders are unavailable right now", body: `You can still place a one-time order from your saved products. Contact customer care if you need help with a schedule.${existing}` };
   }
   if (!approved) {
-    return { title: "Auto-reorders open once your practice is approved", body: `Until then, order routine supplies anytime from your saved products.${existing}` };
+    return { title: "Auto-reorders require an approved practice", body: `You can still place a one-time order from your saved products.${existing}` };
   }
   return null;
 }

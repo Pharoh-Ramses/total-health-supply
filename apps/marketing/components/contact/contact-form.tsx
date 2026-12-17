@@ -103,7 +103,7 @@ export function ContactForm({
       </div>
       <DepartmentField
         idPrefix={prefix}
-        legend="Department you want to reach"
+        legend="Who needs supplies?"
         selected={departments}
         disabled={pending}
         onToggle={toggleDepartment}

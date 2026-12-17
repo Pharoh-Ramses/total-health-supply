@@ -1,0 +1,4 @@
+200 3200/checkout/success http://localhost:3200/checkout/success - main:   - heading "Check your order status" [level=1]   - paragraph: We couldn’t confirm a payment here. Check your orders before trying again. If you submitted payment and don’t see the order, contact customer care before payin
+200 3200/checkout/success?orderId=8de60c0a7cd038a43c828f37409f3fdf http://localhost:3200/checkout/success?orderId=8de60c0a7cd038a43c828f37409f3fdf - main:   - paragraph: Checkout   - heading "Payment received" [level=1]   - paragraph: Order 74001 is saved to your account.   - link "View order":     - /url: /account/orders/8de60c0a7cd038a43c828f37409f3fdf   - link "Continue s
+
+Both paths used the isolated account. The positive control used a historical order already marked paid. No payment took place.

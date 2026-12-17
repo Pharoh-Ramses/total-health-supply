@@ -14,6 +14,7 @@ import { CatalogSortSelect } from "@/components/catalog/catalog-sort-select";
 import { CatalogViewToggle } from "@/components/catalog/catalog-view-toggle";
 import { JsonLdScript } from "@/components/json-ld";
 import { ProductSearch } from "@/components/product-search";
+import { ZoneLink } from "@/components/zone-link";
 import {
   buildCatalogUrl,
   CATALOG_PAGE_SIZE,
@@ -224,7 +225,7 @@ function EmptyResults({
 }) {
   const filtered = hasActiveCatalogFilters(params);
   const chips = catalogFilterChips(params, categories, brands);
-  const outOfRange = !filtered && !failed && params.page > 1;
+  const outOfRange = params.page > 1 || Boolean(params.cursor);
 
   return (
     <div className="rounded-xl border border-dashed border-border-strong bg-surface/60 px-6 py-14 text-center">
@@ -244,7 +245,9 @@ function EmptyResults({
             ? chips.length > 1
               ? "Nothing is listed under all of these filters at once. Remove one to widen the results."
               : "Try a different filter, or search by product name or SKU."
-            : "Search by product name or SKU, or start from the first page."}
+            : outOfRange
+              ? "Return to the first page to see available products."
+              : "Search by product name or SKU, or ask us to help find an item."}
       </p>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
         {filtered && chips.length > 1
@@ -265,14 +268,24 @@ function EmptyResults({
           >
             {chips.length > 1 ? "Clear all filters" : "Show all products"}
           </Link>
-        ) : (
+        ) : failed || outOfRange ? (
           <Link
             href={failed ? buildCatalogUrl(params) : "/products"}
             className="inline-flex h-10 items-center rounded-md bg-primary px-4 font-display text-sm font-medium text-bg transition-colors hover:bg-primary-hover"
           >
             {failed ? "Try again" : "Go to the first page"}
           </Link>
+        ) : (
+          <Link
+            href="/search"
+            className="inline-flex h-10 items-center rounded-md bg-primary px-4 font-display text-sm font-medium text-bg transition-colors hover:bg-primary-hover"
+          >
+            Search products
+          </Link>
         )}
+        <ZoneLink href="/request-a-quote" className="px-4 py-2 text-sm font-medium text-primary underline">
+          Request a quote
+        </ZoneLink>
       </div>
     </div>
   );

@@ -1,16 +1,12 @@
 import type { RxStanding } from "@ths/backend/licenses";
 import Link from "next/link";
 import { AccountShell } from "./account-shell";
+import { ZoneLink } from "@/components/zone-link";
 import { getAccountPortal, type AccountPortal } from "@/lib/commerce/account";
 import { businessToday, listStates, RX_STEP_ID, rxNotices } from "@/lib/members/prescription";
 import { TURNAROUND } from "@/lib/members/onboarding";
 import { getMemberStatus } from "@/lib/members/queries";
 
-/**
- * Practice pages show only the onboarding prompt until the shopper has a
- * practice. `personal` pages (their own orders and addresses) keep their
- * content and show a compact prompt above it instead.
- */
 export async function PortalFrame({
   title,
   description,
@@ -28,30 +24,42 @@ export async function PortalFrame({
   children: React.ReactNode;
 }) {
   const portal = await getAccountPortal();
-  const compact = personal && portal.kind !== "signed_out_of_shop";
+  const showPersonalContentBeforeSetup =
+    personal && portal.kind !== "client" && portal.kind !== "signed_out_of_shop";
   const status = portal.kind === "client" && membershipNotice ? await getMemberStatus() : null;
   const rx = status?.kind === "member" ? status.rx.standing : null;
   return (
     <AccountShell
       title={title}
       description={description}
-      actions={portal.kind === "client" || compact ? actions : undefined}
+      actions={portal.kind === "client" || showPersonalContentBeforeSetup ? actions : undefined}
       company={portal.kind === "client" ? portal.client : undefined}
     >
-      {portal.kind === "join_requested" ? (
-        <JoinRequested portal={portal} compact={compact} />
+      {showPersonalContentBeforeSetup ? children : null}
+      {portal.kind === "signed_out_of_shop" ? (
+        <section className="rounded-xl border border-border bg-bg p-6 text-sm leading-6">
+          <h2 className="font-semibold">We couldn’t open your shop account</h2>
+          <p className="mt-2 text-ink-secondary">
+            Check your email address in{" "}
+            <Link className={trackLink} href="/account/settings">Profile &amp; security</Link>.
+            If you still need help,{" "}
+            <ZoneLink className={trackLink} href="/contact">contact customer care</ZoneLink>.
+          </p>
+        </section>
+      ) : portal.kind === "join_requested" ? (
+        <JoinRequested portal={portal} compact={showPersonalContentBeforeSetup} />
       ) : portal.kind !== "client" ? (
-        <StartPractice compact={compact} />
+        <StartPractice compact={showPersonalContentBeforeSetup} />
       ) : membershipNotice ? (
         <MembershipNotice client={portal.client} rx={rx} />
       ) : null}
-      {portal.kind === "client" || compact ? children : null}
+      {portal.kind === "client" ? children : null}
     </AccountShell>
   );
 }
 
 const compactNotice =
-  "mb-6 rounded-lg border border-primary/20 bg-primary-subtle p-4 text-sm leading-6 text-ink";
+  "mt-6 rounded-lg border border-primary/20 bg-primary-subtle p-4 text-sm leading-6 text-ink";
 
 function JoinRequested({
   portal,
@@ -122,7 +130,8 @@ function StartPractice({ compact }: { compact: boolean }) {
           <span className="font-semibold text-ink">
             Ordering for a practice?
           </span>{" "}
-          Link it to manage products, team members, and pricing in one place.
+          Apply for free to save supplies and request pricing. Approved practices
+          can invite colleagues and use negotiated prices.
         </p>
         <Link
           href="/welcome"
@@ -212,12 +221,12 @@ function MembershipNotice({
               Update details &amp; reapply
             </Link>
           ) : null}
-          <Link
+          <ZoneLink
             href="/contact"
             className="inline-flex min-h-11 items-center font-medium text-ink-secondary hover:text-ink hover:underline"
           >
             Contact customer care
-          </Link>
+          </ZoneLink>
         </div>
       </div>
     );

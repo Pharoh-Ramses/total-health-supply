@@ -94,9 +94,9 @@ const nextConfig: NextConfig = {
 
   async redirects() {
     return [
-      { source: "/", destination: "/products", permanent: false },
       ...marketingShopRedirects.map((rule) => ({
         source: rule.source,
+        missing: [{ type: "query" as const, key: "s" }],
         destination: rule.destination,
         permanent: true,
       })),

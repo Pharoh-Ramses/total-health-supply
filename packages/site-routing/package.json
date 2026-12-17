@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/public-site.ts"
+    ".": "./src/public-site.ts",
+    "./legacy": "./src/legacy.ts"
   },
   "scripts": {
     "test": "bun src/public-site.test.ts"

@@ -1,3 +1,4 @@
+import { validQuantity } from "./quantity";
 import {
   isPurchaseType,
   isSubscriptionFrequency,
@@ -16,11 +17,13 @@ export type CartItem = {
   sku: string | null;
   variationWooCommerceId: number | null;
   quantity: number;
+  needsQuantity?: boolean;
   purchaseType: PurchaseType;
   subscriptionFrequency: SubscriptionFrequency | null;
 };
 
 export type Cart = {
+  revision?: number;
   items: CartItem[];
   updatedAt: string;
 };
@@ -71,18 +74,21 @@ export function createCartItem(input: {
     title: input.title,
     sku: input.sku ?? null,
     variationWooCommerceId,
-    quantity: Math.max(1, input.quantity),
+    quantity: input.quantity,
     purchaseType,
     subscriptionFrequency,
   };
 }
 
-export function mergeCartItems(existing: CartItem[], incoming: CartItem[]): CartItem[] {
+export function mergeCartItems(
+  existing: CartItem[],
+  incoming: CartItem[],
+): CartItem[] {
   const merged = new Map(existing.map((item) => [item.key, { ...item }]));
 
   for (const item of incoming) {
     const current = merged.get(item.key);
-    if (current) {
+    if (current && !current.needsQuantity) {
       current.quantity += item.quantity;
     } else {
       merged.set(item.key, { ...item });
@@ -96,7 +102,9 @@ export function emptyCart(): Cart {
   return { items: [], updatedAt: new Date().toISOString() };
 }
 
-function normalizeCartItem(item: Partial<CartItem> & Record<string, unknown>): CartItem | null {
+function normalizeCartItem(
+  item: Partial<CartItem> & Record<string, unknown>,
+): CartItem | null {
   if (
     typeof item !== "object" ||
     item === null ||
@@ -113,7 +121,8 @@ function normalizeCartItem(item: Partial<CartItem> & Record<string, unknown>): C
     ? item.purchaseType
     : "one_time";
   const subscriptionFrequency =
-    purchaseType === "subscribe" && isSubscriptionFrequency(item.subscriptionFrequency)
+    purchaseType === "subscribe" &&
+    isSubscriptionFrequency(item.subscriptionFrequency)
       ? item.subscriptionFrequency
       : purchaseType === "subscribe"
         ? "monthly"
@@ -136,7 +145,9 @@ function normalizeCartItem(item: Partial<CartItem> & Record<string, unknown>): C
       typeof item.variationWooCommerceId === "number"
         ? item.variationWooCommerceId
         : null,
-    quantity: Math.max(1, item.quantity),
+    ...(validQuantity(item.quantity)
+      ? { quantity: item.quantity }
+      : { quantity: 1, needsQuantity: true }),
     purchaseType,
     subscriptionFrequency,
   };
@@ -154,7 +165,9 @@ export function parseCart(raw: string | undefined): Cart {
     }
 
     const items = parsed.items
-      .map((item) => normalizeCartItem(item as Partial<CartItem> & Record<string, unknown>))
+      .map((item) =>
+        normalizeCartItem(item as Partial<CartItem> & Record<string, unknown>),
+      )
       .filter((item): item is CartItem => item !== null);
 
     return {
@@ -167,13 +180,6 @@ export function parseCart(raw: string | undefined): Cart {
   } catch {
     return emptyCart();
   }
-}
-
-export function serializeCart(cart: Cart): string {
-  return JSON.stringify({
-    items: cart.items,
-    updatedAt: new Date().toISOString(),
-  });
 }
 
 export { CART_COOKIE, CART_MAX_AGE_SECONDS };

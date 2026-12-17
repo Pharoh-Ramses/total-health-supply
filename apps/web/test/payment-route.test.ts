@@ -316,3 +316,11 @@ test("a payment plan that cannot load is refused before any charge", async () =>
   expect((await response.json()).outcome).toBe("not_charged");
   expect(deps.charge).not.toHaveBeenCalled();
 });
+
+test("a cart read failure stops before charging the card", async () => {
+  deps.cart.mockRejectedValueOnce(new Error("cart unavailable"));
+  const response = await POST(request());
+  expect(response.status).toBe(503);
+  expect((await response.json()).outcome).toBe("not_charged");
+  expect(deps.charge).not.toHaveBeenCalled();
+});

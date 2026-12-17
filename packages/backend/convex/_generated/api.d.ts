@@ -9,6 +9,7 @@
  */
 
 import type * as account from "../account.js";
+import type * as carts from "../carts.js";
 import type * as categories from "../categories.js";
 import type * as channels from "../channels.js";
 import type * as clientApi from "../clientApi.js";
@@ -24,6 +25,7 @@ import type * as intakePayload from "../intakePayload.js";
 import type * as inventory from "../inventory.js";
 import type * as invoices from "../invoices.js";
 import type * as lib_access from "../lib/access.js";
+import type * as lib_cartLine from "../lib/cartLine.js";
 import type * as lib_catalog from "../lib/catalog.js";
 import type * as lib_catalogQuery from "../lib/catalogQuery.js";
 import type * as lib_clientApi from "../lib/clientApi.js";
@@ -102,6 +104,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   account: typeof account;
+  carts: typeof carts;
   categories: typeof categories;
   channels: typeof channels;
   clientApi: typeof clientApi;
@@ -117,6 +120,7 @@ declare const fullApi: ApiFromModules<{
   inventory: typeof inventory;
   invoices: typeof invoices;
   "lib/access": typeof lib_access;
+  "lib/cartLine": typeof lib_cartLine;
   "lib/catalog": typeof lib_catalog;
   "lib/catalogQuery": typeof lib_catalogQuery;
   "lib/clientApi": typeof lib_clientApi;

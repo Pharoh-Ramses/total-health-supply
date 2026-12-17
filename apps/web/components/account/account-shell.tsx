@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import { ZoneLink } from "@/components/zone-link";
 
 import { AccountNav } from "@/components/account/account-nav";
 import { AccountIcon } from "@/components/account/account-icon";
@@ -41,10 +41,10 @@ export function AccountShell({
               </span>
               <div className="min-w-0">
                 <p className="hidden text-[10px] font-semibold uppercase tracking-[0.13em] text-muted lg:block">
-                  Company workspace
+                  {company ? "Company workspace" : "Personal account"}
                 </p>
                 <p className="truncate text-sm font-semibold text-ink lg:mt-1 lg:whitespace-normal lg:break-words">
-                  {company?.name ?? "Your purchasing workspace"}
+                  {company?.name ?? "Your purchases"}
                 </p>
                 {company ? (
                   <p className="text-[11px] capitalize text-ink-secondary lg:mt-1">
@@ -61,12 +61,12 @@ export function AccountShell({
               <p className="mt-2 text-xs leading-5 text-ink-secondary">
                 Our team can help with products, pricing, and orders.
               </p>
-              <Link
+              <ZoneLink
                 href="/contact"
                 className="mt-3 inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-primary hover:underline"
               >
                 Contact customer care <AccountIcon name="arrow" />
-              </Link>
+              </ZoneLink>
             </div>
           </div>
         </aside>

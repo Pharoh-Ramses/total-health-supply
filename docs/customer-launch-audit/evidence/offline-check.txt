@@ -1,0 +1,12 @@
+1440 01-care-settings.mp4 plays, seeks, correct captions link
+1440 02-cart.mp4 plays, seeks, correct captions link
+1440 03-search.mp4 plays, seeks, correct captions link
+1440 04-invoice.mp4 plays, seeks, correct captions link
+1440 05-buy-again.mp4 plays, seeks, correct captions link
+1440 06-addresses.mp4 plays, seeks, correct captions link
+390 01-care-settings.mp4 plays, seeks, correct captions link
+390 02-cart.mp4 plays, seeks, correct captions link
+390 03-search.mp4 plays, seeks, correct captions link
+390 04-invoice.mp4 plays, seeks, correct captions link
+390 05-buy-again.mp4 plays, seeks, correct captions link
+390 06-addresses.mp4 plays, seeks, correct captions link

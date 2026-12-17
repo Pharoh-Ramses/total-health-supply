@@ -1,0 +1,12 @@
+PASS phone 320 dark mode, Escape, validation, direct SKU, shared badge, pack, Enter, reload, cancel and clear
+PASS quote 390 product and two boxes prefilled, second line added and removed, request recorded locally
+PASS individual 390 insurance toggled, self-pay inquiry recorded locally
+PASS contact 390 plain-language preference, request recorded locally
+PASS credit 390 required fields, add and remove reference, no certification
+PASS search 390 empty result retained in search and quote, restricted item blocks guest add
+PASS subscription 390 terms, one discounted subtotal and included savings, remove final item
+PASS browse 1320 list, sort, category, brand, second page and back, saved after reload, quick add
+PASS orders 390 filter and view 74001, invoice, repeat two then four units, checkout unavailable with support
+PASS addresses 390 separate address persisted after video, then same as billing saved and reloaded
+PASS onboarding 390 required fields, prescription option, general practice submitted in memory only
+PASS pricing 390 save gauze, request and reload practice pricing, check membership, personal order still present

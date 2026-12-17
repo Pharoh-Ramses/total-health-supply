@@ -1,5 +1,20 @@
 import { forwardRef } from "react";
 
+import { CONTACT_EMAIL, CONTACT_PHONE, CONTACT_PHONE_HREF } from "@/lib/contact-config";
+
+export function CustomerCareLinks() {
+  return (
+    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-primary underline underline-offset-4">
+      <a className="inline-flex min-h-11 items-center" href={CONTACT_PHONE_HREF}>
+        Call {CONTACT_PHONE}
+      </a>
+      <a className="inline-flex min-h-11 items-center break-all" href={`mailto:${CONTACT_EMAIL}`}>
+        {CONTACT_EMAIL}
+      </a>
+    </div>
+  );
+}
+
 export const IntakeStatus = forwardRef<
   HTMLDivElement,
   { tone: "recorded" | "error"; message: string }
@@ -20,9 +35,10 @@ export const IntakeStatus = forwardRef<
       <p className={recorded ? "font-display text-xl font-semibold text-ink" : "font-display text-sm text-danger"}>
         {recorded ? "Request recorded" : "Request not confirmed"}
       </p>
-      <p className={recorded ? "mt-3 text-pretty text-sm text-ink-secondary" : "mt-2 text-pretty font-display text-sm text-danger"}>
+      <p className={recorded ? "mt-3 break-words text-sm text-ink-secondary" : "mt-2 text-pretty font-display text-sm text-danger"}>
         {message}
       </p>
+      <CustomerCareLinks />
     </div>
   );
 });

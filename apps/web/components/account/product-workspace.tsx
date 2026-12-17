@@ -9,6 +9,7 @@ import { ProductImage } from "@/components/product-card";
 import { AddProductsSearch } from "@/components/saved-products/add-products-search";
 import { useSavedProducts } from "@/components/saved-products/saved-products-provider";
 import { Button } from "@/components/ui/button";
+import { ZoneLink } from "@/components/zone-link";
 import { Input } from "@/components/ui/input";
 import { RequestPricing } from "@/components/welcome/request-pricing";
 import type { AccountCatalog } from "@/lib/commerce/account";
@@ -117,12 +118,12 @@ export function ProductWorkspace({
                   Update practice details
                 </Link>
               ) : null}
-              <Link
+              <ZoneLink
                 href="/contact"
                 className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm font-semibold text-ink transition-colors hover:bg-surface"
               >
                 Contact customer care
-              </Link>
+              </ZoneLink>
             </div>
           ) : unpriced > 0 ? (
             <RequestPricing count={savedCount} />

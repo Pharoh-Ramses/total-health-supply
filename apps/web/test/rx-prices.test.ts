@@ -103,7 +103,9 @@ import { productJsonLd, serializeJsonLd } from "@/lib/seo/json-ld";
 
 beforeEach(() => {
   deps.access = null;
-  deps.saveCart.mockReset();
+  deps.saveCart.mockReset().mockImplementation(async (cart: import("@/lib/cart/types").Cart) =>
+    cart.items.reduce((sum, item) => sum + item.quantity, 0),
+  );
   deps.order.mockReset();
 });
 

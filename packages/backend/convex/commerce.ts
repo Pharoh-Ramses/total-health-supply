@@ -4,7 +4,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { shopperMutation, shopperQuery, type Shopper } from "./lib/access";
 import type { Doc, Id } from "./_generated/dataModel";
 import { linksFor } from "./clients";
-import { membershipsOf, shopperPrice, termsOf, type ClientMembership } from "./lib/clients";
+import { isStaffEmail, membershipsOf, shopperPrice, termsOf, type ClientMembership } from "./lib/clients";
 import { businessDay, isCurrent, licensesOf } from "./lib/licenses";
 import { buyerRx, paymentPlan, paymentPlanV } from "./lib/payment";
 import { checkoutTerms, checkoutTermsV } from "./lib/terms";
@@ -24,6 +24,7 @@ const customerValidator = v.object({
   shipping: v.optional(storefrontAddress),
   ordersCount: v.number(),
   totalSpent: v.number(),
+  canClaimHistory: v.optional(v.boolean()),
 });
 
 const orderValidator = v.object({
@@ -149,7 +150,10 @@ export const getCustomer = shopperQuery({
   returns: v.union(customerValidator, v.null()),
   handler: async (ctx) => {
     const found = await thsAccount(ctx);
-    return found?.customer ? publicCustomer(found.customer) : null;
+    if (!found?.customer) return null;
+    const customer = publicCustomer(found.customer);
+    const history = await claimableHistory(ctx, found.storefront._id, ctx.shopper, found.customer);
+    return history ? { ...customer, canClaimHistory: true } : customer;
   },
 });
 
@@ -254,6 +258,53 @@ export const rxAccess = shopperQuery({
 
 type CustomerFields = { email: string; firstName?: string; lastName?: string };
 
+async function claimableHistory(
+  ctx: QueryCtx,
+  storefrontId: Id<"storefronts">,
+  shopper: Shopper,
+  current: Doc<"storefrontCustomers"> | null,
+) {
+  const { verifiedEmail: email, clerkUserId } = shopper;
+  if (!email || isStaffEmail(email)) return null;
+  if (current && (
+    current.clerkUserId !== clerkUserId || current.email !== email ||
+    current.wooCommerceId !== undefined || current.clientId || current.billing || current.shipping ||
+    current.ordersCount !== 0 || current.totalSpent !== 0
+  )) return null;
+
+  const matches = await ctx.db.query("storefrontCustomers")
+    .withIndex("by_email", q => q.eq("email", email))
+    .filter(q => q.eq(q.field("storefrontId"), storefrontId))
+    .take(3);
+  const candidates = matches.filter(row => row._id !== current?._id);
+  const [history] = candidates;
+  if (candidates.length !== 1 || history.clerkUserId !== undefined) return null;
+
+  if (current) {
+    const [order, schedule, attachedSchedule] = await Promise.all([
+      ctx.db.query("storefrontOrders").withIndex("by_customer", q => q.eq("customerId", current._id)).first(),
+      ctx.db.query("routinePurchases").withIndex("by_owner", q => q.eq("ownerClerkUserId", clerkUserId)).first(),
+      ctx.db.query("routinePurchases").withIndex("by_customer", q => q.eq("customerId", current._id)).first(),
+    ]);
+    if (order || schedule || attachedSchedule) return null;
+  }
+
+  const links = await linksFor(ctx, email);
+  if (links.some(link => link.clientId !== history.clientId || link.status.kind !== "linked")) return null;
+  const orders = ctx.db.query("storefrontOrders").withIndex("by_customer", q => q.eq("customerId", history._id));
+  let hasOrder = false;
+  for await (const order of orders) {
+    if (
+      order.storefrontId !== storefrontId || order.clerkUserId !== undefined ||
+      order.source !== "woocommerce" || order.email.trim().toLowerCase() !== email ||
+      (order.woo?.customerWooId !== undefined && order.woo.customerWooId !== history.wooCommerceId) ||
+      (order.clientId !== undefined && order.clientId !== history.clientId)
+    ) return null;
+    hasOrder = true;
+  }
+  return hasOrder ? history : null;
+}
+
 /**
  * The shopper's THS customer row, created or claimed. A returning Woo buyer's
  * row is claimed by verified email when no sign-in holds it yet. A key absent
@@ -266,25 +317,28 @@ export async function ensureThsCustomer(
 ): Promise<Doc<"storefrontCustomers">> {
   const storefront = await requireThsStorefront(ctx);
   const { clerkUserId, verifiedEmail } = shopper;
-  const existing =
-    (await ctx.db
-      .query("storefrontCustomers")
-      .withIndex("by_storefront_clerk", (q) =>
-        q.eq("storefrontId", storefront._id).eq("clerkUserId", clerkUserId),
-      )
-      .unique()) ??
-    (verifiedEmail === null
-      ? undefined
-      : (
-          await ctx.db
-            .query("storefrontCustomers")
-            .withIndex("by_email", (q) => q.eq("email", verifiedEmail))
-            .collect()
-        ).find((row) => row.storefrontId === storefront._id && row.clerkUserId === undefined));
+  const current = await ctx.db
+    .query("storefrontCustomers")
+    .withIndex("by_storefront_clerk", (q) =>
+      q.eq("storefrontId", storefront._id).eq("clerkUserId", clerkUserId),
+    )
+    .unique();
+  const history = verifiedEmail === fields.email
+    ? await claimableHistory(ctx, storefront._id, shopper, current)
+    : null;
+  if (history && current) await ctx.db.delete(current._id);
+  const existing = history ?? current;
 
   let saved: Doc<"storefrontCustomers">;
   if (existing) {
-    await ctx.db.patch(existing._id, { clerkUserId, ...fields });
+    await ctx.db.patch(existing._id, {
+      clerkUserId,
+      ...fields,
+      ...(history && {
+        firstName: fields.firstName ?? current?.firstName ?? history.firstName,
+        lastName: fields.lastName ?? current?.lastName ?? history.lastName,
+      }),
+    });
     const updated = await ctx.db.get(existing._id);
     if (!updated) throw new Error("Customer not found.");
     saved = updated;
@@ -315,8 +369,8 @@ export const ensureCustomer = shopperMutation({
     if (!email) throw new Error("Email is required.");
     const saved = await ensureThsCustomer(ctx, ctx.shopper, {
       email,
-      firstName: args.firstName?.trim() || undefined,
-      lastName: args.lastName?.trim() || undefined,
+      ...(args.firstName !== undefined && { firstName: args.firstName.trim() || undefined }),
+      ...(args.lastName !== undefined && { lastName: args.lastName.trim() || undefined }),
     });
     return publicCustomer(saved);
   },
