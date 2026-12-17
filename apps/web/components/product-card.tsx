@@ -56,9 +56,11 @@ export function ProductCard({
         )}
       >
         <ProductImage
+          sku={product.sku}
           src={product.imageUrl}
           alt=""
           size={80}
+          layout={layout}
           priority={priority}
           frameClassName="size-16 shrink-0 rounded-md p-1.5 sm:size-20"
           className="row-span-2 self-start sm:row-span-1 sm:self-center"
@@ -92,10 +94,11 @@ export function ProductCard({
     >
       <div className="relative isolate aspect-square bg-image-plate">
         <ProductImage
+          sku={product.sku}
           src={product.imageUrl}
           alt=""
           size={400}
-          fill
+          layout={layout}
           priority={priority}
           className="object-contain p-3 sm:p-5"
         />

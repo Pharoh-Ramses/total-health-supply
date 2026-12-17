@@ -55,8 +55,9 @@ export function SavedProductsEditor({ products }: { products: SavedItem[] }) {
                 className="flex items-center gap-4 px-4 py-3"
               >
                 <ProductImage
+                  sku={product.sku}
                   src={product.imageUrl}
-                  alt={product.imageAlt ?? product.title}
+                  alt={product.imageAlt || product.title}
                   size={56}
                 />
                 <div className="min-w-0 flex-1">

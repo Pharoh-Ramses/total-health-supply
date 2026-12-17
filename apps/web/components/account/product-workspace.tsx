@@ -271,7 +271,7 @@ function ProductRow({
     <li className="p-5 sm:p-6">
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_180px_150px] xl:items-center">
         <div className="flex min-w-0 items-start gap-3 sm:gap-4">
-          <ProductImage src={row.image} alt={row.title} size={56} />
+          <ProductImage sku={row.sku} src={row.image} alt={row.title} size={56} />
           <div className="min-w-0">
             {row.slug ? (
               <Link

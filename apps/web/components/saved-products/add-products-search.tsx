@@ -132,6 +132,7 @@ export function AddProductsSearch({ onSaved }: { onSaved: () => void }) {
               className="flex flex-wrap items-center gap-3 p-4"
             >
               <ProductImage
+                sku={product.sku}
                 src={product.imageUrl}
                 alt={product.title}
                 size={48}

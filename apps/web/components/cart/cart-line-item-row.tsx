@@ -104,8 +104,9 @@ export function CartLineItemRow({ item, pricing }: CartLineItemRowProps) {
       data-pending={isPending}
     >
       <ProductImage
+        sku={pricing?.sku ?? item.sku}
         src={pricing?.imageUrl ?? null}
-        alt=""
+        alt={item.title}
         size={72}
         className="row-span-2 sm:row-span-1"
       />

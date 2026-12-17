@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveProductImage } from "@ths/site-routing/product-illustrations";
 import Image from "next/image";
 import { useState } from "react";
 
@@ -13,9 +14,13 @@ type ProductMediaProps = {
   className?: string;
 };
 
-export function ProductMedia({ src, alt, sku, unit, className }: ProductMediaProps) {
-  const [failed, setFailed] = useState<string | null>(null);
-  if (!src || failed === src) {
+export function ProductMedia(props: ProductMediaProps) {
+  return <ProductFigure key={JSON.stringify([props.sku, props.src])} {...props} />;
+}
+
+function ProductFigure({ src, alt, sku, unit, className }: ProductMediaProps) {
+  const [image, setImage] = useState(() => resolveProductImage({ sku, src }));
+  if (!image) {
     return (
       <div
         className={cn(
@@ -42,23 +47,34 @@ export function ProductMedia({ src, alt, sku, unit, className }: ProductMediaPro
     );
   }
 
+  const illustrated = image.kind === "illustration";
   return (
-    <div
-      className={cn(
-        "relative isolate aspect-[4/3] max-h-[min(60vw,20rem)] w-full overflow-hidden rounded-xl border border-border bg-image-plate md:aspect-square md:max-h-none",
-        className,
+    <figure>
+      <div
+        className={cn(
+          "relative isolate aspect-[4/3] max-h-[min(60vw,20rem)] w-full overflow-hidden rounded-xl border border-border bg-image-plate md:aspect-square md:max-h-none",
+          className,
+        )}
+      >
+        <Image
+          key={image.src}
+          src={image.src}
+          onError={() => setImage(image.fallback)}
+          unoptimized={illustrated}
+          alt={alt}
+          fill
+          sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 640px"
+          loading="eager"
+          fetchPriority="high"
+          className="object-contain p-4 mix-blend-multiply md:p-8"
+        />
+      </div>
+      {illustrated && (
+        <figcaption className="mt-2 text-center text-xs text-muted">
+          <span className="font-medium text-ink-secondary">AI illustration</span>.
+          The actual product and packaging may look different.
+        </figcaption>
       )}
-    >
-      <Image
-        src={src}
-        onError={() => setFailed(src)}
-        alt={alt}
-        fill
-        sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 640px"
-        loading="eager"
-        fetchPriority="high"
-        className="object-contain p-4 mix-blend-multiply md:p-8"
-      />
-    </div>
+    </figure>
   );
 }
