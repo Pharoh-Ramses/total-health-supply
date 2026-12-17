@@ -1,16 +1,21 @@
 import { openAsBlob } from "node:fs";
 import path from "node:path";
+import { auth } from "@clerk/nextjs/server";
+import { api } from "@ths/backend/api";
+import { fetchAction } from "convex/nextjs";
 
 import { requireWmsAccess } from "@/lib/require-wms-access";
 import { courses } from "../../lessons";
 
-function byteRange(header: string, size: number) {
-  const match = /^bytes=(\d*)-(\d*)$/i.exec(header);
-  if (!match || (!match[1] && !match[2])) return null;
-
-  const start = match[1] ? Number(match[1]) : Math.max(size - Number(match[2]), 0);
-  const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
-  return start <= end ? { start, end } : null;
+async function playbackUrl(lessonId: string, method: "GET" | "HEAD") {
+  try {
+    const { getToken, sessionClaims } = await auth();
+    const token = sessionClaims?.aud === "convex" ? await getToken() : await getToken({ template: "convex" });
+    if (!token) return null;
+    return await fetchAction(api.training.playbackUrl, { lessonId, method }, { token });
+  } catch {
+    return null;
+  }
 }
 
 export async function GET(request: Request, { params }: { params: Promise<{ file: string }> }) {
@@ -21,31 +26,21 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
   );
   if (!course) return new Response(null, { status: 404 });
 
-  const media = await openAsBlob(
-    path.join(process.cwd(), "../../docs", `${course.id}-training`, file),
-  );
-  const headers = new Headers({
-    "Accept-Ranges": "bytes",
-    "Cache-Control": "private, no-store",
-    "Content-Type": file.endsWith(".mp4") ? "video/mp4" : "text/vtt; charset=utf-8",
-  });
-  const range = request.method === "GET" && request.headers.get("range");
-  let body = media;
-  if (range) {
-    const bounds = byteRange(range, media.size);
-    if (!bounds) {
-      headers.set("Content-Range", `bytes */${media.size}`);
-      return new Response(null, { status: 416, headers });
-    }
-    const { start, end } = bounds;
-    headers.set("Content-Range", `bytes ${start}-${end}/${media.size}`);
-    body = media.slice(start, end + 1);
+  const headers = new Headers({ "Cache-Control": "private, no-store" });
+  const { name: lessonId, ext } = path.parse(file);
+  if (ext === ".mp4") {
+    const url = await playbackUrl(lessonId, request.method === "HEAD" ? "HEAD" : "GET");
+    if (!url) return new Response(null, { status: 503, headers });
+    headers.set("Location", url);
+    return new Response(null, { status: 307, headers });
   }
-  headers.set("Content-Length", String(body.size));
-  return new Response(request.method === "HEAD" ? null : body.stream(), {
-    status: range ? 206 : 200,
-    headers,
-  });
+
+  const transcript = await openAsBlob(
+    path.join(process.cwd(), "../../docs", `${course.id}-training`, `${lessonId}.vtt`),
+  );
+  headers.set("Content-Type", "text/vtt; charset=utf-8");
+  headers.set("Content-Length", String(transcript.size));
+  return new Response(request.method === "HEAD" ? null : transcript.stream(), { headers });
 }
 
 export const HEAD = GET;
