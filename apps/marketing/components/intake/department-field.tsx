@@ -1,8 +1,12 @@
 import {
-  DEPARTMENT_LABELS,
   INTAKE_DEPARTMENTS,
   type IntakeDepartment,
 } from "@ths/backend/intake";
+
+const audienceLabels: Record<IntakeDepartment, string> = {
+  b2b: "For a practice",
+  b2c: "For myself or someone I care for",
+};
 
 export function DepartmentField({
   idPrefix,
@@ -50,7 +54,7 @@ export function DepartmentField({
                 onChange={() => onToggle(department)}
                 className="size-4 rounded border-border-strong accent-primary focus:ring-2 focus:ring-primary/20"
               />
-              <span>{DEPARTMENT_LABELS[department]}</span>
+              <span>{audienceLabels[department]}</span>
             </label>
           );
         })}

@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import Link from "next/link";
+import { legacyProductAlias } from "@ths/site-routing/legacy";
+import { notFound, redirect } from "next/navigation";
 
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { JsonLdScript } from "@/components/json-ld";
 import { ProductDetailExperience } from "@/components/product-detail-experience";
+import { ZoneLink } from "@/components/zone-link";
 import {
   isListedCategory,
   isVariableProduct,
@@ -24,6 +27,7 @@ const META_DESCRIPTION_MAX = 160;
 
 type PageProps = {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ sku?: string | string[] }>;
 };
 
 /** Full plain-text description for Product JSON-LD (not length-capped). */
@@ -70,11 +74,33 @@ export async function generateMetadata({
   });
 }
 
-export default async function ProductPage({ params }: PageProps) {
+export default async function ProductPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
 
-  if (!product) notFound();
+  if (!product) {
+    const alias = legacyProductAlias(slug);
+    if (alias && alias !== `/products/${slug}`) redirect(alias);
+    notFound();
+  }
+
+  const { sku } = await searchParams;
+  const requested = typeof sku === "string" ? sku.trim() : "";
+  const selected = requested && product.variations.find(item => item.sku === requested);
+  if (requested && !selected && (product.variations.length > 0 || product.sku !== requested)) {
+    return (
+      <div className={cn(shopFrame, "space-y-4 py-10")}>
+        <h1 className="font-display text-2xl font-semibold">This option is unavailable</h1>
+        <p className="break-words">We couldn’t find SKU {requested} for {product.title}.</p>
+        <Link href={`/products/${product.slug}`} className="text-primary underline">
+          View current options
+        </Link>{" or "}
+        <ZoneLink href={`/request-a-quote?${new URLSearchParams({ sku: requested })}`} className="text-primary underline">
+          request a quote
+        </ZoneLink>.
+      </div>
+    );
+  }
 
   const description = productPlainDescription(
     product.shortDescriptionHtml,
@@ -126,7 +152,10 @@ export default async function ProductPage({ params }: PageProps) {
           }))}
         />
 
-        <ProductDetailExperience product={product} />
+        <ProductDetailExperience
+          key={requested || slug}
+          product={selected ? { ...product, selectedSkuId: selected.skuId } : product}
+        />
       </div>
     </div>
   );

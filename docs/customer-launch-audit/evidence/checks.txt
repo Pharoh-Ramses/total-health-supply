@@ -1,0 +1,42 @@
+web-tests
+order-note-unit: all checks passed
+order-source-mapping-unit: all checks passed
+shipstation-unit: all checks passed
+purchase-patterns: all checks passed
+seo-unit: all checks passed
+catalog stock display checks passed
+shopping safety checks passed
+Test Files  20 passed (20)
+Tests  176 passed (176)
+
+marketing-tests
+marketing public boundaries ok
+marketing intake checks ok
+marketing cms checks ok
+import apply checks passed
+
+backend-tests
+Test Files  8 passed (8)
+Tests  97 passed (97)
+
+media-final
+01-care-settings 5 26.640000 decoded
+02-cart 6 32.760000 decoded
+03-search 4 21.640000 decoded
+04-invoice 5 32.200000 decoded
+05-buy-again 5 28.360000 decoded
+06-addresses 5 24.800000 decoded
+
+player-final
+1440 01-care-settings.mp4 plays, seeks, correct captions link
+1440 02-cart.mp4 plays, seeks, correct captions link
+1440 03-search.mp4 plays, seeks, correct captions link
+1440 04-invoice.mp4 plays, seeks, correct captions link
+1440 05-buy-again.mp4 plays, seeks, correct captions link
+1440 06-addresses.mp4 plays, seeks, correct captions link
+390 01-care-settings.mp4 plays, seeks, correct captions link
+390 02-cart.mp4 plays, seeks, correct captions link
+390 03-search.mp4 plays, seeks, correct captions link
+390 04-invoice.mp4 plays, seeks, correct captions link
+390 05-buy-again.mp4 plays, seeks, correct captions link
+390 06-addresses.mp4 plays, seeks, correct captions link

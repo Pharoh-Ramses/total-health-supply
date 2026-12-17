@@ -328,6 +328,9 @@ export const reservedCmsSlugs: readonly string[] = uniqueSlugs([
   ...ownedPrefixes.map(firstSegment),
   ...shopExactPaths.map(firstSegment),
   "shop",
+  "product",
+  "product-category",
+  "my-account",
   ...marketingReservedSlugs,
 ]);
 

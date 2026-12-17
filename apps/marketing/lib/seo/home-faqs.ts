@@ -1,3 +1,5 @@
+import { ORDERING_SUMMARY } from "@/lib/ordering";
+
 export type HomeFaq = {
   question: string;
   answer: string;
@@ -16,17 +18,17 @@ export const HOME_FAQS: HomeFaq[] = [
   {
     question: "How do I search the catalog by SKU?",
     answer:
-      "Use the search field in the header or on the homepage. Enter at least two characters of a product name or SKU. Matching products appear as you type, and the search results page lists the full set.",
+      "Enter at least two characters of a product name or SKU and select Search. An exact SKU match opens the product. Other searches show matching items in the shop.",
   },
   {
     question: "Do product pages show current stock status?",
     answer:
-      "Product pages can list an item as available to order, including when it is not on our shelf. Payment clears before we purchase or ship. Goods we do not have on hand come to our warehouse first. A listing is not a promise of immediate dispatch.",
+      `We can list items that we need to order from a vendor. ${ORDERING_SUMMARY}`,
   },
   {
     question: "Who can order from Total Health Supply?",
     answer:
-      "We serve licensed clinics, surgery centers, laboratories, and care facilities. Create an account to save addresses, reorder standing items, and manage Subscribe & Save deliveries.",
+      "We serve clinics, surgery centers, laboratories and care facilities. Individuals and caregivers can use the Individual supplies page to ask about personal purchases.",
   },
   {
     question: "Is catalog product information medical advice?",

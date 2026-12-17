@@ -5,6 +5,7 @@ import {
 import { stegaClean } from "next-sanity";
 
 import type { PublishedIndex } from "@/lib/cms/types";
+import { policyTitle } from "@/lib/cms/imported-copy";
 import type { RouteKind } from "@/lib/routes";
 
 export type IndexEntry = {
@@ -72,7 +73,7 @@ export function indexEntries(index: PublishedIndex): IndexEntry[] {
 
   for (const page of index.pages) {
     const slug = clean(page.slug);
-    const title = clean(page.title);
+    const title = policyTitle(slug, clean(page.title));
     if (!slug || !title || codePaths.has(`/${slug}`)) continue;
     const label =
       page._type === "practicePage"
@@ -111,8 +112,8 @@ export function indexEntries(index: PublishedIndex): IndexEntry[] {
     ...marketingPolicyPages.map(({ slug, title }) => ({
       path: `/${slug}`,
       kind: "policy" as const,
-      title,
-      label: title,
+      title: policyTitle(slug, title),
+      label: policyTitle(slug, title),
       noIndex: false,
     })),
   ];

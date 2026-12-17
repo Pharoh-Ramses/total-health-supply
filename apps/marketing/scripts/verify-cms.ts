@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { evaluate, parse } from "groq-js";
 
 import { policyHtmlToPortableText } from "../lib/cms/html-policy";
+import { customerPage } from "../lib/cms/imported-copy";
 import { decideImportDelete, decideImportWrite } from "../lib/cms/import-decide";
 import {
   SYNTHETIC_FAQ_ANSWER,
@@ -33,7 +34,8 @@ import { uniqueSlugMessage } from "../sanity/schemaTypes/index";
 import { visiblePlainText } from "../lib/cms/portable-text";
 import { previewRedirectPath } from "../lib/cms/preview-path";
 import { assessRevalidateRequest } from "../lib/cms/revalidate-request";
-import type { PublishedIndex } from "../lib/cms/types";
+import type { MarketingPage, PublishedIndex } from "../lib/cms/types";
+import { navFromIndex } from "../lib/nav-data";
 import { defaultHomepageContent } from "../lib/content/homepage-defaults";
 import { defaultPracticeSolutions } from "../lib/content/practice-solution-defaults";
 import { defaultMarketingOrigin, marketingCanonical } from "../lib/origins";
@@ -103,10 +105,20 @@ assert.equal(byType("testimonial").every((document) => !document.publish), true)
 assert.equal(byType("partner").length, 3);
 assert.equal(byType("partner").every((document) => !document.publish), true);
 assert.equal(byType("siteSettings")[0]?.publish, false);
-assert.equal(
-  byType("siteSettings")[0]?.issues.some((issue) => issue.includes("price")),
-  true,
-);
+assert.equal(byType("siteSettings")[0]?.document.announcementEnabled, false);
+assert.doesNotMatch(JSON.stringify(defaultHomepageContent), /\$12\.85/);
+const pricedPlan = planContentImport({
+  homepage: {
+    ...defaultHomepageContent,
+    announcement: { ...defaultHomepageContent.announcement, enabled: true, text: "Sale $12.85" },
+  },
+  practices: [],
+  policies: [],
+  assets: [],
+});
+const pricedSettings = pricedPlan.documents.find((document) => document.type === "siteSettings");
+assert.equal(pricedSettings?.publish, false);
+assert.ok(pricedSettings?.issues.some((issue) => issue.includes("price")));
 assert.equal(JSON.stringify(byType("landingPage")[0]?.document).includes(SYNTHETIC_FAQ_ANSWER), true);
 assert.equal(JSON.stringify(byType("landingPage")[0]?.document).includes(SYNTHETIC_SLUG), true);
 assert.equal(
@@ -114,6 +126,7 @@ assert.equal(
   true,
 );
 for (const policy of byType("policyPage")) {
+  assert.doesNotMatch(JSON.stringify(policy.document), /for editorial review/);
   const sections = policy.document.sections as Array<{ _type: string; body?: unknown[] }>;
   const body = sections.find((section) => section._type === "richText")?.body ?? [];
   assert.equal(body.length > 0, true, policy.sourcePath);
@@ -379,6 +392,11 @@ const index = {
   ],
 } as PublishedIndex;
 const indexed = publicIndexEntries(index);
+assert.equal(indexed.find((entry) => entry.path === "/fulfillment-policy-page")?.title, "Shipping and returns");
+const links = navFromIndex(index).flatMap((item) => item.type === "dropdown" ? item.items : [item]);
+assert.equal(links.find((link) => link.label === "Become a member")?.href, "/sign-up?redirect_url=/welcome");
+assert.ok(links.some((link) => link.href === "/account/orders"));
+assert.ok(!links.some((link) => link.href === "/account/buy-again"));
 const urls = marketingSitemap(defaultMarketingOrigin, indexed).map((entry) => entry.url);
 assert.deepEqual(urls, [
   defaultMarketingOrigin,
@@ -659,6 +677,45 @@ const queriedDirectory = await evaluate(parse(PAGE_BY_PATH_QUERY), {
   ],
   params: { path: "/", slug: "" },
 });
+const oldPolicy = await evaluate(parse(PAGE_BY_PATH_QUERY), {
+  dataset: [{
+    _id: "shipping",
+    _type: "policyPage",
+    title: "fulfillment policy page",
+    slug: { current: "fulfillment-policy-page" },
+    sections: [{
+      _key: "hero",
+      _type: "hero",
+      heading: "fulfillment policy page",
+      summary: "Imported from the existing policy page for editorial review.",
+    }],
+  }],
+  params: { path: "/fulfillment-policy-page", slug: "fulfillment-policy-page" },
+});
+const policy = customerPage((await oldPolicy.get()).page as MarketingPage);
+assert.equal(policy.title, "Shipping and returns");
+assert.doesNotMatch(JSON.stringify(policy), /for editorial review|fulfillment policy page/);
+const previousFaq = await evaluate(parse(PAGE_BY_PATH_QUERY), {
+  dataset: [{
+    _id: "homePage",
+    _type: "homePage",
+    sections: [{
+      _key: "questions",
+      _type: "faq",
+      items: [{
+        question: "Do product pages show current stock status?",
+        answer: [{ _type: "block", children: [{ _type: "span", text: "Payment clears before we purchase or ship." }] }],
+      }, {
+        question: "How do I search the catalog by SKU?",
+        answer: [{ _type: "block", children: [{ _type: "span", text: "New editorial answer." }] }],
+      }],
+    }],
+  }],
+  params: { path: "/", slug: "" },
+});
+const faq = customerPage((await previousFaq.get()).page as MarketingPage);
+assert.match(JSON.stringify(faq), /approved Net 30/);
+assert.match(JSON.stringify(faq), /New editorial answer/);
 const queriedJson = JSON.stringify(await queriedDirectory.get());
 assert.equal(
   queriedJson.includes('"mode":"published"'),

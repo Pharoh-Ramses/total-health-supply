@@ -145,17 +145,17 @@ export async function POST(request: Request) {
     );
   }
 
-  const cart = await getCart();
-  if (cart.items.length === 0) {
-    return NextResponse.json(
-      { outcome: "not_charged", error: "Your cart is empty." },
-      { status: 400 },
-    );
-  }
-
   let summary;
   let view;
   try {
+    const cart = await getCart();
+    if (cart.items.length === 0) {
+      return NextResponse.json(
+        { outcome: "not_charged", error: "Your cart is empty." },
+        { status: 400 },
+      );
+    }
+
     ({ summary, view } = await loadCheckout(cart, shipping.state));
   } catch (error) {
     return NextResponse.json(

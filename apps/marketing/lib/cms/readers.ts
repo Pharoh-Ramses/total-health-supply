@@ -4,6 +4,7 @@ import { draftMode } from "next/headers";
 import { createClient, type QueryParams } from "next-sanity";
 
 import { assertSingleLeadingHero } from "@/lib/cms/paths";
+import { customerPage } from "@/lib/cms/imported-copy";
 import { PAGE_BY_PATH_QUERY, PUBLISHED_INDEX_QUERY } from "@/lib/cms/queries";
 import type { MarketingPage, PublishedIndex } from "@/lib/cms/types";
 import {
@@ -85,7 +86,7 @@ export async function readMarketingPage(
   if (heroError) {
     throw new Error(`${path}: ${heroError}`);
   }
-  return { ...result.page, sections };
+  return customerPage({ ...result.page, sections });
 }
 
 export async function readPublishedIndex(

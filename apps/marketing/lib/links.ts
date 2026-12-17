@@ -18,7 +18,7 @@ export type ShopDestination =
   | { kind: "sign-in" }
   | { kind: "sign-up" }
   | { kind: "account" }
-  | { kind: "account-section"; section: "orders" | "buy-again" | "addresses" | "settings" }
+  | { kind: "account-section"; section: "orders" | "addresses" | "settings" }
   | { kind: "product"; slug: string }
   | { kind: "search"; query: string };
 

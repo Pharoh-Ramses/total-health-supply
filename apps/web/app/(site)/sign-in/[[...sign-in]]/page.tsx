@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SignIn } from "@clerk/nextjs";
 
+import { ReturningCustomer } from "@/components/account/returning-customer";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 export const metadata: Metadata = buildPageMetadata({
@@ -12,8 +13,9 @@ export const metadata: Metadata = buildPageMetadata({
 
 export default function SignInPage() {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center bg-surface/60 px-4 py-12 sm:px-6 sm:py-16">
-      <SignIn />
+    <div className="flex flex-1 flex-col items-center justify-center bg-surface/60 px-4 py-6 sm:px-6 sm:py-12">
+      <ReturningCustomer />
+      <SignIn fallbackRedirectUrl="/account" signUpFallbackRedirectUrl="/account" />
     </div>
   );
 }

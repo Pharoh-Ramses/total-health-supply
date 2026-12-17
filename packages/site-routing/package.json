@@ -4,9 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/public-site.ts"
+    ".": "./src/public-site.ts",
+    "./legacy": "./src/legacy.ts",
+    "./product-illustrations": "./src/product-illustrations.ts"
   },
   "scripts": {
-    "test": "bun src/public-site.test.ts"
+    "test": "bun src/public-site.test.ts && bun src/product-illustrations.test.ts"
   }
 }

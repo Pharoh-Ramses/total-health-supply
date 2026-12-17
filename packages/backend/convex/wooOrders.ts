@@ -6,6 +6,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, type MutationCtx } from "./_generated/server";
 import { syncOrderClients } from "./clients";
 import { staffQuery } from "./lib/access";
+import { companyKey } from "./lib/clients";
 import { matchSku, writeOrderLines } from "./lib/orderLines";
 import { countsAsSale, describeOrderStatus, KNOWN_ORDER_STATUSES } from "./lib/orderStatus";
 import { sameValue } from "./lib/sameValue";
@@ -245,11 +246,26 @@ async function customerFor(
     if (byWoo) return byWoo._id;
   }
   if (order.email !== "") {
-    const byEmail = await ctx.db
+    if (existing && existing.email === order.email && wooId === undefined) return existing.customerId;
+    const matches = await ctx.db
       .query("storefrontCustomers")
       .withIndex("by_email", (q) => q.eq("email", order.email))
       .filter((q) => q.eq(q.field("storefrontId"), storefrontId))
-      .first();
+      .collect();
+    const eligible: Doc<"storefrontCustomers">[] = [];
+    for (const customer of matches) {
+      if (wooId !== undefined && customer.wooCommerceId !== undefined) continue;
+      if (customer.clerkUserId !== undefined) {
+        const previous = await ctx.db.query("storefrontOrders")
+          .withIndex("by_customer", q => q.eq("customerId", customer._id))
+          .filter(q => q.and(q.eq(q.field("source"), SOURCE), q.eq(q.field("email"), order.email)))
+          .first();
+        if (!previous || companyKey(previous.billing.company) !== companyKey(order.billing.company)) continue;
+      }
+      eligible.push(customer);
+    }
+    const guests = eligible.filter(customer => customer.wooCommerceId === undefined && customer.clerkUserId === undefined);
+    const byEmail = eligible.length === 1 ? eligible[0] : guests.length === 1 ? guests[0] : undefined;
     if (byEmail) {
       if (wooId !== undefined && byEmail.wooCommerceId === undefined) await ctx.db.patch(byEmail._id, { wooCommerceId: wooId });
       return byEmail._id;

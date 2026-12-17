@@ -1,13 +1,16 @@
+import { PRACTICE_SIGNUP } from "@/lib/nav-config";
 import type { Metadata } from "next";
 
 import { AppAnchor } from "@/components/app-anchor";
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { IntakeAvailability } from "@/components/intake/intake-availability";
 import { QuoteForm } from "@/components/intake/quote-form";
+import { quotePrefill } from "@/lib/quote-prefill";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 const TITLE = "Request pricing";
 const DESCRIPTION =
-  "Ask Total Health Supply to price supplies for your organization. The request is recorded for staff. It is not an order, a reserved quantity, or an agreed price.";
+  "Ask Total Health Supply for a quote for your organization. It is not an order, a stock reservation, or an agreed price.";
 
 type PageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -20,9 +23,7 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export default async function RequestQuotePage({ searchParams }: PageProps) {
-  const params = await searchParams;
-  const practiceContext = firstParam(params.practice);
-  const productContext = firstParam(params.product);
+  const { practiceContext, line } = quotePrefill(await searchParams);
 
   return (
     <>
@@ -50,7 +51,7 @@ export default async function RequestQuotePage({ searchParams }: PageProps) {
             </p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
               <AppAnchor
-                href="/sign-up"
+                href={PRACTICE_SIGNUP}
                 className="font-display text-sm font-medium text-primary underline-offset-4 hover:underline"
               >
                 Become a member
@@ -82,17 +83,15 @@ export default async function RequestQuotePage({ searchParams }: PageProps) {
           </div>
         </div>
 
-        <QuoteForm
-          practiceContext={practiceContext}
-          productContext={productContext}
-          sourcePath="/request-a-quote"
-        />
+        <IntakeAvailability line={line}>
+          <QuoteForm
+            key={JSON.stringify([practiceContext, line])}
+            practiceContext={practiceContext}
+            line={line}
+            sourcePath="/request-a-quote"
+          />
+        </IntakeAvailability>
       </section>
     </>
   );
-}
-
-function firstParam(value: string | string[] | undefined): string {
-  const raw = Array.isArray(value) ? value[0] : value;
-  return raw?.trim().slice(0, 200) ?? "";
 }

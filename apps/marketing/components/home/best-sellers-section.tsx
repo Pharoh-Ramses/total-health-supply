@@ -30,8 +30,8 @@ export function BestSellersSection({
             </h2>
             <p className="mt-2 max-w-2xl text-pretty text-ink-secondary">
               Selected catalog items. A listing is not a sales ranking or a
-              promise of immediate dispatch. Browse{" "}
-              {productCount.toLocaleString()}+ SKUs in the shop.
+              promise of immediate dispatch.
+              {productCount > 0 ? ` Browse ${productCount.toLocaleString("en-US")} SKUs in the shop.` : ""}
             </p>
           </div>
           <AppAnchor

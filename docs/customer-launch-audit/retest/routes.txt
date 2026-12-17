@@ -1,0 +1,65 @@
+3002/contact 200 3002/contact We're here to help false
+3002/request-a-quote 200 3002/request-a-quote Request pricing false
+3002/ 200 3002/ Medical supplies for clinics & care facilities false
+3002/individual-supplies 200 3002/individual-supplies Individual supply inquiry false
+3002/credit-application 200 3002/credit-application Business credit application false
+3002/how-ordering-works 200 3002/how-ordering-works How ordering works false
+3002/fulfillment-policy-page 200 3002/fulfillment-policy-page Shipping and returns false
+3002/credit-program-terms-and-conditions 200 3002/credit-program-terms-and-conditions Credit Program Terms and Conditions false
+3002/privacy-policy 200 3002/privacy-policy Privacy Policy false
+3002/peptides-iv-solutions 200 3002/peptides-iv-solutions IV therapy supplies for hydration and peptide clinics false
+3002/urgent-care-solutions 200 3002/urgent-care-solutions Medical supplies for high-throughput urgent care false
+3002/medspa-solutions 200 3002/medspa-solutions Medical spa supplies with wholesale clarity false
+3002/sud-solutions 200 3002/sud-solutions Substance use clinic supplies you can reorder with confidence false
+3002/direct-primary-care-solutions 200 3002/direct-primary-care-solutions Direct primary care medical supplies for lean, member-focused pra false
+3002/obgyn-solutions 200 3002/obgyn-solutions OBGYN clinic supplies for women's health workflows false
+3002/laboratory-solutions 200 3002/laboratory-solutions Phlebotomy supplies wholesale for draw sites and clinical labs false
+3002/assisted-living-solutions 200 3002/assisted-living-solutions Medical supplies for residential care communities false
+3002/concierge-medical-solutions 200 3002/concierge-medical-solutions Premium supplies for boutique and concierge practices false
+3002/shop/?s=DUK+6412 200 3000/products/dukal-woven-cotton-gauze-spongescs-4 Dukal™ Gauze Sponge 4" x 4", 12-Ply Sterile (Box of 50) false
+3002/shop/ 200 3000/products DEPARTMENT false
+3002/my-account/view-order/74001/ 200 3000/sign-in => /account/orders Ordered with us before? false
+3002/my-account/ 200 3000/sign-in => /account Ordered with us before? false
+3002/my-account/orders/ 200 3000/sign-in => /account/orders Ordered with us before? false
+3002/shop/gloves-2/exam-gloves/dynarex-nitrile-exam-glovescs/ 200 3000/products/dynarex-nitrile-exam-glovescs-43162 DYNAREX NITRILE EXAM GLOVES false
+3002/product-category/gloves-2/ 200 3000/categories/gloves-2 Gloves false
+3002/?s=nitrile&post_type=product 200 3000/search Search false
+3002/my-account/lost-password/ 200 3000/sign-in Ordered with us before? false
+3002/cart/ 200 3000/cart Your cart is empty false
+3000/products 200 3000/products DEPARTMENT false
+3000/ 200 3000/products DEPARTMENT false
+3002/checkout/ 200 3000/sign-in => /checkout Ordered with us before? false
+3000/categories 200 3000/categories Departments false
+3000/search?q=2521 200 3000/search Search false
+3000/search?q=gauze 200 3000/search Search false
+3000/products/dynarex-nitrile-exam-glovescs 200 3000/products/dynarex-nitrile-exam-glovescs-43162 DYNAREX NITRILE EXAM GLOVES false
+3000/search?q=gloves 200 3000/search Search false
+3000/products/nitrile-exam-gloves-300 200 3000/products/nitrile-exam-gloves-300 Nitrile exam gloves, 300/box false
+3000/categories/exam-gloves 200 3000/categories/exam-gloves Exam Gloves false
+3000/contact 200 3002/contact We're here to help false
+3000/sign-in 200 3000/sign-in Ordered with us before? false
+3000/sign-up 200 3000/sign-up Ordered with us before? false
+3000/request-a-quote 200 3002/request-a-quote Request pricing false
+3000/welcome 200 3000/sign-in => /welcome Ordered with us before? false
+3000/welcome/pricing 200 3000/sign-in => /welcome/pricing Ordered with us before? false
+3000/welcome/products 200 3000/sign-in => /welcome/products Ordered with us before? false
+3000/account 200 3000/sign-in => /account Ordered with us before? false
+3000/account/orders 200 3000/sign-in => /account/orders Ordered with us before? false
+3000/account/products 200 3000/sign-in => /account/products Ordered with us before? false
+3000/account/practice 200 3000/sign-in => /account/practice Ordered with us before? false
+3000/account/team 200 3000/sign-in => /account/team Ordered with us before? false
+3000/account/addresses 200 3000/sign-in => /account/addresses Ordered with us before? false
+3000/account/payments 200 3000/sign-in => /account/payments Ordered with us before? false
+3000/account/settings 200 3000/sign-in => /account/settings Ordered with us before? false
+3000/account/auto-reorders 200 3000/sign-in => /account/auto-reorders Ordered with us before? false
+3000/shop/?s=DUK+6412 200 3000/products/dukal-woven-cotton-gauze-spongescs-4 Dukal™ Gauze Sponge 4" x 4", 12-Ply Sterile (Box of 50) false
+3000/shop/ 200 3000/products DEPARTMENT false
+3000/my-account/view-order/74001/ 200 3000/sign-in => /account/orders Ordered with us before? false
+3000/my-account/ 200 3000/sign-in => /account Ordered with us before? false
+3000/my-account/orders/ 200 3000/sign-in => /account/orders Ordered with us before? false
+3000/shop/gloves-2/exam-gloves/dynarex-nitrile-exam-glovescs/ 200 3000/products/dynarex-nitrile-exam-glovescs-43162 DYNAREX NITRILE EXAM GLOVES false
+3000/product-category/gloves-2/ 200 3000/categories/gloves-2 Gloves false
+3000/my-account/lost-password/ 200 3000/sign-in Ordered with us before? false
+3000/?s=nitrile&post_type=product 200 3000/search Search false
+3000/cart/ 200 3000/cart Your cart is empty false
+3000/checkout/ 200 3000/sign-in => /checkout Ordered with us before? false

@@ -1,4 +1,4 @@
-import { AppAnchor } from "@/components/app-anchor";
+import { CartLink } from "@/components/cart-link";
 import { HeaderNav } from "@/components/header-nav";
 import { MobileNav } from "@/components/mobile-nav";
 import { ShopSearchForm } from "@/components/shop-search-form";
@@ -25,14 +25,7 @@ export function SiteHeader({ items }: SiteHeaderProps) {
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <ThemeToggle />
-            <AppAnchor
-              href="/cart"
-              aria-label="Cart"
-              className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-border bg-bg px-3 font-display text-sm font-medium text-ink-secondary transition-[background-color,border-color,color] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:border-border-strong hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
-            >
-              <CartIcon />
-              <span className="hidden sm:inline">Cart</span>
-            </AppAnchor>
+            <CartLink><CartIcon /></CartLink>
             <MobileNav items={navItems} />
           </div>
         </div>

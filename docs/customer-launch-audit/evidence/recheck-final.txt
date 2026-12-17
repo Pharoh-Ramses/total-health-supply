@@ -1,0 +1,19 @@
+FAIL Exact search http://localhost:3000/search?q=DUK+6412
+FAIL Original paths reach the matching page 150 failures across both origins
+Example [
+  '/shop/apparel/protective-apparel/face-masks/procedure-earloop-face-mask-blue-astm-level-2-50-bx-10bx-csbx/',
+  'http://localhost:3002',
+  404
+]
+PASS Persist DUK 6412 1 lines, expected 1
+PASS Persist 55095 2 lines, expected 2
+PASS Persist P751018 3 lines, expected 3
+PASS Persist MCK 58-204 4 lines, expected 4
+PASS Persist 99982 5 lines, expected 5
+PASS Persist DUK 9006 6 lines, expected 6
+PASS Persist 368650 7 lines, expected 7
+PASS Persist BD 367283 8 lines, expected 8
+FAIL Persist 366704 8 lines, expected 9
+FAIL Reconcile invalid quantity 0 { visible: '0', stored: '1' }
+FAIL Reconcile invalid quantity 2.5 { visible: '2.5', stored: '2.5' }
+FAIL Reconcile invalid quantity 1000 { visible: '1000', stored: '1000' }

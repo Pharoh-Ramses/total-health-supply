@@ -1,0 +1,22 @@
+01-care-settings 5 27.000000 decoded
+02-cart 6 34.440000 decoded
+03-search 4 22.403000 decoded
+04-invoice 5 31.360000 decoded
+05-buy-again 5 29.240000 decoded
+06-addresses 5 27.360000 decoded
+07-quote 6 37.529000 decoded
+1440 01-care-settings.mp4 plays, seeks, correct captions link
+1440 02-cart.mp4 plays, seeks, correct captions link
+1440 03-search.mp4 plays, seeks, correct captions link
+1440 04-invoice.mp4 plays, seeks, correct captions link
+1440 05-buy-again.mp4 plays, seeks, correct captions link
+1440 06-addresses.mp4 plays, seeks, correct captions link
+1440 07-quote.mp4 plays, seeks, correct captions link
+390 01-care-settings.mp4 plays, seeks, correct captions link
+390 02-cart.mp4 plays, seeks, correct captions link
+390 03-search.mp4 plays, seeks, correct captions link
+390 04-invoice.mp4 plays, seeks, correct captions link
+390 05-buy-again.mp4 plays, seeks, correct captions link
+390 06-addresses.mp4 plays, seeks, correct captions link
+390 07-quote.mp4 plays, seeks, correct captions link
+Archive matches all files

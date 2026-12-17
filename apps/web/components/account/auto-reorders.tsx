@@ -10,6 +10,7 @@ import { cancelAutoReorder, pauseAutoReorder, quoteAutoReorder, resumeAutoReorde
 import { AutoReorderForm } from "@/components/account/auto-reorders-form";
 import { autoReorderCadences, autoReorderDate, autoReorderMoney, unavailableIntro } from "@/components/account/auto-reorders-format";
 import { Button } from "@/components/ui/button";
+import { ZoneLink } from "@/components/zone-link";
 import type { AccountCatalog } from "@/lib/commerce/account";
 import type { SavedCard } from "@/lib/square/cards";
 
@@ -72,7 +73,7 @@ export function AutoReorders({ data, catalog, approved, cards, defaults }: AutoR
           {!canSetUp && (
             <div className="mt-3 flex flex-wrap gap-x-5">
               <Link href="/account/products?filter=saved" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline">Order from saved products</Link>
-              <Link href="/contact" className="inline-flex min-h-11 items-center text-sm font-medium text-ink-secondary hover:text-ink hover:underline">Contact customer care</Link>
+              <ZoneLink href="/contact" className="inline-flex min-h-11 items-center text-sm font-medium text-ink-secondary hover:text-ink hover:underline">Contact customer care</ZoneLink>
             </div>
           )}
         </div>

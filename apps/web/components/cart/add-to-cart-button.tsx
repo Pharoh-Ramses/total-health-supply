@@ -1,5 +1,7 @@
 "use client";
 
+import { changeBrowserCart } from "@/lib/cart/browser";
+
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
@@ -89,17 +91,19 @@ export function AddToCartButton({
           setMessage(null);
           setJustAdded(false);
           startTransition(async () => {
-            const result = await addToCartAction({
-              productId,
-              slug,
-              title,
-              sku,
-              variationWooCommerceId,
-              quantity,
-              purchaseType,
-              subscriptionFrequency:
-                purchaseType === "subscribe" ? subscriptionFrequency : null,
-            });
+            const result = await changeBrowserCart(() =>
+              addToCartAction({
+                productId,
+                slug,
+                title,
+                sku,
+                variationWooCommerceId,
+                quantity,
+                purchaseType,
+                subscriptionFrequency:
+                  purchaseType === "subscribe" ? subscriptionFrequency : null,
+              }),
+            );
 
             if (result.ok) {
               showAddedState();
@@ -111,18 +115,12 @@ export function AddToCartButton({
           });
         }}
       >
-        {isPending
-          ? purchaseType === "subscribe"
-            ? "Subscribing…"
-            : "Adding…"
-          : justAdded
-            ? "Added"
-            : idleLabel}
+        {isPending ? "Adding…" : justAdded ? "Added" : idleLabel}
       </Button>
       <p className="sr-only" role="status" aria-live="polite">
         {justAdded
           ? purchaseType === "subscribe"
-            ? `Subscription for ${title} added to cart.`
+            ? `${title} added with the Subscribe & Save discount.`
             : `${title} added to cart.`
           : ""}
       </p>

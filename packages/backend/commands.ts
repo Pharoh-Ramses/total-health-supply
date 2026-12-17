@@ -77,6 +77,8 @@ export const WMS_COMMANDS = {
 
 /** Storefront server writes, reached only through `/storefront/command` with the storefront bearer. */
 export const STOREFRONT_COMMANDS = {
+  "cart.read": internal.carts.read,
+  "cart.write": internal.carts.write,
   "checkout.accept": internal.fulfillment.acceptCheckout,
   "checkout.placeInvoice": internal.fulfillment.placeInvoiceOrder,
   "checkout.placeTerms": internal.fulfillment.placeTermsOrder,

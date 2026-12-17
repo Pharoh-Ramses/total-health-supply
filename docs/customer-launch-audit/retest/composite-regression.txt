@@ -1,0 +1,22 @@
+PASS Exact search DUK 6412 http://localhost:3002/products/dukal-woven-cotton-gauze-spongescs-4?sku=DUK+6412
+PASS Exact search 55095 http://localhost:3002/products/halyard-sterling-nitrile-exam-glovecs?sku=55095
+PASS Exact search P751018 http://localhost:3002/products/pro-advantage-exam-table-papercs-3?sku=P751018
+PASS Exact search MCK 58-204 http://localhost:3002/products/mckesson-alcohol-prep-pads-sterile-medium-70-isopropyl-alcohol?sku=MCK+58-204
+PASS Exact search 99982 http://localhost:3002/products/dukal-economy-adhesive-bandagescs-2?sku=99982
+PASS Exact search DUK 9006 http://localhost:3002/products/dukal-cotton-tipped-applicatorscs?sku=DUK+9006
+PASS Exact search 368650 http://localhost:3002/products/bd-vacutainer-eclipse-blood-collection-needlescs-4?sku=368650
+PASS Exact search BD 367283 http://localhost:3002/products/bd-vacutainer-safety-lok-blood-collection-setscs-2?sku=BD+367283
+PASS Exact search 366704 http://localhost:3002/products/bd-vacutainer-plus-plastic-blood-collection-tubes-no-additivecs?sku=366704
+PASS Original paths reach the matching page 0 failures out of 75 paths
+PASS Persist DUK 6412 1 lines, expected 1
+PASS Persist 55095 2 lines, expected 2
+PASS Persist P751018 3 lines, expected 3
+PASS Persist MCK 58-204 4 lines, expected 4
+PASS Persist 99982 5 lines, expected 5
+PASS Persist DUK 9006 6 lines, expected 6
+PASS Persist 368650 7 lines, expected 7
+PASS Persist BD 367283 8 lines, expected 8
+PASS Persist 366704 9 lines, expected 9
+PASS Reconcile invalid quantity 0 { visible: '1', stored: '1' }
+PASS Reconcile invalid quantity 2.5 { visible: '1', stored: '1' }
+PASS Reconcile invalid quantity 1000 { visible: '1', stored: '1' }

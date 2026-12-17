@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { CreditApplicationForm } from "@/components/intake/credit-application-form";
+import { IntakeAvailability } from "@/components/intake/intake-availability";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 const TITLE = "Business credit application";
@@ -38,7 +39,9 @@ export default function CreditApplicationPage() {
       </section>
 
       <section className="mx-auto w-full max-w-3xl px-6 py-14 lg:py-20">
-        <CreditApplicationForm sourcePath="/credit-application" />
+        <IntakeAvailability>
+          <CreditApplicationForm sourcePath="/credit-application" />
+        </IntakeAvailability>
       </section>
     </>
   );

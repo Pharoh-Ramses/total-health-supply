@@ -6,8 +6,8 @@ import { PortalFrame } from "@/components/account/portal-frame";
 import { OrderNote } from "@/components/account/order-note";
 import { OrderSourceBadge } from "@/components/account/order-source-badge";
 import { OrderStatusBadge } from "@/components/account/order-status-badge";
-import { ReorderLineItemButton } from "@/components/account/reorder-line-item-button";
 import { ReorderButton } from "@/components/account/reorder-button";
+import { ZoneLink } from "@/components/zone-link";
 import { ShipmentTracking } from "@/components/account/shipment-tracking";
 import { BankTransfer, formatDueDay } from "@/components/checkout/bank-transfer";
 import { getCustomerSession } from "@/lib/commerce/customer-session";
@@ -86,14 +86,18 @@ export default async function OrderDetailPage({
         {accountOrder.placedBy.isMe ? "you" : accountOrder.placedBy.name}
       </p>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
-        <section className="overflow-hidden rounded-xl border border-border bg-bg">
+        <section id="items" className="scroll-mt-28 overflow-hidden rounded-xl border border-border bg-bg">
           <div className="border-b border-border bg-surface px-5 py-3">
             <h2 className="font-display text-sm font-semibold text-ink">
               Items
             </h2>
+            <p className="mt-1 text-xs leading-5 text-ink-secondary">
+              Buy again adds the original quantities to your cart as a one-time purchase.
+              Check current pack sizes, prices and quantities before checkout.
+            </p>
           </div>
           <ul className="divide-y divide-border">
-            {order.lineItems.map((line) => (
+            {order.lineItems.map((line, index) => (
               <li
                 key={line.id}
                 className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-start sm:justify-between"
@@ -134,7 +138,7 @@ export default async function OrderDetailPage({
                     {formatPrice(line.total ?? line.price)}
                   </p>
                   {line.canReorder ? (
-                    <ReorderLineItemButton line={line} />
+                    <ReorderButton kind="purchase" id={`${order.id}:${index}`} label="Buy again" />
                   ) : line.productSlug ? (
                     <Link
                       href={`/products/${line.productSlug}`}
@@ -142,7 +146,14 @@ export default async function OrderDetailPage({
                     >
                       View product
                     </Link>
-                  ) : null}
+                  ) : (
+                    <ZoneLink
+                      href="/contact"
+                      className="text-xs font-medium text-primary hover:underline"
+                    >
+                      Unavailable · Ask for a replacement
+                    </ZoneLink>
+                  )}
                 </div>
               </li>
             ))}

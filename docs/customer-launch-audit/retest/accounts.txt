@@ -1,0 +1,18 @@
+Personal account
+account-home 200 390 390
+account-products 200 390 390
+account-addresses 200 390 390
+account-orders 200 390 390
+account-practice 200 390 390
+account-team 200 390 390
+account-payments 200 390 390
+account-auto-reorders 200 390 390
+Pending practice
+account-home 200 390 390
+account-products 200 390 390
+account-addresses 200 390 390
+account-orders 200 390 390
+account-practice 200 390 390
+account-team 200 390 390
+account-payments 200 390 390
+account-auto-reorders 200 390 390

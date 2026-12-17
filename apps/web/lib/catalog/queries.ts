@@ -141,25 +141,46 @@ export async function getPricedProductBySlug(
   }
 }
 
-/** Listings with every price, Rx included, for pricing cart lines. */
-export async function getProductsByIds(
-  ids: string[],
-): Promise<ProductDetail[]> {
+async function listingRows(ids: string[]): Promise<CatalogRow[]> {
   if (ids.length === 0) return [];
   const client = getConvexHttpClient();
   if (!client) return [];
 
   try {
-    const rows = await client.query(api.storefronts.getListingsByIds, {
-      storefrontSlug: THS_STOREFRONT_SLUG,
-      skuIds: ids,
-      now: now(),
-    });
-    return rows.map(mapCatalogDetail);
+    const at = now();
+    const rows: CatalogRow[] = [];
+    for (let i = 0; i < ids.length; i += 50) {
+      const batch = await client.query(api.storefronts.getListingsByIds, {
+        storefrontSlug: THS_STOREFRONT_SLUG,
+        skuIds: ids.slice(i, i + 50),
+        now: at,
+      });
+      rows.push(...batch);
+    }
+    return rows;
   } catch (error) {
     console.warn("[catalog] product ids lookup failed", error);
     return [];
   }
+}
+
+/** Listings with every price, Rx included, for pricing cart lines. */
+export async function getProductsByIds(ids: string[]): Promise<ProductDetail[]> {
+  return (await listingRows(ids)).map(mapCatalogDetail);
+}
+
+async function exactSku(query: string): Promise<SearchResult | null> {
+  const sku = query.trim();
+  if (sku.length < 2 || sku.length > 200) return null;
+  const codes = new Set([sku, sku.toUpperCase(), sku.toLowerCase()]);
+  const matches = (await listingRows([...codes])).filter(row => codes.has(row.sku));
+  if (matches.length !== 1) return null;
+  const row = matches[0]!;
+  if (row.distributionClass !== "otc" || row.retailPrice <= 0) return null;
+  return {
+    ...publicListItem(row),
+    exactHref: `/products/${row.slug}?${new URLSearchParams({ sku: row.sku })}`,
+  };
 }
 
 export async function getBrandsWithProductCounts(): Promise<BrandItem[]> {
@@ -222,6 +243,8 @@ export async function searchProducts(
   if (!client) return [];
 
   try {
+    const exact = await exactSku(query);
+    if (exact) return [exact];
     const rows = await client.query(api.storefronts.search, {
       storefrontSlug: THS_STOREFRONT_SLUG,
       query,
@@ -238,13 +261,17 @@ export async function searchProducts(
 export async function searchProductsPage(query: string, cursor: string | null) {
   const client = getConvexHttpClient();
   if (!client) throw new Error("Catalog unavailable");
+  const exact = cursor === null ? await exactSku(query) : null;
+  if (exact?.exactHref) {
+    return { products: [exact], exactHref: exact.exactHref, isDone: true, continueCursor: "" };
+  }
   const page = await client.query(api.storefronts.searchPage, {
     storefrontSlug: THS_STOREFRONT_SLUG,
     query,
     cursor,
     now: now(),
   });
-  return { ...page, products: page.products.map(publicListItem) };
+  return { ...page, exactHref: null, products: page.products.map(publicListItem) };
 }
 
 export async function getFeaturedProducts(
@@ -300,7 +327,7 @@ export async function getFilteredCatalogPage(
   }
 
   const client = getConvexHttpClient();
-  if (!client) return emptyCatalogPage();
+  if (!client) return { ...emptyCatalogPage(), failed: true };
 
   try {
     const result = await client.query(api.storefronts.catalogPage, {
@@ -334,18 +361,19 @@ export async function getProductsByCategoryPage(
   categorySlug: string,
   page: number,
   pageSize: number,
-): Promise<{ products: ProductListItem[]; total: number }> {
-  const result = await getFilteredCatalogPage(
+  cursor: string | null = null,
+): Promise<CatalogPageResult> {
+  return getFilteredCatalogPage(
     {
       categories: [categorySlug],
       brands: [],
       stock: null,
       sort: "title-asc",
       page,
+      cursor,
     },
     pageSize,
   );
-  return { products: result.products, total: result.total };
 }
 
 export async function getProductSitemapEntries(

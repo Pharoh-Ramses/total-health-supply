@@ -63,6 +63,7 @@ const nextConfig: NextConfig = {
     if (topology.kind !== "composite") return [];
     return marketingShopRedirects.map((rule) => ({
       source: rule.source,
+      missing: [{ type: "query" as const, key: "s" }],
       destination: rule.destination,
       permanent: true,
     }));

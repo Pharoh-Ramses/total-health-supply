@@ -16,6 +16,16 @@ export type IntakeRequestResult = {
   body: IntakeAck;
 };
 
+export function hasIntakeConfiguration(env: IntakeEnv = process.env): boolean {
+  const localId = env.INTAKE_LOCAL_NETWORK_ID?.trim();
+  return Boolean(
+    allowedOrigins(env.INTAKE_ALLOWED_ORIGINS) &&
+    intakeSite(env.INTAKE_SITE_URL) &&
+    env.INTAKE_BEARER?.trim() &&
+    (env.INTAKE_TRUST_PROXY === "1" || (localId && localId.length <= 80)),
+  );
+}
+
 export async function submitIntake(
   request: Request,
   options: {

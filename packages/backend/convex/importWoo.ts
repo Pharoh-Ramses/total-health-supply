@@ -1,11 +1,13 @@
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { internalMutation } from "./_generated/server";
 import { staffQuery } from "./lib/access";
-import { brandSlug, clientOffers, searchTextForSku } from "./lib/listings";
+import { attachSkuToCategory, syncListingsForSku } from "./lib/listings";
+import { ensureProductForSku, syncProduct, syncStorefrontProduct } from "./lib/products";
 
-const STITCH_PAGE_SIZE = 40;
+const STITCH_PAGE_SIZE = 25;
 
 export const progress = staffQuery({
   args: {},
@@ -85,7 +87,6 @@ export const stitchPage = internalMutation({
     if (!storefront) {
       throw new Error("THS storefront is missing. Run seed.demo before importing.");
     }
-    const client = await ctx.db.get(storefront.clientId);
 
     const page = await ctx.db
       .query("skus")
@@ -93,12 +94,11 @@ export const stitchPage = internalMutation({
       .order("asc")
       .paginate({ numItems: STITCH_PAGE_SIZE, cursor: args.cursor });
 
-    let listed = args.listed;
+    const groups = new Set<Id<"products">>();
     for (const sku of page.page) {
       if (sku.importListIndex == null || sku.wooRetailPrice == null) continue;
       if (!(sku.wooRetailPrice >= 0)) continue;
 
-      const listingCategories: Array<{ slug: string; title: string }> = [];
       for (const wooCategoryId of sku.wooCategoryIds ?? []) {
         const category = await ctx.db
           .query("categories")
@@ -106,79 +106,23 @@ export const stitchPage = internalMutation({
             q.eq("wooCommerceId", wooCategoryId),
           )
           .first();
-        if (!category) continue;
-
-        const existingMembership = await ctx.db
-          .query("skuCategories")
-          .withIndex("by_sku_id_and_category_id", (q) =>
-            q.eq("skuId", sku._id).eq("categoryId", category._id),
-          )
-          .first();
-        if (!existingMembership) {
-          await ctx.db.insert("skuCategories", {
-            skuId: sku._id,
-            categoryId: category._id,
-            listIndex: category.productCount,
-          });
-          await ctx.db.patch(category._id, {
-            productCount: category.productCount + 1,
-          });
-        }
-        if (listingCategories.length < 16) {
-          listingCategories.push({ slug: category.slug, title: category.title });
-        }
+        if (category) await attachSkuToCategory(ctx, sku._id, category._id);
       }
 
-      const existingListing = await ctx.db
-        .query("storefrontListings")
-        .withIndex("by_storefront_sku", (q) =>
-          q.eq("storefrontId", storefront._id).eq("skuId", sku._id),
-        )
-        .unique();
+      const product = await ensureProductForSku(ctx, sku);
+      groups.add(product._id);
+      await syncListingsForSku(ctx, sku._id, { storefronts: [storefront], skipProductSync: true });
+    }
 
-      const snapshot = {
-        sku: sku.sku,
-        slug: sku.slug,
-        title: sku.title,
-        brand: sku.brand,
-        brandSlug: brandSlug(sku.brand),
-        imageUrl: sku.imageUrl,
-        distributionClass: sku.distributionClass,
-        searchText: searchTextForSku(sku, listingCategories),
-        retailPrice: sku.wooRetailPrice,
-        onHand: 0,
-        reserved: 0,
-        available: 0,
-        inStock: false,
-        listIndex: sku.importListIndex,
-        categories: listingCategories,
-        active:
-          storefront.status === "active" &&
-          client !== null &&
-          clientOffers(client, sku) &&
-          sku.wooRetailPrice > 0,
-      };
-      if (snapshot.active) listed += 1;
-
-      if (existingListing) {
-        await ctx.db.patch(existingListing._id, snapshot);
-      } else {
-        await ctx.db.insert("storefrontListings", {
-          storefrontId: storefront._id,
-          skuId: sku._id,
-          ...snapshot,
-        });
-      }
+    for (const group of groups) {
+      await syncProduct(ctx, group);
+      await syncStorefrontProduct(ctx, storefront, group);
     }
 
     const processed = args.processed + page.page.length;
-    await ctx.db.patch(storefront._id, {
-      activeListingCount: listed,
-      inStockListingCount: 0,
-      nextListIndex: processed,
-    });
+    const listed = (await ctx.db.get(storefront._id))?.activeListingCount ?? 0;
     if (page.isDone) {
-      console.log(`Woo stitch complete: ${listed} of ${processed} SKUs listed on THS`);
+      console.log(`Woo stitch complete: ${processed} SKUs checked, ${listed} active THS listings`);
     } else {
       await ctx.scheduler.runAfter(0, internal.importWoo.stitchPage, {
         cursor: page.continueCursor,
@@ -205,11 +149,6 @@ export const startStitch = internalMutation({
     if (!storefront) {
       throw new Error("THS storefront is missing. Run seed.demo before importing.");
     }
-    await ctx.db.patch(storefront._id, {
-      activeListingCount: 0,
-      inStockListingCount: 0,
-      nextListIndex: 0,
-    });
     await ctx.scheduler.runAfter(0, internal.importWoo.linkCategoryParents, {});
     return { started: true };
   },

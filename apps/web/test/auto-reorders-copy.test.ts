@@ -16,6 +16,7 @@ test("unavailable auto-reorders never invite building a list or authorizing a sc
       expect(intro).not.toBeNull();
       expect(`${intro?.title} ${intro?.body}`).not.toMatch(/authorize|build your/i);
       expect(intro?.body).toMatch(/saved products/);
+      expect(intro?.body).toMatch(/one-time order/);
       expect(intro?.body.includes("existing schedules")).toBe(hasPlans);
     }
   }

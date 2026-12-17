@@ -1,8 +1,10 @@
+import { PRACTICE_SIGNUP } from "@/lib/nav-config";
 import type { Metadata } from "next";
 
 import { AppAnchor } from "@/components/app-anchor";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { IndividualInterestForm } from "@/components/intake/individual-interest-form";
+import { IntakeAvailability } from "@/components/intake/intake-availability";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 const TITLE = "Individual supplies";
@@ -51,7 +53,7 @@ export default function IndividualSuppliesPage() {
               Request pricing
             </AppAnchor>
             <AppAnchor
-              href="/sign-up"
+              href={PRACTICE_SIGNUP}
               className="font-display text-sm font-medium text-ink-secondary underline-offset-4 hover:text-primary hover:underline"
             >
               Become a member
@@ -59,7 +61,9 @@ export default function IndividualSuppliesPage() {
           </div>
         </div>
 
-        <IndividualInterestForm sourcePath="/individual-supplies" />
+        <IntakeAvailability>
+          <IndividualInterestForm sourcePath="/individual-supplies" />
+        </IntakeAvailability>
       </section>
     </>
   );

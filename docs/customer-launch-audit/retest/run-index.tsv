@@ -1,0 +1,159 @@
+UTC	Terms in tool input	Selected literal result fragments
+2026-12-17T13:13:05.409Z	preview_status
+2026-12-17T13:13:12.221Z	preview_status
+2026-12-17T13:13:18.293Z	store.ts, preview_open
+2026-12-17T13:14:07.247Z	proxy.ts, site-routing
+2026-12-17T13:14:12.245Z	recheck.mjs, cart-line-item-row
+2026-12-17T13:14:20.536Z	record.mjs
+2026-12-17T13:14:30.386Z	subscription
+2026-12-17T13:14:51.850Z	importWoo, client, matrix.mjs, checkout-order-summary.tsx
+2026-12-17T13:15:00.635Z	lessons.json, make.py
+2026-12-17T13:15:15.903Z	client, ship.py	Archive matches all files
+2026-12-17T13:15:30.222Z	store.ts, client, returning.test.ts
+2026-12-17T13:15:40.000Z	returning.test.ts
+2026-12-17T13:15:59.175Z	preview_snapshot, preview_open
+2026-12-17T13:16:05.802Z	importWoo, preview_snapshot	The browser is not producing screenshot frames
+2026-12-17T13:16:17.117Z	intake	The browser is not producing screenshot frames
+2026-12-17T13:16:32.253Z	intake
+2026-12-17T13:16:46.126Z	intake
+2026-12-17T13:16:53.598Z	intake
+2026-12-17T13:16:58.282Z	returning.test.ts
+2026-12-17T13:17:05.465Z	site-routing, client
+2026-12-17T13:17:19.985Z	carts.test.ts, subscription	1 failed, 2 failed
+2026-12-17T13:17:41.695Z	carts.test.ts, client, subscription	2 passed, 7 passed
+2026-12-17T13:17:56.615Z	client
+2026-12-17T13:18:03.740Z	importWoo, lessons.json
+2026-12-17T13:18:24.446Z	carts.test.ts, importWoo, client
+2026-12-17T13:18:44.492Z	site-routing, importWoo
+2026-12-17T13:19:06.872Z	cart-actions.test.ts, run test	1 failed, 7 failed, 1 passed
+2026-12-17T13:19:47.888Z	store.ts, cart-actions.test.ts, cart-line-item-row, run test	3 passed, 31 passed
+2026-12-17T13:20:00.448Z	site-routing
+2026-12-17T13:20:56.254Z	cart-actions.test.ts, cart-line-item-row, checkout-order-summary.tsx, subscription
+2026-12-17T13:21:29.466Z	cart-actions.test.ts, site-routing
+2026-12-17T13:21:49.083Z	site-routing
+2026-12-17T13:21:58.615Z	commerce.ts
+2026-12-17T13:22:21.518Z	checkplayer.mjs
+2026-12-17T13:22:43.903Z	legacy-links.ts, site-routing, make.py
+2026-12-17T13:22:49.109Z	site-routing, checkmedia.py, ship.py	Archive matches all files
+2026-12-17T13:22:57.571Z	legacy-links.ts, site-routing
+2026-12-17T13:23:32.114Z	proxy.ts, site-routing, subscription	site routing checks ok
+2026-12-17T13:23:50.911Z	importWoo, intake
+2026-12-17T13:24:26.228Z	legacy-links.ts, client, intake
+2026-12-17T13:24:36.237Z	intake, sweep.mjs, checkmedia.py, returning.test.ts
+2026-12-17T13:24:44.292Z	site-routing, client, marketing-build, web-build	Compiled successfully
+2026-12-17T13:24:51.578Z	store.ts, importWoo	Compiled successfully
+2026-12-17T13:24:59.365Z	importWoo, intake, sweep.mjs, lessons.json, account-sweep, marketing-build
+2026-12-17T13:25:14.503Z	site-routing, sweep.mjs, account-sweep, marketing-build
+2026-12-17T13:25:21.440Z	recheck.mjs, matrix.mjs, sweep.mjs
+2026-12-17T13:25:29.125Z		PASS Exact search
+2026-12-17T13:25:46.137Z	wooOrders, commerce.ts
+2026-12-17T13:25:55.892Z	commerce.ts, subscription	1 failed
+2026-12-17T13:26:12.820Z	intake
+2026-12-17T13:26:23.243Z	importWoo	PASS Exact search
+2026-12-17T13:26:34.485Z	client	PASS Exact search
+2026-12-17T13:26:54.811Z	public-catalog
+2026-12-17T13:27:02.457Z	public-catalog, marketing-build
+2026-12-17T13:27:16.095Z	public-catalog
+2026-12-17T13:27:58.347Z	intake, legacy-product-refs
+2026-12-17T13:28:10.172Z	intake, legacy-product-refs	1 failed
+2026-12-17T13:28:17.392Z	commerce.ts, intake, git diff --check	23 passed, 190 passed
+2026-12-17T13:28:33.038Z	importWoo, intake, legacy-product-refs
+2026-12-17T13:28:39.502Z		1 failed, 42 passed, 488 passed
+2026-12-17T13:29:04.197Z	client, public-catalog, intake, legacy-product-refs, marketing-build, backend-rerun, git diff --check
+2026-12-17T13:29:14.381Z	marketing-build, returning.test.ts, backend-rerun
+2026-12-17T13:29:31.264Z	intake, marketing-build, backend-rerun
+2026-12-17T13:32:31.284Z	matrix.mjs, record.mjs, lessons.json, marketing-build, backend-rerun	43 passed, 489 passed
+2026-12-17T13:32:35.897Z	recheck.mjs, site-routing
+2026-12-17T13:32:41.509Z	site-routing
+2026-12-17T13:32:47.678Z	site-routing, matrix.mjs, make.py
+2026-12-17T13:32:52.209Z	proxy.ts, site-routing
+2026-12-17T13:32:58.112Z	site-routing, checkplayer.mjs, ship.py	Archive matches all files
+2026-12-17T13:33:17.289Z	lessons.json, checkplayer.mjs, ship.py
+2026-12-17T13:33:24.078Z	site-routing
+2026-12-17T13:33:28.603Z	site-routing
+2026-12-17T13:33:41.907Z	site-routing, start" web, run test
+2026-12-17T13:33:46.578Z	start" marketing
+2026-12-17T13:33:52.770Z	sweep.mjs, account-sweep
+2026-12-17T13:34:08.855Z	intake, record.mjs, checkmedia.py, quote-form.tsx
+2026-12-17T13:34:12.446Z	checkmedia.py	Compiled successfully
+2026-12-17T13:34:18.057Z	sweep.mjs, record.mjs, ship.py, marketing-build
+2026-12-17T13:34:39.204Z	intake, sweep.mjs, account-sweep
+2026-12-17T13:34:47.290Z	cart-line-item-row, returning.test.ts
+2026-12-17T13:34:57.410Z		1 passed, 5 passed
+2026-12-17T13:35:02.863Z	intake, make.py, checkmedia.py, ship.py, account-sweep, quote-form.tsx
+2026-12-17T13:35:18.331Z	account-sweep
+2026-12-17T13:35:24.572Z	ship.py, portal-frame	34.440000 decoded, 22.403000 decoded, 31.360000 decoded, 29.240000 decoded, 27.360000 decoded
+2026-12-17T13:35:36.014Z	recheck.mjs, cart-line-item-row, client, checkplayer.mjs, ship.py, portal-frame	29.240000 decoded, 27.360000 decoded, 37.529000 decoded
+2026-12-17T13:35:55.302Z	checkplayer.mjs
+2026-12-17T13:36:03.736Z	record.mjs, lessons.json, make.py, checkmedia.py, checkplayer.mjs, ship.py
+2026-12-17T13:36:11.431Z	recheck.mjs, store.ts, cart-line-item-row, intake
+2026-12-17T13:37:03.629Z	intake, trials.mjs, subscription
+2026-12-17T13:37:11.980Z	recheck.mjs	31.360000 decoded, 29.240000 decoded, 27.360000 decoded, 37.529000 decoded, 23 passed, 190 passed
+2026-12-17T13:37:19.935Z	account-sweep	PASS phone, 1 failed
+2026-12-17T13:37:25.138Z	intake, quote-form.tsx	PASS phone
+2026-12-17T13:37:32.045Z	intake, subscription	PASS phone
+2026-12-17T13:37:40.620Z	intake, quote-form.tsx	PASS search
+2026-12-17T13:37:44.902Z		PASS addresses
+2026-12-17T13:37:56.592Z	intake, record.mjs, trials.mjs, quote-form.tsx, start" marketing
+2026-12-17T13:38:02.178Z	trials.mjs, subscription
+2026-12-17T13:38:09.192Z	marketing-build, start" web
+2026-12-17T13:38:18.308Z	trials.mjs, marketing-build	PASS subscription, Compiled successfully
+2026-12-17T13:38:26.959Z	lessons.json, portal-frame, git diff --check	PASS pricing, Compiled successfully
+2026-12-17T13:38:34.118Z	public-catalog, web-build
+2026-12-17T13:38:40.656Z	record.mjs, make.py, checkmedia.py, checkplayer.mjs, ship.py, trials.mjs
+2026-12-17T13:38:47.038Z	cart-actions.test.ts
+2026-12-17T13:38:53.260Z	site-routing, composite
+2026-12-17T13:39:05.344Z	site-routing, commerce.ts, subscription
+2026-12-17T13:39:17.448Z	cart-line-item-row, client, backend-rerun	37.529000 decoded
+2026-12-17T13:39:26.873Z	cart-actions.test.ts, stale-red.log, run test	1 failed, 2 failed, 8 passed, 27.000000 decoded, 34.440000 decoded, 1 passed, 5 passed
+2026-12-17T13:39:46.639Z	stale-green.log, run test	3 passed, 28 passed
+2026-12-17T13:39:56.624Z	cart-actions.test.ts, cart-line-item-row, proxy.ts, site-routing, start" web
+2026-12-17T13:40:05.339Z	testfinal
+2026-12-17T13:40:14.133Z	web-build, testfinal
+2026-12-17T13:40:35.303Z	recheck-practices
+2026-12-17T13:40:40.298Z	sweep.mjs, trials.mjs, account-sweep, subscription, testfinal	marketing test 0
+2026-12-17T13:40:47.463Z		23 passed, 192 passed
+2026-12-17T13:40:54.787Z	testfinal
+2026-12-17T13:41:06.296Z	recheck.mjs
+2026-12-17T13:41:13.776Z		PASS search, 27.000000 decoded, 34.440000 decoded, 22.403000 decoded, 31.360000 decoded, 29.240000 decoded, 27.360000 decoded, 37.529000 decoded
+2026-12-17T13:41:21.490Z	legacy-links.ts, account-sweep, testfinal
+2026-12-17T13:41:28.503Z	intake
+2026-12-17T13:41:35.870Z	trials.mjs, checkout-order-summary.tsx
+2026-12-17T13:41:45.311Z	carts.test.ts, wooOrders, client, intake, lessons.json, backend-rerun	PASS quote
+2026-12-17T13:41:54.001Z	intake, record.mjs
+2026-12-17T13:42:08.026Z	trials.mjs, checkout-order-summary.tsx, marketing-build, testfinal
+2026-12-17T13:42:17.326Z	legacy-links.ts, git diff --check	PASS orders
+2026-12-17T13:42:24.899Z	backend-rerun	23 passed, 192 passed
+2026-12-17T13:42:33.655Z	importWoo, intake, stale-red.log
+2026-12-17T13:42:43.194Z	site-routing
+2026-12-17T13:42:48.682Z	site-routing, backend-rerun
+2026-12-17T13:42:56.662Z	marketing-build, web-build, composite, testfinal	marketing test 0
+2026-12-17T13:43:09.024Z	site-routing, backend-rerun	Compiled successfully, 43 passed, 489 passed
+2026-12-17T13:44:25.271Z	web-build	1 failed, 488 passed, 43 passed, 489 passed, Compiled successfully, 42 passed, 1 passed, 5 passed
+2026-12-17T13:45:08.654Z	carts.test.ts, git diff --check	PASS phone, 27.000000 decoded, 34.440000 decoded, 22.403000 decoded, 31.360000 decoded, 29.240000 decoded, 27.360000 decoded, 37.529000 decoded
+2026-12-17T13:45:19.183Z	store.ts, commerce.ts, importWoo
+2026-12-17T13:45:26.024Z	wooOrders, client, record.mjs, lessons.json
+2026-12-17T13:46:12.436Z	cart-line-item-row, wooOrders, client
+2026-12-17T13:46:23.215Z	cart-line-item-row, client
+2026-12-17T13:46:55.755Z	run test
+2026-12-17T13:47:03.521Z	cart-actions.test.ts	3 failed, 40 passed
+2026-12-17T13:47:31.014Z	run test	3 passed, 43 passed
+2026-12-17T13:48:14.216Z	store.ts, cart-line-item-row, commerce.ts, client	3 passed, 43 passed
+2026-12-17T13:48:21.177Z	store.ts, client
+2026-12-17T13:48:28.175Z	cart-actions.test.ts, cart-line-item-row, wooOrders, client
+2026-12-17T13:48:52.839Z	cart-actions.test.ts, cart-line-item-row, client
+2026-12-17T13:48:58.693Z	cart-actions.test.ts, cart-line-item-row, client	2 passed, 40 passed
+2026-12-17T13:49:08.355Z	trials.mjs, web-build	Compiled successfully
+2026-12-17T13:49:14.990Z	client, web-build, run test	Compiled successfully
+2026-12-17T13:49:24.619Z	web-build	23 passed, 197 passed
+2026-12-17T13:49:48.474Z	subscription
+2026-12-17T13:49:56.296Z	store.ts, subscription, composite, git diff --check
+2026-12-17T13:50:01.910Z	client, composite
+2026-12-17T13:50:08.266Z	record.mjs, composite
+2026-12-17T13:50:20.974Z	client, lessons.json, composite	Compiled successfully, 2 passed, 40 passed
+2026-12-17T13:50:34.487Z	recheck.mjs, carts.test.ts, client, composite
+2026-12-17T13:50:44.781Z	legacy-links.ts, composite
+2026-12-17T13:51:09.292Z	client, composite
+2026-12-17T13:51:15.875Z	legacy-links.ts, composite, git diff --check	43 passed, 490 passed
+2026-12-17T13:52:56.498Z	checkplayer.mjs, ship.py, composite, git diff --check	490 passed, 3 failed, 40 passed, 43 passed
+2026-12-17T13:53:10.152Z	intake, composite

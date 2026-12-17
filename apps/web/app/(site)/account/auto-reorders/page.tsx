@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { api } from "@ths/backend/api";
 
 import { PortalFrame } from "@/components/account/portal-frame";
@@ -21,7 +22,22 @@ export const metadata: Metadata = { title: "Auto-reorders" };
 
 export default async function AutoReordersPage() {
   const portal = await getAccountPortal();
-  if (portal.kind !== "client") return <PortalFrame title="Auto-reorders">{null}</PortalFrame>;
+  if (portal.kind !== "client") {
+    return (
+      <PortalFrame title="Auto-reorders" personal>
+        <section className="rounded-xl border border-border bg-bg p-5 text-sm leading-6">
+          <h2 className="font-semibold">Need to order the same supplies again?</h2>
+          <p className="mt-2 text-ink-secondary">
+            Use Buy again for a one-time order. Automatic schedules require
+            an approved practice and a separate payment authorization.
+          </p>
+          <Link href="/account/orders" className="mt-2 inline-flex min-h-11 items-center font-semibold text-primary hover:underline">
+            Find previous orders
+          </Link>
+        </section>
+      </PortalFrame>
+    );
+  }
   const client = await accountClient();
   const [data, catalog, customer, shopper] = await Promise.all([
     client.query(api.recurring.list, {}).catch((error: unknown) => {

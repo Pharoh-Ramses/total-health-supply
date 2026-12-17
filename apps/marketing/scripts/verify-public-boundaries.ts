@@ -12,7 +12,8 @@ import {
   marketingCanonical,
 } from "../lib/origins";
 import { productSectionState } from "../lib/product-section";
-import { publicPromotionCopy } from "../lib/public-copy";
+import { getAnnouncement } from "../lib/public-catalog";
+import { publicPromotionCopy, publicSale } from "../lib/public-copy";
 import { isMarketingPath, marketingAssetPaths, marketingRoutes } from "../lib/routes";
 import { marketingRobots, marketingSitemap } from "../lib/seo/marketing-index";
 import { buildPageMetadata } from "../lib/seo/metadata";
@@ -333,6 +334,44 @@ assert.equal(
 );
 assert.equal(publicPromotionCopy("Assign SKUs in the WMS catalog before publishing."), null);
 assert.equal(publicPromotionCopy("Nitrile exam glove sale"), "Nitrile exam glove sale");
+
+const saleItem = {
+  distributionClass: "otc",
+  skuId: "sku_public",
+  sku: "GLV 300/BX",
+  title: "Nitrile exam gloves",
+  slug: "nitrile-exam-gloves",
+  advertisedPrice: 11.99,
+  retailPrice: 15,
+};
+const sale = publicSale(saleItem);
+assert.ok(sale);
+assert.equal(publicSale({ ...saleItem, advertisedPrice: 15 }), null);
+assert.equal(publicSale({ ...saleItem, distributionClass: "provider_only" }), null);
+const announcement = {
+  brandName: "THS",
+  defaultTitle: "THS",
+  defaultDescription: null,
+  announcementEnabled: true,
+  announcementText: "Glove sale $12.85",
+  announcementLabel: "Shop the sale",
+  announcementHref: "/products/nitrile-exam-gloves?sku=GLV+300%2FBX",
+  contactEmail: null,
+  contactPhone: null,
+};
+const liveSale = async (skus: string[]) => {
+  assert.deepEqual(skus, ["GLV 300/BX"]);
+  return new Map([[sale.id, sale]]);
+};
+const current = await getAnnouncement(announcement, liveSale);
+assert.ok(current);
+assert.match(current.text, /\$11\.99/);
+assert.doesNotMatch(current.text, /12\.85/);
+assert.equal(current.ctaHref, "/products/nitrile-exam-gloves?sku=GLV%20300%2FBX");
+assert.equal(await getAnnouncement(announcement, async () => new Map()), null);
+for (const href of ["/search?q=nitrile+gloves", "/products", "/products/wrong?sku=GLV+300%2FBX"]) {
+  assert.equal(await getAnnouncement({ ...announcement, announcementHref: href }, liveSale), null);
+}
 
 assert.deepEqual(productSectionState([], []), {
   mode: "shop-cta",

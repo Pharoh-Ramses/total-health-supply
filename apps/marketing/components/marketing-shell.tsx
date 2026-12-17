@@ -10,6 +10,7 @@ import { publicPracticeLinks } from "@/lib/cms/directory";
 import { publicIndexEntries } from "@/lib/cms/index-model";
 import { readPublishedIndex } from "@/lib/cms/readers";
 import { navFromIndex } from "@/lib/nav-data";
+import { getAnnouncement } from "@/lib/public-catalog";
 
 export async function MarketingShell({
   children,
@@ -20,24 +21,13 @@ export async function MarketingShell({
   const navItems = navFromIndex(index);
   const entries = publicIndexEntries(index);
   const settings = index.settings;
-  const announcementText = stegaClean(settings?.announcementText ?? "").trim();
-  const showAnnouncement = settings?.announcementEnabled === true && announcementText.length > 0;
+  const announcement = await getAnnouncement(settings);
 
   return (
     <>
       <SkipToContent />
       <SiteHeader items={navItems} />
-      {showAnnouncement ? (
-        <AnnouncementBar
-          announcement={{
-            enabled: true,
-            text: announcementText,
-            ctaLabel: stegaClean(settings?.announcementLabel ?? "").trim() || "Learn more",
-            ctaHref: stegaClean(settings?.announcementHref ?? "") || null,
-            dismissible: true,
-          }}
-        />
-      ) : null}
+      {announcement ? <AnnouncementBar announcement={announcement} /> : null}
       <main id="main-content" className="flex flex-1 flex-col">
         {children}
       </main>

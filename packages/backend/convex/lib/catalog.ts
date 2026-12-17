@@ -159,7 +159,7 @@ type PromoInput = {
 };
 
 export function hasGroupedProducts(storefront: Doc<"storefronts">): boolean {
-  return (storefront.nextProductListIndex ?? 0) > 0;
+  return (storefront.activeProductCount ?? 0) > 0;
 }
 
 export async function getStorefrontBySlug(ctx: QueryCtx, slug: string) {
@@ -2009,11 +2009,18 @@ export async function loadListingsByIds(
       .unique();
     if (!listing?.active) continue;
 
-    rows.push(
-      listingToCatalogItem(listing, promoInputs, now, {
-        description: sku.description ?? null,
-      }),
-    );
+    const description = sku.description ?? null;
+    const packaging = packagingFromDescription(description);
+    const sellingUnit = await sellingUnitWithSiblings(ctx, {
+      sku: listing.sku,
+      title: listing.title,
+      slug: listing.slug,
+      optionLabel: listing.variantLabel,
+      packaging,
+      description,
+    });
+    const item = listingToCatalogItem(listing, promoInputs, now, { description, packaging });
+    rows.push(sellingUnit ? { ...item, sellingUnit } : item);
   }
 
   return rows;
@@ -2250,6 +2257,7 @@ export async function loadFacets(
   storefrontSlug?: string,
   scope: { categorySlug?: string; brandSlug?: string } = {},
 ) {
+  let useListings = false;
   if (storefrontSlug !== undefined) {
     const storefront = await getActivePublicStorefront(ctx, storefrontSlug);
     if (!storefront) {
@@ -2270,7 +2278,8 @@ export async function loadFacets(
         .take(256),
     ]);
 
-    if (brandFacets.length > 0 || categoryFacets.length > 0) {
+    useListings = !hasGroupedProducts(storefront);
+    if (!useListings && (brandFacets.length > 0 || categoryFacets.length > 0)) {
       const facets = {
         categories: categoryFacets
           .filter((facet) => facet.productCount > 0)
@@ -2289,8 +2298,7 @@ export async function loadFacets(
           }))
           .sort((a, b) => a.title.localeCompare(b.title)),
       };
-      return hasGroupedProducts(storefront) &&
-        (scope.categorySlug || scope.brandSlug)
+      return scope.categorySlug || scope.brandSlug
         ? await scopeFacets(ctx, storefront, facets, scope)
         : facets;
     }
@@ -2301,7 +2309,7 @@ export async function loadFacets(
     ) {
       return { categories: [], brands: [] };
     }
-    if (storefront.slug !== "ths" && hasGroupedProducts(storefront)) {
+    if (storefront.slug !== "ths") {
       return { categories: [], brands: [] };
     }
   }
@@ -2314,10 +2322,10 @@ export async function loadFacets(
     ctx.db.query("brands").take(128),
   ]);
 
-  const useGroupedCategories = roots.some(
+  const useGroupedCategories = !useListings && roots.some(
     (category) => category.groupedProductCount !== undefined,
   );
-  const useGroupedBrands = brands.some(
+  const useGroupedBrands = !useListings && brands.some(
     (brand) => brand.groupedProductCount !== undefined,
   );
 
@@ -2477,9 +2485,7 @@ export async function loadCatalogStats(ctx: QueryCtx, storefrontSlug: string) {
 
   const activeListings = storefront.activeListingCount ?? 0;
   let brandCount: number;
-  if (brandFacets.length > 0) {
-    brandCount = brandFacets.filter((facet) => facet.productCount > 0).length;
-  } else if (activeListings === 0) {
+  if (activeListings === 0 || storefront.slug !== "ths") {
     brandCount = 0;
   } else {
     const brands = await ctx.db.query("brands").take(128);

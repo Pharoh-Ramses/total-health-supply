@@ -1,0 +1,368 @@
+[
+  {
+    "path": "3000/",
+    "status": 200,
+    "landed": "3000/products",
+    "heading": "DEPARTMENT"
+  },
+  {
+    "path": "3000/?s=nitrile&post_type=product",
+    "status": 200,
+    "landed": "3000/products",
+    "heading": "DEPARTMENT"
+  },
+  {
+    "path": "3000/account",
+    "status": 200,
+    "landed": "3000/sign-in => /account",
+    "heading": "Sign in to Total Health Supply"
+  },
+  {
+    "path": "3000/account/addresses",
+    "status": 200,
+    "landed": "3000/sign-in => /account/addresses",
+    "heading": "Sign in to Total Health Supply"
+  },
+  {
+    "path": "3000/account/auto-reorders",
+    "status": 200,
+    "landed": "3000/sign-in => /account/auto-reorders",
+    "heading": "Sign in to Total Health Supply"
+  },
+  {
+    "path": "3000/account/orders",
+    "status": 200,
+    "landed": "3000/sign-in => /account/orders",
+    "heading": "Sign in to Total Health Supply"
+  },
+  {
+    "path": "3000/account/payments",
+    "status": 200,
+    "landed": "3000/sign-in => /account/payments",
+    "heading": "Sign in to Total Health Supply"
+  },
+  {
+    "path": "3000/account/practice",
+    "status": 200,
+    "landed": "3000/sign-in => /account/practice",
+    "heading": "Sign in to Total Health Supply"
+  },
+  {
+    "path": "3000/account/products",
+    "status": 200,
+    "landed": "3000/sign-in => /account/products",
+    "heading": "Sign in to Total Health Supply"
+  },
+  {
+    "path": "3000/account/settings",
+    "status": 200,
+    "landed": "3000/sign-in => /account/settings",
+    "heading": "Sign in to Total Health Supply"
+  },
+  {
+    "path": "3000/account/team",
+    "status": 200,
+    "landed": "3000/sign-in => /account/team",
+    "heading": "Sign in to Total Health Supply"
+  },
+  {
+    "path": "3000/cart/",
+    "status": 200,
+    "landed": "3000/cart",
+    "heading": "Your cart is empty"
+  },
+  {
+    "path": "3000/categories",
+    "status": 200,
+    "landed": "3000/categories",
+    "heading": "Departments"
+  },
+  {
+    "path": "3000/categories/exam-gloves",
+    "status": 200,
+    "landed": "3000/categories/exam-gloves",
+    "heading": "Exam Gloves"
+  },
+  {
+    "path": "3000/checkout/",
+    "status": 200,
+    "landed": "3000/sign-in => /checkout",
+    "heading": "Sign in to Total Health Supply"
+  },
+  {
+    "path": "3000/contact",
+    "status": 200,
+    "landed": "3002/contact",
+    "heading": "We're here to help"
+  },
+  {
+    "path": "3000/my-account/",
+    "status": 404,
+    "landed": "3000/my-account",
+    "heading": "404"
+  },
+  {
+    "path": "3000/my-account/lost-password/",
+    "status": 404,
+    "landed": "3000/my-account/lost-password",
+    "heading": "404"
+  },
+  {
+    "path": "3000/my-account/orders/",
+    "status": 404,
+    "landed": "3000/my-account/orders",
+    "heading": "404"
+  },
+  {
+    "path": "3000/product-category/gloves-2/",
+    "status": 404,
+    "landed": "3000/product-category/gloves-2",
+    "heading": "404"
+  },
+  {
+    "path": "3000/products",
+    "status": 200,
+    "landed": "3000/products",
+    "heading": "DEPARTMENT"
+  },
+  {
+    "path": "3000/products/dynarex-nitrile-exam-glovescs",
+    "status": 404,
+    "landed": "3000/products/dynarex-nitrile-exam-glovescs",
+    "heading": "This page is not in the catalog"
+  },
+  {
+    "path": "3000/products/nitrile-exam-gloves-300",
+    "status": 200,
+    "landed": "3000/products/nitrile-exam-gloves-300",
+    "heading": "Nitrile exam gloves, 300/box"
+  },
+  {
+    "path": "3000/request-a-quote",
+    "status": 200,
+    "landed": "3002/request-a-quote",
+    "heading": "Request pricing"
+  },
+  {
+    "path": "3000/search?q=2521",
+    "status": 200,
+    "landed": "3000/search",
+    "heading": "Search"
+  },
+  {
+    "path": "3000/search?q=gauze",
+    "status": 200,
+    "landed": "3000/search",
+    "heading": "Search"
+  },
+  {
+    "path": "3000/search?q=gloves",
+    "status": 200,
+    "landed": "3000/search",
+    "heading": "Search"
+  },
+  {
+    "path": "3000/shop/",
+    "status": 200,
+    "landed": "3000/products",
+    "heading": "DEPARTMENT"
+  },
+  {
+    "path": "3000/shop/gloves-2/exam-gloves/dynarex-nitrile-exam-glovescs/",
+    "status": 404,
+    "landed": "3000/shop/gloves-2/exam-gloves/dynarex-nitrile-exam-glovescs",
+    "heading": "404"
+  },
+  {
+    "path": "3000/sign-in",
+    "status": 200,
+    "landed": "3000/sign-in",
+    "heading": "Sign in to Total Health Supply"
+  },
+  {
+    "path": "3000/sign-up",
+    "status": 200,
+    "landed": "3000/sign-up",
+    "heading": "Become a member"
+  },
+  {
+    "path": "3000/welcome",
+    "status": 200,
+    "landed": "3000/sign-in => /welcome",
+    "heading": "Sign in to Total Health Supply"
+  },
+  {
+    "path": "3000/welcome/pricing",
+    "status": 200,
+    "landed": "3000/sign-in => /welcome/pricing",
+    "heading": "Sign in to Total Health Supply"
+  },
+  {
+    "path": "3000/welcome/products",
+    "status": 200,
+    "landed": "3000/sign-in => /welcome/products",
+    "heading": "Sign in to Total Health Supply"
+  },
+  {
+    "path": "3002/",
+    "status": 200,
+    "landed": "3002/",
+    "heading": "Medical supplies for clinics & care facilities"
+  },
+  {
+    "path": "3002/?s=nitrile&post_type=product",
+    "status": 200,
+    "landed": "3002/",
+    "heading": "Medical supplies for clinics & care facilities"
+  },
+  {
+    "path": "3002/assisted-living-solutions",
+    "status": 200,
+    "landed": "3002/assisted-living-solutions",
+    "heading": "Medical supplies for residential care communities"
+  },
+  {
+    "path": "3002/cart/",
+    "status": 404,
+    "landed": "3002/cart",
+    "heading": "We can't find that page"
+  },
+  {
+    "path": "3002/checkout/",
+    "status": 404,
+    "landed": "3002/checkout",
+    "heading": "We can't find that page"
+  },
+  {
+    "path": "3002/concierge-medical-solutions",
+    "status": 200,
+    "landed": "3002/concierge-medical-solutions",
+    "heading": "Premium supplies for boutique and concierge practices"
+  },
+  {
+    "path": "3002/contact",
+    "status": 200,
+    "landed": "3002/contact",
+    "heading": "We're here to help"
+  },
+  {
+    "path": "3002/credit-application",
+    "status": 200,
+    "landed": "3002/credit-application",
+    "heading": "Business credit application"
+  },
+  {
+    "path": "3002/credit-program-terms-and-conditions",
+    "status": 200,
+    "landed": "3002/credit-program-terms-and-conditions",
+    "heading": "Credit Program Terms and Conditions"
+  },
+  {
+    "path": "3002/direct-primary-care-solutions",
+    "status": 200,
+    "landed": "3002/direct-primary-care-solutions",
+    "heading": "Direct primary care medical supplies for lean, member-focused practices"
+  },
+  {
+    "path": "3002/fulfillment-policy-page",
+    "status": 200,
+    "landed": "3002/fulfillment-policy-page",
+    "heading": "fulfillment policy page"
+  },
+  {
+    "path": "3002/how-ordering-works",
+    "status": 200,
+    "landed": "3002/how-ordering-works",
+    "heading": "How ordering works"
+  },
+  {
+    "path": "3002/individual-supplies",
+    "status": 200,
+    "landed": "3002/individual-supplies",
+    "heading": "Individual supply inquiry"
+  },
+  {
+    "path": "3002/laboratory-solutions",
+    "status": 200,
+    "landed": "3002/laboratory-solutions",
+    "heading": "Phlebotomy supplies wholesale for draw sites and clinical labs"
+  },
+  {
+    "path": "3002/medspa-solutions",
+    "status": 200,
+    "landed": "3002/medspa-solutions",
+    "heading": "Medical spa supplies with wholesale clarity"
+  },
+  {
+    "path": "3002/my-account/",
+    "status": 404,
+    "landed": "3002/my-account",
+    "heading": "We can't find that page"
+  },
+  {
+    "path": "3002/my-account/lost-password/",
+    "status": 404,
+    "landed": "3002/my-account/lost-password",
+    "heading": "We can't find that page"
+  },
+  {
+    "path": "3002/my-account/orders/",
+    "status": 404,
+    "landed": "3002/my-account/orders",
+    "heading": "We can't find that page"
+  },
+  {
+    "path": "3002/obgyn-solutions",
+    "status": 200,
+    "landed": "3002/obgyn-solutions",
+    "heading": "OBGYN clinic supplies for women's health workflows"
+  },
+  {
+    "path": "3002/peptides-iv-solutions",
+    "status": 200,
+    "landed": "3002/peptides-iv-solutions",
+    "heading": "IV therapy supplies for hydration and peptide clinics"
+  },
+  {
+    "path": "3002/privacy-policy",
+    "status": 200,
+    "landed": "3002/privacy-policy",
+    "heading": "Privacy Policy"
+  },
+  {
+    "path": "3002/product-category/gloves-2/",
+    "status": 404,
+    "landed": "3002/product-category/gloves-2",
+    "heading": "We can't find that page"
+  },
+  {
+    "path": "3002/request-a-quote",
+    "status": 200,
+    "landed": "3002/request-a-quote",
+    "heading": "Request pricing"
+  },
+  {
+    "path": "3002/shop/",
+    "status": 404,
+    "landed": "3002/shop",
+    "heading": "We can't find that page"
+  },
+  {
+    "path": "3002/shop/gloves-2/exam-gloves/dynarex-nitrile-exam-glovescs/",
+    "status": 404,
+    "landed": "3002/shop/gloves-2/exam-gloves/dynarex-nitrile-exam-glovescs",
+    "heading": "We can't find that page"
+  },
+  {
+    "path": "3002/sud-solutions",
+    "status": 200,
+    "landed": "3002/sud-solutions",
+    "heading": "Substance use clinic supplies you can reorder with confidence"
+  },
+  {
+    "path": "3002/urgent-care-solutions",
+    "status": 200,
+    "landed": "3002/urgent-care-solutions",
+    "heading": "Medical supplies for high-throughput urgent care"
+  }
+]

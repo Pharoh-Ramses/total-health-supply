@@ -217,7 +217,6 @@ export function CheckoutForm({
           localStorage.removeItem(storageKey);
           const params = new URLSearchParams({
             orderId: result.orderId,
-            orderNumber: result.orderNumber,
           });
           router.push(`/checkout/success?${params.toString()}`);
           router.refresh();
@@ -407,16 +406,8 @@ export function CheckoutForm({
           setAttempt(received);
           if (!response.ok || !payload.ok) return;
 
-          const successParams = new URLSearchParams({
-            paymentId: outcome.paymentId,
-          });
-          if (payload.orderId) {
-            successParams.set("orderId", payload.orderId);
-          }
-          if (payload.orderNumber) {
-            successParams.set("orderNumber", payload.orderNumber);
-          }
-
+          if (!payload.orderId) return;
+          const successParams = new URLSearchParams({ orderId: payload.orderId });
           router.push(`/checkout/success?${successParams.toString()}`);
           router.refresh();
         });

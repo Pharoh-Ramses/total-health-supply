@@ -1,5 +1,5 @@
 import { draftIdFor, documentIdForPath, sourceHash, stableKey } from "@/lib/cms/ids";
-import { ORDERING_STEPS, ORDERING_SUMMARY, ORDERING_TITLE } from "@/lib/ordering";
+import { ORDERING_STEPS, ORDERING_SUMMARY, ORDERING_TITLE, PAYMENT_TIMING } from "@/lib/ordering";
 
 export const M3_QUOTE_PATH = "/request-a-quote" as const;
 export const M3_ORDERING_PATH = "/how-ordering-works" as const;
@@ -48,7 +48,7 @@ function quoteSeed(source: string): M3SeedDocument {
         heading: "What this request is",
         body: [
           block(
-            "Use the form on this page for organization, reply details, quantities, and optional context. Payment still clears before procurement and shipping.",
+            `Tell us your organization, how to reach you and the quantities you need. ${PAYMENT_TIMING}`,
           ),
         ],
       },

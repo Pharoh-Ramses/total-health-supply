@@ -2,24 +2,65 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 import { parseIntake } from "@ths/backend/intake";
 
+import { ShopSearchForm } from "../components/shop-search-form";
+import { ContactForm } from "../components/contact/contact-form";
+import { IntakeStatus } from "../components/intake/intake-status";
+import { IntakeAvailability } from "../components/intake/intake-availability";
+import { QuoteForm } from "../components/intake/quote-form";
+import { quotePrefill } from "../lib/quote-prefill";
 import { isReservedSlug } from "../lib/cms/paths";
 import { m3CreateMutations, m3SeedDocuments } from "../lib/cms/m3-pages";
 import { defaultHomepageContent } from "../lib/content/homepage-defaults";
 import {
   isUnreviewedExpiryTitle,
   orderCuratedHighlights,
+  productReference,
   suppliesHeading,
 } from "../lib/featured-supplies";
 import type { PublicHighlight } from "../lib/highlights";
-import { networkRateKey, submitIntake } from "../lib/intake-server";
+import { hasIntakeConfiguration, networkRateKey, submitIntake } from "../lib/intake-server";
 import { ORDERING_STEPS } from "../lib/ordering";
 import { postIntake } from "../lib/post-intake";
 import { HOME_FAQS } from "../lib/seo/home-faqs";
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+for (const variant of ["header", "hero", "menu"] as const) {
+  const markup = renderToStaticMarkup(createElement(ShopSearchForm, { variant }));
+  assert.match(markup, /<button[^>]*type="submit"[^>]*>Search<\/button>/);
+  assert.match(markup, /minLength="2"/i);
+  assert.match(markup, /at least 2 characters/i);
+  assert.match(markup, /name="q"/);
+}
+const contactMarkup = renderToStaticMarkup(createElement(ContactForm, {}));
+assert.match(contactMarkup, /For a practice/);
+assert.match(contactMarkup, /For myself or someone I care for/);
+assert.match(contactMarkup, /value="b2b"/);
+assert.match(contactMarkup, /value="b2c"/);
+const selected = quotePrefill({
+  sku: "  DUK 6412  ",
+  name: "Gauze",
+  quantity: "3",
+  unit: "Box of 50",
+  practice: ["Urgent care", "ignored"],
+  price: "0.01",
+});
+assert.deepEqual(selected, {
+  practiceContext: "Urgent care",
+  line: { label: "DUK 6412 · Gauze", quantity: "3", unit: "Box of 50" },
+});
+const quoteMarkup = renderToStaticMarkup(createElement(QuoteForm, selected));
+assert.match(quoteMarkup, /value="DUK 6412 · Gauze"/);
+assert.match(quoteMarkup, /value="3"/);
+assert.match(quoteMarkup, /value="Box of 50"/);
+assert.deepEqual(quotePrefill({ product: "Exam gloves", quantity: "-1" }).line,
+  { label: "Exam gloves", quantity: "", unit: "" });
+assert.equal(quotePrefill({ quantity: "1" }).line, undefined);
+assert.equal(quotePrefill({ sku: "AB", name: "n".repeat(300) }).line?.label.length, 200);
 const origin = "http://127.0.0.1:3003";
 const bearer = "fixture-bearer";
 const site = "http://127.0.0.1:3210";
@@ -35,6 +76,13 @@ const parsed = parseIntake(contact);
 if (!parsed.ok) throw new Error("contact fixture should parse");
 const intake = parsed.intake;
 const canonical = parsed.canonical;
+assert.ok(parseIntake({
+  kind: "quote",
+  name: contact.name,
+  email: contact.email,
+  organization: "Harbor Urgent Care",
+  lines: [selected.line],
+}).ok);
 
 const configured = {
   INTAKE_ALLOWED_ORIGINS: origin,
@@ -45,6 +93,32 @@ const configured = {
 };
 
 const calls: string[] = [];
+
+assert.equal(hasIntakeConfiguration({}), false);
+assert.equal(hasIntakeConfiguration(configured), true);
+assert.equal(hasIntakeConfiguration({ ...configured, INTAKE_SITE_URL: "https://example.convex.cloud" }), false);
+assert.equal(hasIntakeConfiguration({ ...configured, INTAKE_BEARER: " " }), false);
+assert.equal(hasIntakeConfiguration({ ...configured, INTAKE_LOCAL_NETWORK_ID: "" }), false);
+assert.equal(hasIntakeConfiguration({
+  ...configured,
+  INTAKE_LOCAL_NETWORK_ID: "",
+  INTAKE_TRUST_PROXY: "1",
+}), true);
+const priorIntakeOrigins = process.env.INTAKE_ALLOWED_ORIGINS;
+try {
+  delete process.env.INTAKE_ALLOWED_ORIGINS;
+  const offline = renderToStaticMarkup(
+    createElement(IntakeAvailability, { line: selected.line }, createElement(QuoteForm, selected)),
+  );
+  assert.match(offline, /DUK 6412 · Gauze · 3 Box of 50/);
+  assert.match(offline, /temporarily unavailable/);
+  assert.match(offline, /href="tel:/);
+  assert.match(offline, /href="mailto:/);
+  assert.doesNotMatch(offline, /<form/);
+} finally {
+  if (priorIntakeOrigins === undefined) delete process.env.INTAKE_ALLOWED_ORIGINS;
+  else process.env.INTAKE_ALLOWED_ORIGINS = priorIntakeOrigins;
+}
 
 function jsonRequest(
   body: unknown,
@@ -283,6 +357,22 @@ const saved = await postIntake(contact, { attemptId: null, canonical: null }, ""
     { status: 200, headers: { "content-type": "application/json" } },
   );
 });
+for (const notice of ["unconfigured", "rejected", "accepted", "unknown", "sending", "pending"]) {
+  const result = await postIntake(contact, { attemptId: null, canonical: null }, "", async () =>
+    Response.json({ outcome: "replay", receiptId: "jd7recorded", notice }),
+  );
+  assert.equal(result.ok, true);
+  assert.match(result.message, /Reference jd7recorded/);
+  assert.doesNotMatch(result.message, /configured|provider|message sent/i);
+  if (notice === "unconfigured" || notice === "rejected") {
+    assert.match(result.message, /could not notify/i);
+  }
+}
+const unavailable = renderToStaticMarkup(
+  createElement(IntakeStatus, { tone: "error", message: "Try again." }),
+);
+assert.match(unavailable, /href="tel:\+16574953625"/);
+assert.match(unavailable, /href="mailto:customercare@totalhealth.supply"/);
 assert.equal(saved.ok, true);
 if (saved.ok) {
   assert.equal(saved.identity.attemptId, null);
@@ -636,6 +726,11 @@ assert.equal(suppliesHeading("Most popular gloves"), "Featured supplies");
 assert.equal(suppliesHeading("Clinic gloves"), "Clinic gloves");
 assert.equal(isUnreviewedExpiryTitle("Nitrile gloves EXP 7-31-2025"), true);
 assert.equal(isUnreviewedExpiryTitle("Nitrile exam gloves"), false);
+const oldId = "k57bth1wg3aes653hsrszc6c098d1pwt";
+assert.equal(productReference(oldId), "DUK 6412");
+const moved = { ...highlight("new-id", "Gauze sponges"), sku: "DUK 6412" };
+assert.deepEqual(orderCuratedHighlights([oldId, "DUK 6412"], [moved]).products, [moved]);
+assert.deepEqual(orderCuratedHighlights([oldId], []).missing, [oldId]);
 const curated = orderCuratedHighlights(
   ["missing", "held", "kept", "held"],
   [highlight("held", "Gloves EXP 7-31-2025"), highlight("kept", "Procedure masks")],
@@ -646,10 +741,13 @@ assert.deepEqual(curated.heldForReview, ["held"]);
 
 const ordering = ORDERING_STEPS.map((step) => `${step.title} ${step.text}`).join(" ");
 assert.match(ordering, /Payment clears first/);
+assert.match(ordering, /approved Net 30/i);
+assert.doesNotMatch(ordering, /do not ship an order before it is paid/);
 assert.match(ordering, /warehouse/);
 assert.match(ordering, /not a promise of immediate dispatch|does not mean the item is on the shelf/);
 const stock = HOME_FAQS.find((item) => item.question.includes("stock"));
 assert.match(stock?.answer ?? "", /Payment clears before we purchase or ship/);
+assert.match(stock?.answer ?? "", /approved Net 30/i);
 assert.match(stock?.answer ?? "", /not a promise of immediate dispatch/);
 assert.equal(JSON.stringify(defaultHomepageContent).includes("ready to ship"), false);
 

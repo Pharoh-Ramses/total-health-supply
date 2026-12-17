@@ -3,14 +3,58 @@ import { api } from "@ths/backend/api";
 import { AccountIcon } from "@/components/account/account-icon";
 import { PortalFrame } from "@/components/account/portal-frame";
 import { PortalOrders } from "@/components/account/portal-orders";
+import { PersonalShoppingLinks } from "@/components/account/returning-customer";
+import { ZoneLink } from "@/components/zone-link";
 import { accountClient, getAccountPortal } from "@/lib/commerce/account";
 import { formatMoneyFromCents } from "@/lib/square/money";
 
 export default async function AccountPage() {
   const portal = await getAccountPortal();
-  if (portal.kind !== "client")
+  if (portal.kind === "signed_out_of_shop")
     return <PortalFrame title="Purchasing overview">{null}</PortalFrame>;
   const client = await accountClient();
+  if (portal.kind !== "client") {
+    const orders = await client.query(api.account.orders, {
+      paginationOpts: { numItems: 1, cursor: null },
+    });
+    const [latest] = orders.page;
+    return (
+      <PortalFrame
+        personal
+        title="Your account"
+        description="You can view orders and manage addresses without setting up a practice."
+      >
+        <section className="overflow-hidden rounded-xl border border-border bg-bg">
+          <div className="px-5 py-4 sm:px-6">
+            <h2 className="font-semibold">{latest ? "Your latest order" : "Looking for an earlier order?"}</h2>
+            {!latest && (
+              <p className="mt-2 text-sm leading-6 text-ink-secondary">
+                Verify the email address on your receipt in{" "}
+                <Link href="/account/settings" className="font-semibold text-primary hover:underline">Profile &amp; security</Link>.
+                If the order is still missing,{" "}
+                <ZoneLink href="/contact" className="font-semibold text-primary hover:underline">contact customer care</ZoneLink>
+                {" "}with the order number.
+              </p>
+            )}
+            <PersonalShoppingLinks />
+          </div>
+          {latest && (
+            <>
+              <PortalOrders orders={orders.page} />
+              <div className="border-t border-border px-5 py-3 sm:px-6">
+                <Link
+                  href={`/account/orders/${latest._id}#items`}
+                  className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-bg hover:bg-primary-hover"
+                >
+                  Review items &amp; buy again
+                </Link>
+              </div>
+            </>
+          )}
+        </section>
+      </PortalFrame>
+    );
+  }
   const [orders, catalog, team, credit] = await Promise.all([
     client.query(api.account.orders, {
       paginationOpts: { numItems: 5, cursor: null },

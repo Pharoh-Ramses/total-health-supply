@@ -1,6 +1,6 @@
-import Image from "next/image";
 import Link from "next/link";
 
+import { ProductImage } from "@/components/product-image";
 import { CardPrice, CardPurchase } from "@/components/product-card-commerce";
 import { ProductVariantHint } from "@/components/product-variant-hint";
 import { SaveButton } from "@/components/saved-products/save-button";
@@ -56,9 +56,11 @@ export function ProductCard({
         )}
       >
         <ProductImage
+          sku={product.sku}
           src={product.imageUrl}
           alt=""
           size={80}
+          layout={layout}
           priority={priority}
           frameClassName="size-16 shrink-0 rounded-md p-1.5 sm:size-20"
           className="row-span-2 self-start sm:row-span-1 sm:self-center"
@@ -92,10 +94,11 @@ export function ProductCard({
     >
       <div className="relative isolate aspect-square bg-image-plate">
         <ProductImage
+          sku={product.sku}
           src={product.imageUrl}
           alt=""
           size={400}
-          fill
+          layout={layout}
           priority={priority}
           className="object-contain p-3 sm:p-5"
         />
@@ -152,81 +155,4 @@ function ProductMeta({
   );
 }
 
-export function ProductImage({
-  src,
-  alt,
-  size,
-  fill,
-  priority,
-  frameClassName,
-  className = "",
-}: {
-  src: string | null;
-  alt: string;
-  size: number;
-  fill?: boolean;
-  priority?: boolean;
-  frameClassName?: string;
-  className?: string;
-}) {
-  const frame =
-    frameClassName ?? "size-14 shrink-0 rounded-md p-1 sm:size-[72px]";
-
-  if (!src) {
-    return (
-      <div
-        className={cn(
-          "flex items-center justify-center bg-image-plate text-[oklch(0.78_0.012_230)]",
-          fill ? "absolute inset-0" : frame,
-          className,
-        )}
-        aria-hidden
-      >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.25"
-          strokeLinejoin="round"
-          className={fill ? "size-12 sm:size-14" : "size-7"}
-        >
-          <path d="M12 3 4 7v10l8 4 8-4V7l-8-4Z" />
-          <path d="m4 7 8 4 8-4M12 11v10" />
-        </svg>
-      </div>
-    );
-  }
-
-  if (fill) {
-    return (
-      <Image
-        src={src}
-        alt={alt}
-        fill
-        sizes="(max-width: 640px) 46vw, 280px"
-        priority={priority}
-        className={cn("mix-blend-multiply", className)}
-      />
-    );
-  }
-
-  return (
-    <span
-      className={cn(
-        "relative isolate block overflow-hidden bg-image-plate",
-        frame,
-        className,
-      )}
-    >
-      <Image
-        src={src}
-        alt={alt}
-        width={size}
-        height={size}
-        sizes={`${size}px`}
-        priority={priority}
-        className="size-full object-contain mix-blend-multiply"
-      />
-    </span>
-  );
-}
+export { ProductImage };

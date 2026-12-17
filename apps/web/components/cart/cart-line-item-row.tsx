@@ -1,10 +1,18 @@
 "use client";
 
+import { changeBrowserCart } from "@/lib/cart/browser";
+
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react";
 
 import {
+  type CartActionResult,
   clearCartAction,
   removeCartItemAction,
   updateCartItemQuantityAction,
@@ -18,7 +26,63 @@ import {
 } from "@/lib/cart/subscribe";
 import type { CheckoutLineItem } from "@/lib/cart/checkout";
 import { formatMoneyFromCents } from "@/lib/square/money";
+import {
+  MAX_QUANTITY,
+  parseQuantity,
+  QUANTITY_ERROR,
+} from "@/lib/cart/quantity";
 import type { CartItem } from "@/lib/cart/types";
+
+type Edit = () => Promise<CartActionResult>;
+const Editor = createContext<{
+  pending: boolean;
+  revision: number;
+  save: (edit: Edit) => void;
+} | null>(null);
+
+export function CartEditor({
+  children,
+  revision,
+}: {
+  children: ReactNode;
+  revision: number;
+}) {
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  function save(edit: Edit) {
+    setError(null);
+    startTransition(async () => {
+      const result = await changeBrowserCart(edit);
+      if (!result.ok) setError(result.error);
+    });
+  }
+  return (
+    <Editor.Provider value={{ pending, save, revision }}>
+      {error && (
+        <p role="alert" className="mt-4 text-danger">
+          {error}
+        </p>
+      )}
+      {children}
+    </Editor.Provider>
+  );
+}
+
+export function CheckoutLink() {
+  const { pending } = useContext(Editor)!;
+  return (
+    <Link
+      href="/checkout"
+      aria-disabled={pending}
+      onClick={(event) => {
+        if (pending) event.preventDefault();
+      }}
+      className="mt-5 inline-flex h-12 w-full items-center justify-center rounded-md bg-primary px-5 font-display text-base font-medium text-bg hover:bg-primary-hover aria-disabled:opacity-60"
+    >
+      {pending ? "Updating cart…" : "Check out"}
+    </Link>
+  );
+}
 
 type CartLineItemRowProps = {
   item: CartItem;
@@ -26,8 +90,9 @@ type CartLineItemRowProps = {
 };
 
 export function CartLineItemRow({ item, pricing }: CartLineItemRowProps) {
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { pending: isPending, save, revision } = useContext(Editor)!;
+  const [draft, setDraft] = useState<string | null>(null);
+  const [invalid, setInvalid] = useState(false);
   const isSubscribe =
     (pricing?.purchaseType ?? item.purchaseType) === "subscribe";
   const subscribeRefused =
@@ -39,8 +104,9 @@ export function CartLineItemRow({ item, pricing }: CartLineItemRowProps) {
       data-pending={isPending}
     >
       <ProductImage
+        sku={pricing?.sku ?? item.sku}
         src={pricing?.imageUrl ?? null}
-        alt=""
+        alt={item.title}
         size={72}
         className="row-span-2 sm:row-span-1"
       />
@@ -54,9 +120,7 @@ export function CartLineItemRow({ item, pricing }: CartLineItemRowProps) {
         <p className="mt-1 font-display text-xs leading-relaxed text-muted">
           {[
             item.sku ? `SKU ${item.sku}` : null,
-            pricing
-              ? (pricing.packaging ?? "Selling unit unconfirmed")
-              : null,
+            pricing?.packaging ?? "Check pack size with customer care",
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -83,7 +147,12 @@ export function CartLineItemRow({ item, pricing }: CartLineItemRowProps) {
         ) : pricing?.priceKind === "company" ? (
           <p className="mt-1 font-display text-xs text-accent">Company price</p>
         ) : null}
-        {!pricing ? (
+        {item.needsQuantity ? (
+          <p role="alert" className="mt-2 text-sm text-danger">
+            We saved this item, but its previous quantity was invalid. Enter a
+            whole number from 1 to 999 or choose Remove.
+          </p>
+        ) : !pricing ? (
           <p role="alert" className="mt-2 text-sm text-danger">
             Price unavailable. Remove this item or contact customer care before
             checkout.
@@ -98,37 +167,58 @@ export function CartLineItemRow({ item, pricing }: CartLineItemRowProps) {
             type="number"
             inputMode="numeric"
             min={1}
-            max={999}
+            max={MAX_QUANTITY}
             inputSize="sm"
-            className="w-16 px-2 text-center tabular-nums"
-            defaultValue={item.quantity}
+            className="w-20 px-2 text-center tabular-nums"
+            value={draft ?? (item.needsQuantity ? "" : String(item.quantity))}
+            aria-invalid={invalid || undefined}
+            aria-describedby={invalid ? `cart-error-${item.key}` : undefined}
             disabled={isPending}
-            onBlur={(event) => {
-              const nextQuantity = Math.max(1, Number(event.target.value) || 1);
-              if (nextQuantity === item.quantity) {
-                return;
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setInvalid(false);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+              if (event.key === "Escape") {
+                setDraft(null);
+                setInvalid(false);
               }
-
-              startTransition(async () => {
-                await updateCartItemQuantityAction(item.key, nextQuantity);
-                router.refresh();
-              });
+            }}
+            onBlur={() => {
+              if (draft === null) return;
+              const next = parseQuantity(draft);
+              setDraft(null);
+              setInvalid(next === null);
+              if (
+                next !== null &&
+                (item.needsQuantity || next !== item.quantity)
+              ) {
+                save(() =>
+                  updateCartItemQuantityAction(item.key, next, revision),
+                );
+              }
             }}
           />
           <button
             type="button"
             disabled={isPending}
             className="font-display text-sm text-ink-secondary underline-offset-4 hover:text-danger hover:underline disabled:opacity-50"
-            onClick={() => {
-              startTransition(async () => {
-                await removeCartItemAction(item.key);
-                router.refresh();
-              });
-            }}
+            onClick={() => save(() => removeCartItemAction(item.key, revision))}
           >
             Remove
           </button>
         </div>
+        {invalid && !item.needsQuantity && (
+          <p
+            id={`cart-error-${item.key}`}
+            role="alert"
+            className="mt-2 text-sm text-danger"
+          >
+            {QUANTITY_ERROR} Quantity kept at {item.quantity}. Choose Remove to
+            delete this item.
+          </p>
+        )}
       </div>
       {pricing ? (
         <div className="col-start-2 font-display tabular-nums sm:col-start-3 sm:text-right">
@@ -145,8 +235,7 @@ export function CartLineItemRow({ item, pricing }: CartLineItemRowProps) {
 }
 
 export function ClearCartButton() {
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { pending: isPending, save, revision } = useContext(Editor)!;
 
   return (
     <button
@@ -155,10 +244,7 @@ export function ClearCartButton() {
       className="font-display text-sm text-ink-secondary underline-offset-4 hover:text-danger hover:underline disabled:opacity-50"
       onClick={() => {
         if (!window.confirm("Remove all items from your cart?")) return;
-        startTransition(async () => {
-          await clearCartAction();
-          router.refresh();
-        });
+        save(() => clearCartAction(revision));
       }}
     >
       Clear cart

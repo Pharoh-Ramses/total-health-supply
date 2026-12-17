@@ -3,6 +3,7 @@ import { api } from "@ths/backend/api";
 import { OrderHistoryFilters } from "@/components/account/order-history-filters";
 import { PortalFrame } from "@/components/account/portal-frame";
 import { PortalOrders } from "@/components/account/portal-orders";
+import { ZoneLink } from "@/components/zone-link";
 import { accountClient, getAccountPortal } from "@/lib/commerce/account";
 import {
   orderHistoryHref,
@@ -72,6 +73,17 @@ export default async function OrdersPage({
           ) : null}
         </nav>
       ) : null}
+      <p className="mt-5 max-w-2xl text-sm leading-6 text-ink-secondary">
+        Missing an order? Verify the email on your receipt in{" "}
+        <Link href="/account/settings" className="font-semibold text-primary hover:underline">
+          Profile &amp; security
+        </Link>
+        . If the address changed or you share it with someone else,{" "}
+        <ZoneLink href="/contact" className="font-semibold text-primary hover:underline">
+          contact customer care
+        </ZoneLink>
+        {" "}with the order number. Never send your password or payment details.
+      </p>
     </PortalFrame>
   );
 }

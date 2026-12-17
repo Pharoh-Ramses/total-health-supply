@@ -422,14 +422,9 @@ export function transformWooCatalog(input: {
     };
   });
 
-  const listedCategoryIds = new Set<number>();
-  const brandCounts = new Map<string, number>();
+  const listedBrands = new Set<string>();
   for (const sku of skus) {
-    for (const categoryId of sku.wooCategoryIds) listedCategoryIds.add(categoryId);
-    if (sku.brand) {
-      const slug = slugify(sku.brand);
-      brandCounts.set(slug, (brandCounts.get(slug) ?? 0) + 1);
-    }
+    if (sku.brand) listedBrands.add(slugify(sku.brand));
   }
 
   const categories: ImportCategory[] = input.categories.map((category) => {
@@ -456,16 +451,16 @@ export function transformWooCatalog(input: {
       slug,
       title: decodeEntities(brand.title),
       wooCommerceId: brand.wooCommerceId,
-      productCount: brandCounts.get(slug) ?? 0,
+      productCount: 0,
     });
   }
-  for (const [slug, productCount] of brandCounts) {
+  for (const slug of listedBrands) {
     if (usedBrandSlugs.has(slug)) continue;
     brands.push({
       slug,
       title: slug,
       wooCommerceId: -1,
-      productCount,
+      productCount: 0,
     });
   }
 

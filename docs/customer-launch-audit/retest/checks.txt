@@ -1,0 +1,75 @@
+Standalone apps followed by composite builds on loopback
+standalone-marketing
+✓ Compiled successfully in 13.3s
+✓ Generating static pages using 7 workers (17/17) in 958ms
+standalone-web
+✓ Compiled successfully in 7.1s
+✓ Generating static pages using 7 workers (37/37) in 649ms
+marketing
+✓ Compiled successfully in 17.3s
+✓ Generating static pages using 7 workers (17/17) in 575ms
+web
+✓ Compiled successfully in 9.7s
+✓ Generating static pages using 7 workers (37/37) in 739ms
+marketing test 0
+marketing typecheck 0
+marketing lint 0
+web test 0
+web typecheck 0
+web lint 0
+
+ Test Files  23 passed (23)
+      Tests  192 passed (192)
+   Start at  07:40:20
+   Duration  1.23s (transform 881ms, setup 0ms, collect 3.47s, tests 248ms, environment 3ms, prepare 1.20s)
+
+✖ 1 problem (0 errors, 1 warning)
+✖ 1 problem (0 errors, 1 warning)
+marketing public boundaries ok
+marketing intake checks ok
+marketing cms checks ok
+unresolved CMS references are omitted
+import apply checks passed
+Backend
+$ tsx domain.test.ts && tsx scripts/woo-transform.test.ts && tsx scripts/verify-intake-boundary.ts && vitest run --environment edge-runtime
+domain: all checks passed
+woo-transform: all checks passed
+intake boundary ok
+backend lint 0
+Initial combined run
+→ Test timed out in 5000ms.
+      Tests  1 failed | 488 passed (489)
+Backend Vitest rerun with two workers
+
+ Test Files  43 passed (43)
+      Tests  489 passed (489)
+   Start at  07:29:04
+   Duration  104.03s (transform 1.57s, setup 0ms, collect 2.60s, tests 128.66s, environment 802ms, prepare 1.36s)
+
+Routing
+site routing checks ok
+
+Final rerun after checkout and cart review
+✓ Compiled successfully in 7.6s
+✓ Generating static pages using 7 workers (37/37) in 771ms
+
+ Test Files  23 passed (23)
+      Tests  197 passed (197)
+   Start at  07:49:17
+   Duration  2.28s (transform 1.74s, setup 0ms, collect 6.78s, tests 512ms, environment 5ms, prepare 2.13s)
+
+$ tsc --noEmit
+✖ 1 problem (0 errors, 1 warning)
+
+Web test, typecheck and lint exit status 0
+$ tsc --noEmit && bun scripts/codegen-api.ts --check
+
+ Test Files  43 passed (43)
+      Tests  490 passed (490)
+   Start at  07:49:07
+   Duration  126.04s (transform 1.33s, setup 0ms, collect 2.57s, tests 148.51s, environment 930ms, prepare 1.54s)
+
+Backend lint and tests exit status 0
+Checkout failure handling before and after
+      Tests  3 failed | 40 passed (43)
+      Tests  43 passed (43)

@@ -216,3 +216,9 @@ test("propagates Convex command refusals and marks lost responses unknown", asyn
   });
   expect(deps.remove).not.toHaveBeenCalled();
 });
+
+test("a cart read failure stops before placing an order", async () => {
+  deps.cart.mockRejectedValueOnce(new Error("cart unavailable"));
+  await expect(placeTermsOrderAction(input())).resolves.toMatchObject({ ok: false, outcome: "not_placed" });
+  expect(deps.command).not.toHaveBeenCalled();
+});

@@ -4,10 +4,9 @@ import { useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-export const MIN_QUANTITY = 1;
-export const MAX_QUANTITY = 999;
+import { MAX_QUANTITY, MIN_QUANTITY, parseQuantity, QUANTITY_ERROR } from "@/lib/cart/quantity";
 
-export const QUANTITY_ERROR = `Enter a whole number from ${MIN_QUANTITY} to ${MAX_QUANTITY}.`;
+export { MAX_QUANTITY, MIN_QUANTITY, parseQuantity, QUANTITY_ERROR };
 
 type QuantityInputProps = {
   id: string;
@@ -20,12 +19,6 @@ type QuantityInputProps = {
   disabled?: boolean;
   className?: string;
 };
-
-export function parseQuantity(raw: string): number | null {
-  if (!/^\d{1,3}$/.test(raw)) return null;
-  const value = Number(raw);
-  return value >= MIN_QUANTITY && value <= MAX_QUANTITY ? value : null;
-}
 
 export function clampQuantity(value: number): number {
   if (!Number.isFinite(value)) return MIN_QUANTITY;

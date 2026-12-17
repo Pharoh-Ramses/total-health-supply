@@ -42,7 +42,7 @@ export function accountEntry(
 export const becomeMemberEntry: Extract<NavItem, { type: "link" }> = {
   type: "link",
   label: "Become a member",
-  href: "/sign-up",
+  href: "/sign-up?redirect_url=/welcome",
 };
 
 export const primaryNav: NavItem[] = [

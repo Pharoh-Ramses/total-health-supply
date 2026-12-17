@@ -1,0 +1,3 @@
+small-menu [ 321, 321 ] http://localhost:3002/
+small-catalog [ 321, 321 ] http://localhost:3000/products
+theme bricolage_grotesque_9d91b8bf-module__4pkBmW__variable literata_31e4591d-module__eQ_YRW__variable h-full antialiased light

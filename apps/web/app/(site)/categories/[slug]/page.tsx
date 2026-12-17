@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { JsonLdScript } from "@/components/json-ld";
 import { CatalogProductResults } from "@/components/catalog/catalog-product-results";
+import { ZoneLink } from "@/components/zone-link";
 import {
   getCategoryBySlug,
   getProductsByCategoryPage,
@@ -25,7 +26,7 @@ const META_DESCRIPTION_MAX = 160;
 
 type PageProps = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string; cursor?: string }>;
 };
 
 function categoryMetaDescription(
@@ -73,25 +74,37 @@ export async function generateMetadata({
 
 export default async function CategoryPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
-  const { page: pageParam } = await searchParams;
-  const page = Math.max(1, Number(pageParam ?? 1) || 1);
+  const { page: pageParam, cursor } = await searchParams;
+  const number = Number(pageParam);
+  const page = Number.isSafeInteger(number) && number > 0 ? number : 1;
   const category = await getCategoryBySlug(slug);
 
   if (!category) notFound();
 
-  const { products, total } = await getProductsByCategoryPage(
+  const { products, total, totalPages, paging, continueCursor, prevCursor, failed } = await getProductsByCategoryPage(
     category.slug,
     page,
     PAGE_SIZE,
+    page > 1 && typeof cursor === "string" ? cursor : null,
   );
 
-  const totalPages = Math.ceil(total / PAGE_SIZE);
   const description = categoryMetaDescription(
     category.title,
     category.metaDescription,
     category.description,
   );
   const categoryPath = `/categories/${category.slug}`;
+  const byCursor = paging === "cursor";
+  if (!failed && page > 1 && (byCursor ? !cursor : page > totalPages)) {
+    redirect(categoryPath);
+  }
+  function pageHref(target: number, key: string | null) {
+    if (target <= 1 || (byCursor && !key)) return categoryPath;
+    const query = new URLSearchParams({ page: String(target) });
+    if (key) query.set("cursor", key);
+    return `${categoryPath}?${query}`;
+  }
+  const hasNext = byCursor ? Boolean(continueCursor) : page < totalPages;
   const breadcrumbItems = [
     { name: "Home", path: "/" },
     { name: "Categories", path: "/categories" },
@@ -140,10 +153,12 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
             {category.description}
           </p>
         )}
-        <p className="mt-4 font-display text-sm text-muted">
-          {total.toLocaleString()} products
-          {totalPages > 1 && ` · Page ${page} of ${totalPages}`}
-        </p>
+        {!failed && (
+          <p className="mt-4 font-display text-sm text-muted">
+            {total.toLocaleString()} {total === 1 ? "product" : "products"}
+            {totalPages > 1 && ` · Page ${page} of ${totalPages}`}
+          </p>
+        )}
         {category.children.length > 0 && (
           <ul className="mt-5 flex flex-wrap gap-2">
             {category.children.map((child) => (
@@ -167,30 +182,32 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
       ) : (
         <div className="rounded-xl border border-dashed border-border bg-surface/60 px-6 py-16 text-center">
           <p className="font-display text-lg font-medium text-ink">
-            No products in this category yet
+            {failed ? "We couldn’t load this department" : "No products in this category yet"}
           </p>
           <p className="mt-2 text-sm text-ink-secondary">
             Browse the{" "}
             <Link href="/products" className="text-primary hover:underline">
               full catalog
             </Link>{" "}
-            or another department.
+            or{" "}
+            <ZoneLink
+              href={`/request-a-quote?${new URLSearchParams({ product: category.title })}`}
+              className="text-primary hover:underline"
+            >
+              request a quote
+            </ZoneLink>.
           </p>
         </div>
       )}
 
-      {totalPages > 1 && (
+      {!failed && (page > 1 || hasNext) && (
         <nav
           className="mt-10 flex items-center justify-center gap-2"
           aria-label="Pagination"
         >
           {page > 1 && (
             <Link
-              href={
-                page - 1 === 1
-                  ? `/categories/${slug}`
-                  : `/categories/${slug}?page=${page - 1}`
-              }
+              href={pageHref(page - 1, prevCursor)}
               className="rounded-md border border-border px-4 py-2 font-display text-sm font-medium text-ink transition-colors hover:bg-surface"
             >
               Previous
@@ -199,9 +216,9 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
           <span className="px-3 font-display text-sm text-muted">
             {page} / {totalPages}
           </span>
-          {page < totalPages && (
+          {hasNext && (
             <Link
-              href={`/categories/${slug}?page=${page + 1}`}
+              href={pageHref(page + 1, continueCursor)}
               className="rounded-md border border-border px-4 py-2 font-display text-sm font-medium text-ink transition-colors hover:bg-surface"
             >
               Next

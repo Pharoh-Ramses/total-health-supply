@@ -1,6 +1,6 @@
 import {
   intakeFailureCopy,
-  intakeStatusCopy,
+  INTAKE_FORM_META,
   parseAttemptId,
   parseIntakeAck,
   parseIntake,
@@ -67,12 +67,17 @@ export async function postIntake(
       (body.outcome === "recorded" || body.outcome === "replay") &&
       response.ok
     ) {
+      const { receiptNoun, receiptDisclaimer } = INTAKE_FORM_META[parsed.intake.kind];
+      const notice =
+        body.notice === "unconfigured" || body.notice === "rejected"
+          ? "We could not notify our team by email. Contact customer care with your reference."
+          : "Keep this reference for follow-up. Email delivery is unconfirmed.";
       return {
         ok: true,
         identity: { attemptId: null, canonical: null },
         receiptId: body.receiptId,
         notice: body.notice,
-        message: intakeStatusCopy(parsed.intake.kind, body.notice, body.receiptId),
+        message: `${receiptNoun} recorded. Reference ${body.receiptId}. ${notice}${receiptDisclaimer}`,
       };
     }
     const outcome = body && !("receiptId" in body) ? body.outcome : "unconfirmed";

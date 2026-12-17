@@ -19,7 +19,7 @@ test("a signed-out shopper gets sign-in and member signup entries", () => {
   expect(becomeMemberEntry).toEqual({
     type: "link",
     label: "Become a member",
-    href: "/sign-up",
+    href: "/sign-up?redirect_url=/welcome",
   });
   expect(
     primaryNav.some((item) => item.type === "link" && item.href === "/sign-in"),
@@ -29,7 +29,7 @@ test("a signed-out shopper gets sign-in and member signup entries", () => {
 test("footer account links point shoppers to membership signup with no dead labels", () => {
   expect(footerAccountLinks).toContainEqual({
     label: "Become a member",
-    href: "/sign-up",
+    href: "/sign-up?redirect_url=/welcome",
   });
   expect(footerAccountLinks.every((link) => Boolean(link.href))).toBe(true);
 });

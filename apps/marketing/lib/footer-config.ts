@@ -30,7 +30,7 @@ export const footerAccountLinks: FooterLink[] = [
   { label: "How ordering works", href: "/how-ordering-works" },
   { label: "Contact Us", href: "/contact" },
   { label: "Member Login", href: "/sign-in" },
-  { label: "My Order Guide", href: "/account" },
+  { label: "Account overview", href: "/account" },
 ];
 
 export const footerSocialLinks = [

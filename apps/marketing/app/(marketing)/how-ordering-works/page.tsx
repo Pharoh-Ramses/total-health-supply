@@ -54,6 +54,12 @@ export default function HowOrderingWorksPage() {
           >
             Request pricing
           </AppAnchor>
+          <AppAnchor
+            href="/contact"
+            className="inline-flex h-11 items-center px-2 font-display text-sm font-medium text-primary hover:underline"
+          >
+            Contact customer care
+          </AppAnchor>
         </div>
       </section>
     </>

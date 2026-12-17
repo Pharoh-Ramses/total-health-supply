@@ -6,6 +6,7 @@ import {
   PREFERRED_CONTACT_METHODS,
   type IntakeDepartment,
   type PreferredContactMethod,
+  type QuoteLine,
 } from "@ths/backend/intake";
 
 import { DepartmentField } from "@/components/intake/department-field";
@@ -17,18 +18,18 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { postIntake, type IntakeIdentity, type PostedIntake } from "@/lib/post-intake";
 
-type Line = { label: string; quantity: string; unit: string };
-
-const emptyLine = (): Line => ({ label: "", quantity: "", unit: "" });
+const emptyLine = (): QuoteLine => ({ label: "", quantity: "", unit: "" });
 
 export function QuoteForm({
   practiceContext = "",
   productContext = "",
+  line,
   sourcePath,
   campaign,
 }: {
   practiceContext?: string;
   productContext?: string;
+  line?: QuoteLine;
   sourcePath?: string;
   campaign?: string;
 }) {
@@ -44,7 +45,7 @@ export function QuoteForm({
   const [preferredContact, setPreferredContact] = useState<"" | PreferredContactMethod>("");
   const [representative, setRepresentative] = useState("");
   const [referralSource, setReferralSource] = useState("");
-  const [lines, setLines] = useState<Line[]>([emptyLine()]);
+  const [lines, setLines] = useState<QuoteLine[]>([line ?? emptyLine()]);
   const [website, setWebsite] = useState("");
   const [identity, setIdentity] = useState<IntakeIdentity>({
     attemptId: null,
@@ -58,7 +59,7 @@ export function QuoteForm({
     alertRef.current?.focus();
   }, [result]);
 
-  function updateLine(index: number, patch: Partial<Line>) {
+  function updateLine(index: number, patch: Partial<QuoteLine>) {
     setLines((current) =>
       current.map((line, lineIndex) => (lineIndex === index ? { ...line, ...patch } : line)),
     );
@@ -80,11 +81,7 @@ export function QuoteForm({
       organization,
       name,
       email,
-      lines: lines.map((line) => ({
-        label: line.label,
-        quantity: line.quantity,
-        unit: line.unit,
-      })),
+      lines,
     };
     if (phone.trim()) intake.phone = phone;
     if (message.trim()) intake.message = message;
@@ -124,11 +121,75 @@ export function QuoteForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <p className="text-sm text-ink-secondary">
-        This asks for pricing. It does not reserve stock, place an order, or agree a price.
-        {practice || product
-          ? " The context below came from the page you opened. It is a note, not a catalog price."
-          : ""}
+        {line
+          ? "Check the product, quantity and unit we filled in. You can edit them before sending."
+          : "Tell us which products you need and how many units of each."}
       </p>
+      <fieldset className="space-y-4 border-t border-border pt-6">
+        <legend className="font-display text-base font-semibold text-ink">Products</legend>
+        {lines.map((line, index) => (
+          <div key={index} className="grid grid-cols-[minmax(5rem,1fr)_2fr] items-end gap-3 sm:grid-cols-[1fr_2fr_auto]">
+            <label className="col-span-full text-sm font-medium text-ink">
+              Product or SKU
+              <Input
+                className="mt-2"
+                aria-label={`Line ${index + 1} product`}
+                required
+                maxLength={200}
+                disabled={pending}
+                value={line.label}
+                onChange={(event) => updateLine(index, { label: event.target.value })}
+              />
+            </label>
+            <label className="text-sm font-medium text-ink">
+              Quantity
+              <Input
+                className="mt-2"
+                aria-label={`Line ${index + 1} quantity`}
+                required
+                inputMode="decimal"
+                disabled={pending}
+                value={line.quantity}
+                onChange={(event) => updateLine(index, { quantity: event.target.value })}
+              />
+            </label>
+            <label className="text-sm font-medium text-ink">
+              Unit or pack size
+              <Input
+                className="mt-2"
+                aria-label={`Line ${index + 1} unit`}
+                required
+                maxLength={120}
+                disabled={pending}
+                placeholder="Box of 50"
+                value={line.unit}
+                onChange={(event) => updateLine(index, { unit: event.target.value })}
+              />
+            </label>
+            {lines.length > 1 ? (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={pending}
+                onClick={() => setLines(lines.filter((_, lineIndex) => lineIndex !== index))}
+              >
+                Remove line {index + 1}
+              </Button>
+            ) : null}
+          </div>
+        ))}
+        {lines.length < 12 ? (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={pending}
+            onClick={() => setLines([...lines, emptyLine()])}
+          >
+            Add line
+          </Button>
+        ) : null}
+      </fieldset>
+
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Organization" id={`${prefix}-organization`} required>
           <Input
@@ -175,7 +236,7 @@ export function QuoteForm({
             onChange={(event) => setPhone(event.target.value)}
           />
         </Field>
-        <Field label="Practice context" id={`${prefix}-practice`}>
+        <Field label="Type of practice" id={`${prefix}-practice`}>
           <Input
             id={`${prefix}-practice`}
             name="practiceContext"
@@ -184,7 +245,7 @@ export function QuoteForm({
             onChange={(event) => setPractice(event.target.value)}
           />
         </Field>
-        <Field label="Product context" id={`${prefix}-product`}>
+        <Field label="Product notes" id={`${prefix}-product`}>
           <Input
             id={`${prefix}-product`}
             name="productContext"
@@ -197,11 +258,11 @@ export function QuoteForm({
 
       <fieldset className="space-y-5 border-t border-border pt-6">
         <legend className="font-display text-base font-semibold text-ink">
-          Routing and contact preferences
+          Contact preferences
         </legend>
         <DepartmentField
           idPrefix={prefix}
-          legend="Department"
+          legend="Who needs supplies?"
           selected={departments}
           disabled={pending}
           onToggle={toggleDepartment}
@@ -252,59 +313,6 @@ export function QuoteForm({
             </Field>
           </div>
         </div>
-      </fieldset>
-
-      <fieldset className="space-y-4 border-t border-border pt-6">
-        <legend className="font-display text-base font-semibold text-ink">Lines</legend>
-        {lines.map((line, index) => (
-          <div key={index} className="grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_8rem_8rem_auto]">
-            <Input
-              aria-label={`Line ${index + 1} product`}
-              placeholder="Product or SKU"
-              required
-              disabled={pending}
-              value={line.label}
-              onChange={(event) => updateLine(index, { label: event.target.value })}
-            />
-            <Input
-              aria-label={`Line ${index + 1} quantity`}
-              placeholder="Qty"
-              required
-              inputMode="decimal"
-              disabled={pending}
-              value={line.quantity}
-              onChange={(event) => updateLine(index, { quantity: event.target.value })}
-            />
-            <Input
-              aria-label={`Line ${index + 1} unit`}
-              required
-              disabled={pending}
-              placeholder="box"
-              value={line.unit}
-              onChange={(event) => updateLine(index, { unit: event.target.value })}
-            />
-            {lines.length > 1 ? (
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={pending}
-                onClick={() => setLines(lines.filter((_, lineIndex) => lineIndex !== index))}
-              >
-                Remove
-              </Button>
-            ) : null}
-          </div>
-        ))}
-        {lines.length < 12 ? (
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={pending}
-            onClick={() => setLines([...lines, emptyLine()])}
-          >
-            Add line
-          </Button>
-        ) : null}
       </fieldset>
 
       <Field label="Message" id={`${prefix}-message`}>

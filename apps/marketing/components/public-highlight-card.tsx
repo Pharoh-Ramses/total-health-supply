@@ -1,6 +1,5 @@
-import Image from "next/image";
-
 import { AppAnchor } from "@/components/app-anchor";
+import { PublicHighlightImage } from "@/components/public-highlight-image";
 import type { PublicHighlight } from "@/lib/highlights";
 import { formatPrice } from "@/lib/utils";
 
@@ -21,20 +20,13 @@ export function PublicHighlightCard({
         href={href}
         className="relative block aspect-square overflow-hidden rounded-t-xl bg-surface"
       >
-        {item.imageUrl ? (
-          <Image
-            src={item.imageUrl}
-            alt={item.imageAlt}
-            fill
-            sizes="(max-width: 640px) 50vw, 280px"
-            priority={priority}
-            className="object-contain p-4"
-          />
-        ) : (
-          <span className="flex size-full items-center justify-center font-display text-xs text-muted">
-            No image
-          </span>
-        )}
+        <PublicHighlightImage
+          key={JSON.stringify([item.sku, item.imageUrl])}
+          sku={item.sku}
+          src={item.imageUrl}
+          alt={item.imageAlt}
+          priority={priority}
+        />
       </AppAnchor>
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div>

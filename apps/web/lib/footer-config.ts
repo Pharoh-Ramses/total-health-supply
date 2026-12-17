@@ -37,11 +37,11 @@ export const footerAccountLinks: FooterLink[] = [
   { label: "Individual supplies", href: "/individual-supplies" },
   { label: "Credit application", href: "/credit-application" },
   { label: "Contact Us", href: "/contact" },
-  { label: "Become a member", href: "/sign-up" },
+  { label: "Become a member", href: "/sign-up?redirect_url=/welcome" },
   { label: "Member Login", href: "/sign-in" },
-  { label: "My Order Guide", href: "/account" },
+  { label: "Account overview", href: "/account" },
   {
-    label: "Fulfillment & Return Policy",
+    label: "Shipping and returns",
     href: "/fulfillment-policy-page",
   },
 ];

@@ -2,9 +2,11 @@ import { api } from "@ths/backend/api";
 import { ConvexHttpClient } from "convex/browser";
 import { stegaClean } from "next-sanity";
 
-import type { PromoCard } from "@/lib/content/homepage-types";
+import type { HomepageAnnouncement } from "@/lib/content/homepage-types";
+import type { PublishedIndex } from "@/lib/cms/types";
+import { productReference } from "@/lib/featured-supplies";
 import { parsePublicHighlight, type PublicHighlight } from "@/lib/highlights";
-import { publicPromotionCopy } from "@/lib/public-copy";
+import { publicPromotionCopy, publicSale } from "@/lib/public-copy";
 
 const THS_STOREFRONT_SLUG = "ths";
 
@@ -39,17 +41,20 @@ export async function getPublicHighlights(
 export async function getPublicHighlightsByIds(
   ids: readonly string[],
 ): Promise<PublicHighlight[] | null> {
-  const wanted = ids.map((id) => stegaClean(id).trim()).filter(Boolean).slice(0, 50);
+  const wanted = [...new Set(ids.map((id) => productReference(stegaClean(id).trim())).filter(Boolean))];
   if (wanted.length === 0) return [];
   const client = convexClient();
   if (!client) return null;
 
   try {
-    const rows = await client.query(api.storefronts.getListingsByIds, {
-      storefrontSlug: THS_STOREFRONT_SLUG,
-      skuIds: [...wanted],
-      now: Date.now(),
-    });
+    const rows = [];
+    for (let i = 0; i < wanted.length; i += 50) {
+      rows.push(...await client.query(api.storefronts.getListingsByIds, {
+        storefrontSlug: THS_STOREFRONT_SLUG,
+        skuIds: wanted.slice(i, i + 50),
+        now: Date.now(),
+      }));
+    }
     return rows.flatMap((row) => {
       const highlight = parsePublicHighlight(row);
       return highlight ? [highlight] : [];
@@ -110,55 +115,83 @@ export async function getPublicPromotionsById(
     const rows = await client.query(api.promotions.listForStorefront, {
       storefrontSlug: THS_STOREFRONT_SLUG,
     });
-    for (const promo of rows) {
-      if (!promo.enabled || !wanted.has(promo._id)) continue;
+    const now = Date.now();
+    const active = rows.filter((promo) =>
+      wanted.has(promo._id) && promo.enabled && promo.startsAt <= now &&
+      (promo.endsAt == null || promo.endsAt >= now),
+    );
+    const skuIds = active.flatMap((promo) => promo.skuId ? [promo.skuId] : []);
+    const sales = await getSales(skuIds);
+    for (const promo of active) {
+      if (promo.skuId) {
+        const sale = sales.get(promo.skuId);
+        if (sale) cards.set(promo._id, { ...sale, id: promo._id });
+        continue;
+      }
       const headline = publicPromotionCopy(promo.headline);
-      if (!headline) continue;
-      const sku = promo.skuCode?.trim();
-      cards.set(promo._id, {
-        id: promo._id,
-        headline,
-        description: publicPromotionCopy(promo.description),
-        href: sku ? `/search?q=${encodeURIComponent(sku)}` : "/products",
-      });
+      if (headline) {
+        cards.set(promo._id, {
+          id: promo._id,
+          headline,
+          description: publicPromotionCopy(promo.description),
+          href: "/products",
+        });
+      }
     }
   } catch {
     console.warn("[marketing] public promotions unavailable");
   }
-
   return cards;
 }
 
-export async function getPublicPromotions(): Promise<PromoCard[]> {
+async function getSales(skuIds: string[]) {
+  const sales = new Map<string, PublicPromotionCard>();
+  if (skuIds.length === 0) return sales;
   const client = convexClient();
-  if (!client) return [];
-
-  try {
-    const rows = await client.query(api.promotions.listForStorefront, {
-      storefrontSlug: THS_STOREFRONT_SLUG,
-    });
-    const cards: PromoCard[] = [];
-    for (const promo of rows) {
-      if (!promo.enabled) continue;
-      const headline = publicPromotionCopy(promo.headline);
-      if (!headline) continue;
-      const sku = promo.skuCode?.trim();
-      cards.push({
-        enabled: true,
-        eyebrow: "Sale",
-        headline,
-        description: publicPromotionCopy(promo.description),
-        ctaLabel: "Shop now",
-        ctaHref: sku ? `/search?q=${encodeURIComponent(sku)}` : "/products",
-        emphasis: "featured",
-        imageUrl: null,
-        imageAlt: null,
-        product: null,
-      });
-    }
-    return cards;
-  } catch {
-    console.warn("[marketing] public promotions unavailable");
-    return [];
+  if (!client) return sales;
+  const rows = await client.query(api.storefronts.getListingsByIds, {
+    storefrontSlug: THS_STOREFRONT_SLUG,
+    skuIds,
+    now: Date.now(),
+  });
+  for (const row of rows) {
+    const sale = publicSale(row);
+    if (sale) sales.set(row.skuId, sale);
   }
+  return sales;
+}
+
+export async function getAnnouncement(
+  settings: PublishedIndex["settings"],
+  lookup = getSales,
+): Promise<HomepageAnnouncement | null> {
+  if (!settings?.announcementEnabled) return null;
+  const text = publicPromotionCopy(stegaClean(settings.announcementText ?? ""));
+  const href = stegaClean(settings.announcementHref ?? "").trim();
+  const label = stegaClean(settings.announcementLabel ?? "").trim();
+  if (!text) return null;
+  if (href.startsWith("/products/")) {
+    const url = new URL(href, "https://shop.invalid");
+    const sku = url.searchParams.get("sku")?.trim();
+    if (!sku) return null;
+    try {
+      const sales = await lookup([sku]);
+      const sale = sales.values().next().value;
+      if (!sale || sale.href !== `${url.pathname}?sku=${encodeURIComponent(sku)}`) return null;
+      return {
+        enabled: true,
+        text: sale.headline,
+        ctaHref: sale.href,
+        ctaLabel: "Shop now",
+        dismissible: true,
+      };
+    } catch {
+      console.warn("[marketing] sale unavailable");
+      return null;
+    }
+  }
+  if (/[$%]|\b(sale|discount|off|save|deal)\b/i.test(`${text} ${label}`) || href.startsWith("/search")) {
+    return null;
+  }
+  return { enabled: true, text, ctaHref: href || null, ctaLabel: label || "Learn more", dismissible: true };
 }

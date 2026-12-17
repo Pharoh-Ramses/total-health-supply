@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { ContactDetails } from "@/components/contact/contact-details";
 import { ContactForm } from "@/components/contact/contact-form";
+import { IntakeAvailability } from "@/components/intake/intake-availability";
 import { JsonLdScript } from "@/components/json-ld";
 import { CONTACT_HEADLINE, CONTACT_INTRO } from "@/lib/contact-config";
 import { getContactForm } from "@/lib/content/get-contact-form";
@@ -56,11 +57,10 @@ export default async function ContactPage() {
             <h2 className="font-display text-xl font-semibold text-ink">
               Send us a message
             </h2>
-            <p className="mt-2 text-sm text-ink-secondary">
-              Fill out the form below and we&apos;ll respond as soon as we can.
-            </p>
-            <div className="mt-8">
-              <ContactForm form={form} sourcePath="/contact" />
+            <div className="mt-5">
+              <IntakeAvailability>
+                <ContactForm form={form} sourcePath="/contact" />
+              </IntakeAvailability>
             </div>
           </div>
 

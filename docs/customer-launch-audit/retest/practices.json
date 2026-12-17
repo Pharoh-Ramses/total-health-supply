@@ -1,0 +1,1767 @@
+{
+  "practicePages": 9,
+  "errors": [],
+  "results": [
+    {
+      "path": "/categories/bandages",
+      "sources": [
+        "concierge-medical-solutions",
+        "direct-primary-care-solutions",
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "Bandages",
+      "width": 390,
+      "productLinks": 6,
+      "sku": null,
+      "noPhoto": true,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/blood-collection",
+      "sources": [
+        "direct-primary-care-solutions",
+        "laboratory-solutions"
+      ],
+      "status": 200,
+      "heading": "Blood Collection",
+      "width": 390,
+      "productLinks": 6,
+      "sku": null,
+      "noPhoto": false,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/drug-testing",
+      "sources": [
+        "sud-solutions"
+      ],
+      "status": 200,
+      "heading": "Drug Testing",
+      "width": 390,
+      "productLinks": 7,
+      "sku": null,
+      "noPhoto": false,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/exam-gloves",
+      "sources": [
+        "assisted-living-solutions",
+        "concierge-medical-solutions",
+        "direct-primary-care-solutions",
+        "laboratory-solutions",
+        "medspa-solutions",
+        "obgyn-solutions",
+        "peptides-iv-solutions",
+        "sud-solutions",
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "Exam Gloves",
+      "width": 390,
+      "productLinks": 48,
+      "sku": null,
+      "noPhoto": true,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/iv-catheters",
+      "sources": [
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "IV Catheters",
+      "width": 390,
+      "productLinks": 3,
+      "sku": null,
+      "noPhoto": false,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/iv-sets",
+      "sources": [
+        "medspa-solutions"
+      ],
+      "status": 200,
+      "heading": "IV Sets",
+      "width": 390,
+      "productLinks": 3,
+      "sku": null,
+      "noPhoto": false,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/iv-setup-prep-supplies",
+      "sources": [
+        "medspa-solutions",
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "IV Setup & Prep Supplies",
+      "width": 390,
+      "productLinks": 5,
+      "sku": null,
+      "noPhoto": false,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/iv-solutions",
+      "sources": [
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "IV Solutions",
+      "width": 390,
+      "productLinks": 8,
+      "sku": null,
+      "noPhoto": true,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/iv-solutions-injectables",
+      "sources": [
+        "medspa-solutions",
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "IV Solutions & Injectables",
+      "width": 390,
+      "productLinks": 5,
+      "sku": null,
+      "noPhoto": false,
+      "add": false,
+      "restricted": true
+    },
+    {
+      "path": "/categories/lab-supplies",
+      "sources": [
+        "laboratory-solutions"
+      ],
+      "status": 200,
+      "heading": "Lab Supplies",
+      "width": 390,
+      "productLinks": 13,
+      "sku": null,
+      "noPhoto": true,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/lubricating-jelly",
+      "sources": [
+        "obgyn-solutions"
+      ],
+      "status": 200,
+      "heading": "Lubricating Jelly",
+      "width": 390,
+      "productLinks": 4,
+      "sku": null,
+      "noPhoto": true,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/minor-procedure-trays",
+      "sources": [
+        "direct-primary-care-solutions",
+        "obgyn-solutions",
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "Minor Procedure Trays",
+      "width": 390,
+      "productLinks": 6,
+      "sku": null,
+      "noPhoto": true,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/needles-syringes",
+      "sources": [
+        "concierge-medical-solutions",
+        "direct-primary-care-solutions",
+        "medspa-solutions",
+        "peptides-iv-solutions",
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "Needles & Syringes",
+      "width": 390,
+      "productLinks": 13,
+      "sku": null,
+      "noPhoto": true,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/needles-syringes-iv-catherers",
+      "sources": [
+        "medspa-solutions",
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "Needles, Syringes & IV Catherers",
+      "width": 390,
+      "productLinks": 6,
+      "sku": null,
+      "noPhoto": true,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/nursing-supplies",
+      "sources": [
+        "assisted-living-solutions"
+      ],
+      "status": 200,
+      "heading": "Nursing Supplies",
+      "width": 390,
+      "productLinks": 48,
+      "sku": null,
+      "noPhoto": true,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/paper-products-nursing-supplies",
+      "sources": [
+        "concierge-medical-solutions",
+        "direct-primary-care-solutions",
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "Paper Products",
+      "width": 390,
+      "productLinks": 4,
+      "sku": null,
+      "noPhoto": true,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/peptides",
+      "sources": [
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "Peptides",
+      "width": 390,
+      "productLinks": 4,
+      "sku": null,
+      "noPhoto": false,
+      "add": false,
+      "restricted": true
+    },
+    {
+      "path": "/categories/protective-apparel",
+      "sources": [
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "Protective Apparel",
+      "width": 390,
+      "productLinks": 6,
+      "sku": null,
+      "noPhoto": true,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/sharps-disposal-containers",
+      "sources": [
+        "laboratory-solutions",
+        "medspa-solutions",
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "Sharps Disposal Containers",
+      "width": 390,
+      "productLinks": 4,
+      "sku": null,
+      "noPhoto": true,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/specimen-collection",
+      "sources": [
+        "obgyn-solutions",
+        "sud-solutions"
+      ],
+      "status": 200,
+      "heading": "Specimen Collection",
+      "width": 390,
+      "productLinks": 7,
+      "sku": null,
+      "noPhoto": true,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/specimen-collection-transport",
+      "sources": [
+        "laboratory-solutions",
+        "sud-solutions"
+      ],
+      "status": 200,
+      "heading": "Specimen Collection & Transport",
+      "width": 390,
+      "productLinks": 3,
+      "sku": null,
+      "noPhoto": true,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/testing-kits-supplies",
+      "sources": [
+        "laboratory-solutions",
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "Testing Kits & Supplies",
+      "width": 390,
+      "productLinks": 15,
+      "sku": null,
+      "noPhoto": true,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/underpads",
+      "sources": [
+        "assisted-living-solutions"
+      ],
+      "status": 200,
+      "heading": "Underpads",
+      "width": 390,
+      "productLinks": 4,
+      "sku": null,
+      "noPhoto": true,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/urinalysis",
+      "sources": [
+        "obgyn-solutions"
+      ],
+      "status": 200,
+      "heading": "Urinalysis",
+      "width": 390,
+      "productLinks": 4,
+      "sku": null,
+      "noPhoto": true,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/vaginal-specula",
+      "sources": [
+        "obgyn-solutions"
+      ],
+      "status": 200,
+      "heading": "Vaginal Specula",
+      "width": 390,
+      "productLinks": 2,
+      "sku": null,
+      "noPhoto": true,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/categories/wound-care",
+      "sources": [
+        "assisted-living-solutions",
+        "sud-solutions",
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "Wound Care",
+      "width": 390,
+      "productLinks": 13,
+      "sku": null,
+      "noPhoto": true,
+      "add": false,
+      "restricted": false
+    },
+    {
+      "path": "/products",
+      "sources": [
+        "assisted-living-solutions",
+        "concierge-medical-solutions",
+        "direct-primary-care-solutions",
+        "laboratory-solutions",
+        "medspa-solutions",
+        "obgyn-solutions",
+        "peptides-iv-solutions",
+        "sud-solutions",
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "All products",
+      "width": 390,
+      "productLinks": 48,
+      "sku": "All products",
+      "noPhoto": true,
+      "add": false,
+      "restricted": true
+    },
+    {
+      "path": "/products/20-iv-extension-set-with-injection-site-100-pc-csea",
+      "sources": [
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "IV Extension Set, 20″ Tubing, Injection Site, Roller & Occlusion Clamps, DEHP-Free - Item #1720WY",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "EXE 1720WY",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/albaad-at-ease-pre-moistened-adult-wipescs-4-70513",
+      "sources": [
+        "assisted-living-solutions"
+      ],
+      "status": 200,
+      "heading": "ALBAAD AT EASE® PRE-MOISTENED ADULT WIPES",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "8610__70513",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/alcohol-prep-pad-medline-70-isopropyl-medium-2-ply-sterile-200-box-item-mds09073",
+      "sources": [
+        "medspa-solutions"
+      ],
+      "status": 200,
+      "heading": "Alcohol Prep Pad, Medline® 70% Isopropyl, Medium, 2-Ply, Sterile, (200/Box)",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "MED MDS090735",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/alcohol-prep-pads-70-isopropyl-large-sterile-100-box-item-p902050",
+      "sources": [
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "Alcohol Prep Pads, 70% Isopropyl, Large, Sterile (100/Box)",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "NDC P902050",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/alere-poc-binaxnow-strep-abx",
+      "sources": [
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "ALERE POC BINAXNOW® STREP A",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "730-010",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/alere-poc-clearview-strep-a-exact-iikt",
+      "sources": [
+        "laboratory-solutions"
+      ],
+      "status": 200,
+      "heading": "ALERE POC CLEARVIEW® STREP A EXACT II",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "4581225020",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/amd-medicom-isolation-gownscs-2-22091",
+      "sources": [
+        "laboratory-solutions"
+      ],
+      "status": 200,
+      "heading": "AMD MEDICOM ISOLATION GOWNS",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "8023__22091",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/amd-medicom-plastic-adhesive-bandagesbx-2",
+      "sources": [
+        "obgyn-solutions"
+      ],
+      "status": 200,
+      "heading": "AMD MEDICOM PLASTIC ADHESIVE BANDAGES",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "AP0334",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/amsino-amsmooth-disposable-vaginal-speculumcs",
+      "sources": [
+        "obgyn-solutions"
+      ],
+      "status": 200,
+      "heading": "AMSINO AMSMOOTH™ DISPOSABLE VAGINAL SPECULUM",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "AS032M",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/bacteriostatic-sodium-chloride-injection-0-9-multidose-vial-30-ml-25-bxbx",
+      "sources": [
+        "medspa-solutions",
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "Pfizer Bacteriostatic Sodium Chloride Injection, USP, 0.9%, 30mL Multiple-Dose Vial",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "PFI 00409196607",
+      "noPhoto": false,
+      "add": false,
+      "restricted": true
+    },
+    {
+      "path": "/products/bbr-l7501-ea",
+      "sources": [
+        "medspa-solutions"
+      ],
+      "status": 200,
+      "heading": "B. Braun® Lactated Ringer's Injection USP, 500 mL Bags",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "BBR L7501-EA",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/bd-insyte-autoguard-bc-shielded-iv-catheterscs-14",
+      "sources": [
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "BD Insyte® Autoguard® BC Shielded IV Catheter, 22G × 1″, (50/Box) - Item #382523",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "BD 382523",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/bd-insyte-autoguard-bc-shielded-iv-catheterscs-17",
+      "sources": [
+        "medspa-solutions"
+      ],
+      "status": 200,
+      "heading": "BD Insyte® Autoguard® BC Shielded IV Catheter – 20G x 1.16″ - Box of 50",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "BEC 382534",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/bd-posiflush-normal-saline-syringescs-3",
+      "sources": [
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "BD PosiFlush™ Sodium Chloride, Preservative Free 0.9% Injection, 10 mL Syringe",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "BD 306546",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/bd-vacutainer-eclipse-blood-collection-needlescs-4",
+      "sources": [
+        "direct-primary-care-solutions"
+      ],
+      "status": 200,
+      "heading": "BD VACUTAINER® ECLIPSE™ BLOOD COLLECTION NEEDLES",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "368650",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/bd-vacutainer-plus-plastic-blood-collection-tubes-no-additivecs",
+      "sources": [
+        "direct-primary-care-solutions",
+        "laboratory-solutions"
+      ],
+      "status": 200,
+      "heading": "BD VACUTAINER® PLUS PLASTIC BLOOD COLLECTION TUBES (NO ADDITIVE)",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "366704",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/bd-vacutainer-safety-lok-blood-collection-set-21-gauge-3-4-inch-needle-length-sa",
+      "sources": [
+        "laboratory-solutions"
+      ],
+      "status": 200,
+      "heading": "BD Vacutainer® Safety-Lok™ Blood Collection Set 21 Gauge 3/4 Inch 12 Inch Tubing Sterile",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "BD 367281",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/bd-vacutainer-safety-lok-blood-collection-setscs-2",
+      "sources": [
+        "direct-primary-care-solutions"
+      ],
+      "status": 200,
+      "heading": "BD VACUTAINER® SAFETY-LOK™ BLOOD COLLECTION SETS",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "BD 367283",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/bunzl-clorox-disinfecting-wipescs",
+      "sources": [
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "BUNZL/CLOROX® DISINFECTING WIPES",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "38381686",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/cdoa-6125-12-panel-t-cup-compact-25-bx",
+      "sources": [
+        "sud-solutions"
+      ],
+      "status": 200,
+      "heading": "SAFElife™ C-Cup® 12-Panel Rapid Multi-Drug Urine Test Cup, CLIA Waived (25/BX)",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "WON CDOA-6125",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/clarity-hcg-test-strip-health-25-bxbx",
+      "sources": [
+        "laboratory-solutions"
+      ],
+      "status": 200,
+      "heading": "Clarity HCG Test Strip, Health 25/bx",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "WOO-84688",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/container-sharps-red-5-4qt-stackable-12-csea",
+      "sources": [
+        "medspa-solutions",
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "CONTAINER, SHARPS RED 5.4QT STACKABLE",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "MDG 8708",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/container-sharps-red-8gl-9-csea",
+      "sources": [
+        "medspa-solutions"
+      ],
+      "status": 200,
+      "heading": "CONTAINER, SHARPS RED 8GL (9/CS)",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "WOO-84904",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/covidien-medical-supplies-phlebotomy-sharps-containerscs-3",
+      "sources": [
+        "laboratory-solutions"
+      ],
+      "status": 200,
+      "heading": "COVIDIEN/MEDICAL SUPPLIES PHLEBOTOMY SHARPS CONTAINERS",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "1525SA",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/crosstex-exam-table-paper-crepecs",
+      "sources": [
+        "concierge-medical-solutions"
+      ],
+      "status": 200,
+      "heading": "CROSSTEX EXAM TABLE PAPER - CREPE",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "ETPC18",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/crosstex-exam-table-paper-smoothcs",
+      "sources": [
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "CROSSTEX EXAM TABLE PAPER - SMOOTH",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "ETPS18",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/crosstex-face-shieldbx",
+      "sources": [
+        "laboratory-solutions"
+      ],
+      "status": 200,
+      "heading": "CROSSTEX FACE SHIELD",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "GCSS",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/disposable-medical-suppliessyringe-only-1cc-luer-lock-tip",
+      "sources": [
+        "medspa-solutions"
+      ],
+      "status": 200,
+      "heading": "Syringe Only 1cc Luer Lock Tip",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "EXE 26050",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/drape-sheet-white-2ply-40x48-case",
+      "sources": [
+        "obgyn-solutions"
+      ],
+      "status": 200,
+      "heading": "TIDI Non-Sterile 40″ × 48″ 2-Ply White Exam Drape Sheet -100/Case",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "TID 9810824",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/dukal-alcohol-padscs",
+      "sources": [
+        "sud-solutions"
+      ],
+      "status": 200,
+      "heading": "Alcohol Prep Pad, Dukal® 70% Isopropyl, Medium, 2-Ply, Non-Sterile, (200/Box) - Item #852",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "DUK 852",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/dukal-cohesive-bandagesbx",
+      "sources": [
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "DUKAL COHESIVE BANDAGES",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "8015DB",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/dukal-cotton-tipped-applicatorscs",
+      "sources": [
+        "direct-primary-care-solutions",
+        "obgyn-solutions"
+      ],
+      "status": 200,
+      "heading": "DUKAL COTTON TIPPED APPLICATORS",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "DUK 9006",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/dukal-economy-adhesive-bandagescs-2",
+      "sources": [
+        "direct-primary-care-solutions",
+        "sud-solutions"
+      ],
+      "status": 200,
+      "heading": "DUKAL ECONOMY ADHESIVE BANDAGES",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "99982",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/dukal-isolation-gownscs-5-26937",
+      "sources": [
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "DUKAL ISOLATION GOWNS",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "303__26937",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/dukal-woven-cotton-gauze-spongescs-4",
+      "sources": [
+        "assisted-living-solutions",
+        "obgyn-solutions",
+        "sud-solutions",
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "Dukal™ Gauze Sponge 4\" x 4\", 12-Ply Sterile (Box of 50)",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "DUK 6412",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/dynarex-iv-start-kitcs",
+      "sources": [
+        "medspa-solutions"
+      ],
+      "status": 200,
+      "heading": "DYNAREX IV START KIT",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "4692",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/dynarex-medi-cut-disposable-scalpelsbx",
+      "sources": [
+        "direct-primary-care-solutions"
+      ],
+      "status": 200,
+      "heading": "DYNAREX MEDI-CUT™ DISPOSABLE SCALPELS",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "4110",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/dynarex-minor-laceration-traycs-66722",
+      "sources": [
+        "direct-primary-care-solutions",
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "DYNAREX MINOR LACERATION TRAY",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "4523__66722",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/dynarex-povidone-iodine-prep-scrub-solutions-u-s-p-cs",
+      "sources": [
+        "obgyn-solutions"
+      ],
+      "status": 200,
+      "heading": "Dynarex Povidone-Iodine Skin Prep Solution, 10% (16 oz Bottle) - 1415",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "1415",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/dynarex-sharps-containerscs-3",
+      "sources": [
+        "medspa-solutions"
+      ],
+      "status": 200,
+      "heading": "DYNAREX SHARPS CONTAINERS",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "4624",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/dynarex-specimen-containerscs-2-38873",
+      "sources": [
+        "sud-solutions"
+      ],
+      "status": 200,
+      "heading": "DYNAREX SPECIMEN CONTAINERS",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "4254__38873",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/dynarex-underpadscs-4-66446",
+      "sources": [
+        "assisted-living-solutions",
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "DYNAREX UNDERPADS",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "1340__66446",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/elkay-tamper-evident-bagscs-5",
+      "sources": [
+        "laboratory-solutions",
+        "sud-solutions"
+      ],
+      "status": 200,
+      "heading": "ELKAY TAMPER EVIDENT BAGS",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "LABAC220606",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/gojo-purell-advanced-instant-hand-sanitizercs-32",
+      "sources": [
+        "direct-primary-care-solutions"
+      ],
+      "status": 200,
+      "heading": "PURELL® Advanced Hand Sanitizer Refreshing Gel, 12 fl oz Pump Bottle",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "GOJ 3659-12",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/halyard-sterling-nitrile-exam-glovecs",
+      "sources": [
+        "concierge-medical-solutions",
+        "laboratory-solutions",
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "HALYARD STERLING NITRILE™ EXAM GLOVE",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "55095",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/hartmann-usa-co-lastic-lf-cohesive-elastic-bandagescs-2",
+      "sources": [
+        "sud-solutions"
+      ],
+      "status": 200,
+      "heading": "HARTMANN USA CO-LASTIC® LF COHESIVE ELASTIC BANDAGES",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "45120000",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/hcg-pregnancy-test-1-cassette-hcg-clia-waived25-bx",
+      "sources": [
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "hCG Pregnancy Test 1-Cassette, hCG (CLIA waived)25/Bx",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "W1-C",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/hospeco-proworks-nitrile-exam-glovescs",
+      "sources": [
+        "assisted-living-solutions",
+        "medspa-solutions",
+        "peptides-iv-solutions",
+        "sud-solutions"
+      ],
+      "status": 200,
+      "heading": "HOSPECO PROWORKS® NITRILE EXAM GLOVES",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "GL-N103EPF-LG",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/hypodermic-needle-30g-x-c2-bd-100-bx-20-bx-cs",
+      "sources": [
+        "medspa-solutions"
+      ],
+      "status": 200,
+      "heading": "Hypodermic Needle, 30G x ½\", 100/bx",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "EXE 26437",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/incontinence-underpad-unisex-17x24-300-cacs",
+      "sources": [
+        "sud-solutions"
+      ],
+      "status": 200,
+      "heading": "Incontinence Underpad Unisex 17x24\" 300/Ca",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "WOO-85602",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/jj-band-aid-clear-adhesive-bandagescs",
+      "sources": [
+        "concierge-medical-solutions",
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "J&J BAND-AID® CLEAR ADHESIVE BANDAGES",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "004670",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/jj-band-aid-waterproof-bandagescs-3",
+      "sources": [
+        "sud-solutions"
+      ],
+      "status": 200,
+      "heading": "J&J BAND-AID® WATERPROOF BANDAGES",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "004833",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/lubricating-jelly-mckesson-4-oz-tube-sterile",
+      "sources": [
+        "obgyn-solutions"
+      ],
+      "status": 200,
+      "heading": "Lubricating Jelly McKesson 4 oz. Tube Sterile",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "MCK 16-8919",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/mckesson-alcohol-prep-pads-sterile-medium-70-isopropyl-alcohol",
+      "sources": [
+        "direct-primary-care-solutions",
+        "medspa-solutions",
+        "obgyn-solutions"
+      ],
+      "status": 200,
+      "heading": "McKesson Alcohol Prep Pads, Sterile, Medium, 70% Isopropyl Alcohol",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "MCK 58-204",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/mckesson-medstream-primary-iv-administration-set-20-drops-ml-81-tubing-1-y-port-",
+      "sources": [
+        "medspa-solutions"
+      ],
+      "status": 200,
+      "heading": "McKesson Brand® MedStream Primary IV Administration Set, 20 Drops / mL, 81 Inch Tubing",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "MCK MS721",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/mckesson-prevent-g-safety-winged-blood-collection-set-with-holder-21g-x-0-75",
+      "sources": [
+        "laboratory-solutions"
+      ],
+      "status": 200,
+      "heading": "McKesson Prevent® G Safety Winged Blood Collection Set with Holder, 21G x 0.75\"",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "MCK 16-BC2134H",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/mckesson-sterile-minor-procedure-surgical-drape-48-x-60-3-circular-fenestration-",
+      "sources": [
+        "direct-primary-care-solutions",
+        "obgyn-solutions"
+      ],
+      "status": 200,
+      "heading": "McKesson™ Sterile Minor Procedure Surgical Drape, 48\" x 60\", 3\" Circular Fenestration, SMS Fabric",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "MCK 183-I80-05178G-S",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/medegen-autoclavable-biohazard-bagscs-17",
+      "sources": [
+        "laboratory-solutions"
+      ],
+      "status": 200,
+      "heading": "MEDEGEN AUTOCLAVABLE BIOHAZARD BAGS",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "5012.1",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/medegen-leak-resistant-sterile-specimen-containerscs-4",
+      "sources": [
+        "obgyn-solutions"
+      ],
+      "status": 200,
+      "heading": "MEDEGEN LEAK-RESISTANT STERILE SPECIMEN CONTAINERS",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "P02-B1202-10-OR",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/medegen-specimen-transport-bagscs-37",
+      "sources": [
+        "laboratory-solutions"
+      ],
+      "status": 200,
+      "heading": "MEDEGEN SPECIMEN TRANSPORT BAGS",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "X2740",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/micro-scientific-opti-cide3-disinfectant-surface-wipesea",
+      "sources": [
+        "direct-primary-care-solutions"
+      ],
+      "status": 200,
+      "heading": "MICRO-SCIENTIFIC OPTI-CIDE3® DISINFECTANT SURFACE WIPES",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "MOCW-001",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/needleshypodermic-needle-27g-x-1",
+      "sources": [
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "Hypodermic Needle, 27G x 1½\", 100/bx",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "EXE 26426",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/owen-mumford-unistik-3-pre-set-single-use-safety-lancetsbx-13",
+      "sources": [
+        "laboratory-solutions"
+      ],
+      "status": 200,
+      "heading": "OWEN MUMFORD UNISTIK® 3 PRE-SET SINGLE USE SAFETY LANCETS",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "AT1027",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/pdi-sani-cloth-bleach-germicidal-disposable-wipecs-6",
+      "sources": [
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "PDI SANI-CLOTH® BLEACH GERMICIDAL DISPOSABLE WIPE",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "P700RF",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/pfi-00409397703-ea",
+      "sources": [
+        "medspa-solutions",
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "Pfizer Bacteriostatic Water for Injection, USP - 30 mL Multiple-Dose Plastic Flip-Top Vial",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "PFI 00409397703-EA",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/preview-strep-a-test-kit-throat-testing-clia-waived-25-bx",
+      "sources": [
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "PREVIEW - STREP A TEST KIT - THROAT TESTING - CLIA WAIVED 25/BX",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "PRE-STA-25",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/pro-advantage-alcohol-prep-padscs-2",
+      "sources": [
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "Alcohol Prep Pads, 70% Isopropyl, Medium, Sterile (200/Box) - Item #P902045",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "NDC P902045",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/pro-advantage-exam-table-papercs-3",
+      "sources": [
+        "direct-primary-care-solutions"
+      ],
+      "status": 200,
+      "heading": "PRO ADVANTAGE® EXAM TABLE PAPER",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "P751018",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/pro-advantage-urine-specimen-containerscs-2",
+      "sources": [
+        "obgyn-solutions"
+      ],
+      "status": 200,
+      "heading": "PRO ADVANTAGE® URINE SPECIMEN CONTAINERS",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "P250400",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/procedure-earloop-face-mask-blue-astm-level-2-50-bx-10bx-csbx",
+      "sources": [
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "Procedure Earloop Face Mask, Blue, ASTM Level 2, 50/bx, 10bx/cs",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "205515",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/procedure-mask-astm-level-2-lavender-adult-50-bx",
+      "sources": [
+        "direct-primary-care-solutions"
+      ],
+      "status": 200,
+      "heading": "Procedure Mask ASTM Level 2 Lavender Adult 50/Bx",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "4LM-6184",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/rd-plastics-reclosable-specimen-transport-bagscs-4",
+      "sources": [
+        "laboratory-solutions",
+        "obgyn-solutions",
+        "sud-solutions"
+      ],
+      "status": 200,
+      "heading": "RD PLASTICS RECLOSABLE SPECIMEN TRANSPORT BAGS",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "B34",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/replacement-preparation-lactated-ringers-solution-flexible-bag-1000ml-injec-dele",
+      "sources": [
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "B. Braun® Lactated Ringer's Injection USP, 1,000 mL Bags",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "BBR L7500",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/roche-chemstrip-urinalysis-productsea-5",
+      "sources": [
+        "obgyn-solutions"
+      ],
+      "status": 200,
+      "heading": "Chemstrip® 5 OB Urine Test Strips, (100/Vial) - Item #11893467160",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "11893467160",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/safelife-c-cup-16-panel-instant-drug-test-cup-25-box",
+      "sources": [
+        "sud-solutions"
+      ],
+      "status": 200,
+      "heading": "SAFElife™ C-Cup® 16-Panel Instant Drug Test Cup (25/Box)",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "WON CDOA-9165EFTK",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/safelife-t-cup-5-panel-multi-drug-urine-test-cup-clia-waived-25-bx",
+      "sources": [
+        "sud-solutions"
+      ],
+      "status": 200,
+      "heading": "SAFElife™ T-Cup® 5-Panel Multi-Drug Urine Test Cup, CLIA Waived (25/BX)",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "WON CDOA-254",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/safety-hypodermic-needle-25gx1",
+      "sources": [
+        "medspa-solutions"
+      ],
+      "status": 200,
+      "heading": "Safety Hypodermic Needle 25gx1",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "102-N251S3",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/safety-syringe-3-ml-w-safety-needle-22g-x-1bx",
+      "sources": [
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "Safety Syringe (3 mL) w/ Safety Needle (22G x 1\")",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "27102",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/safety-syringe-3-ml-w-safety-needle-25g-x-1-50-bx",
+      "sources": [
+        "concierge-medical-solutions",
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "Safety Syringe (3 mL) w/ Safety Needle (25G x 1\"), 50/bx",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "27111",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/sekisui-osom-hcg-combo-testkt-28867",
+      "sources": [
+        "obgyn-solutions"
+      ],
+      "status": 200,
+      "heading": "SEKISUI OSOM® HCG COMBO TEST",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "124__28867",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/sempermed-sempershield-nitrile-exam-glovecs",
+      "sources": [
+        "direct-primary-care-solutions",
+        "medspa-solutions",
+        "sud-solutions"
+      ],
+      "status": 200,
+      "heading": "SEMPERMED SEMPERSHIELD™ NITRILE EXAM GLOVE",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "SSNF102",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/sf-bw-10ml",
+      "sources": [
+        "medspa-solutions"
+      ],
+      "status": 200,
+      "heading": "BAC Water for Injection",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "SF BW-10ML",
+      "noPhoto": false,
+      "add": false,
+      "restricted": true
+    },
+    {
+      "path": "/products/sf-bw-30ml",
+      "sources": [
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "BAC Water for Injection",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "SF BW-30ML",
+      "noPhoto": false,
+      "add": false,
+      "restricted": true
+    },
+    {
+      "path": "/products/sharps-container-prevent-translucent-red-base-5qt-1-25gal",
+      "sources": [
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "Sharps Container Prevent Translucent Red Base 5QT (1.25Gal)",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "MCK 2262",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/siemens-reagent-control-stripsbtl-6",
+      "sources": [
+        "laboratory-solutions",
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "Multistix® 10 SG Reagent Strips, CLIA Waived, 100/btl",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "BAY 2161",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/sodium-chloride-0-9-500-ml",
+      "sources": [
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "0.9 % Sodium Chloride Injection, USP, 500 mL Bag",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "BEC 1727170106",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/suture-removal-kit-mckesson",
+      "sources": [
+        "direct-primary-care-solutions"
+      ],
+      "status": 200,
+      "heading": "Suture Removal Kit McKesson",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "MCK 25-5723",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/syringe-3cc-luer-lock-tip-100-bxbx",
+      "sources": [
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "Syringe 3CC Luer Lock Tip 100/BX",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "MCK 16-S3C",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/syringe-5cc-luer-lock-tip-100-bxbx",
+      "sources": [
+        "obgyn-solutions",
+        "urgent-care-solutions"
+      ],
+      "status": 200,
+      "heading": "Syringe 5CC Luer Lock Tip 100/BX",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "MCK 16-S5C",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/tech-med-tourniquetsea",
+      "sources": [
+        "direct-primary-care-solutions"
+      ],
+      "status": 200,
+      "heading": "TECH-MED TOURNIQUETS",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "4419T",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/tourniquet-powder-free-pf-18in-x-1in-blue-synthetic-rubber-latex-free-bx",
+      "sources": [
+        "laboratory-solutions",
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "Tourniquet, Powder Free (PF), 18in. x 1in., Blue Synthetic Rubber, Latex Free",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "DUK TEC-4408",
+      "noPhoto": false,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/products/urine-swab-collection-kit-case-of-50",
+      "sources": [
+        "obgyn-solutions"
+      ],
+      "status": 200,
+      "heading": "Urine Swab Collection kit (case of 50)",
+      "width": 390,
+      "productLinks": 0,
+      "sku": "5.002.001",
+      "noPhoto": true,
+      "add": true,
+      "restricted": false
+    },
+    {
+      "path": "/search?q=bacteriostatic",
+      "sources": [
+        "medspa-solutions",
+        "peptides-iv-solutions"
+      ],
+      "status": 200,
+      "heading": "Search",
+      "width": 390,
+      "productLinks": 4,
+      "sku": null,
+      "noPhoto": false,
+      "add": false,
+      "restricted": true
+    },
+    {
+      "path": "/search?q=sharps+container",
+      "sources": [
+        "medspa-solutions"
+      ],
+      "status": 200,
+      "heading": "Search",
+      "width": 390,
+      "productLinks": 14,
+      "sku": null,
+      "noPhoto": true,
+      "add": false,
+      "restricted": false
+    }
+  ]
+}
