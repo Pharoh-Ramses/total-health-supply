@@ -132,6 +132,7 @@ async function checkShopping() {
   await page.goto(shop + "/cart");
   const thumbnail = main.locator("img[alt^='AI illustration of ']").first();
   await thumbnail.waitFor();
+  await main.getByText("AI", { exact: true }).first().waitFor();
   assert.equal(
     await thumbnail.evaluate((img) => img.currentSrc),
     shop + wipes.file,

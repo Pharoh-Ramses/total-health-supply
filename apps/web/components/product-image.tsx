@@ -94,17 +94,26 @@ function ProductImageFrame({
           illustrated && layout === "row" && "pb-2",
         )}
       />
-      {illustrated && layout !== "thumbnail" && (
+      {caption ? (
         <span
-          className={cn(
-            "absolute bg-bg/95 font-display text-ink-secondary",
-            fill
-              ? "bottom-2 left-2 rounded-sm px-1.5 py-0.5 text-xs"
-              : "inset-x-0 bottom-0 text-center text-[0.625rem] leading-tight tracking-tight",
-          )}
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 left-0 rounded-tr bg-bg/95 px-1 font-display text-[0.625rem] font-semibold leading-4 text-ink"
         >
-          AI illustration
+          AI
         </span>
+      ) : (
+        illustrated && (
+          <span
+            className={cn(
+              "absolute bg-bg/95 font-display text-ink-secondary",
+              fill
+                ? "bottom-2 left-2 rounded-sm px-1.5 py-0.5 text-xs"
+                : "inset-x-0 bottom-0 text-center text-[0.625rem] leading-tight tracking-tight",
+            )}
+          >
+            AI illustration
+          </span>
+        )
       )}
     </>
   );

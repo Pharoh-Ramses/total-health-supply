@@ -79,12 +79,14 @@ it.each(["grid", "row"] as const)(
 );
 
 it("describes illustrations on small thumbnails and leaves supplier alt text intact", async () => {
-  const { image, render } = imageTest();
+  const { container, image, render } = imageTest();
   const props = { sku: "WOO-84688", alt: "HCG test strip", size: 56 };
   await render(createElement(ProductImage, { ...props, src: null }));
   expect(image().alt).toBe("AI illustration of HCG test strip");
   expect(image().title).toBe(image().alt);
+  expect(container.textContent).toBe("AI");
   await render(createElement(ProductImage, { ...props, src: supplier }));
   expect(image().alt).toBe(props.alt);
   expect(image().title).toBe("");
+  expect(container.textContent).toBe("");
 });

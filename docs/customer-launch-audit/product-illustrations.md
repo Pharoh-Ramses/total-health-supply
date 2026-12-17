@@ -1,6 +1,6 @@
 # Product illustrations
 
-The shop keeps working photos first. When a photo is missing or fails to load, an exact SKU match can supply a generic illustration. The product page identifies AI artwork and explains that the actual item and packaging may look different. Product cards carry a short label. Small images in the cart and account include the disclosure in their accessible text and tooltip. If the artwork also fails, the detail page still identifies the SKU and selling unit where available.
+The shop keeps working photos first. When a photo is missing or fails to load, an exact SKU match can supply a generic illustration. The product page identifies AI artwork and explains that the actual item and packaging may look different. Product cards carry a short label. Cart and account thumbnails display a small AI badge and include the disclosure in their accessible text and tooltip. If the artwork also fails, the detail page still identifies the SKU and selling unit where available.
 
 ## Which products changed
 
@@ -22,7 +22,7 @@ node docs/customer-launch-audit/recheck-illustrations.mjs --composite
 
 The test checks each displayed SKU, image, disclosure and page width, then follows a marketing search to the shop and adds the wipes to a fresh cart. It deliberately fails a group photo and an illustration to exercise both recovery paths. If a supplier repairs a URL, verify the new photo and update the expected result. The marketing highlight component has a separate rendering test because the local practice pages contain links but no populated highlight cards.
 
-[Mobile catalog](retest/illustration-grid.png) · [Mobile detail](retest/illustration-detail.png) · [Test results](retest/illustration-checks.txt)
+[Mobile catalog](retest/illustration-grid.png) · [Mobile detail](retest/illustration-detail.png) · [Cart with both image types](retest/illustration-cart.png) · [Test results](retest/illustration-checks.txt)
 
 ## Generation prompts
 
