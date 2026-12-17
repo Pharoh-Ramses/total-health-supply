@@ -1,0 +1,51 @@
+
+ RUN  v3.2.7 ./packages/backend/negative.ODzc2P
+
+ ✓ convex/training.test.ts (7 tests | 6 skipped) 24ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
+   Start at  22:48:54
+   Duration  441ms (transform 183ms, setup 0ms, collect 233ms, tests 24ms, environment 17ms, prepare 43ms)
+
+
+ RUN  v3.2.7 ./packages/backend/negative.ODzc2P
+
+ ❯ convex/training.test.ts (7 tests | 1 failed | 6 skipped) 25ms
+   × only staff can request playback 24ms
+     → promise resolved "'[test URL omitted]" instead of rejecting
+   ↓ signs GET for each exact video for 15 minutes, allowing range requests
+   ↓ signs HEAD for each exact video for 15 minutes, allowing range requests
+   ↓ refuses unknown lessons, paths, inherited names and write methods
+   ↓ missing training BUCKET never falls back to license storage
+   ↓ missing training ACCESS_KEY_ID never falls back to license storage
+   ↓ missing training SECRET_ACCESS_KEY never falls back to license storage
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  convex/training.test.ts > only staff can request playback
+AssertionError: promise resolved "'[test URL omitted]" instead of rejecting
+
+- Expected:
+Error {
+  "message": "rejected promise",
+}
+
++ Received:
+"[test URL omitted]"
+
+ ❯ convex/training.test.ts:27:56
+     25| test("only staff can request playback", async () => {
+     26|   const t = convexTest(schema, modules);
+     27|   await expect(t.action(api.training.playbackUrl, args)).rejects.toThr…
+       |                                                        ^
+     28|   const other = t.withIdentity({ subject: "user", org_slug: "other" });
+     29|   await expect(other.action(api.training.playbackUrl, args)).rejects.t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 skipped (7)
+   Start at  22:48:55
+   Duration  404ms (transform 155ms, setup 0ms, collect 202ms, tests 25ms, environment 17ms, prepare 45ms)

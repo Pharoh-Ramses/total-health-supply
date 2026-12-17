@@ -1,0 +1,27 @@
+
+ RUN  v3.2.7 ./packages/backend
+
+ ✓ convex/training.test.ts > only staff can request playback 36ms
+ ✓ convex/training.test.ts > signs GET for each exact video for 15 minutes, allowing range requests 16ms
+ ✓ convex/training.test.ts > signs HEAD for each exact video for 15 minutes, allowing range requests 7ms
+ ✓ convex/training.test.ts > refuses unknown lessons, paths, inherited names and write methods 1ms
+ ✓ convex/training.test.ts > missing training BUCKET never falls back to license storage 1ms
+ ✓ convex/training.test.ts > missing training ACCESS_KEY_ID never falls back to license storage 1ms
+ ✓ convex/training.test.ts > missing training SECRET_ACCESS_KEY never falls back to license storage 0ms
+ ✓ convex/licenseDocuments.test.ts > without the Tigris keys, uploads and views report unavailable so the forms can say to email the license 107ms
+ ✓ convex/licenseDocuments.test.ts > with the keys, an upload URL signs the type and size under the caller's own prefix, and only staff get a view URL 19ms
+ ✓ convex/licenseDocuments.test.ts > staff open the document a card showed by its key: the current license's, a renewal's, or a past record's, and a replaced one reports changed 9ms
+ ✓ convex/access.test.ts > every public function is built by the access builder its registry entry names 473ms
+ ✓ convex/access.test.ts > staff reads refuse anonymous callers and members of another organization 37ms
+ ✓ convex/access.test.ts > staff access fails closed when the admin organization is not configured 9ms
+ ✓ convex/access.test.ts > merchandising writes are staff writes 6ms
+ ✓ convex/access.test.ts > the storefront catalog answers anonymous callers 7ms
+ ✓ convex/access.test.ts > only staff read wholesale cost through the catalog 6ms
+ ✓ convex/access.test.ts > no public storefront read returns wholesale cost 8ms
+ ✓ convex/access.test.ts > no public or shopper read returns a product's cost 15ms
+ ✓ convex/access.test.ts > a shopper reads only their own orders and customer record, and anonymous callers read none 12ms
+
+ Test Files  3 passed (3)
+      Tests  19 passed (19)
+   Start at  22:48:28
+   Duration  953ms (transform 608ms, setup 0ms, collect 605ms, tests 770ms, environment 54ms, prepare 116ms)

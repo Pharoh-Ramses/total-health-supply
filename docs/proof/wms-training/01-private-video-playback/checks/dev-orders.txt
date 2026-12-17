@@ -1,0 +1,8 @@
+01-manual-order unsigned 403 HEAD 200 signed range 206 private, no-store
+Verified 01-manual-order 6404876 bytes
+02-payment-stock unsigned 403 HEAD 200 signed range 206 private, no-store
+Verified 02-payment-stock 5859486 bytes
+03-dispatch-order unsigned 403 HEAD 200 signed range 206 private, no-store
+Verified 03-dispatch-order 5263898 bytes
+04-cancel-order unsigned 403 HEAD 200 signed range 206 private, no-store
+Verified 04-cancel-order 5830265 bytes
