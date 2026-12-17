@@ -2,7 +2,7 @@
 
 **The original six regression failures passed locally. Production readiness is still unverified.** The new storefront depends on a coordinated backend release. A processor alone cannot prove that returning customers, carts and support requests work on the launch host.
 
-[Open the seven narrated lessons](../customer-training/index.html) · [Read the scripts](../customer-training/scripts.md) · [See the original audit](README.md) · [Find missing photos](retest/photos.tsv)
+[Open the seven narrated lessons](../customer-training/index.html) · [Read the scripts](../customer-training/scripts.md) · [See the original audit](README.md) · [Check product illustrations](product-illustrations.md)
 
 December 17, 2026. Working tree based on `de973a1`. The shared preview stopped producing frames, so the retest used Chromium and Playwright. Marketing ran at localhost port 3002 and shop at port 3000, first separately and then behind one public origin on port 3002. The signed-in rehearsal used port 3200, the account UI and an in-memory identity with an imported sample order. Its data and sign-in were simulated. The original storefront used development services. The retest used a [local catalog](retest/catalog.txt) with 279 listings grouped into 225 products, including the 92 original detail SKUs. Inventory was not loaded. No shared migration, live application, email, payment or deployment ran.
 
@@ -21,7 +21,9 @@ December 17, 2026. Working tree based on `de973a1`. The shared preview stopped p
 | Review costs and checkout | Pack information travels with the SKU when known. Savings are labeled as included. The buyer must accept subscription terms and is told that scheduling requires separate setup. Freight is excluded from the displayed total, with a link to request an estimate. Approved Net 30 is explained as an exception to prepayment. The [unavailable-card page](retest/checkout.png) offers help. Cart read failures stop card, invoice and Net 30 submissions. [Savings](retest/savings.png) |
 | Return to a receipt | Opening checkout success with no order previously displayed Payment received. It now asks the shopper to check Orders before retrying. The confirmation uses the account order and recorded status. The positive control was a historical paid order. [Before](retest/no-order-before.txt) · [After](retest/receipt.txt) |
 
-Stale promotion links and empty counters are suppressed. Policy imports and existing policy rendering drop the internal review note. Contact choices use everyday language. The catalog check found 24 detail pages that still need [verified photos](retest/photos.tsv). The source export lacked a URL for 23 of these. Confirm the remaining URL against the current supplier catalog. An unresolvable curated reference remains hidden pending confirmation.
+Stale promotion links and empty counters are suppressed. Policy imports and existing policy rendering drop the internal review note. Contact choices use everyday language. An unresolvable curated reference remains hidden pending confirmation.
+
+The [24 source photo gaps](retest/photos.tsv) from the practice pages now have [labeled illustrations](product-illustrations.md). A second check of all 279 local listings found 80 missing or failed images in total. Working supplier photos still take priority. Replace generic artwork as verified photos become available.
 
 ## Release order and checks still required
 

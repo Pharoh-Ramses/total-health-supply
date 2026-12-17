@@ -1,6 +1,6 @@
 # Customer launch review
 
-**[Current fixes, retest evidence and release checklist](retest.md)** · [Seven shopping guides](../customer-training/index.html) · [Scripts](../customer-training/scripts.md)
+**[Current fixes, retest evidence and release checklist](retest.md)** · [Product illustrations](product-illustrations.md) · [Seven shopping guides](../customer-training/index.html) · [Scripts](../customer-training/scripts.md)
 
 ## Original findings at de973a1
 

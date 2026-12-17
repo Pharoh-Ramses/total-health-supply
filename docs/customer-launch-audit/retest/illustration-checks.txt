@@ -1,0 +1,52 @@
+December 17, 2026. Local Chromium against the isolated launch catalog.
+Before illustrations on 9fab5ad, using each SKU and its detail path
+{
+  total: 279,
+  matched: 279,
+  absent: 80,
+  broken: [ '01559401010', 'WOO-84688' ],
+  errors: 0,
+  oversize: 0,
+  illustrations: 0
+}
+
+recheck-illustrations.mjs
+http://localhost:3000 390 { photos: 199, illustrations: 80, errors: [] }
+http://localhost:3000 1366 { photos: 199, illustrations: 80, errors: [] }
+PASS grid, marketing search, product detail and cart thumbnail
+PASS simulated missing group photo and unavailable illustration
+
+recheck-illustrations.mjs --composite
+http://localhost:3002 390 { photos: 199, illustrations: 80, errors: [] }
+http://localhost:3002 1366 { photos: 199, illustrations: 80, errors: [] }
+PASS grid, marketing search, product detail and cart thumbnail
+PASS simulated missing group photo and unavailable illustration
+
+recheck-practices.mjs
+{ practices: 9, destinations: 121, detail: 92, missing: 0, errors: 0 }
+recheck.mjs
+22
+PASS Original paths reach the matching page 0 failures out of 150 paths
+recheck.mjs --composite
+22
+PASS Original paths reach the matching page 0 failures out of 75 paths
+recheck-cart.mjs
+PASS Two simultaneous first adds in separate tabs survived reload
+PASS An older tab could not replace a saved quantity and displayed a refresh instruction
+PASS A legacy JSON cart kept both lines, required a corrected quantity, then preserved three and two after reload
+
+web test 0
+web typecheck 0
+web lint 0
+marketing test 0
+marketing typecheck 0
+marketing lint 0
+web-test.log: Test Files  24 passed (24)
+web-test.log:      Tests  201 passed (201)
+backend-tests.log: Test Files  43 passed (43)
+backend-tests.log:      Tests  490 passed (490)
+Lint warnings
+apps/marketing/components/brand-logo-mark.tsx
+  9:5  warning  @next/next/no-img-element
+apps/web/components/brand-logo-mark.tsx
+  10:5  warning  @next/next/no-img-element

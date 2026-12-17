@@ -1,53 +1,31 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 
 import {
   productIllustrationPath,
   resolveProductImage,
 } from "@ths/site-routing/product-illustrations";
 
-const audit = readFileSync(
+const files = new Set<string>();
+const inventory = readFileSync(
   new URL(
-    "../../../docs/customer-launch-audit/retest/photos.tsv",
+    "../../../docs/customer-launch-audit/retest/illustrations.tsv",
     import.meta.url,
   ),
   "utf8",
 );
-const skus = audit
-  .trim()
-  .split("\n")
-  .slice(1)
-  .map((row) => row.split("\t")[0]);
-const names = [
-  "clear-bandage",
-  "waterproof-bandage",
-  "underpad",
-  "blue-mask",
-  "safety-syringe",
-  "tourniquet",
-  "laceration-tray",
-  "lavender-mask",
-  "swab-collection-kit",
-  "red-biohazard-bags",
-  "control-swabs",
-  "adult-wipes",
-  "safety-lancet",
-  "specimen-zip-bag",
-  "exam-paper",
-  "luer-lock-syringe",
-  "adhesive-bag",
-  "lubricating-jelly",
-  "sharps-container",
-  "suture-removal",
-  "specimen-cup",
-  "disinfectant-refill",
-  "hcg-strip",
-  "large-transport-bag",
-];
-assert.deepEqual(
-  skus.map(productIllustrationPath),
-  names.map((name) => `/shop-static/product-illustrations/${name}.webp`),
+for (const row of inventory.trim().split("\n").slice(1)) {
+  const [sku, , before, file] = row.split("\t");
+  if (before !== "Photo") assert.ok(file, sku);
+  const path = file ? "/shop-static/product-illustrations/" + file : null;
+  assert.equal(productIllustrationPath(sku), path, sku);
+  if (file) files.add(file);
+}
+const publicDir = new URL(
+  "../../../apps/web/public/shop-static/product-illustrations/",
+  import.meta.url,
 );
+assert.deepEqual(new Set(readdirSync(publicDir)), files);
 for (const sku of [null, "", "4670", "004670-B", "EXE26050", "toString"]) {
   assert.equal(productIllustrationPath(sku), null);
 }
