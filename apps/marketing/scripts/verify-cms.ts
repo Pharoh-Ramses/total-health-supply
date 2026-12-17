@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { evaluate, parse } from "groq-js";
 
 import { policyHtmlToPortableText } from "../lib/cms/html-policy";
+import { stableKey } from "../lib/cms/ids";
 import { decideImportDelete, decideImportWrite } from "../lib/cms/import-decide";
 import {
   SYNTHETIC_FAQ_ANSWER,
@@ -939,9 +940,71 @@ const statsIndex = homeSections.findIndex(
 assert.ok(statsIndex >= 0);
 const homeIntake = homeSections[statsIndex + 1];
 assert.equal(homeIntake?._type, "intakeForm");
+assert.equal(homeIntake?._key, stableKey("home-individual-inquiry"));
 assert.equal(homeIntake?.formKind, "individual");
 assert.equal(homeIntake?.layout, "split");
 assert.equal(homeIntake?.campaign, "homepage-individual");
+assert.equal(homeSections[statsIndex + 2]?._type, "testimonials");
+
+for (const practiceDoc of byType("practicePage")) {
+  const sections = practiceDoc.document.sections as Array<Record<string, unknown>>;
+  const slug = (practiceDoc.document.slug as { current: string }).current;
+  const directoryLabel = practiceDoc.document.directoryLabel as string;
+  const lastCollectionIndex = sections.findLastIndex(
+    (section) => section._type === "productCollection",
+  );
+  const faqIndex = sections.findIndex((section) => section._type === "faq");
+  assert.ok(lastCollectionIndex >= 0, slug);
+  assert.equal(faqIndex, lastCollectionIndex + 2, slug);
+  assert.deepEqual(sections[lastCollectionIndex + 1], {
+    _type: "intakeForm",
+    _key: stableKey(`practice.${slug}.quote-form`),
+    formKind: "quote",
+    heading: "Request pricing for your practice",
+    intro:
+      "List the supplies you order and the quantities you need. Our sales team will reply with pricing.",
+    practiceContext: directoryLabel,
+  });
+}
+
+const fallbackPracticePlan = planContentImport({
+  homepage: {
+    ...defaultHomepageContent,
+    practiceNavLinks: [],
+    testimonials: [],
+    partners: [],
+  },
+  practices: [defaultPracticeSolutions[0]!],
+  policies: [],
+  assets: [],
+});
+const fallbackPractice = fallbackPracticePlan.documents.find((doc) => doc.type === "practicePage");
+assert.ok(fallbackPractice);
+const fallbackIntake = (
+  fallbackPractice.document.sections as Array<Record<string, unknown>>
+).find((section) => section._type === "intakeForm");
+assert.equal(fallbackIntake?.practiceContext, defaultPracticeSolutions[0]!.title);
+
+for (const policyDoc of byType("policyPage")) {
+  const sections = policyDoc.document.sections as Array<Record<string, unknown>>;
+  const slug = (policyDoc.document.slug as { current: string }).current;
+  const intakeSections = sections.filter((section) => section._type === "intakeForm");
+  if (slug === "credit-program-terms-and-conditions") {
+    assert.equal(intakeSections.length, 1);
+    const richTextIndex = sections.findIndex((section) => section._type === "richText");
+    assert.equal(richTextIndex, sections.length - 2);
+    assert.deepEqual(sections.at(-1), {
+      _type: "intakeForm",
+      _key: stableKey(`${slug}-credit-application`),
+      formKind: "credit_application",
+      heading: "Apply for business credit",
+      intro:
+        "Submit your business details and references. Our credit team reviews each application and follows up with next steps.",
+    });
+  } else {
+    assert.equal(intakeSections.length, 0, slug);
+  }
+}
 
 const formLinksPlan = planContentImport({
   homepage: {

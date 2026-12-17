@@ -1,5 +1,4 @@
-import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -14,48 +13,14 @@ import {
   sanityImportAdapters,
 } from "../lib/cms/import-apply";
 import { planContentImport, type ImportPlan } from "../lib/cms/import-plan";
-import { defaultHomepageContent } from "../lib/content/homepage-defaults";
-import { defaultPracticeSolutions } from "../lib/content/practice-solution-defaults";
+import { buildImportSource } from "./import-source";
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = path.resolve(appRoot, "../..");
 const apply = importMode(process.argv) === "apply";
 const expectedRevisions = readExpectedRevisions(process.argv);
 
-const legalDir = path.join(appRoot, "content", "legal");
-const policies = readdirSync(legalDir)
-  .filter((name) => name.endsWith(".meta.json"))
-  .sort()
-  .map((name) => {
-    const meta = JSON.parse(readFileSync(path.join(legalDir, name), "utf8")) as {
-      title: string;
-      slug: string;
-    };
-    return {
-      slug: meta.slug,
-      title: meta.title,
-      html: readFileSync(path.join(legalDir, `${meta.slug}.html`), "utf8"),
-    };
-  });
-
-const imageDir = path.join(appRoot, "public", "images", "practices");
-const assets = readdirSync(imageDir)
-  .filter((name) => name.endsWith(".jpg"))
-  .sort()
-  .map((name) => {
-    const bytes = readFileSync(path.join(imageDir, name));
-    return {
-      path: `/images/practices/${name}`,
-      sha1: createHash("sha1").update(bytes).digest("hex"),
-    };
-  });
-
-const source = {
-  homepage: defaultHomepageContent,
-  practices: defaultPracticeSolutions,
-  policies,
-  assets,
-};
+const source = buildImportSource(appRoot);
 const plan = planContentImport(source);
 
 if (!apply) {

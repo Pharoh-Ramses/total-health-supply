@@ -369,6 +369,7 @@ export function planContentImport(input: {
       pageIssues.push("Catalog product cards were omitted. No stable Convex ids were in the snapshot.");
     }
     pageIssues.push("Quote call to action was omitted because the hero already links onward.");
+    const directoryLabel = textOrNull(nav?.title) ?? practice.title;
     const quoteRefs = practice.testimonials.map((quote) =>
       reference(rememberQuote(quote, `practice:${practice.slug}`), targets),
     );
@@ -381,7 +382,7 @@ export function planContentImport(input: {
       body: {
         title: practice.title,
         slug: { _type: "slug", current: practice.slug },
-        directoryLabel: nav?.title ?? practice.title,
+        directoryLabel,
         directoryIcon: nav?.iconKey ?? undefined,
         directoryOrder: index,
         seo: seo(practice.seoTitle, practice.seoDescription, false),
@@ -448,6 +449,15 @@ export function planContentImport(input: {
             mode: "category",
             categorySlug: collection.categorySlug ?? undefined,
           })),
+          {
+            _type: "intakeForm",
+            _key: stableKey(`practice.${practice.slug}.quote-form`),
+            formKind: "quote",
+            heading: "Request pricing for your practice",
+            intro:
+              "List the supplies you order and the quantities you need. Our sales team will reply with pricing.",
+            practiceContext: directoryLabel,
+          },
           faqSection(
             `${practice.slug}-faq`,
             practice.faqsHeadline,
@@ -490,6 +500,18 @@ export function planContentImport(input: {
             _key: stableKey(`${policy.slug}-body`),
             body: transformed.blocks,
           },
+          ...(policy.slug === "credit-program-terms-and-conditions"
+            ? [
+                {
+                  _type: "intakeForm",
+                  _key: stableKey(`${policy.slug}-credit-application`),
+                  formKind: "credit_application",
+                  heading: "Apply for business credit",
+                  intro:
+                    "Submit your business details and references. Our credit team reviews each application and follows up with next steps.",
+                },
+              ]
+            : []),
         ],
       },
     });
