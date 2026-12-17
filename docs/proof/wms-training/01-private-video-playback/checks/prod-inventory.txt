@@ -1,0 +1,8 @@
+01-find-stock unsigned 403 HEAD 200 signed range 206 private, no-store
+Verified 01-find-stock 4513740 bytes
+02-receive-delivery unsigned 403 HEAD 200 signed range 206 private, no-store
+Verified 02-receive-delivery 5420078 bytes
+03-correct-receipt unsigned 403 HEAD 200 signed range 206 private, no-store
+Verified 03-correct-receipt 5655245 bytes
+04-physical-count unsigned 403 HEAD 200 signed range 206 private, no-store
+Verified 04-physical-count 4830201 bytes

@@ -1,0 +1,50 @@
+
+ RUN  v3.2.7 ./apps/wms
+
+ ✓ app/training/training.test.ts > courses and lessons have unique IDs that work in links and filenames 1ms
+ ✓ app/training/training.test.ts > the video manifest covers exactly the lessons and matches any local video bytes 1ms
+ ✓ app/training/training.test.ts > a direct lesson link checks the staff organization before rendering 1ms
+ ✓ app/training/training.test.ts > the original 01-find-stock link still opens the inventory video and transcript 6ms
+ ✓ app/training/training.test.ts > the original 02-receive-delivery link still opens the inventory video and transcript 1ms
+ ✓ app/training/training.test.ts > the original 03-correct-receipt link still opens the inventory video and transcript 1ms
+ ✓ app/training/training.test.ts > the original 04-physical-count link still opens the inventory video and transcript 0ms
+ ✓ app/training/training.test.ts > switching courses opens the first lesson and lists only that course's lessons 2ms
+ ✓ app/training/training.test.ts > a direct order lesson link selects the course, video and transcript 1ms
+ ✓ app/training/training.test.ts > missing, unknown and repeated lesson IDs fall back to the first inventory lesson 2ms
+ ✓ app/training/training.test.ts > requires staff access for 01-find-stock.mp4 (GET) 1ms
+ ✓ app/training/training.test.ts > requires staff access for 01-find-stock.mp4 (HEAD) 0ms
+ ✓ app/training/training.test.ts > requires staff access for 01-find-stock.vtt (GET) 0ms
+ ✓ app/training/training.test.ts > requires staff access for 03-dispatch-order.mp4 (GET) 0ms
+ ✓ app/training/training.test.ts > requires staff access for 03-dispatch-order.vtt (GET) 0ms
+ ✓ app/training/training.test.ts > redirects 'Find free stock' video requests privately with a method-specific URL 1ms
+ ✓ app/training/training.test.ts > redirects 'Receive a delivery' video requests privately with a method-specific URL 0ms
+ ✓ app/training/training.test.ts > redirects 'Correct a receipt' video requests privately with a method-specific URL 0ms
+ ✓ app/training/training.test.ts > redirects 'Record a physical count' video requests privately with a method-specific URL 1ms
+ ✓ app/training/training.test.ts > redirects 'Create a manual order' video requests privately with a method-specific URL 0ms
+ ✓ app/training/training.test.ts > redirects 'Check payment and stock' video requests privately with a method-specific URL 0ms
+ ✓ app/training/training.test.ts > redirects 'Dispatch an order' video requests privately with a method-specific URL 0ms
+ ✓ app/training/training.test.ts > redirects 'Cancel an order' video requests privately with a method-specific URL 0ms
+ ✓ app/training/training.test.ts > uses the session token when Clerk already targets Convex 0ms
+ ✓ app/training/training.test.ts > serves the 'Find free stock' transcript locally without a Convex token 3ms
+ ✓ app/training/training.test.ts > serves the 'Receive a delivery' transcript locally without a Convex token 1ms
+ ✓ app/training/training.test.ts > serves the 'Correct a receipt' transcript locally without a Convex token 0ms
+ ✓ app/training/training.test.ts > serves the 'Record a physical count' transcript locally without a Convex token 0ms
+ ✓ app/training/training.test.ts > serves the 'Create a manual order' transcript locally without a Convex token 0ms
+ ✓ app/training/training.test.ts > serves the 'Check payment and stock' transcript locally without a Convex token 0ms
+ ✓ app/training/training.test.ts > serves the 'Dispatch an order' transcript locally without a Convex token 0ms
+ ✓ app/training/training.test.ts > serves the 'Cancel an order' transcript locally without a Convex token 0ms
+ ✓ app/training/training.test.ts > rejects incomplete or mistimed narration cues (0) 0ms
+ ✓ app/training/training.test.ts > rejects incomplete or mistimed narration cues (1) 0ms
+ ✓ app/training/training.test.ts > rejects incomplete or mistimed narration cues (2) 0ms
+ ✓ app/training/training.test.ts > rejects incomplete or mistimed narration cues (3) 0ms
+ ✓ app/training/training.test.ts > rejects incomplete or mistimed narration cues (4) 0ms
+ ✓ app/training/training.test.ts > missing and failed token requests never call Convex 0ms
+ ✓ app/training/training.test.ts > an unavailable signer or failed action returns a private error without a redirect 0ms
+ ✓ app/training/training.test.ts > only serves files from the lesson list 1ms
+ ✓ app/training/offline.test.ts > Inventory management offline links and transcripts match the staff player 35ms
+ ✓ app/training/offline.test.ts > Order management offline links and transcripts match the staff player 16ms
+
+ Test Files  2 passed (2)
+      Tests  42 passed (42)
+   Start at  22:48:28
+   Duration  498ms (transform 80ms, setup 0ms, collect 132ms, tests 83ms, environment 218ms, prepare 89ms)

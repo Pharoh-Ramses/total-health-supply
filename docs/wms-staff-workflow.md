@@ -6,18 +6,18 @@ The WMS manages the THS website catalog, actual warehouse stock, incoming delive
 
 Sign in to the WMS and select **Training** in the sidebar or mobile menu. Choose **Inventory management** or **Order management**, then select a lesson. Press play or select a line in the transcript to jump to that step. Select **Back to WMS** to return to the warehouse. The videos use sample data. Practice in a training warehouse only.
 
-Maya calls from Northside Clinic. She needs three boxes of gloves and eight packs of gauze for a new exam room. Start with [Find free stock](inventory-training/01-find-stock.mp4) to see what you can promise. Then [create her order](orders-training/01-manual-order.mp4) and follow the missing box through [Receiving](inventory-training/02-receive-delivery.mp4).
+Maya calls from Northside Clinic. She needs three boxes of gloves and eight packs of gauze for a new exam room. Start with [Find free stock](https://wms.totalhealth.supply/training?lesson=01-find-stock) to see what you can promise. Then [create her order](https://wms.totalhealth.supply/training?lesson=01-manual-order) and follow the missing box through [Receiving](https://wms.totalhealth.supply/training?lesson=02-receive-delivery).
 
 ### Inventory management
 
-For offline playback, keep the entire training folder together and open the [inventory lessons and quick reference](inventory-training/index.html) in a browser.
+For offline playback, unzip the inventory training download and open `index.html` in a browser. Keep the extracted files together.
 
 | Task | What to check |
 | --- | --- |
-| [Find free stock](inventory-training/01-find-stock.mp4) | Match the SKU and pack size. Subtract reserved units from on hand. If a search covers only part of a stock view, use **All products** and search by **SKU**. |
-| [Receive a delivery](inventory-training/02-receive-delivery.mp4) | Check **Delivery history** for the supplier reference first. Enter only the units that arrived. Use plain whole numbers without thousands separators when you paste quantities. |
-| [Correct a receipt](inventory-training/03-correct-receipt.mp4) | Check **Correction history** and the net received for the SKU. Enter the signed difference. If the receipt accounts for 10 packs and only 8 arrived, enter `-2`. |
-| [Record a physical count](inventory-training/04-physical-count.mp4) | Select **Counted on hand** before counting. Include units set aside for orders that have yet to leave. If stock changes, select **Start over**, check **Stock history**, and recount. |
+| [Find free stock](https://wms.totalhealth.supply/training?lesson=01-find-stock) | Match the SKU and pack size. Subtract reserved units from on hand. If a search covers only part of a stock view, use **All products** and search by **SKU**. |
+| [Receive a delivery](https://wms.totalhealth.supply/training?lesson=02-receive-delivery) | Check **Delivery history** for the supplier reference first. Enter only the units that arrived. Use plain whole numbers without thousands separators when you paste quantities. |
+| [Correct a receipt](https://wms.totalhealth.supply/training?lesson=03-correct-receipt) | Check **Correction history** and the net received for the SKU. Enter the signed difference. If the receipt accounts for 10 packs and only 8 arrived, enter `-2`. |
+| [Record a physical count](https://wms.totalhealth.supply/training?lesson=04-physical-count) | Select **Counted on hand** before counting. Include units set aside for orders that have yet to leave. If stock changes, select **Start over**, check **Stock history**, and recount. |
 
 If the count falls below reservations, stop and recount. Report a confirmed shortage to your lead with the SKU, pack size, physical count, reserved quantity, and related order or receipt. Leave reservations intact.
 
@@ -25,16 +25,16 @@ If a save stops before confirmation, check the history for that task. A blocked 
 
 ### Order management
 
-For offline playback, keep the entire training folder together and open the [order lessons and quick reference](orders-training/index.html) in a browser.
+For offline playback, unzip the order training download and open `index.html` in a browser. Keep the extracted files together.
 
 Use **Orders** and select **Fulfillment**. The **WooCommerce** list shows imported sales history. Check **All** and the held orders on **Overview** before entering a missing order.
 
 | Task | What to check |
 | --- | --- |
-| [Create a manual order](orders-training/01-manual-order.mp4) | Match the storefront, original reference, and destination. Search by product name or SKU, check the pack size, and select the product. Enter the quantity in that row. If the reference already exists, open the original and compare the details. |
-| [Check payment and stock](orders-training/02-payment-stock.mp4) | Verify the funds outside the WMS before you record payment evidence. Compare **Ordered**, **Reserved**, and **Awaiting stock**. Check **Purchasing** for the shortage. |
-| [Dispatch an order](orders-training/03-dispatch-order.mp4) | Match the ShipStation reference, label, and tracking number to the parcel. Select **Mark dispatched** when the goods leave. Check for **dispatched** before retrying. |
-| [Cancel an order](orders-training/04-cancel-order.mp4) | Stop the parcel first. If ShipStation has the shipment, void it and any label there. Record the void evidence in the WMS. Verify **cancelled**. Handle any refund separately. |
+| [Create a manual order](https://wms.totalhealth.supply/training?lesson=01-manual-order) | Match the storefront, original reference, and destination. Search by product name or SKU, check the pack size, and select the product. Enter the quantity in that row. If the reference already exists, open the original and compare the details. |
+| [Check payment and stock](https://wms.totalhealth.supply/training?lesson=02-payment-stock) | Verify the funds outside the WMS before you record payment evidence. Compare **Ordered**, **Reserved**, and **Awaiting stock**. Check **Purchasing** for the shortage. |
+| [Dispatch an order](https://wms.totalhealth.supply/training?lesson=03-dispatch-order) | Match the ShipStation reference, label, and tracking number to the parcel. Select **Mark dispatched** when the goods leave. Check for **dispatched** before retrying. |
+| [Cancel an order](https://wms.totalhealth.supply/training?lesson=04-cancel-order) | Stop the parcel first. If ShipStation has the shipment, void it and any label there. Record the void evidence in the WMS. Verify **cancelled**. Handle any refund separately. |
 
 For Maya's order, search for **gloves** and select **Nitrile exam gloves, 300/box**. The WMS fills in the SKU. Enter **3** for three boxes. Press **Enter** to search again, choose **Gauze sponges 4x4, 100/pack**, and enter **8**. To change a quantity, edit the existing row. To replace a product, select **Remove** and search again.
 

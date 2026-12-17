@@ -1,0 +1,18 @@
+Signed out and other org denied
+All eight full streams and final byte ranges match source files
+Played, checked English transcript, selected 9 cues, verified seek while playing: 01-find-stock.mp4
+Played, checked English transcript, selected 10 cues, verified seek while playing: 02-receive-delivery.mp4
+Played, checked English transcript, selected 10 cues, verified seek while playing: 03-correct-receipt.mp4
+Played, checked English transcript, selected 10 cues, verified seek while playing: 04-physical-count.mp4
+Played, checked English transcript, selected 13 cues, verified seek while playing: 01-manual-order.mp4
+Played, checked English transcript, selected 11 cues, verified seek while playing: 02-payment-stock.mp4
+Played, checked English transcript, selected 10 cues, verified seek while playing: 03-dispatch-order.mp4
+Played, checked English transcript, selected 10 cues, verified seek while playing: 04-cancel-order.mp4
+Back/forward history, reload, theme and Back to WMS verified
+Entry, fourth lesson, seek and return at width 320
+Entry, fourth lesson, seek and return at width 360
+Entry, fourth lesson, seek and return at width 390
+Entry, fourth lesson, seek and return at width 768
+Entry, fourth lesson, seek and return at width 1024
+Unknown lesson safely selects first lesson. Total steps checked 83
+Confirmed all eight browser video streams came directly from Tigris
